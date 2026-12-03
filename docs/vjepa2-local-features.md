@@ -27,3 +27,14 @@ timings. A later failed clip leaves any earlier completed vectors in the
 incomplete report. The feature identity binds the local input and computational
 configuration. Cross-platform bitwise reproducibility and downstream task
 performance require separate checks.
+
+## Fixed CPU result
+
+One verified checkpoint load and three native forwards returned three finite
+1,024-value feature vectors. The repeated input produced bit-identical vectors.
+A fixed alternate input produced a different digest. The three encoder calls
+took 3.02, 2.71 and 2.87 seconds. Asset verification took 2.21 seconds and
+loading took 2.76 seconds. Sampled peak process RSS was 1,615,159,296 bytes.
+The one-time 1,303,947,864-byte download took 71.90 seconds and was outside the
+15.76-second host inference qualification. All inputs were generated RGB
+clips. [Frozen protocol and run evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/526#issuecomment-7393003803).
