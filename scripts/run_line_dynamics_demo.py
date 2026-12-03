@@ -20,6 +20,9 @@ def main(argv: list[str] | None = None) -> int:
     modes.add_argument(
         "--sensorimotor", action="store_true", help="compare fixed delayed-cue circuit references"
     )
+    modes.add_argument(
+        "--official-ncp", action="store_true", help="run the pinned official LTC NCP reference"
+    )
     modes.add_argument("--closed-loop", action="store_true", help="run short model-guided control")
     modes.add_argument(
         "--actuator-replay", action="store_true", help="compare recurring actuator updates"
@@ -35,11 +38,11 @@ def main(argv: list[str] | None = None) -> int:
 
         describe_case = line_hidden_actuator.describe
         run_case = line_hidden_actuator.run_demo
-    if args.sensorimotor:
+    if args.sensorimotor or args.official_ncp:
         from src.adapters import line_sensorimotor
 
-        describe_case = line_sensorimotor.describe
-        run_case = line_sensorimotor.run_demo
+        describe_case = partial(line_sensorimotor.describe, official_ncp=args.official_ncp)
+        run_case = partial(line_sensorimotor.run_demo, official_ncp=args.official_ncp)
     if args.actuator_replay or args.actuator_cpc:
         from src.adapters import line_actuator_adaptation
 

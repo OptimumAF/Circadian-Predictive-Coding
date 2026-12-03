@@ -33,3 +33,22 @@ multi-seed robustness and sparse scaling remain separate work.
 The layer names follow the reference sensorimotor abstraction. The discrete
 tanh transitions and fixed wiring here are different from the published
 continuous-time neuron model. [Lechner et al., Neural Circuit Policies enabling auditable autonomy](https://www.nature.com/articles/s42256-020-00237-3).
+
+## Official LTC NCP comparison
+
+The optional mode uses ncps 1.0.1 and CPU Torch. The official package wheel
+SHA-256 is 249b2a62c38608df62d454fe20f4e880f74c27ef97ea3a45e101d47b1b273fb5.
+It uses four integration units, four command units, four native motor outputs,
+the default six LTC solver unfolds and one unit of elapsed time per observation.
+
+```powershell
+python -m scripts.run_line_dynamics_demo --official-ncp --describe
+python -m scripts.run_line_dynamics_demo --official-ncp --output official-ncp.json
+```
+
+The same 12 TRAIN labels fit five motor coefficients on the frozen native
+outputs. The official reference solved four of eight development cases in 32
+real steps. Its native model used 950 frozen parameters, 20 internal edges
+and seven sensory edges. The previous structured 6/8 and rewired 8/8 results
+remain the comparison for this split. The LTC solver and its topology change
+together, so the differences do not isolate a topology effect.

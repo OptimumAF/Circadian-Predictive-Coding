@@ -1,8 +1,8 @@
 """A functional delayed-cue circuit with a fitted motor readout."""
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from time import perf_counter
-from typing import Any
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -24,8 +24,8 @@ Observation = tuple[float, float, float]
 TeacherEpisode = tuple[tuple[Observation, int | None], ...]
 
 
-def describe() -> dict[str, Any]:
-    return dict(
+def describe(*, official_ncp: bool = False) -> dict[str, Any]:
+    protocol = dict(
         protocol_id="line_functional_sensorimotor_reference_v1",
         fidelity="functional numerical sensorimotor circuit",
         time_unit="one simulator observation, including passive delay ticks",
@@ -46,6 +46,52 @@ def describe() -> dict[str, Any]:
         max_actions_per_episode=LIMIT,
         host_limits=dict(wall_seconds=WALL, sampled_peak_rss_bytes=RSS),
     )
+
+    if official_ncp:
+        from src.adapters.line_sensorimotor_ncp import native_description
+
+        protocol.update(
+            protocol_id="line_official_ltc_ncp_reference_v1",
+            methods=("official_ncp",),
+            activations="official fixed LTC NCP with frozen native parameters",
+            units=dict(sensory=3, integration=4, command=4, native_motor=4, fitted_motor=1),
+            native=native_description(),
+            host_limits=dict(wall_seconds=30, sampled_peak_rss_bytes=512 * 1024**2),
+        )
+    return protocol
+
+
+class Circuit(Protocol):
+    def reset(self) -> Array: ...
+    def advance(self, observation: Observation, state: Array) -> tuple[Array, Array]: ...
+    def receipt(self, weights: Array) -> dict[str, Any]: ...
+
+
+@dataclass(frozen=True)
+class FixedCircuit:
+    sensory: Array
+    recurrent: Array
+    command: Array
+
+    def reset(self) -> Array:
+        return np.zeros(INTEGRATORS)
+
+    def advance(self, observation: Observation, state: Array) -> tuple[Array, Array]:
+        return _enter(observation, state, self.sensory, self.recurrent, self.command)
+
+    def receipt(self, weights: Array) -> dict[str, Any]:
+        matrix = self.recurrent
+        return dict(
+            recurrent_edges=int(np.count_nonzero(matrix)),
+            sensory_edges=int(np.count_nonzero(self.sensory)),
+            command_edges=int(np.count_nonzero(self.command)),
+            recurrent_row_l1=np.abs(matrix).sum(axis=1).tolist(),
+            recurrent_column_l1=np.abs(matrix).sum(axis=0).tolist(),
+            stored_dense_array_bytes=self.sensory.nbytes
+            + matrix.nbytes
+            + self.command.nbytes
+            + weights.nbytes,
+        )
 
 
 def _wiring() -> tuple[Array, dict[str, Array], Array]:
@@ -103,18 +149,16 @@ def _teacher_episode(start: int, goal: int, delay: int, work: dict[str, int]) ->
 
 def _fit(
     episodes: list[TeacherEpisode],
-    sensory: Array,
-    recurrent: Array,
-    command: Array,
+    circuit: Circuit,
     work: dict[str, int],
 ) -> tuple[Array, float]:
     features = []
     targets = []
     for episode in episodes:
-        h = np.zeros(INTEGRATORS)
+        h = circuit.reset()
         for public, action in episode:
             work["training_circuit_ticks"] += 1
-            h, intent = _enter(public, h, sensory, recurrent, command)
+            h, intent = circuit.advance(public, h)
             if action is not None:
                 features.append([*intent, 1.0])
                 targets.append(2 * action - 1)
@@ -138,9 +182,7 @@ def _closed_loop(
     start: int,
     goal: int,
     delay: int,
-    sensory: Array,
-    recurrent: Array,
-    command: Array,
+    circuit: Circuit,
     weights: Array,
     trace: dict[str, Any],
     work: dict[str, int],
@@ -154,11 +196,11 @@ def _closed_loop(
         episode_return=0.0,
         termination="incomplete",
     )
-    h = np.zeros(INTEGRATORS)
+    h = circuit.reset()
     intent = np.zeros(COMMANDS)
     for public in prefix:
         work["development_circuit_ticks"] += 1
-        h, intent = _enter(public, h, sensory, recurrent, command)
+        h, intent = circuit.advance(public, h)
     for _ in range(LIMIT):
         score = float(np.append(intent, 1.0) @ weights)
         preferred = int(score > 0.0)
@@ -179,11 +221,13 @@ def _closed_loop(
             observed = result.observation[0], 0.0, result.observation[0] - position
             trace["public"].append(observed)
             work["development_circuit_ticks"] += 1
-            h, intent = _enter(observed, h, sensory, recurrent, command)
+            h, intent = circuit.advance(observed, h)
     trace["termination"] = "action_limit"
 
 
-def run_demo() -> dict[str, Any]:
+def run_demo(*, official_ncp: bool = False) -> dict[str, Any]:
+    protocol = describe(official_ncp=official_ncp)
+    limits = protocol["host_limits"]
     work = dict.fromkeys(
         (
             "teacher_steps_attempted",
@@ -200,7 +244,7 @@ def run_demo() -> dict[str, Any]:
         0,
     )
     report: dict[str, Any] = dict(
-        protocol=describe(), status="incomplete", reason=None, arms={}, work=work
+        protocol=protocol, status="incomplete", reason=None, arms={}, work=work
     )
     sampler = ProcessRssSampler()
     started = perf_counter()
@@ -208,40 +252,44 @@ def run_demo() -> dict[str, Any]:
         with sampler:
 
             def guard() -> None:
-                if perf_counter() - started > WALL or sampler.snapshot().peak_bytes > RSS:
+                if (
+                    perf_counter() - started > limits["wall_seconds"]
+                    or sampler.snapshot().peak_bytes > limits["sampled_peak_rss_bytes"]
+                ):
                     raise ValueError("sensorimotor resource budget exhausted")
 
             guard()
+            circuits: dict[str, Circuit]
+            if official_ncp:
+                from src.adapters.line_sensorimotor_ncp import NativeNcpCircuit
+
+                circuits = {"official_ncp": NativeNcpCircuit()}
+            else:
+                sensory, recurrent, command = _wiring()
+                circuits = {
+                    name: FixedCircuit(sensory, matrix, command)
+                    for name, matrix in recurrent.items()
+                }
             episodes = [_teacher_episode(*case, work) for case in TRAIN]
-            sensory, recurrent, command = _wiring()
             motors = {}
-            for name, matrix in recurrent.items():
+            for name, circuit in circuits.items():
                 guard()
-                weights, mse = _fit(episodes, sensory, matrix, command, work)
+                weights, mse = _fit(episodes, circuit, work)
                 motors[name] = weights
                 report["arms"][name] = dict(
-                    recurrent_edges=int(np.count_nonzero(matrix)),
-                    sensory_edges=int(np.count_nonzero(sensory)),
-                    command_edges=int(np.count_nonzero(command)),
-                    recurrent_row_l1=np.abs(matrix).sum(axis=1).tolist(),
-                    recurrent_column_l1=np.abs(matrix).sum(axis=0).tolist(),
-                    stored_dense_array_bytes=sensory.nbytes
-                    + matrix.nbytes
-                    + command.nbytes
-                    + weights.nbytes,
+                    **circuit.receipt(weights),
                     motor_weights=weights.tolist(),
                     training_mse=mse,
                     development=[],
                 )
-            for name, matrix in recurrent.items():
+            for name, circuit in circuits.items():
                 arm = report["arms"][name]
                 for start, goal, delay in DEV:
                     guard()
                     trace = dict(start=start, goal=goal, cue_delay=delay)
                     arm["development"].append(trace)
-                    _closed_loop(
-                        start, goal, delay, sensory, matrix, command, motors[name], trace, work
-                    )
+                    _closed_loop(start, goal, delay, circuit, motors[name], trace, work)
+                arm.update(circuit.receipt(motors[name]))
                 arm["summary"] = dict(
                     successes=sum(item["success"] for item in arm["development"]),
                     real_steps=sum(len(item["actions"]) for item in arm["development"]),
