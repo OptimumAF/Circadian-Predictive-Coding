@@ -35,6 +35,32 @@ forward, including its input checks. Loading and formatting are outside that
 timing. This route uses the decoded parameters directly and leaves the
 checkpoint file untouched. It accepts no labels and creates no training owner.
 
+For repeated requests, load the checkpoint once in the calling process.
+
+```python
+from src.adapters.coupled_checkpoint_prediction import BoundCoupledPredictor
+
+predictor = BoundCoupledPredictor.load(
+    path, binding=binding, expected_sha256=digest, limits=limits
+)
+probabilities = predictor.predict(feature_batch)
+```
+
+The predictor retains read-only parameters and the file digest. Each request
+accepts a quiescent finite float64 matrix with the bound input width and returns
+its own probability array. Later file changes do not alter this predictor.
+To serve a replacement file, load a new predictor with its independently known
+digest and bindings.
+
+Add `--measure-requests 32` to the prediction command to time 32 serial requests
+after two warmups on the same feature batch. The report includes planned,
+attempted and completed requests, the actual row count, nearest-rank p50/p95,
+and completed rows per elapsed measurement second. The interval includes the
+request loop and any failed measured request. File loading, warmups and report
+encoding are outside it. An incomplete measurement prints the observed
+prefix and exits with status 1. This mode measures one loaded checkpoint on
+the current host.
+
 ## Structure and API
 
 ```text

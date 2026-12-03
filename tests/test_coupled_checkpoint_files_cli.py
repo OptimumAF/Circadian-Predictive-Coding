@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from scripts import run_coupled_checkpoint_files as demo
+from src.adapters import coupled_checkpoint_prediction as serving
 from src.core.coupled_energy import predict_coupled
 from test_coupled_checkpoint_codec import BINDING, snapshot
 
@@ -101,11 +102,114 @@ def test_refuses_bad_prediction_input_before_forward(prediction_input, monkeypat
     else:
         values = {"width": [[1, 2]], "ragged": [[1, 2, 3], [1, 2]], "bool": [[True, 2, 3]]}
         features.write_text(json.dumps(values[fault]), encoding="utf8")
-    monkeypatch.setattr(demo, "predict_coupled", lambda *a: pytest.fail("invalid input predicted"))
+    monkeypatch.setattr(
+        serving, "predict_coupled", lambda *a: pytest.fail("invalid input predicted")
+    )
     monkeypatch.setattr(sys, "argv", arguments)
     with pytest.raises(SystemExit, match="2"):
         demo.main()
     assert not capsys.readouterr().out and checkpoint.read_bytes() == raw
+
+
+@pytest.mark.parametrize("kind", ["pc", "active"])
+def test_should_bind_once_and_return_independent_targetless_outputs(
+    prediction_input, monkeypatch, kind
+):
+    model, raw, checkpoint, _, _ = prediction_input(kind)
+    predictor = serving.BoundCoupledPredictor.load(
+        checkpoint, binding=BINDING, expected_sha256=sha256(raw).hexdigest(), limits=demo.LIMITS
+    )
+    assert predictor.input_width == 3
+    assert not predictor._parameters.output_weight.flags.writeable
+    assert all(not weight.flags.writeable for weight in predictor._parameters.hidden_weights)
+    checkpoint.replace(checkpoint.with_name("replaced-checkpoint.json"))
+    monkeypatch.setattr(
+        serving.BoundedCheckpointFileStore,
+        "load",
+        lambda *a, **k: pytest.fail("checkpoint reloaded"),
+    )
+    features = np.array([[0.2, -0.3, 0.1], [-0.4, 0.6, -0.2]])
+    original = features.copy()
+    first = predictor.predict(features)
+    second = predictor.predict(features[:1])
+    assert first.shape == (2, 1) and second.shape == (1, 1)
+    np.testing.assert_array_equal(first, predict_coupled(model.parameters, features))
+    np.testing.assert_array_equal(second, predict_coupled(model.parameters, features[:1]))
+    first.fill(-1.0)
+    np.testing.assert_array_equal(
+        predictor.predict(features), predict_coupled(model.parameters, features)
+    )
+    np.testing.assert_array_equal(features, original)
+    with pytest.raises(ValueError, match="width"):
+        predictor.predict(np.zeros((1, 2), dtype=np.float64))
+
+
+@pytest.mark.parametrize("count", [0, 129, True])
+def test_should_refuse_request_cap_before_checkpoint_io(prediction_input, monkeypatch, count):
+    _, raw, checkpoint, _, _ = prediction_input()
+    monkeypatch.setattr(demo, "_load_predictor", lambda *a: pytest.fail("request cap allowed IO"))
+    with pytest.raises(ValueError, match="measured requests"):
+        demo.measure_checkpoint(
+            checkpoint,
+            np.zeros((1, 3)),
+            binding=BINDING,
+            expected_sha256=sha256(raw).hexdigest(),
+            measured_requests=count,
+        )
+
+
+@pytest.mark.parametrize("fail_on", [None, 2, 3, 5])
+def test_should_publish_only_completed_request_timings_and_preserve_failed_prefix(
+    prediction_input, monkeypatch, capsys, fail_on
+):
+    model, raw, checkpoint, features, arguments = prediction_input()
+    expected = predict_coupled(model.parameters, np.array(json.loads(features.read_bytes())))
+    reads, predictions = [], []
+    native_load = serving.BoundedCheckpointFileStore.load
+    original_predict = serving.BoundCoupledPredictor.predict
+
+    def load(store, **kwargs):
+        reads.append(kwargs)
+        return native_load(store, **kwargs)
+
+    def predict(predictor, array):
+        predictions.append(array.shape)
+        if fail_on == len(predictions):
+            raise RuntimeError("injected request failure")
+        value = original_predict(predictor, array)
+        np.testing.assert_array_equal(value, expected)
+        return value
+
+    monkeypatch.setattr(serving.BoundedCheckpointFileStore, "load", load)
+    monkeypatch.setattr(serving.BoundCoupledPredictor, "predict", predict)
+    monkeypatch.setattr(demo, "_model", lambda *a: pytest.fail("training owner constructed"))
+    ticks = iter(range(0, 1000, 10))
+    monkeypatch.setattr(demo, "perf_counter_ns", lambda: next(ticks))
+    monkeypatch.setattr(sys, "argv", arguments + ["--measure-requests", "4"])
+    assert demo.main() == (0 if fail_on is None else 1)
+    report = json.loads(capsys.readouterr().out)
+    assert checkpoint.read_bytes() == raw
+    assert len(reads) == 1 and all(shape == (2, 3) for shape in predictions)
+    warmups = 2 if fail_on != 2 else 1
+    completed = {None: 4, 2: 0, 3: 0, 5: 2}[fail_on]
+    attempted = {None: 4, 2: 0, 3: 1, 5: 3}[fail_on]
+    wall_interval = {None: 80, 2: None, 3: 10, 5: 50}[fail_on]
+    assert (
+        report["warmup_requests_attempted"] == 2 and report["warmup_requests_completed"] == warmups
+    )
+    assert report["measured_requests_planned"] == 4
+    assert report["measured_requests_attempted"] == attempted
+    assert report["measured_requests_completed"] == report["latency"]["count"] == completed
+    assert report["batch_rows"] == 2 and report["measured_examples_completed"] == 2 * completed
+    assert report["latency"]["p50_ns"] == report["latency"]["p95_ns"] == (10 if completed else None)
+    assert report["measured_wall_ns"] == wall_interval
+    assert report["measured_examples_per_second"] == (
+        2 * completed * 1e9 / wall_interval if wall_interval else None
+    )
+    assert report["status"] == ("complete" if fail_on is None else "incomplete")
+    assert report["reason"] == (
+        None if fail_on is None else "RuntimeError: injected request failure"
+    )
 
 
 def test_should_write_complete_files_and_recover_old_snapshot_after_failed_replacement(tmp_path):
