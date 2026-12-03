@@ -7,6 +7,7 @@ updates, native predictions or environment steps and establish no learning benef
 from copy import deepcopy
 from dataclasses import replace
 import pickle
+from typing import Any
 
 import numpy as np
 import pytest
@@ -229,7 +230,7 @@ def test_should_refuse_non_native_exposure_bool_before_copy_or_callback(monkeypa
 def test_should_refuse_incomplete_f48_authority_before_copy_fork_or_clock(monkeypatch, fault):
     source, data = ScriptedLearner(), cohorts()
     templates, wake, returning = return_templates(data[2]), session(48), session(16)
-    options = {}
+    options: dict[str, Any] = {}
     if fault == "training":
         data = (data[0][:-1], *data[1:])
     elif fault == "evaluation":
@@ -293,7 +294,7 @@ def test_should_refuse_corrupted_or_replaced_paid_f48_evidence_before_return_upd
         trusted.append(deepcopy(report))
         return original_guard(report)
 
-    changed = []
+    changed: list[bool] = []
 
     def corrupt(learner, features, probabilities):
         if owners and not changed:

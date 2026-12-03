@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import asdict, replace
 import pickle
+from typing import Any
 
 import numpy as np
 import pytest
@@ -12,7 +13,13 @@ from src.app.coupled_attribution import AttributionBatch, AttributionStream
 from src.app.experience_inbox import ExperienceInbox
 from src.app.stream_rehearsal import StreamRehearsal
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.core.experience import Experience, ExperiencePermissions, LabelArrival, LogicalClock
+from src.core.experience import (
+    Experience,
+    ExperiencePermissions,
+    LabelArrival,
+    LogicalClock,
+    TrainingRole,
+)
 from test_coverage_stream_rehearsal import Model, SCHEMA
 from test_demonstration_episode import episode
 from test_fixed_training_stream_rehearsal import fixed_bank, policy
@@ -160,7 +167,7 @@ def test_should_refuse_unbounded_or_nonisolated_probe_stream_before_forks(fault)
     count = 17 if fault == "too_many" else 4
     source, wake, replay, helper = setup(count=count, max_updates=5 if fault == "budget" else None)
     training = probe_batches(count)
-    changes = {}
+    changes: dict[str, Any] = {}
     if fault == "scope":
         changes["training_only"] = False
     elif fault == "metadata":
@@ -304,7 +311,7 @@ def test_should_refuse_reserved_labels_in_every_inbox_mode_before_payload_access
 @pytest.mark.parametrize("probe_mode", [False, True])
 def test_should_keep_opposite_training_role_out_of_inbox_and_runtime(probe_mode):
     configured = "probe_train" if probe_mode else "train"
-    rejected = "train" if probe_mode else "probe_train"
+    rejected: TrainingRole = "train" if probe_mode else "probe_train"
     source = Model()
     clock = LogicalClock()
     budget = ToyBudgetSession(ToyExecutionBudget(max_training_updates=1), lambda: 0.0)

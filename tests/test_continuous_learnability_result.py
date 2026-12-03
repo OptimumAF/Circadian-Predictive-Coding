@@ -7,6 +7,7 @@ import json
 import math
 import sys
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -25,7 +26,7 @@ native_case = importlib.import_module("artifacts.runs.visual-mlp-native-20261019
 @pytest.fixture(scope="module")
 def completed_result():
     """Exactly24 SGD per invocation; no standalone direct reference here."""
-    observed = dict(constructors=[], forks=[], runtimes=[], readouts=[], trains=[])
+    observed: dict[str, Any] = dict(constructors=[], forks=[], runtimes=[], readouts=[], trains=[])
     original_init = NumpyContinuousBCLearner.__init__
     original_fork = NumpyContinuousBCLearner.fork
     original_train = NumpyContinuousBCLearner.train_batch

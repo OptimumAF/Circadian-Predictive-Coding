@@ -455,12 +455,12 @@ def test_should_refuse_unqualified_misbound_or_corrupt_teacher_receipts(tmp_path
         }[bad]
         data[field] = value
     elif bad in ("dimension", "units", "bounds"):
-        field, value = {
+        spec_field, spec_value = {
             "dimension": ("observation_dim", 43),
             "units": ("action_units", ["m"] * 4),
             "bounds": ("lower_bounds", [-2.0] * 4),
         }[bad]
-        data["spec"][field] = value
+        data["spec"][spec_field] = spec_value
     elif bad == "final_reward":
         data["transitions"][-1]["reward"] = 0.0
     elif bad in ("fractional_reward", "large_reward"):
@@ -574,8 +574,13 @@ def test_should_bind_cli_files_to_fixed_train_seeds_and_emit_only_json(
 
 
 def test_should_preserve_legacy_default_seed_without_requiring_teacher_files(monkeypatch, capsys):
-    calls = []
-    monkeypatch.setattr(cli, "run_demo", lambda seed: calls.append(seed) or dict(legacy=True))
+    calls: list[int] = []
+
+    def run_legacy(seed: int) -> dict[str, bool]:
+        calls.append(seed)
+        return {"legacy": True}
+
+    monkeypatch.setattr(cli, "run_demo", run_legacy)
     monkeypatch.setattr(
         cli, "_read_teacher", lambda *_: pytest.fail("legacy default read teacher files")
     )

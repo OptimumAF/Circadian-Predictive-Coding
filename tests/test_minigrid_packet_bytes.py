@@ -64,7 +64,7 @@ def test_should_keep_other_dtypes_on_legacy_comparison(dtype):
 
 def test_should_keep_subclass_callback_and_failure_behavior():
     class CallbackArray(np.ndarray):
-        def tobytes(self):
+        def tobytes(self, order: str | None = "C") -> bytes:
             raise RuntimeError("original byte port")
 
     values = np.zeros((54, 296)).view(CallbackArray)
