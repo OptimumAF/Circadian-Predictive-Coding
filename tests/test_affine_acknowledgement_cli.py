@@ -18,7 +18,7 @@ from src.app.coupled_attribution import AttributionStream
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.categorical_linear_fit import CategoricalLinearFit
 from src.core.reference_controller import ReferencePolicy
-from tests.test_arrived_cue_catalogue import sources
+from test_arrived_cue_catalogue import sources
 
 WORK = dict(owners=0, snapshots=0, updates=0, rows=0, predicts=0, prediction_rows=0)
 

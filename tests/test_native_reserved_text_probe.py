@@ -15,7 +15,7 @@ from scripts import run_open_jev_reserved_probe as runner
 from src.core.native_choice_probe import probe_examples, validate_probe_examples
 from src.core.native_choice_sequence import sequence_examples
 from src.core.typed_decision import ProbabilityDecisionResult
-from tests.test_native_choice_sequence import RecordingLearner
+from test_native_choice_sequence import RecordingLearner
 
 
 @pytest.fixture(scope="module")
@@ -359,7 +359,7 @@ def torch_backend():
 def native_source(torch, *, source_history="after_A6"):
     from src.adapters.open_jev_training import OpenJevTrainingLearner, OpenJevTrainingPolicy
     from src.core.native_choice_sequence import INSTRUCTIONS
-    from tests.test_open_jev_training import constant_model
+    from test_open_jev_training import constant_model
 
     model = constant_model(torch)
     model.register_buffer("running", torch.tensor([0.25, 0.5], dtype=torch.float32))
@@ -399,7 +399,7 @@ def native_source(torch, *, source_history="after_A6"):
 def test_should_run_one_real_tiny_native_fork_probe_and_leave_all_source_state_unchanged(
     torch_backend,
 ):
-    from tests.test_open_jev_training import assert_tensor_tree_equal
+    from test_open_jev_training import assert_tensor_tree_equal
 
     torch = torch_backend
     source, model = native_source(torch)

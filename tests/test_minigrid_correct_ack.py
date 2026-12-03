@@ -6,8 +6,8 @@ import pytest
 from scripts import minigrid_controller_learning as learning
 from src.adapters import minigrid_context_linear_learner as native
 from src.adapters import minigrid_policy_evaluation as evaluation
-from tests import test_minigrid_controller_validation as old
-from tests import test_minigrid_controller_bank as bank
+import test_minigrid_controller_validation as old
+import test_minigrid_controller_bank as bank
 
 
 class Harness(old.Harness):

@@ -12,7 +12,7 @@ import scripts.build_key_door_inspector as cli
 from src.app.key_door_inspector import _episode, project_key_door_report
 from src.app.public_history_inspector_projection import project_public_history_report
 import src.infra.key_door_inspector_files as files
-from tests.test_key_door_inspector_files import Page
+from test_key_door_inspector_files import Page
 
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -19,7 +19,7 @@ from src.app.serving_promotion import PromotableActor
 from src.app.actor_shadow import ActorShadowRuntime
 from src.app.toy_execution_budget import ToyBudgetSession
 from src.core.learner_ports import TrainingDiagnostic
-from tests.test_arrived_cue_catalogue import episode
+from test_arrived_cue_catalogue import episode
 from test_affine_reference_readout import literal_state
 from test_context_linear_causal_games import PhaseEnvironment
 from test_minigrid_learning_pilot import Environment

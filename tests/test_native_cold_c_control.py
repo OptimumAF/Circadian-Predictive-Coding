@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from scripts import run_open_jev_reserved_probe as runner
-from tests.test_native_reserved_text_probe import ProbeChild, native_source
+from test_native_reserved_text_probe import ProbeChild, native_source
 
 
 class ColdChild(ProbeChild):
@@ -269,7 +269,7 @@ def native_cold(torch_backend):
 def test_should_run_one_real_cold_native_fork_with_no_source_training_and_preserve_source(
     native_cold, torch_backend
 ):
-    from tests.test_open_jev_training import assert_tensor_tree_equal
+    from test_open_jev_training import assert_tensor_tree_equal
 
     source, model, before, records, report = native_cold
     assert report["source_history"] == "cold" and source.policy.max_updates == 6

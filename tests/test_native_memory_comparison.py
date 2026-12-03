@@ -15,7 +15,7 @@ from scripts import run_open_jev_memory_comparison as comparison
 from scripts import run_open_jev_ticket_workflow as ticket
 from scripts.run_ticket_workflow import training_cases
 from src.core.typed_decision import ProbabilityDecisionResult
-from tests.test_native_ticket_workflow import WorkflowLearner, request
+from test_native_ticket_workflow import WorkflowLearner, request
 
 
 ARMS = ("frozen_context", "retrieval_only", "adapter_only", "hybrid")

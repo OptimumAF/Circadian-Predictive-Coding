@@ -14,7 +14,7 @@ from scripts import run_coupled_growth_limit as cli
 from src.adapters import coupled_growth_limit as demo
 import src.app.coupled_structural_consolidation as consolidation
 from src.app.coupled_structural_consolidation import CoupledScalingSplitConsolidator
-from tests.test_coupled_structural_consolidation import envelope
+from test_coupled_structural_consolidation import envelope
 
 
 def forbidden(*args, **kwargs):

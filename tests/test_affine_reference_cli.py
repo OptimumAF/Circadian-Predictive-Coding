@@ -14,7 +14,7 @@ from src.adapters import minigrid_context_linear_learner as port
 from src.app import coupled_attribution as stream_app
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.reference_controller import ReferencePolicy
-from tests.test_arrived_cue_catalogue import sources
+from test_arrived_cue_catalogue import sources
 
 WORK = dict(owners=0, updates=0, rows=0, predictions=0, prediction_rows=0, finishes=0, forbidden=0)
 HOOKS: dict[str, Any] = {}
@@ -159,18 +159,18 @@ def test_should_refuse_unsupported_api_policy_before_payload_or_owner(policy):
 
 
 @pytest.mark.parametrize(
-    "options",
+    ("options", "message"),
     [
-        {"abc_catalogue": True},
-        {"recurring_catalogue": True},
-        {"a4_training": True},
-        {"a4_current_only": True},
-        {"endpoint_observer": lambda state: None},
+        ({"abc_catalogue": True}, "distinct A/B or joint A4 route"),
+        ({"recurring_catalogue": True}, "distinct A/B or joint A4 route"),
+        ({"a4_training": True}, "exact supported fixed ReferencePolicy"),
+        ({"a4_current_only": True}, "distinct A/B or joint A4 route"),
+        ({"endpoint_observer": lambda state: None}, "without endpoint handoff"),
     ],
 )
-def test_should_refuse_foreign_recipe_or_endpoint_handoff_before_work(options):
+def test_should_refuse_foreign_recipe_or_endpoint_handoff_before_work(options, message):
     before = dict(WORK)
-    with pytest.raises(ValueError, match="distinct current-only"):
+    with pytest.raises(ValueError, match=message):
         cli.run_context_linear_stream(
             object(), reference_policy=ReferencePolicy("periodic"), **options
         )

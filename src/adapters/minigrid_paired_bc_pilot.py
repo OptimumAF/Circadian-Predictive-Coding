@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 import pickle
 from time import monotonic
-from typing import Any
+from typing import Any, TypedDict
 
 import numpy as np
 
@@ -39,6 +39,10 @@ ENDPOINT_FIRST_POINTS = (0, 64, 16, 32, 48)
 BODY_SECONDS, TRAIN_SECONDS, READOUT_SECONDS = 75.0, 45.0, 20.0
 RSS_LIMIT = 768 * 1024**2
 PAIRED_REFERENCE_PATH = "artifacts/runs/r21-paired-endpoint-first-20261017/native-result.json"
+
+
+class _HistoryOptions(TypedDict, total=False):
+    public_history: bool
 
 
 def describe_protocol(
@@ -654,6 +658,9 @@ def run_pilot(*, endpoint_first: bool = False, public_history: bool = False) -> 
                 return TorchTrainEpisodeBatchLearner(TorchRecurrentPolicy(148, 8, 7, 17), schedule)
 
             try:
+                history_options: _HistoryOptions = (
+                    {"public_history": True} if public_history else {}
+                )
                 arm = shared._train_arm(
                     training,
                     packets,
@@ -662,7 +669,7 @@ def run_pilot(*, endpoint_first: bool = False, public_history: bool = False) -> 
                     boundary,
                     learner_factory=factory,
                     checkpoint_updates=POINTS,
-                    **({"public_history": True} if public_history else {}),
+                    **history_options,
                 )
             finally:
                 training_payload = pickle.dumps(training, protocol=5)

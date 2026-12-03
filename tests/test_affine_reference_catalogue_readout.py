@@ -17,7 +17,7 @@ from src.adapters.minigrid_context_linear_learner import (
 from src.adapters.minigrid_context_linear_policy import ContextLinearPolicy
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.categorical_linear_fit import CategoricalLinearFit
-from tests.test_minigrid_invariant_encoding import frame
+from test_minigrid_invariant_encoding import frame
 
 WORK = dict(
     constructors=0, predictions=0, prediction_rows=0, environments=0, steps=0, closes=0, forbidden=0

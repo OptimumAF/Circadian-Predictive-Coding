@@ -22,7 +22,7 @@ from src.core.continuous_demonstration import (
 def test_should_apply_frozen_transform_through_existing_robot_caller(monkeypatch, tmp_path):
     from scripts import maniskill_continuous_smoke as smoke
     from src.infra import maniskill_continuous as port
-    from tests.test_maniskill_bc_smoke import FakeEnvironment
+    from test_maniskill_bc_smoke import FakeEnvironment
 
     environment = FakeEnvironment()
     monkeypatch.setattr(port, "_make_environment", lambda: environment)

@@ -10,7 +10,7 @@ from src.app.actor_shadow import ActorShadowRuntime
 from src.app.coupled_attribution import AttributionBatch, AttributionStream
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.reference_controller import ReferencePolicy
-from tests.test_affine_drift_feedback import Learner
+from test_affine_drift_feedback import Learner
 
 
 def make(targets=(0, 1, 0, 1), observer=None):

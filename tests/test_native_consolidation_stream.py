@@ -11,9 +11,9 @@ import pytest
 from scripts import run_open_jev_b_control as loader
 from scripts import run_open_jev_optimizer_control as runner
 from src.core.learner_ports import TrainingUpdateFailed
-from tests.test_native_choice_sequence import native_reply
-from tests.test_native_cold_b_control import reference_payload, write_reference
-from tests.test_native_optimizer_reset_control import (
+from test_native_choice_sequence import native_reply
+from test_native_cold_b_control import reference_payload, write_reference
+from test_native_optimizer_reset_control import (
     ResetLearner,
     cli_args,
     reset_reference,

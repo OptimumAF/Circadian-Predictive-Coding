@@ -15,8 +15,8 @@ from src.adapters import minigrid_context_linear_learner as native
 from src.adapters import minigrid_context_linear_policy as frozen
 from src.adapters import minigrid_policy_evaluation as evaluation
 from src.core.reference_controller import ReferencePolicy
-from tests import test_a4_fresh_probe_workflow as whole
-from tests import test_short_affine_return as returning
+import test_a4_fresh_probe_workflow as whole
+import test_short_affine_return as returning
 from test_context_linear_causal_games import PhaseEnvironment
 from test_retained_context_linear_games import budget
 

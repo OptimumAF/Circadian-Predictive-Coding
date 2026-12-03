@@ -14,9 +14,9 @@ import pytest
 from scripts import minigrid_a4_adaptation as app
 from scripts import run_minigrid_linear_fit_control as cli
 from src.core.reference_controller import ReferencePolicy
-from tests import test_a4_rehearsal_workflow as workflow
-from tests import test_a4_fresh_probe_workflow as whole
-from tests import test_retained_rehearsal_games as games
+import test_a4_rehearsal_workflow as workflow
+import test_a4_fresh_probe_workflow as whole
+import test_retained_rehearsal_games as games
 
 FLAG = "--context-linear-retained-rehearsal"
 WORK = dict(cli_calls=0, workflows=0)

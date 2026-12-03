@@ -15,9 +15,9 @@ from scripts import run_open_jev_optimizer_control as runner
 from scripts import run_open_jev_sequence as sequence
 from src.core.learner_ports import TrainingUpdateFailed
 from src.core.native_choice_sequence import sequence_examples
-from tests.test_native_choice_sequence import native_reply
-from tests.test_native_optimizer_reset_control import ResetLearner, reset_reference
-from tests.test_native_cold_b_control import cold_rows
+from test_native_choice_sequence import native_reply
+from test_native_optimizer_reset_control import ResetLearner, reset_reference
+from test_native_cold_b_control import cold_rows
 
 
 @pytest.fixture(scope="module")

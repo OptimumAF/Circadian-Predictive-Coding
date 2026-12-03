@@ -427,7 +427,7 @@ def test_should_keep_legacy_capacity_report_schema_when_pruning_is_absent():
 
 
 def test_should_refuse_pruning_with_renewal_before_binding_either_helper():
-    from tests.test_renewal_capacity import FakeRenewable
+    from test_renewal_capacity import FakeRenewable
     from src.app.coupled_attribution import AttributionBatch, run_attribution_stream
     from src.app.stream_unit_renewal import StreamUnitRenewal
 

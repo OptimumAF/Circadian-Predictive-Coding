@@ -9,7 +9,7 @@ or alternate runner belongs here. Reference qualification remains caller-owned.
 from copy import deepcopy
 from dataclasses import asdict
 import json
-from typing import Any, cast
+from typing import Any, TypedDict, cast
 
 from src.adapters.continuous_learnability_demo import (
     ContinuousLearnabilityResult,
@@ -36,6 +36,10 @@ from src.core.pick_cube_readiness_corrections import (
 )
 from src.core.pick_cube_taskspace_history import PickCubeTaskSpaceHistoryRecipe
 from src.core.readiness_stage_diagnostics import ReadinessStageBinding
+
+
+class _SamplingOptions(TypedDict, total=False):
+    sampling: str
 
 
 def _json(value):
@@ -254,6 +258,7 @@ def run_joint_readiness_stream(
             report["preparation_work"]["runtime_calls_attempted"] = runtime_attempts
             # Keep the caller's original training evidence in the existing
             # per-update input guard; preflight copies are not renewed authority.
+            sampling_options: _SamplingOptions = {} if sampling is None else {"sampling": sampling}
             result = run_joint_readiness_corrections(
                 source,
                 warm_binding,
@@ -261,7 +266,7 @@ def run_joint_readiness_stream(
                 selected,
                 now=tick,
                 action_history_recipe=recipe,
-                **({} if sampling is None else {"sampling": sampling}),
+                **sampling_options,
             )
             owned_report = report[key] = deepcopy(result.report)
             paid.append((key, result.report, owned_report, _json(result.report)))

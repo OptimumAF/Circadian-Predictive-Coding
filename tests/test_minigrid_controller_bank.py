@@ -12,7 +12,7 @@ from src.adapters import minigrid_policy_evaluation as evaluation
 from src.core.categorical_linear_fit import CategoricalLinearFit
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.minigrid_key_door import MiniGridKeyDoorLayout
-from tests import test_minigrid_controller_learning as old
+import test_minigrid_controller_learning as old
 
 
 class BankLiteral(old.LiteralLearner):

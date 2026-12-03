@@ -9,9 +9,9 @@ import pytest
 from scripts import minigrid_a4_adaptation as app
 from src.adapters import minigrid_affine_rehearsal as study
 from src.adapters import minigrid_policy_evaluation as evaluation
-from tests import test_a4_rehearsal_workflow as workflow
-from tests import test_affine_private_rehearsal as old
-from tests.test_retained_context_linear_games import budget, state
+import test_a4_rehearsal_workflow as workflow
+import test_affine_private_rehearsal as old
+from test_retained_context_linear_games import budget, state
 from test_context_linear_causal_games import PhaseEnvironment
 from src.infra.minigrid_memory import _text
 from src.core.minigrid_key_door import MiniGridKeyDoorLayout
