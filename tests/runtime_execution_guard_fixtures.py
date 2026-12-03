@@ -176,34 +176,48 @@ def run_preflight(guard):
         PREFLIGHT_BODIES.append(17)
 
 
-def describe_complete(value):
+def describe_complete(value, *, catalog_fields=None):
     if type(value) is types.CodeType:
-        return {
-            "type": "code",
-            "fields": {name: describe_complete(getattr(value, name)) for name in CODE_FIELDS},
-        }
+        if catalog_fields is not None and id(value) in catalog_fields:
+            return catalog_fields[id(value)]
+        description = dict(
+            type="code",
+            fields={
+                name: describe_complete(getattr(value, name), catalog_fields=catalog_fields)
+                for name in CODE_FIELDS
+            },
+        )
+        if catalog_fields is not None:
+            catalog_fields[id(value)] = description
+        return description
     if type(value) is tuple:
-        return {"type": "tuple", "items": [describe_complete(item) for item in value]}
+        return {
+            "type": "tuple",
+            "items": [describe_complete(item, catalog_fields=catalog_fields) for item in value],
+        }
     if type(value) is frozenset:
         return {
             "type": "frozenset",
-            "items": sorted((describe_complete(item) for item in value), key=repr),
+            "items": sorted(
+                (describe_complete(item, catalog_fields=catalog_fields) for item in value),
+                key=repr,
+            ),
         }
     if type(value) is complex:
         return {"type": "complex", "real_hex": value.real.hex(), "imag_hex": value.imag.hex()}
     if type(value) is slice:
         return {
             "type": "slice",
-            "start": describe_complete(value.start),
-            "stop": describe_complete(value.stop),
-            "step": describe_complete(value.step),
+            "start": describe_complete(value.start, catalog_fields=catalog_fields),
+            "stop": describe_complete(value.stop, catalog_fields=catalog_fields),
+            "step": describe_complete(value.step, catalog_fields=catalog_fields),
         }
     if value is Ellipsis:
         return {"type": "ellipsis"}
     return describe_native_value(value)
 
 
-def instruction_value(value):
+def instruction_value(value, *, catalog_fields=None):
     if type(value) in (types.BuiltinFunctionType, type):
         # Disassembly resolves common constants to native callables/classes.
         # Their primitive identity/repr is descriptive, never a code constant
@@ -214,17 +228,17 @@ def instruction_value(value):
             "repr": repr(value),
             "native_disassembly_argument_not_code_constant": True,
         }
-    return describe_complete(value)
+    return describe_complete(value, catalog_fields=catalog_fields)
 
 
-def instructions(code):
+def instructions(code, *, catalog_fields=None):
     return [
         {
             "offset": row.offset,
             "opname": row.opname,
             "arg": row.arg,
             "argrepr": row.argrepr,
-            "complete_argvalue": instruction_value(row.argval),
+            "complete_argvalue": instruction_value(row.argval, catalog_fields=catalog_fields),
             "argvalue_code_id": id(row.argval) if type(row.argval) is types.CodeType else None,
         }
         for row in dis.get_instructions(code)
@@ -298,6 +312,10 @@ def preflight_controls():
 
 def save_catalog(out, catalog):
     codes = []
+    # Nested code objects are strongly held by the captured catalog. Describe each
+    # immutable identity once here. JSON still writes its full fields at every use.
+    # Independent before/after checks take fresh captures outside this cache.
+    catalog_fields: dict[int, dict[str, Any]] = {}
     archive_path = out / "complete-catalog-raw-code.zip"
     # Thousands of individual file opens slow down the hosted Windows child.
     # Retain each complete byte string and its hash as a separately named entry.
@@ -311,8 +329,10 @@ def save_catalog(out, catalog):
                     "code_id": id(code),
                     "name": name,
                     "identity": payload.identity(raw),
-                    "complete_native_public_fields": describe_complete(code)["fields"],
-                    "complete_disassembly": instructions(code),
+                    "complete_native_public_fields": describe_complete(
+                        code, catalog_fields=catalog_fields
+                    )["fields"],
+                    "complete_disassembly": instructions(code, catalog_fields=catalog_fields),
                 }
             )
     contents = {

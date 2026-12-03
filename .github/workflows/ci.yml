@@ -153,7 +153,8 @@ jobs:
           $nativeTestExit = 1
           $nativeTestFailure = $null
           try {
-              python -m pytest -q -ra --junitxml="$nativeEvidenceRoot/junit.xml" --basetemp="$nativeEvidenceRoot/cases" tests/test_platform_boundaries.py tests/test_prospective_generation_ownership.py tests/test_prospective_runtime_closure.py tests/test_runtime_payload_schema.py tests/test_runtime_python_retention.py tests/test_runtime_admission_limits.py tests/test_runtime_monitoring_coverage.py tests/test_runtime_execution_guard.py
+              # Run the tightest subprocess deadline before the longer ownership fixtures.
+              python -m pytest -q -ra --junitxml="$nativeEvidenceRoot/junit.xml" --basetemp="$nativeEvidenceRoot/cases" tests/test_runtime_execution_guard.py tests/test_platform_boundaries.py tests/test_prospective_generation_ownership.py tests/test_prospective_runtime_closure.py tests/test_runtime_payload_schema.py tests/test_runtime_python_retention.py tests/test_runtime_admission_limits.py tests/test_runtime_monitoring_coverage.py
               $nativeTestExit = $LASTEXITCODE
           } catch {
               # Preserve native nonzero status under either PowerShell native-error policy.
