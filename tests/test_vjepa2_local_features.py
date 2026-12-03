@@ -133,3 +133,96 @@ def test_should_read_each_exact_clip_and_refuse_output_replacement(assets, fake_
     with pytest.raises(SystemExit, match="2"):
         main(arguments)
     assert output.read_bytes() == before and fake_ports["loads"] == [assets]
+
+
+@pytest.fixture
+def captured_features(assets, fake_ports, tmp_path):
+    clip = np.zeros(adapter.CLIP_SHAPE, dtype=np.uint8)
+    clip[0, 0, 0, 0] = 1
+    bound = adapter.FrozenVjepa2.load(assets)
+    feature = bound.encode(clip)
+    feature["provenance"]["runtime"] = {
+        "versions": {
+            "torch": "2.10.0+cpu",
+            "torchvision": "0.25.0+cpu",
+            "numpy": "2.4.6",
+            "transformers": adapter.TRANSFORMERS_VERSION,
+            "safetensors": "0.8.0",
+        },
+        "cpu_capability": "test",
+        "torch_threads": 1,
+    }
+    keys = json.dumps(feature["provenance"], sort_keys=True, separators=(",", ":")).encode()
+    feature["feature_identity"] = sha256(keys).hexdigest()
+    report = dict(status="complete", reason=None, load={"model_load_ns": 0}, features=[feature])
+    source = tmp_path / "frozen.json"
+    source.write_bytes(json.dumps(report).encode())
+    return source, report, clip
+
+
+def test_should_replay_exact_ordered_features_without_loading_an_encoder(
+    captured_features, monkeypatch, tmp_path
+):
+    source, _, clip = captured_features
+    digest = sha256(source.read_bytes()).hexdigest()
+    clip_path = tmp_path / "query.npy"
+    np.save(clip_path, clip)
+    monkeypatch.setattr(adapter.FrozenVjepa2, "load", lambda *a: pytest.fail("loaded checkpoint"))
+    output = tmp_path / "reused.json"
+    args = [
+        "--saved-report",
+        str(source),
+        "--saved-report-sha256",
+        digest,
+        "--clip",
+        str(clip_path),
+        "--clip",
+        str(clip_path),
+        "--output",
+        str(output),
+    ]
+    assert main(args) == 0
+    output_record = json.loads(output.read_bytes())
+    assert output_record["load"] is None
+    read = output_record["cached_read"]
+    assert read["native_loads"] == read["native_forwards"] == 0
+    assert read["returned"] == 2 and read["report_sha256"] == digest
+    expected = json.loads(source.read_bytes())["features"][0]
+    expected.pop("timings_ns")
+    assert output_record["features"] == [expected, expected]
+    assert sha256(source.read_bytes()).hexdigest() == digest
+    with pytest.raises(SystemExit):
+        main([*args, "--model-dir", str(tmp_path)])
+
+
+@pytest.mark.parametrize(
+    "change", ["wrong_pin", "changed_frame_order", "changed_vector", "foreign_recipe", "duplicate"]
+)
+def test_should_refuse_unsound_replay(captured_features, change):
+    from copy import deepcopy
+    from src.adapters.vjepa2_feature_replay import replay_frozen_features
+
+    source, saved, clip = captured_features
+    expected = sha256(source.read_bytes()).hexdigest()
+    if change == "wrong_pin":
+        expected = "0" * 64
+    elif change == "changed_frame_order":
+        clip = np.ascontiguousarray(clip[::-1])
+    else:
+        row = saved["features"][0]
+        if change == "changed_vector":
+            row["feature"][0] = 7.0
+        elif change == "foreign_recipe":
+            row["provenance"]["protocol"]["pooling"] = "foreign"
+        else:
+            alternate = deepcopy(row)
+            alternate["feature"][0] = 7.0
+            alternate["feature_sha256"] = sha256(
+                np.asarray(alternate["feature"], dtype="<f4").tobytes()
+            ).hexdigest()
+            saved["features"].append(alternate)
+        payload = json.dumps(saved).encode()
+        source.write_bytes(payload)
+        expected = sha256(payload).hexdigest()
+    with pytest.raises(ValueError):
+        replay_frozen_features(source, expected_sha256=expected, clips=[clip])
