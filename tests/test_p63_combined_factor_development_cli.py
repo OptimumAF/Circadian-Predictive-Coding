@@ -17,26 +17,31 @@ from scripts import run_p63_combined_factor_preflight as c7_adapter
 from scripts import run_p63_sleep_factor_preflight as artifacts
 
 
-from factor_cli_value_fixtures import factor_cli_command, select_factor_reference
-
-
-@pytest.fixture(scope="module")
-def reference_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    directory = tmp_path_factory.mktemp("combined-train-reference")
-    c7_adapter.run_bounded_preflight(directory)
-    return directory
+from factor_cli_value_fixtures import factor_cli_command, factor_source_root
+from retained_artifact import retained_artifact
 
 
 @pytest.fixture(autouse=True)
-def local_reference(monkeypatch: pytest.MonkeyPatch, reference_dir: Path) -> None:
-    # Why this: boundary cases need exact local pins, never ignored historic paths.
-    select_factor_reference(monkeypatch, adapter, reference_dir)
+def source_root(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    if request.node.get_closest_marker("prospective_native") is None:
+        factor_source_root(
+            tmp_path, monkeypatch, artifacts, c7_adapter.c5_adapter, c7_adapter, adapter
+        )
+
+
+@pytest.fixture
+def local_reference() -> Path:
+    directory = adapter.REFERENCE_DIR
+    paths = c7_adapter.artifact_paths(directory)
+    for name in ("request", "result", "audit"):
+        retained_artifact(paths[name])
+    return directory
 
 
 def test_should_reject_changed_reference_bytes_or_audit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, local_reference: Path
 ) -> None:
-    source_paths = c7_adapter.artifact_paths(adapter.REFERENCE_DIR)
+    source_paths = c7_adapter.artifact_paths(local_reference)
     target_paths = c7_adapter.artifact_paths(tmp_path)
     for name in ("request", "result", "audit"):
         shutil.copyfile(source_paths[name], target_paths[name])
@@ -53,6 +58,7 @@ def test_should_reject_changed_reference_bytes_or_audit(
         adapter.read_reference()
 
 
+@pytest.mark.prospective_native
 def test_should_publish_all_score_cells_and_reject_metric_contrast_or_fact_tampering(
     tmp_path: Path,
 ) -> None:
@@ -140,6 +146,7 @@ def test_should_save_failure_without_result_or_audit(
             raise subprocess.TimeoutExpired(cmd="worker", timeout=120)
         return SimpleNamespace(returncode=0, stdout='{"result": NaN}', stderr="")
 
+    monkeypatch.setattr(adapter, "read_reference", lambda: {})
     monkeypatch.setattr(adapter.subprocess, "run", failed)
     with pytest.raises((subprocess.TimeoutExpired, ValueError)):
         adapter.run_bounded_development(tmp_path)

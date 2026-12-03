@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -13,6 +12,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from factor_cli_value_fixtures import factor_source_root
+from retained_artifact import retained_artifact
 
 from scripts import run_p63_parent_factor_development as adapter
 from scripts import run_p63_parent_factor_preflight as c9b_adapter
@@ -20,10 +21,32 @@ from scripts import run_p63_sleep_factor_preflight as artifacts
 from src.app import continual_parent_factor_development as development
 
 
+SCORED_DIRECTORY = adapter.REPO_ROOT / "artifacts/runs/p63-parent-factor-development"
+
+
+@pytest.fixture(autouse=True)
+def source_root(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    if request.node.get_closest_marker("prospective_native") is None:
+        c7_adapter = c9b_adapter.c7_adapter
+        factor_source_root(
+            tmp_path,
+            monkeypatch,
+            artifacts,
+            c7_adapter.c5_adapter,
+            c7_adapter,
+            c9b_adapter,
+            adapter,
+        )
+
+
 @pytest.fixture(scope="module")
-def reference_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    directory = tmp_path_factory.mktemp("parent-train-reference")
-    c9b_adapter.run_bounded_preflight(directory)
+def reference_dir() -> Path:
+    directory = adapter.REFERENCE_DIR
+    paths = c9b_adapter.artifact_paths(directory)
+    for name in ("request", "result", "audit"):
+        retained_artifact(paths[name])
+        assert sha256(paths[name].read_bytes()).hexdigest() == adapter.REFERENCE_FILE_SHA256[name]
+    assert not paths["failure"].exists()
     return directory
 
 
@@ -112,6 +135,7 @@ def test_should_reject_rehashed_audit_and_incomplete_reference(
         adapter.read_reference()
 
 
+@pytest.mark.prospective_native
 def test_should_repeat_real_workers_publish_complete_artifacts_and_refuse_duplicates(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -173,11 +197,17 @@ def test_should_repeat_real_workers_publish_complete_artifacts_and_refuse_duplic
 def test_should_reject_any_changed_metric_cell_pair_fact_or_seal(
     monkeypatch: pytest.MonkeyPatch,
     reference_dir: Path,
-    worker_pair: tuple[subprocess.CompletedProcess[str], ...],
     corruption: str,
 ) -> None:
     _select_fixture_reference(monkeypatch, reference_dir)
-    broken = deepcopy(artifacts.parse_finite_json(worker_pair[0].stdout)["result"])
+    paths = adapter.artifact_paths(SCORED_DIRECTORY)
+    result = retained_artifact(paths["result"]).read_bytes()
+    audit = artifacts.parse_finite_json(
+        retained_artifact(paths["audit"]).read_text(encoding="utf-8")
+    )
+    assert sha256(result).hexdigest() == audit["result_sha256"]
+    assert not paths["failure"].exists()
+    broken = artifacts.parse_finite_json(result.decode("utf-8"))
     last = broken["scored_seeds"][-1]
     if corruption == "metric":
         last["arms"][-1]["final_mean_task_accuracy"] = 0.123
@@ -227,9 +257,9 @@ def test_should_reject_source_or_manifest_drift_before_request(
 
 @pytest.mark.parametrize("kind", ["timeout", "nonfinite", "worker_exit", "incomplete"])
 def test_should_keep_failed_run_without_success_result_or_audit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reference_dir: Path, kind: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
-    _select_fixture_reference(monkeypatch, reference_dir)
+    monkeypatch.setattr(adapter, "read_reference", lambda: {})
 
     def failed(*args: object, **kwargs: object) -> SimpleNamespace:
         if kind == "timeout":

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import asdict
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -11,14 +10,22 @@ import subprocess
 import sys
 
 import pytest
+from factor_cli_value_fixtures import factor_source_root, retained_factor_result
 
 from scripts import run_p63_sleep_factor_preflight as adapter
-from src.app.continual_sleep_factor_preflight import (
-    fixed_sleep_factor_manifest,
-    run_sleep_factor_preflight,
-)
 
 
+@pytest.fixture(autouse=True)
+def source_root(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    if request.node.get_closest_marker("prospective_native") is None:
+        factor_source_root(tmp_path, monkeypatch, adapter)
+
+
+RETAINED = adapter.REPO_ROOT / "artifacts/runs/p63-sleep-factor-preflight"
+RESULT_SHA256 = "e3140d5a0529dc3023b90b60801d8f9caf2e15dd8edb4a85fa875f76f60d624d"
+
+
+@pytest.mark.prospective_native
 def test_should_run_public_train_only_preflight_and_read_complete_artifacts(
     tmp_path: Path,
 ) -> None:
@@ -56,7 +63,7 @@ def test_should_run_public_train_only_preflight_and_read_complete_artifacts(
     assert before == {name: path.read_bytes() for name, path in paths.items() if path.exists()}
 
 
-def test_should_reject_changed_source_and_tampered_train_only_facts(
+def test_should_reject_changed_source_before_request(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     name = "src/app/continual_sleep_factor_preflight.py"
@@ -66,9 +73,9 @@ def test_should_reject_changed_source_and_tampered_train_only_facts(
             adapter.run_bounded_preflight(tmp_path)
     assert list(tmp_path.iterdir()) == []
 
-    result = json.loads(
-        json.dumps(asdict(run_sleep_factor_preflight(fixed_sleep_factor_manifest())))
-    )
+
+def test_should_reject_tampered_retained_train_only_facts() -> None:
+    result = retained_factor_result(adapter, RETAINED, RESULT_SHA256)
     adapter.verify_result(result)
     broken = deepcopy(result)
     broken["seed_results"][0]["arms"][3]["sleep"]["applied_split_pairs"] = []
@@ -78,6 +85,9 @@ def test_should_reject_changed_source_and_tampered_train_only_facts(
     broken["outer_selection_scored"] = True
     with pytest.raises(ValueError, match="evaluation seal differs"):
         adapter.verify_result(broken)
+
+
+def test_should_reject_nonfinite_artifact_value() -> None:
     with pytest.raises(ValueError, match="nonfinite"):
         adapter.parse_finite_json('{"x": NaN}')
 

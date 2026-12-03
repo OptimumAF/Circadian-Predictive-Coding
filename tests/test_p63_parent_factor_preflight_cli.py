@@ -10,6 +10,7 @@ import subprocess
 from typing import Any
 
 import pytest
+from factor_cli_value_fixtures import factor_source_root
 
 from scripts import run_p63_parent_factor_preflight as adapter
 from scripts import run_p63_sleep_factor_preflight as artifacts
@@ -19,6 +20,20 @@ def _read(path: Path) -> dict[str, Any]:
     return artifacts.parse_finite_json(path.read_text(encoding="utf-8"))
 
 
+@pytest.fixture(autouse=True)
+def source_root(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    if request.node.get_closest_marker("prospective_native") is None:
+        factor_source_root(
+            tmp_path,
+            monkeypatch,
+            adapter.artifacts,
+            adapter.c7_adapter.c5_adapter,
+            adapter.c7_adapter,
+            adapter,
+        )
+
+
+@pytest.mark.prospective_native
 def test_should_repeat_complete_parent_bundles_and_refuse_occupied_outputs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

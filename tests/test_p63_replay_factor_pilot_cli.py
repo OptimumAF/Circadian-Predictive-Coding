@@ -10,10 +10,16 @@ import subprocess
 import sys
 
 import pytest
+from factor_cli_value_fixtures import factor_source_root, retained_factor_result
 
 from scripts import run_p63_replay_factor_pilot as adapter
 
 
+RETAINED = adapter.REPO_ROOT / "artifacts/runs/p63-replay-factor-pilot"
+RESULT_SHA256 = "ecf3f868c96779507e30328f73070edfbdfce0e255dd76eb12bd3d707c3b1de5"
+
+
+@pytest.mark.prospective_native
 def test_should_run_public_replay_factor_cli_and_read_complete_artifacts(tmp_path: Path) -> None:
     command = [
         sys.executable,
@@ -45,9 +51,10 @@ def test_should_run_public_replay_factor_cli_and_read_complete_artifacts(tmp_pat
     assert before == {name: path.read_bytes() for name, path in paths.items() if path.exists()}
 
 
-def test_should_reject_changed_source_and_result_facts_before_publication(
+def test_should_reject_changed_source_before_publication(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    factor_source_root(tmp_path, monkeypatch, adapter)
     name = "src/app/continual_replay_factor_pilot.py"
     with monkeypatch.context() as patch:
         patch.setitem(adapter.SOURCE_SHA256, name, "0" * 64)
@@ -55,10 +62,9 @@ def test_should_reject_changed_source_and_result_facts_before_publication(
             adapter.run_bounded_pilot(tmp_path)
     assert list(tmp_path.iterdir()) == []
 
-    from dataclasses import asdict
-    from src.app.continual_replay_factor_pilot import fixed_replay_pilot_manifest, run_replay_pilot
 
-    result = asdict(run_replay_pilot(fixed_replay_pilot_manifest()))
+def test_should_reject_changed_retained_result_facts() -> None:
+    result = retained_factor_result(adapter, RETAINED, RESULT_SHA256)
     adapter.verify_result(json.loads(json.dumps(result)))
     broken = deepcopy(result)
     broken["seed_results"][0]["boundaries"][0]["applied_ids_by_method"]["backprop_on"] = []
@@ -68,5 +74,8 @@ def test_should_reject_changed_source_and_result_facts_before_publication(
     broken["seed_results"][0]["methods"][0]["development"]["final_mean_task_accuracy"] = 0.0
     with pytest.raises(ValueError, match="derived metrics differ"):
         adapter.verify_result(json.loads(json.dumps(broken)))
+
+
+def test_should_reject_nonfinite_artifact_value() -> None:
     with pytest.raises(ValueError, match="nonfinite"):
         adapter.parse_finite_json('{"x": NaN}')
