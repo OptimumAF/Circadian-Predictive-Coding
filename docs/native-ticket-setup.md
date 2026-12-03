@@ -55,6 +55,13 @@ compatibility range as the existing ResNet requirements. Base NumPy installation
 is unchanged. Native array/ticket heads do not need torchvision or a simulator.
 The whole dependency range is not qualified by a single installed check.
 
+The Windows clean-wheel smoke used Python 3.11.0 and Torch 2.15.0+cpu.
+From outside the checkout it opened the installed ticket-serving help and
+ran one two-row CPU feature update with an exact snapshot restore. The
+smoke checked the installed module origins, NumPy dependency and CPU
+backend in a fresh virtual environment. The optional vision and simulator
+packages were absent. [Installation evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/513).
+
 Install your supported Torch build using your platform's normal procedure, then
 install the wheel with its `native` extra in a dedicated environment. For example:
 
