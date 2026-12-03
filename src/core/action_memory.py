@@ -1,6 +1,6 @@
 """Bounded exact public-observation action counts, without a neural model.
 
-Inputs are float64 public 16/296-coordinate rows with five/seven-class labels.
+Inputs are float64 public 16/296-coordinate rows with two/five/seven-class labels.
 Outputs are owned immutable snapshots or count-frequency probabilities; unseen
 keys are uniform. No context IDs, temporal inference, eviction, masking, label
 release, IO, or gradient objective belongs here. Updates are whole-batch atomic.
@@ -19,7 +19,7 @@ ACTION_MEMORY_ENTRY_BYTES = 16 * 8 + 5 * 8
 ACTION_MEMORY_COUNT_DIAGNOSTIC = "observation_action_count_increment_rows_v1"
 _MAX_COUNT = 2**53 - 1
 _MAX_INT64 = 2**63 - 1
-_GEOMETRIES = ((16, 5), (296, 7))
+_GEOMETRIES = ((16, 2), (16, 5), (296, 7))
 
 
 def _record(value: Any, expected: type) -> None:
@@ -46,7 +46,7 @@ class ActionMemoryPolicy:
             or (self.feature_dim, self.num_classes) not in _GEOMETRIES
         ):
             raise ValueError(
-                "action memory requires observation_memory with 16/5 or 296/7 features/classes"
+                "action memory requires observation_memory with 16/2, 16/5 or 296/7 features/classes"
             )
         for name, maximum in (
             ("max_entries", 64),
@@ -86,7 +86,7 @@ class ActionMemoryEntry:
             or sum(self.counts) == 0
         ):
             raise ValueError(
-                "memory counts require matching five/seven nonnegative int64 values with positive total"
+                "memory counts require matching two/five/seven nonnegative int64 values with positive total"
             )
 
 
