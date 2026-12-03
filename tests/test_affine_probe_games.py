@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from retained_artifact import retained_artifact
 from scripts import minigrid_affine_probe_games as games
 from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_policy_evaluation as evaluation
@@ -132,14 +133,14 @@ def test_should_run_both_endpoints_through_original_scripted_loop_without_fittin
 
 
 def actual():
-    if not AFTER.is_file():
-        pytest.skip("accepted local113 report unavailable")
-    return json.loads(games._qualified_probe_bytes(AFTER))
+    return json.loads(games._qualified_probe_bytes(retained_artifact(AFTER)))
 
 
 def test_should_restore_actual_paid_endpoints_without_loading_training_labels(monkeypatch):
     monkeypatch.setattr(cli, "read_training_sources", lambda *a: pytest.fail("TRAIN decoded"))
-    before = cli._after_c_affine_state(json.loads(cli._qualified_after_c_bytes(BEFORE)))
+    before = cli._after_c_affine_state(
+        json.loads(cli._qualified_after_c_bytes(retained_artifact(BEFORE)))
+    )
     after = games._after_probe_state(actual())
     assert (before.completed_updates, before.training_examples) == (6, 108)
     assert (after.completed_updates, after.training_examples) == (8, 126)

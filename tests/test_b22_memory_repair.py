@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
 from src.adapters import continuous_stream_sequence as sequence
 from src.adapters import numpy_nearest_continuous_bc as nearest
 from src.core.cube_taskspace_state import cube_taskspace_spec
@@ -330,7 +331,7 @@ def test_should_keep_current_paid_birth_and_refuse_getter_corruption_before_acce
     # The artifact performs only definitions at this import name. Isolate its
     # repository-path insertion so it cannot persist into another fixture.
     monkeypatch.setattr(sys, "path", list(sys.path))
-    path = Path(__file__).resolve().parents[1] / "artifacts/runs/b22-memory-repair-20261021/case.py"
+    path = RUN_DRIVERS / "b22-memory-repair-20261021/case.py"
     run = runpy.run_path(str(path), run_name="fixture")["run"]
     scope = run.__globals__
     data = records(tiny=True)
