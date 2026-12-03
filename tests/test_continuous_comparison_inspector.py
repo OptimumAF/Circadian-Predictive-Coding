@@ -13,6 +13,7 @@ from zipfile import Path as ZipPath, ZipFile
 
 import pytest
 
+from retained_artifact import retained_artifact
 from scripts import build_key_door_inspector as cli
 from src.app.continuous_comparison_inspector import project_continuous_comparison_report
 from src.app.key_door_inspector import project_key_door_report
@@ -21,7 +22,10 @@ from test_key_door_inspector_files import Page
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "artifacts/runs/continuous-replay-comparison-20261020/comparison-summary.json"
+SOURCE = ROOT / "examples/continuous_comparison/comparison-summary.json"
+RECORDED_SOURCE = (
+    ROOT / "artifacts/runs/continuous-replay-comparison-20261020/comparison-summary.json"
+)
 FAMILIES = ("bp", "pc", "neutral-cpc", "active-cpc")
 BENCHMARK = (
     ("warm_acquisition_gain", True),
@@ -400,6 +404,10 @@ def test_should_use_one_byte_identical_checkout_example_without_package_resource
     with cli._example_comparison() as path:
         assert path.name == "comparison-summary.json"
         assert path.read_bytes() == SOURCE.read_bytes()
+
+
+def test_should_have_the_same_bytes_as_the_retained_comparison_report():
+    assert SOURCE.read_bytes() == retained_artifact(RECORDED_SOURCE).read_bytes()
 
 
 def test_should_hold_an_installed_zip_example_open_for_publication_then_remove_its_tempfile(
