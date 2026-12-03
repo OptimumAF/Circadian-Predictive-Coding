@@ -14,7 +14,7 @@ from src.app.toy_execution_budget import (
     ToyExecutionStopped,
 )
 from src.core.actor_ports import CandidateState
-from tests.test_coupled_attribution import SpyLearner, batches, budget
+from test_coupled_attribution import SpyLearner, batches, budget
 
 
 def training_batches():
@@ -49,9 +49,9 @@ def test_should_observe_once_before_same_tick_record_and_update_with_current_sha
     events = []
     original_record = app._record_tick
 
-    def record(runtime, training, tick, label_delay):
+    def record(runtime, training, tick, label_delay, *, replay_consent):
         events.append(("record", tick))
-        original_record(runtime, training, tick, label_delay)
+        original_record(runtime, training, tick, label_delay, replay_consent=replay_consent)
 
     def observe(observation, candidate):
         events.append(("observe", observation.tick))

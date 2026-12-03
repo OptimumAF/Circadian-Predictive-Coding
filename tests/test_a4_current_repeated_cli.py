@@ -17,7 +17,7 @@ from scripts import minigrid_a4_adaptation as app
 from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_policy_evaluation as evaluation
 from src.adapters.minigrid_context_linear_learner import ContextLinearLearner
-from tests import test_a4_current_repeated as literal
+import test_a4_current_repeated as literal
 from test_a4_adaptation import bind_inputs
 from test_context_linear_causal_games import PhaseEnvironment, budget
 from test_minigrid_learning_pilot import Environment

@@ -13,8 +13,8 @@ from src.core.reference_controller import ReferencePolicy
 from src.app.coupled_attribution import AttributionBatch
 from src.app.reference_prequential import ReferencePrequential
 from src.core.demonstration_episode import episode_arrays
-from tests.test_arrived_cue_catalogue import sources
-from tests.test_affine_reference_cli import (
+from test_arrived_cue_catalogue import sources
+from test_affine_reference_cli import (
     HOOKS,
     WORK,
     LiteralAffine,

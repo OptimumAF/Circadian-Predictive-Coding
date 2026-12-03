@@ -13,8 +13,8 @@ from src.adapters import minigrid_affine_rehearsal as study
 from src.adapters.minigrid_context_linear_learner import ContextLinearLearner
 from src.core.categorical_linear_fit import CategoricalLinearFit
 from src.core.learner_ports import TrainingDiagnostic, TrainingUpdateFailed
-from tests.test_a4_adaptation import sources
-from tests.test_retained_context_linear_games import state
+from test_a4_adaptation import sources
+from test_retained_context_linear_games import state
 from test_affine_private_rehearsal import probe_sources, closed_value
 
 WORK = dict(predicts=0, predict_rows=0)

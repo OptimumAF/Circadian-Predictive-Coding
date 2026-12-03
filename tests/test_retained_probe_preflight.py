@@ -82,7 +82,7 @@ def test_should_accept_actual_source_setup_before_intercepted_model_body(monkeyp
     from scripts import run_minigrid_linear_fit_control as cli
     from src.adapters import minigrid_context_linear_learner as native
     from src.core.reference_controller import ReferencePolicy
-    from tests.test_a4_adaptation import sources
+    from test_a4_adaptation import sources
 
     seen = []
     original = ToyBudgetSession.attach_memory

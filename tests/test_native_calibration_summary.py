@@ -12,7 +12,7 @@ import pytest
 from scripts import summarize_native_consolidation as summary
 from src.adapters.open_jev_choice import build_open_jev_choice, decode_open_jev_probabilities
 from src.core.native_choice_sequence import INSTRUCTIONS, sequence_examples
-from tests.test_native_choice_sequence import native_reply
+from test_native_choice_sequence import native_reply
 
 
 PHASES = {

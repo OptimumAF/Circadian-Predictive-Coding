@@ -15,8 +15,8 @@ from src.app import coupled_attribution
 from src.core.demonstration_episode import episode_arrays
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.reference_controller import ReferencePolicy
-from tests.test_affine_reference_cli import invoke_cli
-from tests.test_arrived_cue_catalogue import sources
+from test_affine_reference_cli import invoke_cli
+from test_arrived_cue_catalogue import sources
 
 WORK = dict(owners=0, fits=0, fit_rows=0, predicts=0, predict_rows=0, snapshots=0, forbidden=0)
 HOOKS: dict[str, Any] = {}

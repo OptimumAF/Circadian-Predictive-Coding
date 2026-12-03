@@ -20,9 +20,9 @@ from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_context_linear_learner as port
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.reference_controller import ReferencePolicy
-from tests.test_a4_adaptation import sources
-from tests.test_a4_fresh_workflow import bind_collection
-from tests.test_affine_reference_catalogue_readout import literal_state
+from test_a4_adaptation import sources
+from test_a4_fresh_workflow import bind_collection
+from test_affine_reference_catalogue_readout import literal_state
 
 WORK = dict(
     owners=0,

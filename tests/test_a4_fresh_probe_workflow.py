@@ -13,9 +13,9 @@ from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_affine_probe as probe
 from src.adapters import minigrid_context_linear_learner as native
 from src.core.reference_controller import ReferencePolicy
-from tests import test_a4_reference_workflow as old
-from tests import test_minigrid_affine_probe as fakes
-from tests import test_minigrid_controller_bank as bank
+import test_a4_reference_workflow as old
+import test_minigrid_affine_probe as fakes
+import test_minigrid_controller_bank as bank
 
 WORK = dict(
     workflows=0,
@@ -153,7 +153,7 @@ def test_should_refuse_wrong_actual_source_geometry_before_f_collection(monkeypa
     before = WORK["probe_collections"]
 
     def wrong(owner, features):
-        from tests import test_minigrid_controller_learning as counters
+        import test_minigrid_controller_learning as counters
 
         counters.WORK["predicts"] += 1
         counters.WORK["predict_rows"] += len(features)

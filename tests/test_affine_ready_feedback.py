@@ -10,14 +10,14 @@ from scripts import run_minigrid_linear_fit_control as cli
 from src.app.coupled_attribution import AttributionBatch, AttributionStream
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget, ToyExecutionStopped
 from src.core.reference_controller import ReferencePolicy
-from tests.test_affine_drift_feedback import make
-from tests.test_affine_drift_cli import allow_explicit_diagnostics as allow_explicit_diagnostics
-from tests.test_affine_reference_cli import (
+from test_affine_drift_feedback import make
+from test_affine_drift_cli import allow_explicit_diagnostics as allow_explicit_diagnostics
+from test_affine_reference_cli import (
     WORK as CLI_WORK,
     invoke_cli,
     scripted_only as scripted_only,
 )
-from tests.test_arrived_cue_catalogue import sources
+from test_arrived_cue_catalogue import sources
 
 
 def run(owner, mode="drift"):
@@ -134,7 +134,7 @@ def test_should_preserve_failed_diagnostic_cost_and_refuse_more_work(failure):
 def test_should_bound_worst_case_repeated_diagnostic_rows_before_prediction():
     # Real stream admission accepts the original<=4096total rows, but ready
     # feedback must budget repeated diagnosis of a large unconsumed first row.
-    from tests.test_affine_drift_feedback import Learner
+    from test_affine_drift_feedback import Learner
 
     source = Learner()
     batches = tuple(
@@ -184,7 +184,7 @@ def test_should_preserve_frozen_prequential_wire_semantics():
 
 @pytest.mark.parametrize("when", ["fork", "predict"])
 def test_should_refuse_logical_clock_change_before_ready_vote_or_training(when):
-    from tests.test_affine_drift_feedback import Learner
+    from test_affine_drift_feedback import Learner
 
     owner, source, budget, _ = make()
     if when == "fork":

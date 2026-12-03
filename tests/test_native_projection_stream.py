@@ -1,6 +1,7 @@
 """Scalar projection-stream qualification; no model, tensor or optimizer math."""
 
 from copy import deepcopy
+from dataclasses import asdict
 import hashlib
 import json
 from math import log
@@ -11,8 +12,8 @@ import pytest
 
 from scripts import run_open_jev_optimizer_control as runner
 from src.core.learner_ports import TrainingUpdateFailed
-from tests.test_native_choice_sequence import native_reply
-from tests.test_native_optimizer_reset_control import (
+from test_native_choice_sequence import native_reply
+from test_native_optimizer_reset_control import (
     ResetLearner,
     cli_args,
     reset_reference as source_reference,
@@ -326,6 +327,8 @@ def accepted_reset():
         Path(__file__).resolve().parents[1]
         / "artifacts/runs/native-optimizer-reset-20261022/actual.json"
     )
+    if not path.exists():
+        pytest.skip("recorded study artifact unavailable; historical comparison unverified")
     with path.open("rb") as stream:
         body = stream.read(1024 * 1024 + 1)
     assert len(body) <= 1024 * 1024
@@ -336,8 +339,31 @@ def accepted_reset():
     return path, body, json.loads(body)
 
 
-def test_should_reuse_exact_saved_reset_endpoint_without_model_or_baseline_readouts(accepted_reset):
-    path, body, source = accepted_reset
+@pytest.fixture
+def portable_reset(tmp_path, monkeypatch):
+    rows = summary_rows()
+    summary = runner.summarize_optimizer_control(rows, source_reference())
+    payload = dict(
+        definition="native_optimizer_reset_control_v1",
+        complete=True,
+        control_complete=True,
+        app_committed_updates=12,
+        examples=[asdict(example) for example in runner.sequence_examples()],
+        summary=summary,
+        readouts=rows,
+    )
+    body = json.dumps(payload, allow_nan=False).encode()
+    path = tmp_path / "portable-reset.json"
+    path.write_bytes(body)
+    monkeypatch.setattr(runner, "RESET_REFERENCE_SHA256", hashlib.sha256(body).hexdigest())
+    return path, body, json.loads(body)
+
+
+@pytest.mark.parametrize("reference", ["portable_reset", "accepted_reset"])
+def test_should_reuse_exact_saved_reset_endpoint_without_model_or_baseline_readouts(
+    request, reference
+):
+    path, body, source = request.getfixturevalue(reference)
     observed = runner.load_reset_reference(path)
     assert observed == {
         "source_sha256": hashlib.sha256(body).hexdigest(),
@@ -350,20 +376,22 @@ def test_should_reuse_exact_saved_reset_endpoint_without_model_or_baseline_reado
 
 @pytest.mark.parametrize("fault", ["changed_bytes", "oversized"])
 def test_should_refuse_changed_or_oversized_reset_reference_before_decoding(
-    accepted_reset, tmp_path, fault
+    portable_reset, tmp_path, monkeypatch, fault
 ):
-    _, body, _ = accepted_reset
     candidate = tmp_path / "changed-reset.json"
-    candidate.write_bytes(body + b" " if fault == "changed_bytes" else b" " * (1024 * 1024 + 1))
+    body = portable_reset[1] + b" " if fault == "changed_bytes" else b" " * (1024 * 1024 + 1)
+    candidate.write_bytes(body)
+    if fault == "oversized":
+        monkeypatch.setattr(runner, "RESET_REFERENCE_SHA256", hashlib.sha256(body).hexdigest())
     with pytest.raises(ValueError):
         runner.load_reset_reference(candidate)
 
 
 @pytest.mark.parametrize("fault", ["definition", "incomplete", "readout_phase"])
 def test_should_validate_reset_metadata_and_readout_binding_even_when_synthetic_bytes_are_hash_bound(
-    accepted_reset, tmp_path, monkeypatch, fault
+    portable_reset, tmp_path, monkeypatch, fault
 ):
-    _, _, source = accepted_reset
+    _, _, source = portable_reset
     changed = deepcopy(source)
     if fault == "definition":
         changed["definition"] = "unrelated_control_v1"

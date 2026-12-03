@@ -16,7 +16,7 @@ import pytest
 from scripts import run_open_jev_train_health as runner
 from src.core.learner_ports import TrainingUpdateFailed
 from src.core.native_choice_sequence import sequence_examples
-from tests.test_native_optimizer_reset_control import ResetLearner
+from test_native_optimizer_reset_control import ResetLearner
 
 
 DEFINITION = "open_jev_train_group_update_health_v1"
@@ -377,7 +377,7 @@ def test_should_refuse_existing_cli_output_before_reference_or_loader_work(tmp_p
 def test_should_discard_prediction_callable_and_retain_loader_work_emitter_after_failed_load(
     tmp_path, monkeypatch
 ):
-    from tests.test_native_optimizer_reset_control import reset_reference
+    from test_native_optimizer_reset_control import reset_reference
 
     reference = reset_reference()
     reads: list[Any] = []

@@ -16,7 +16,7 @@ import pytest
 from scripts import run_open_jev_b_control as runner
 from src.core.learner_ports import TrainingUpdateFailed
 from src.core.native_choice_sequence import sequence_examples
-from tests.test_native_choice_sequence import RecordingLearner, native_reply, oracle_readouts
+from test_native_choice_sequence import RecordingLearner, native_reply, oracle_readouts
 
 
 def reference_data():

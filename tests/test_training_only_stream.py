@@ -9,7 +9,7 @@ import pytest
 
 from src.app import coupled_attribution as app
 from src.app.toy_execution_budget import ToyExecutionStopped
-from tests.test_coupled_attribution import SpyLearner, batches, budget
+from test_coupled_attribution import SpyLearner, batches, budget
 
 
 def stream(source=None, *, training=None, heldout=(), **options):

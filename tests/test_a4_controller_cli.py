@@ -13,9 +13,9 @@ from scripts import minigrid_a4_adaptation as fresh
 from scripts import minigrid_controller_learning as learning
 from scripts import minigrid_affine_workflow as workflow
 from scripts import run_minigrid_linear_fit_control as cli
-from tests import test_minigrid_controller_learning as current
-from tests import test_minigrid_controller_bank as bank
-from tests.test_a4_fresh_workflow import bind_collection
+import test_minigrid_controller_learning as current
+import test_minigrid_controller_bank as bank
+from test_a4_fresh_workflow import bind_collection
 
 WORK = dict(collection_envs=0, teacher_steps=0, cli_calls=0)
 FLAG = "--context-linear-controller"

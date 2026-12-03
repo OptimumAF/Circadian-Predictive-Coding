@@ -8,8 +8,8 @@ import pytest
 
 from scripts import minigrid_controller_learning as learning
 from scripts import minigrid_controller_validation as validation
-from tests import test_minigrid_correct_ack as ack
-from tests import test_minigrid_controller_learning as old
+import test_minigrid_correct_ack as ack
+import test_minigrid_controller_learning as old
 
 
 class Harness(ack.Harness):

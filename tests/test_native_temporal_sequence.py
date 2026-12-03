@@ -9,7 +9,7 @@ import pytest
 
 from scripts import run_open_jev_temporal_sequence as runner
 from src.core.temporal_decision_sequence import temporal_examples
-from tests.test_native_choice_sequence import RecordingLearner, native_reply
+from test_native_choice_sequence import RecordingLearner, native_reply
 
 
 class TemporalLearner(RecordingLearner):

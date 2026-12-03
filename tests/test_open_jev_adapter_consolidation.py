@@ -9,8 +9,8 @@ from src.adapters.open_jev_training import OpenJevTrainingLearner, OpenJevTraini
 from src.adapters import open_jev_consolidation as consolidation
 from src.adapters import open_jev_projection as projection
 from src.core.learner_ports import TrainingUpdateFailed
-from tests.test_open_jev_adapter_projection import literal_linear
-from tests.test_open_jev_training import assert_tensor_tree_equal, request
+from test_open_jev_adapter_projection import literal_linear
+from test_open_jev_training import assert_tensor_tree_equal, request
 
 
 @pytest.fixture(scope="module")

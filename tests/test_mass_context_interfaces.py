@@ -3,6 +3,7 @@
 from dataclasses import FrozenInstanceError, asdict, replace
 import json
 import sys
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -44,7 +45,8 @@ def qualified_result(*, mass=True):
             for i in range(2)
         ),
     )
-    options = dict(
+    mass_context = pick_cube_mass_context() if mass else None
+    return teacher.TaskTeacherResult(
         candidate_episode=episode,
         observed_success=True,
         final_success=True,
@@ -56,15 +58,14 @@ def qualified_result(*, mass=True):
         work=port.ManiSkillWork(2, 2, 10, 0),
         error=None,
         traceback=None,
+        mass_context=mass_context,
+        mass_readback=(
+            port.ManiSkillMassReadback(mass_context, 0.125, 0.25)
+            if mass_context is not None
+            else None
+        ),
+        mass_work=port.ManiSkillMassWork(8, 8, 1, 1) if mass else None,
     )
-    if mass:
-        context_record = pick_cube_mass_context()
-        options.update(
-            mass_context=context_record,
-            mass_readback=port.ManiSkillMassReadback(context_record, 0.125, 0.25),
-            mass_work=port.ManiSkillMassWork(8, 8, 1, 1),
-        )
-    return teacher.TaskTeacherResult(**options)
 
 
 class InterfaceEnvironment(MassEnvironment):
@@ -120,12 +121,14 @@ def source():
     model = NumpyContinuousBCLearner(ContinuousBCPolicy(state_spec(), hidden_dim=2, seed=17))
     initial = model.snapshot_state()
     parameters = tuple(np.zeros_like(value) for value in initial.parameters)
+    velocity = tuple(np.full_like(value, 0.125) for value in initial.velocity)
+    assert len(parameters) == len(velocity) == 4
     parameters[3][:] = (0.2, -0.3, 0.4, -0.5)
     model.restore_state(
         replace(
             initial,
             parameters=parameters,
-            velocity=tuple(np.full_like(value, 0.125) for value in initial.velocity),
+            velocity=velocity,
             completed_updates=13,
             training_examples=377,
         )
@@ -141,7 +144,7 @@ def test_should_validate_and_own_exact_original_readback_and_bounded_work():
     object.__setattr__(original.context, "seed", 19)
     assert owned.context == pick_cube_mass_context()
     with pytest.raises(FrozenInstanceError):
-        owned.source_mass_kg = 0.25
+        setattr(owned, "source_mass_kg", 0.25)
     work = port.ManiSkillMassWork(9, 8, 1, 1)
     copied = port.validate_mass_work(work)
     assert copied == work and copied is not work
@@ -163,7 +166,7 @@ def test_should_validate_and_own_exact_original_readback_and_bounded_work():
         dict(applied_mass_kg=float("inf")),
         dict(applied_mass_kg=0.3),
         dict(applied_mass_kg=0.25000000000000006),
-        dict(context=replace(pick_cube_mass_context(), seed=17.0)),
+        dict(context=replace(pick_cube_mass_context(), seed=cast(Any, 17.0))),
         dict(source_mass_kg=0.1, applied_mass_kg=0.2),
     ],
 )
@@ -206,14 +209,15 @@ def test_should_refuse_nonexact_mass_metadata_records(kind):
         class Work(port.ManiSkillMassWork):
             pass
 
-        value, work = Readback(value.context, 0.125, 0.25), Work(3, 3, 1, 1)
+        invalid_value: Any = Readback(value.context, 0.125, 0.25)
+        invalid_work: Any = Work(3, 3, 1, 1)
     else:
-        value, work = asdict(value), asdict(work)
+        invalid_value, invalid_work = asdict(value), asdict(work)
     with pytest.raises(ValueError):
         if kind.startswith("readback"):
-            port.validate_mass_readback(value, pick_cube_mass_context())
+            port.validate_mass_readback(invalid_value, pick_cube_mass_context())
         else:
-            port.validate_mass_work(work)
+            port.validate_mass_work(invalid_work)
 
 
 def test_should_collect_qualified_owned_mass_teacher_with_actual_port(boundary):
@@ -227,6 +231,7 @@ def test_should_collect_qualified_owned_mass_teacher_with_actual_port(boundary):
     assert result.geometry_attempts == result.geometry_returns == result.teacher_actions == 2
     assert result.stages == ("align", "align")
     assert result.mass_context == original and result.mass_context is not original
+    assert result.mass_readback is not None and result.mass_work is not None
     assert (
         result.mass_readback.source_mass_kg == 0.125
         and result.mass_readback.applied_mass_kg == 0.25
@@ -312,14 +317,12 @@ def test_should_refuse_lost_relabelled_or_corrupted_mass_teacher_qualification(d
     elif damage == "all_metadata_removed":
         result = replace(result, mass_context=None, mass_readback=None, mass_work=None)
     elif damage in ("creation_type", "geometry_type", "stage_type"):
-        result = replace(
-            result,
-            **dict(
-                creation_type=dict(creation_attempts=True),
-                geometry_type=dict(geometry_returns=2.0),
-                stage_type=dict(stages=["align", "align"]),
-            )[damage],
-        )
+        malformed_fields: dict[str, dict[str, Any]] = {
+            "creation_type": {"creation_attempts": True},
+            "geometry_type": {"geometry_returns": 2.0},
+            "stage_type": {"stages": ["align", "align"]},
+        }
+        result = replace(result, **malformed_fields[damage])
     elif damage == "controller_count":
         result = replace(result, work=replace(result.work, completed_steps=1))
     elif damage in ("wrong_identity", "wrong_context", "heldout_role"):
@@ -346,20 +349,18 @@ def test_should_refuse_lost_relabelled_or_corrupted_mass_teacher_qualification(d
         result = replace(result, candidate_episode=replace(episode, spec=spec, transitions=rows))
     elif damage in ("nonsparse", "final_reward"):
         index, reward = (0, 0.5) if damage == "nonsparse" else (1, 0.0)
-        rows = list(episode.transitions)
-        rows[index] = replace(rows[index], reward=reward)
-        result = replace(result, candidate_episode=replace(episode, transitions=tuple(rows)))
+        edited_rows = list(episode.transitions)
+        edited_rows[index] = replace(edited_rows[index], reward=reward)
+        result = replace(result, candidate_episode=replace(episode, transitions=tuple(edited_rows)))
     else:
-        result = replace(
-            result,
-            **dict(
-                guard_seed=dict(guard_seed=31),
-                guard_arrival=dict(labels_arrived_at=2),
-                observed_type=dict(observed_success=1),
-                final_type=dict(final_success=1),
-                camera=dict(camera_context=pick_cube_camera_context()),
-            )[damage],
-        )
+        invalid_metadata: dict[str, dict[str, Any]] = {
+            "guard_seed": {"guard_seed": 31},
+            "guard_arrival": {"labels_arrived_at": 2},
+            "observed_type": {"observed_success": 1},
+            "final_type": {"final_success": 1},
+            "camera": {"camera_context": pick_cube_camera_context()},
+        }
+        result = replace(result, **invalid_metadata[damage])
     assert result.qualified is False
     with pytest.raises(ValueError):
         result.training_episode()
@@ -379,7 +380,7 @@ def test_should_keep_teacher_paid_work_and_unqualified_partial_failure(
     elif failure == "late_mass":
         environment.after_step = lambda: environment.cube.value.fill(0.5)
     else:
-        original = port.ManiSkillPickCubeEpisode.mass_readback.fget
+        original = vars(port.ManiSkillPickCubeEpisode)["mass_readback"].fget
         monkeypatch.setattr(
             port.ManiSkillPickCubeEpisode,
             "mass_readback",
@@ -395,6 +396,7 @@ def test_should_keep_teacher_paid_work_and_unqualified_partial_failure(
     assert not result.qualified and result.error is not None
     assert environment.close_calls == 1 and result.creation_attempts == 1
     expected = dict(geometry=0, native_step=1, late_mass=1, cleanup=2)[failure]
+    assert result.work is not None
     assert len(environment.commands) == result.work.step_attempts == expected
     assert result.work.completed_steps == (
         0 if failure in ("geometry", "native_step") else expected
@@ -415,7 +417,7 @@ def test_should_keep_teacher_paid_work_and_unqualified_partial_failure(
 )
 def test_should_reject_invalid_teacher_mass_request_before_factory(boundary, changes):
     _, calls, _ = boundary
-    options = dict(mass_context=pick_cube_mass_context())
+    options: dict[str, Any] = {"mass_context": pick_cube_mass_context()}
     options.update(changes)
     with pytest.raises(ValueError):
         teacher.collect_task_teacher(**options)
@@ -442,6 +444,7 @@ def test_should_reject_teacher_callback_changes_before_controls_and_preserve_ori
     assert result.qualified is False and result.error is not None
     assert result.geometry_attempts == result.geometry_returns == 1
     assert result.teacher_actions == 0 and environment.commands == []
+    assert result.mass_readback is not None and result.work is not None
     assert result.mass_readback.source_mass_kg == 0.125
     assert result.mass_readback.applied_mass_kg == 0.25
     assert result.work.step_attempts == result.work.completed_steps == 0
@@ -564,7 +567,7 @@ def test_should_recheck_source_after_mass_getter_callback_before_control(
     environment, _, directory = boundary
     before = source.snapshot_state()
     original_predict = NumpyContinuousBCLearner.predict
-    original_readback = port.ManiSkillPickCubeEpisode.mass_readback.fget
+    original_readback = vars(port.ManiSkillPickCubeEpisode)["mass_readback"].fget
     returned = []
 
     def predict(model, features):
@@ -602,8 +605,9 @@ def test_should_recheck_owned_mass_after_frozen_state_callback_before_control(
     original_init = port.ManiSkillPickCubeEpisode.__init__
     original_predict = NumpyContinuousBCLearner.predict
     original_snapshot = NumpyContinuousBCLearner.snapshot_state
-    original_readback = port.ManiSkillPickCubeEpisode.mass_readback.fget
-    ports, predicted, armed, mutated = [], [], [], []
+    original_readback = vars(port.ManiSkillPickCubeEpisode)["mass_readback"].fget
+    ports, predicted, armed = [], [], []
+    mutated: list[bool] = []
 
     def initialize(owner, *args, **kwargs):
         original_init(owner, *args, **kwargs)

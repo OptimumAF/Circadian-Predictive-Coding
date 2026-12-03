@@ -12,13 +12,13 @@ from src.adapters import minigrid_affine_probe as binding
 from src.adapters import minigrid_context_linear_learner as native
 from src.adapters import minigrid_policy_evaluation as evaluation
 from src.core.learner_ports import TrainingUpdateFailed
-from tests import test_minigrid_affine_probe as old
-from tests import test_minigrid_controller_learning as literal
-from tests.test_a4_adaptation import sources
-from tests.test_catalogue_capacity import sources as abc_sources
-from tests.test_context_linear_causal_games import PhaseEnvironment
-from tests.test_retained_context_linear_games import state, budget
-from tests.test_after_c_linear_games import state as abc_state
+import test_minigrid_affine_probe as old
+import test_minigrid_controller_learning as literal
+from test_a4_adaptation import sources
+from test_catalogue_capacity import sources as abc_sources
+from test_context_linear_causal_games import PhaseEnvironment
+from test_retained_context_linear_games import state, budget
+from test_after_c_linear_games import state as abc_state
 
 
 def literal_train(self, x, y):

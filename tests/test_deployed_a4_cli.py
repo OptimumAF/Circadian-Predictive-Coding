@@ -14,7 +14,7 @@ from src.app.serving_promotion import ServingPromotionController
 from src.app.resource_sharing import ResourceSharedRuntime
 from src.app.actor_shadow import ActorShadowRuntime
 from src.adapters.minigrid_context_linear_learner import ContextLinearLearner
-from tests import test_live_a4_serving as literal
+import test_live_a4_serving as literal
 
 FLAG = "--example-affine-deploy-a4"
 WORK = dict(literal.WORK)

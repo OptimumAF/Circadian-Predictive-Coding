@@ -16,8 +16,8 @@ from scripts import run_open_jev_optimizer_control as runner
 from scripts.run_open_jev_sequence import summarize_sequence
 from src.core.learner_ports import TrainingUpdateFailed
 from src.core.native_choice_sequence import sequence_examples
-from tests.test_native_choice_sequence import RecordingLearner, native_reply, oracle_readouts
-from tests.test_native_cold_b_control import reference_data, reference_payload, write_reference
+from test_native_choice_sequence import RecordingLearner, native_reply, oracle_readouts
+from test_native_cold_b_control import reference_data, reference_payload, write_reference
 
 
 def reset_reference():
@@ -134,7 +134,7 @@ def test_should_keep_unique_delayed_deliveries_and_never_remeasure_inherited_end
 
 
 def summary_rows():
-    from tests.test_native_cold_b_control import cold_rows
+    from test_native_cold_b_control import cold_rows
 
     rows = cold_rows()
     for row in rows:

@@ -19,7 +19,7 @@ from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.coupled_predictive_coding import CoupledPredictiveCodingNetwork
 from src.core.coupled_circadian_predictive_coding import CoupledCircadianPredictiveCodingNetwork
 from src.core.experience import Experience, ExperiencePermissions, LabelArrival, LogicalClock
-from tests.test_experience_inbox import RecordingLearner
+from test_experience_inbox import RecordingLearner
 
 
 def forbidden(*args, **kwargs):

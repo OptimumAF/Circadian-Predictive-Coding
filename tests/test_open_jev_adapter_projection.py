@@ -6,7 +6,7 @@ import pytest
 from src.adapters import open_jev_projection as projection
 from src.adapters.open_jev_training import OpenJevTrainingLearner, OpenJevTrainingPolicy
 from src.core.learner_ports import TrainingUpdateFailed
-from tests.test_open_jev_training import request
+from test_open_jev_training import request
 
 
 @pytest.fixture(scope="module")

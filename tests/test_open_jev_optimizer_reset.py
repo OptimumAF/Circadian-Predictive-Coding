@@ -10,7 +10,7 @@ import pytest
 
 from src.adapters.open_jev_training import OpenJevTrainingLearner, OpenJevTrainingPolicy
 from src.core.learner_ports import TrainingUpdateFailed
-from tests.test_open_jev_training import assert_tensor_tree_equal, constant_model, request
+from test_open_jev_training import assert_tensor_tree_equal, constant_model, request
 
 
 @pytest.fixture(scope="module")

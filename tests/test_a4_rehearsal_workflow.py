@@ -14,12 +14,12 @@ from src.adapters import minigrid_affine_rehearsal as study
 from src.adapters import minigrid_context_linear_learner as native
 from src.core.reference_controller import ReferencePolicy
 from src.core.learner_ports import TrainingUpdateFailed
-from tests import test_a4_fresh_probe_workflow as whole
-from tests import test_minigrid_affine_probe as fakes
-from tests import test_short_affine_return as short
-from tests import test_retained_a4_rehearsal as private
-from tests.test_a4_adaptation import sources
-from tests.test_retained_context_linear_games import state, budget
+import test_a4_fresh_probe_workflow as whole
+import test_minigrid_affine_probe as fakes
+import test_short_affine_return as short
+import test_retained_a4_rehearsal as private
+from test_a4_adaptation import sources
+from test_retained_context_linear_games import state, budget
 
 WORK = dict(collections=0, records=0)
 NATIVE = short.NATIVE_OWNER

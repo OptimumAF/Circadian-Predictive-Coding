@@ -15,12 +15,12 @@ from src.adapters import minigrid_context_linear_learner as native
 from src.app import fresh_task_probe as core
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.reference_controller import ReferencePolicy
-from tests import test_a4_fresh_probe_workflow as whole
-from tests import test_minigrid_affine_probe as old
-from tests import test_minigrid_controller_bank as bank
-from tests.test_a4_adaptation import sources
-from tests.test_retained_context_linear_games import state
-from tests.test_probe_return_phase import return_templates
+import test_a4_fresh_probe_workflow as whole
+import test_minigrid_affine_probe as old
+import test_minigrid_controller_bank as bank
+from test_a4_adaptation import sources
+from test_retained_context_linear_games import state
+from test_probe_return_phase import return_templates
 
 WORK = dict(probe_collections=0, records=0, failed_fits=0, failed_rows=0)
 NATIVE_OWNER = native.ContextLinearLearner

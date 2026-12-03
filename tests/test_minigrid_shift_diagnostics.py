@@ -16,8 +16,8 @@ from src.app import coupled_attribution as app
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.demonstration_episode import episode_arrays
 from src.core.reference_controller import ReferencePolicy
-from tests.test_arrived_cue_catalogue import sources, schedule
-from tests.test_minigrid_controller_bank import BankLiteral
+from test_arrived_cue_catalogue import sources, schedule
+from test_minigrid_controller_bank import BankLiteral
 
 WORK = dict(
     owners=0, snapshots=0, fits=0, fit_rows=0, predicts=0, predict_rows=0, callbacks=0, metrics=0

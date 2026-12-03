@@ -13,8 +13,8 @@ from scripts import minigrid_controller_learning as learning
 from scripts import minigrid_controller_validation as validation
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.shared.process_memory import ProcessRssSampler
-from tests import test_minigrid_controller_bank as bank
-from tests import test_minigrid_controller_learning as old
+import test_minigrid_controller_bank as bank
+import test_minigrid_controller_learning as old
 
 
 class Harness(bank.BankHarness):

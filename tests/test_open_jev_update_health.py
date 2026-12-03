@@ -17,7 +17,7 @@ import pytest
 from src.adapters import open_jev_training as native
 from src.adapters import open_jev_update_health as health
 from src.core.learner_ports import TrainingUpdateFailed
-from tests.test_open_jev_training import assert_tensor_tree_equal, constant_model, request
+from test_open_jev_training import assert_tensor_tree_equal, constant_model, request
 
 
 HEALTH_KEYS = (
@@ -364,7 +364,7 @@ def test_should_transport_enabled_health_through_cli_real_inbox_receipt_and_fail
     torch_backend, monkeypatch, tmp_path
 ):
     from scripts import run_open_jev_optimizer_control as runner
-    from tests.test_native_optimizer_reset_control import reset_reference
+    from test_native_optimizer_reset_control import reset_reference
 
     torch = torch_backend
     model = constant_model(torch)

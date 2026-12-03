@@ -15,9 +15,9 @@ from src.adapters import minigrid_context_linear_learner as native
 from src.adapters import minigrid_policy_evaluation as evaluation
 from src.core.demonstration_episode import DemonstrationEpisode, DemonstrationTransition
 from src.core.minigrid_key_door import MiniGridKeyDoorLayout
-from tests import test_minigrid_controller_learning as old
-from tests import test_minigrid_controller_validation as existing
-from tests.test_arrived_cue_catalogue import episode
+import test_minigrid_controller_learning as old
+import test_minigrid_controller_validation as existing
+from test_arrived_cue_catalogue import episode
 
 WORK = dict(collections=0, steps=0, closes=0)
 
@@ -312,7 +312,7 @@ def test_should_keep_known_recipe_description_unchanged():
 
 def test_should_preserve_original_a4_collection_wrapper(monkeypatch):
     from scripts import minigrid_affine_workflow as workflow
-    from tests.test_a4_fresh_workflow import bind_collection
+    from test_a4_fresh_workflow import bind_collection
 
     box = bind_collection(monkeypatch)
     records: list[dict[str, Any]] = []
