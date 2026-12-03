@@ -22,6 +22,26 @@ predictions immediately on the known frames. The measured scope is one
 initialization and four repeated TRAIN frames.
 [Run evidence and costs](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/509).
 
+Use `--method pc`, `--method neutral_cpc`, or `--method gated_cpc` to run the
+same sequence with the coupled learners. The PC and neutral CPC score and
+training-receipt records matched exactly in the fixed comparison. The three
+coupled arms each completed 16 updates, 64 TRAIN rows, 64 latent steps, 96
+nominal energy/gradient evaluations, and 16 prearrival forecast calls.
+
+| Mean prearrival BCE | Clean A | Brighter B | Inverted C | A return |
+| --- | ---: | ---: | ---: | ---: |
+| BP, reused from #509 | 0.570077 | 0.532794 | 0.960030 | 0.520351 |
+| PC and neutral CPC | 0.571966 | 0.559607 | 0.877840 | 0.534163 |
+| Gated CPC | 0.571981 | 0.560031 | 0.875998 | 0.534355 |
+
+Every method had 0% accuracy on the inverted phase and 100% on the other
+three phases. The gate lowered inverted-phase BCE by 0.001842 relative to
+neutral CPC while every inverted prediction remained incorrect. BP and the
+coupled methods have different native objectives and work counts. The
+comparison is descriptive for one initialization and the shared repeated
+TRAIN frames.
+[Protocol, run hashes and costs](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/511).
+
 ## Low-data inversion condition
 
 ```powershell
