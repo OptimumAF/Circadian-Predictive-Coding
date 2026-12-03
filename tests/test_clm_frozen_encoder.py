@@ -4,7 +4,6 @@ import ast
 from copy import deepcopy
 from dataclasses import replace
 from math import sqrt
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -13,13 +12,13 @@ import pytest
 pytest.importorskip("torch")
 from torch import nn
 
+from recorded_driver_paths import RUN_DRIVERS
 from src.adapters.clm_decision import CLMDecisionPredictor, make_clm_head
 from src.adapters.clm_frozen_encoder import FrozenCLMEncoder
 from src.core.clm_head import FrozenEncoderIdentity
 from src.core.typed_decision import DecisionCandidate, DecisionRequest
 
-ROOT = Path(__file__).resolve().parents[1]
-CACHED = ROOT / "artifacts/runs/native-decision-contracts-20261022/clm"
+CACHED = RUN_DRIVERS / "native-decision-contracts-20261022/clm"
 
 
 def definition(path, name, namespace):
@@ -121,7 +120,7 @@ def test_should_match_cached_plain_recipe_last_nonpadding_and_l2(torch):
     texts, keeps = ("1 2 3 4 5", "1 2 3 4 5", ""), ("head", "tail", "head")
     caller_rng = torch.get_rng_state().clone()
     result = owner.embed_texts(texts, keeps)
-    Recipe = definition(CACHED / "train__embed_utils.py", "Recipe", {})
+    Recipe = definition(CACHED / "train__embed_utils.py.txt", "Recipe", {})
     reference = Recipe.__new__(Recipe)
     reference.tok, reference.cap = FakeTokenizer(), 3
     ids = [reference.text_ids(text, keep) for text, keep in zip(texts, keeps)]
@@ -309,7 +308,7 @@ def test_should_match_native_probability_decode_and_preserve_order(torch, decisi
 
     namespace: dict[str, Any] = {"math": math}
     for name in ("softmax", "confidence", "answer_from_probs", "answer_from_logits"):
-        definition(CACHED / "src__clm__schema.py", name, namespace)
+        definition(CACHED / "src__clm__schema.py.txt", name, namespace)
     native = namespace["answer_from_logits"]({"type": "choice"}, ["z", "a"], logits)
     assert first.selected_id == native["choice"] == "z"
     assert dict(first.probabilities) == pytest.approx(native["probabilities"], abs=1e-7)
@@ -383,7 +382,7 @@ def test_should_keep_native_first_insertion_ties_in_both_orders(torch):
 @pytest.fixture(scope="module")
 def head_case(torch):
     native_factory = definition(
-        CACHED / "src__clm__heads.py", "make_head", {"PROJ_DIM": 2, "HIDDEN": 2}
+        CACHED / "src__clm__heads.py.txt", "make_head", {"PROJ_DIM": 2, "HIDDEN": 2}
     )
     caller_rng = torch.get_rng_state().clone()
     with torch.random.fork_rng():

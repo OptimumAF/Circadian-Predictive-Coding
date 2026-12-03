@@ -111,6 +111,13 @@ in the lightweight package. The pinned source and data limitations remain in
 
 ### Original CLM source LICENSE
 
+The source-only pytest archive also retains exact reference files from the same
+revision. The upstream paths are `src/clm/heads.py`, `src/clm/schema.py`,
+`train/embed_utils.py` and `train/finetune.py`. Their unmodified contents and the
+original Apache-2.0 license are under `tools/pytest_recorded_drivers/`. The
+fixtures read selected definitions for ordinary synthetic parity tests without
+loading upstream models or importing the external package.
+
 ```text
 
                                  Apache License
