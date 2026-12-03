@@ -43,9 +43,15 @@ and bindings, alongside the existing runtime's supported recovery requirements.
 | Neutral/active gate setting | Optional one-update native plasticity port; [contract](gate-actions.md) |
 | Sleep allowance | One fixed-width NumPy component event; [contract](component-sleep-actions.md) |
 
-Structural renewal and other mixed replay/sleep effects remain unsupported.
-Rate plus gate on a wake uses the existing combined native port. Sleep events count
-separately from TRAIN updates and consume original consolidation/shared quotas.
+A composite replay-and-wake action may set a supported rate, gate, or both for
+the wake. Replay uses its original defaults and must return a validated receipt
+before wake admission. An override requires a positive wake bound and its
+corresponding native port before either phase is admitted. Rate plus gate on a
+wake uses the existing combined native port.
+
+Sleep events count separately from TRAIN updates and consume original
+consolidation/shared quotas. Structural renewal and mixed replay/sleep effects
+remain unsupported.
 
 Unsupported choices never silently become wake or no-update. Full R7.1 remains
 open until its remaining executors and acceptance criteria are satisfied.
