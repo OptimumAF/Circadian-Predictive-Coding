@@ -110,3 +110,30 @@ held-out goal IDs. The report preserves actual single-step directions,
 closed-loop goals and returns, and workload per arm. Evaluation outputs
 are kept outside learning and replay. This is a matched conventional
 control for future circadian adaptation work.
+
+### Observed recurring actuator result
+
+| Endpoint | Frozen A/B goals | Current twice A/B goals | Replay A/B goals |
+| --- | ---: | ---: | ---: |
+| First A | 2/2, 0/2 | 2/2, 0/2 | 2/2, 0/2 |
+| First B | 2/2, 0/2 | 2/2, 2/2 | 2/2, 2/2 |
+| A return | 2/2, 0/2 | 2/2, 2/2 | 2/2, 2/2 |
+| B return | 2/2, 0/2 | 2/2, 2/2 | 2/2, 2/2 |
+
+Both learning arms acquired the B command direction and retained
+A and B goal success. The replay arm showed no goal-success advantage.
+Neither learning arm lost any acquired goal that could demonstrate
+recovery. Gains reflect the continuous tradeoff. After the first B
+phase, the current arm predicted +0.0625 and −0.875 for A and B, while
+replay predicted +0.4478 and −0.2490. Replay reduced A magnitude error
+and increased the contemporaneous B error. On return to A, replay's
+B gain was closer to −1 while its A gain was farther from +1.
+
+Both learning arms returned 16 gradient steps and 32 row exposures. Replay used
+12 opposite-cue rows and kept two entries. The case recorded 114 real
+environment owners, 126 real steps, 324 imagined forecasts with 24
+refused nodes, and 48 each validation and prearrival TRAIN forecasts.
+Host time was 0.143 seconds and peak sampled RSS was 23,564,288 bytes.
+The 119,661-byte report has SHA-256
+`3acd1963f630bf12bdb1446ccd428bc23f72a5793e4b5c02b150c23b4398fdf3`.
+[Fixed protocol and matched dose](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/538#issuecomment-7394093497).
