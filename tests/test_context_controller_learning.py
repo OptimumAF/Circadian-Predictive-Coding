@@ -3,7 +3,6 @@
 from copy import deepcopy
 from dataclasses import replace
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -20,7 +19,7 @@ from src.core.controller_objective import ControllerObjective
 from src.core.decision_features import DecisionFeatureSpec
 from src.core.ticket_workflow import CATALOG
 
-SOURCE = Path("artifacts/runs/context-head-control-20261023/actual.json")
+from context_head_source_fixture import CONTEXT_HEAD_SOURCE as SOURCE
 
 
 def initial():

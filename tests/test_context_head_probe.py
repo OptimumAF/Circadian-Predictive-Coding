@@ -15,7 +15,7 @@ from src.core.context_perceptron import create_context_snapshot, copy_context_sn
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.typed_decision import CandidateScore, DecisionResult
 
-SOURCE = Path("artifacts/runs/context-head-control-20261023/actual.json")
+from context_head_source_fixture import CONTEXT_HEAD_SOURCE as SOURCE
 
 
 @pytest.fixture(scope="module")
@@ -95,6 +95,7 @@ def completed():
     return recipe.run_case(SOURCE, separate_context_heads=True)
 
 
+@pytest.mark.prospective_native
 def test_should_run_original_fixed_probe_return_and_preserve_all_source_owners(completed):
     r = completed
     assert r["complete"], r.get("error")

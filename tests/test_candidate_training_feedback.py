@@ -1,7 +1,6 @@
 """Causal TRAIN-only candidate diagnostics through the original schedule."""
 
 import json
-from pathlib import Path
 from time import monotonic
 from types import SimpleNamespace
 from typing import Any
@@ -23,7 +22,7 @@ from src.core.contextual_controller import ContextualChoice
 from src.core.decision_features import DecisionFeatureSpec
 from src.core.ticket_workflow import CATALOG
 
-SOURCE = Path("artifacts/runs/context-head-control-20261023/actual.json")
+from context_head_source_fixture import CONTEXT_HEAD_SOURCE as SOURCE
 
 
 def predict(state, features):

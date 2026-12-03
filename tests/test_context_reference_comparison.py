@@ -15,13 +15,15 @@ from scripts import run_bp_ticket_serving as cli
 from src.core.controller_objective import ControllerObjective
 from src.core.reference_controller import ReferencePolicy
 
-SOURCE = Path("artifacts/runs/context-head-control-20261023/actual.json")
+from context_head_source_fixture import CONTEXT_HEAD_SOURCE as SOURCE
+from retained_artifact import retained_artifact
+
 PERIODIC = Path("artifacts/runs/context-head-live-20261023/actual.json")
 
 
 @pytest.fixture(scope="module")
 def accepted():
-    return json.loads(PERIODIC.read_bytes())
+    return json.loads(retained_artifact(PERIODIC).read_bytes())
 
 
 def scripted_case(accepted, mode):

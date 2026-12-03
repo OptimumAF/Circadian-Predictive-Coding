@@ -4,7 +4,6 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 from hashlib import sha256
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -32,7 +31,8 @@ from src.core.ticket_workflow import (
     workflow_request,
 )
 
-SOURCE = Path("artifacts/runs/context-head-control-20261023/actual.json")
+from context_head_source_fixture import CONTEXT_HEAD_SOURCE as SOURCE
+
 SPEC = DecisionFeatureSpec(demo.CONTEXT_FEATURES, CATALOG)
 
 

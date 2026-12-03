@@ -5,6 +5,7 @@ from dataclasses import asdict
 from hashlib import sha256
 import json
 from pathlib import Path
+from retained_artifact import retained_artifact
 from typing import Any
 
 import pytest
@@ -158,11 +159,8 @@ def case(mode):
 
 
 def test_should_reuse_accepted100_metadata_without_model_reconstruction():
-    saved = json.loads(
-        Path("artifacts/runs/arrived-candidate-shift-20261023/actual.json").read_text(
-            encoding="utf8"
-        )
-    )
+    path = retained_artifact(Path("artifacts/runs/arrived-candidate-shift-20261023/actual.json"))
+    saved = json.loads(path.read_text(encoding="utf8"))
     outcome = study.case_outcome(saved, "arrived_shift")
     assert outcome["updates"] == 2 and outcome["rows"] == 12 and outcome["pending"] == 6
     assert outcome["live_successes"] == 15 and outcome["old"] == 4 and outcome["new"] == 0
