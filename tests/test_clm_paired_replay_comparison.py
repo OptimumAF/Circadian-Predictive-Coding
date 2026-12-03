@@ -4,7 +4,6 @@ from copy import deepcopy
 from dataclasses import asdict
 import importlib.util
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -14,14 +13,12 @@ pytest.importorskip("torch")
 
 import scripts.run_clm_temporal_sequence as study
 import src.app.clm_replay_candidate as candidate_app
+from recorded_driver_paths import RUN_DRIVERS
 from test_clm_temporal_sequence import inputs
 from test_clm_catalog_learning import parts
 
 
-path = (
-    Path(__file__).resolve().parents[1]
-    / "artifacts/runs/clm-paired-replay-comparison-20261022/comparison.py"
-)
+path = RUN_DRIVERS / "clm-paired-replay-comparison-20261022/comparison.py"
 spec = importlib.util.spec_from_file_location("paired_comparison", path)
 assert spec is not None and spec.loader is not None
 comparison_module = importlib.util.module_from_spec(spec)
