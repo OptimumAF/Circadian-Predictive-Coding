@@ -28,17 +28,6 @@ incomplete report. The feature identity binds the local input and computational
 configuration. Cross-platform bitwise reproducibility and downstream task
 performance require separate checks.
 
-## Fixed CPU result
-
-One verified checkpoint load and three native forwards returned three finite
-1,024-value feature vectors. The repeated input produced bit-identical vectors.
-A fixed alternate input produced a different digest. The three encoder calls
-took 3.02, 2.71 and 2.87 seconds. Asset verification took 2.21 seconds and
-loading took 2.76 seconds. Sampled peak process RSS was 1,615,159,296 bytes.
-The one-time 1,303,947,864-byte download took 71.90 seconds and was outside the
-15.76-second host inference qualification. All inputs were generated RGB
-clips. [Frozen protocol and run evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/526#issuecomment-7393003803).
-
 ## Reuse a saved frozen feature report
 
 ```powershell
@@ -56,3 +45,21 @@ The output contains the original feature provenance and a separate
 cached-read measurement. The readback performs zero native model loads
 and zero encoder forwards. Original encoder timings remain in the
 digest-pinned source report.
+
+The saved CPU report from #526 returned both independently captured
+clips in A/B/A request order. All three identities and feature vectors
+matched exactly. The cached lookup took 5.248 ms after input loading,
+and the fresh process took 0.202 seconds including file IO and output.
+No model or encoder was loaded. The original source and both clip
+hashes matched before and after the read.
+
+## Fixed CPU result
+
+One verified checkpoint load and three native forwards returned three finite
+1,024-value feature vectors. The repeated input produced bit-identical vectors.
+A fixed alternate input produced a different digest. The three encoder calls
+took 3.02, 2.71 and 2.87 seconds. Asset verification took 2.21 seconds and
+loading took 2.76 seconds. Sampled peak process RSS was 1,615,159,296 bytes.
+The one-time 1,303,947,864-byte download took 71.90 seconds and was outside the
+15.76-second host inference qualification. All inputs were generated RGB
+clips. [Frozen protocol and run evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/526#issuecomment-7393003803).
