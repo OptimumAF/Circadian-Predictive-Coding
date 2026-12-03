@@ -10,3 +10,9 @@ The copies contain Python source. The original run directories retain their
 own protocols, results, checkpoints, and data. Pytest supplies synthetic
 receipts and temporary output paths. Existing study execution limits still
 apply to the drivers' standalone commands.
+
+The `frozen-confirmation-sources` directory retains older Git blobs whose exact
+hashes are required by the original confirmation report and scoring manifests.
+Provenance tests stage those bytes in a temporary source root. The production
+readers continue to validate the caller's actual source root against the original
+manifest.
