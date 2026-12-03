@@ -84,6 +84,51 @@ def assert_pointers(view):
                     assert type(cell["value"]) is str
 
 
+def literal_noisy_report():
+    report = literal_stationary_report()
+    report["protocol"].update(
+        protocol="sensor_stationary_noise_prearrival_monitoring_bp_v1",
+        stationary_noise=dict(
+            generator="numpy.default_rng", seed=83971, uniform_range=[-0.025, 0.025]
+        ),
+    )
+    return report
+
+
+def test_should_route_stationary_noise_with_exact_source_fields_and_partial_alarm_counts():
+    source = literal_noisy_report()
+    source["status"] = "incomplete"
+    source["sensor_monitoring"]["false_alarms"]["stationary_A"].update(
+        monitoring_batches=3, alarm_batches=[1, 0, 0], rates=[1 / 3, 0.0, 0.0]
+    )
+    before = deepcopy(source)
+    view = project_key_door_report(source, source_label="literal-noisy.json")
+    assert source == before == view["source"]
+    assert "seeded pixel noise" in section(view, "prearrival")["note"]
+    assert "stationary pixel noise" in section(view, "monitoring")["note"]
+    assert "noise-free" not in section(view, "monitoring")["note"]
+    for field in ("generator", "seed", "uniform_range/0", "uniform_range/1"):
+        at(view, "/protocol/stationary_noise/" + field)
+    assert at(view, "/sensor_monitoring/false_alarms/stationary_A/monitoring_batches")["value"] == 3
+    assert_pointers(view)
+
+
+@pytest.mark.parametrize("fault", ["missing", "method", "seed", "range"])
+def test_should_refuse_misclassified_or_invalid_stationary_noise(fault):
+    report = literal_noisy_report()
+    protocol = report["protocol"]
+    if fault == "missing":
+        del protocol["stationary_noise"]
+    elif fault == "method":
+        protocol["method"] = "pc"
+    elif fault == "seed":
+        protocol["stationary_noise"]["seed"] = True
+    else:
+        protocol["stationary_noise"]["uniform_range"] = [-0.025, -0.025]
+    with pytest.raises(ValueError, match="stationary noise"):
+        project_key_door_report(report, source_label="literal-noisy.json")
+
+
 @pytest.mark.parametrize("case", (*CASES, "literal"))
 def test_should_route_all_seven_saved_stationary_reports_with_source_exact_cells(case):
     source = literal_stationary_report() if case == "literal" else saved(case)

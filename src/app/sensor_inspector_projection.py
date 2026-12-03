@@ -20,6 +20,7 @@ _METHODS = {
     "recent_replay_matched_bp",
 }
 _MISSING = object()
+_NOISY_STATIONARY_PROTOCOL = "sensor_stationary_noise_prearrival_monitoring_bp_v1"
 
 
 def _require(condition: bool, message: str) -> None:
@@ -481,6 +482,23 @@ def _validate_stationary(report: dict[str, Any], protocol: dict[str, Any]) -> No
         _validate_stationary_monitoring(report["sensor_monitoring"])
 
 
+def _validate_stationary_noise(protocol: dict[str, Any]) -> None:
+    _require(protocol["method"] == "matched_bp", "stationary noise requires matched BP")
+    noise = protocol.get("stationary_noise")
+    if type(noise) is not dict:
+        raise ValueError("invalid stationary noise metadata")
+    _require(
+        set(noise) == {"generator", "seed", "uniform_range"}, "invalid stationary noise fields"
+    )
+    _require(noise["generator"] == "numpy.default_rng", "invalid stationary noise generator")
+    _integer(noise["seed"], "stationary noise seed")
+    bounds = noise["uniform_range"]
+    _require(type(bounds) is list and len(bounds) == 2, "invalid stationary noise range")
+    _number(bounds[0], "lower stationary noise bound", -1, 0)
+    _number(bounds[1], "upper stationary noise bound", 0, 1)
+    _require(bounds[0] < bounds[1], "empty stationary noise range")
+
+
 def project_sensor_report(
     report: dict[str, Any],
     *,
@@ -503,14 +521,17 @@ def project_sensor_report(
     identity = protocol.get("protocol")
     _require(
         type(identity) is str
-        and identity.startswith(
-            (
-                "sensor_brightness_prearrival_",
-                "sensor_brightness_scheduled_",
-                "sensor_brightness_recent_replay_",
-                "sensor_stationary_prearrival_",
-                "sensor_stationary_scheduled_",
-                "sensor_stationary_recent_replay_",
+        and (
+            identity == _NOISY_STATIONARY_PROTOCOL
+            or identity.startswith(
+                (
+                    "sensor_brightness_prearrival_",
+                    "sensor_brightness_scheduled_",
+                    "sensor_brightness_recent_replay_",
+                    "sensor_stationary_prearrival_",
+                    "sensor_stationary_scheduled_",
+                    "sensor_stationary_recent_replay_",
+                )
             )
         )
         and identity.endswith("_v1"),
@@ -521,11 +542,18 @@ def project_sensor_report(
         "unsupported sensor method",
     )
     stationary = identity.startswith("sensor_stationary_")
+    stationary_noise = identity == _NOISY_STATIONARY_PROTOCOL
+    if stationary_noise:
+        _validate_stationary_noise(protocol)
     if stationary:
         _validate_stationary(report, protocol)
     sections = [_prearrival(report), _heldout(report), _probes(report)]
     if stationary:
-        sections[0]["note"] += " Stationary A throughout; no physical shift."
+        sections[0]["note"] += (
+            " Stationary A throughout with seeded pixel noise."
+            if stationary_noise
+            else " Stationary A throughout; no physical shift."
+        )
         sections[1]["title"] = "Heldout evaluation"
         sections[1]["note"] = (
             "Not part of this stationary control; no heldout evaluation was recorded."
@@ -560,8 +588,15 @@ def project_sensor_report(
         sections[-2]["note"] = (
             "Retention and return-task outcomes are not part of this stationary control. Missing evidence remains unknown."
         )
+        opportunities = (
+            " Stationary A has at most eight dependent post-calibration opportunities with stationary pixel noise."
+            if stationary_noise
+            else " Stationary A has at most eight dependent, noise-free post-calibration opportunities."
+        )
         sections[-1]["note"] += (
-            " Stationary A has at most eight dependent, noise-free post-calibration opportunities. B and A-return phases are absent; recorded not_applicable values are retained. Partial reports use observed opportunities."
+            opportunities
+            + " B and A-return phases are absent; recorded not_applicable values are retained."
+            " Partial reports use observed opportunities."
         )
     if monitoring is not None:
         _require(type(monitoring) is dict, "invalid sensor monitoring")
@@ -711,6 +746,14 @@ def project_sensor_report(
             "protocol/monitoring/false_alarm_scope",
         ):
             _fields(sections[-1], report, "/" + path, path)
+    if stationary_noise:
+        for field in ("generator", "seed", "uniform_range"):
+            _fields(
+                sections[-1],
+                report,
+                "/protocol/stationary_noise/" + field,
+                "stationary noise / " + field,
+            )
     return {
         "schema_id": "sensor_inspector_v1",
         "source_label": source_label,

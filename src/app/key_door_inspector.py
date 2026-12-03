@@ -814,6 +814,7 @@ def project_key_door_report(
             "sensor_stationary_prearrival_",
             "sensor_stationary_scheduled_",
             "sensor_stationary_recent_replay_",
+            "sensor_stationary_noise_prearrival_monitoring_bp_v1",
         )
     ):
         from src.app.sensor_inspector_projection import project_sensor_report

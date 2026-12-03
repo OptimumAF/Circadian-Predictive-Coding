@@ -243,6 +243,12 @@ and 0.354 seconds of app time, with 43,921,408 bytes of sampled peak process RSS
 The eight overlapping monitoring windows provide no statistical false-positive
 estimate. [Fixed observation and correction](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/519#issuecomment-7391958400).
 
+Use the shared offline inspector to open the saved alarm and work records.
+
+```powershell
+python -m scripts.build_key_door_inspector --source-artifact sensor-stationary-noise.json --output sensor-stationary-noise.html
+```
+
 ## Original recurring recipe
 
 This small NumPy qualification exercises the existing delayed stream with matched
