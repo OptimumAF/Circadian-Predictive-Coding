@@ -1,5 +1,23 @@
 # Recorded key/door inspector
 
+## Verify an input against a recorded digest
+
+```powershell
+python -m scripts.build_key_door_inspector --source-artifact saved.json --source-sha256 <recorded-sha256> --output inspector.html
+```
+
+Supply the SHA-256 from a trusted record kept independently of `saved.json`.
+The builder compares it against the complete file bytes before decoding and
+publishes a new page only after verification and projection succeed. Whitespace
+changes count as different bytes. The CLI prints the verified digest alongside
+the output path. This check applies to the main source input. The optional
+resource report retains its separate provenance.
+
+The [all-old affine record](reports/all-old-affine-inspector-20261031.md) publishes
+the accepted digest for that report. The digest check establishes byte equality
+to the supplied reference. Publisher identity and physical file history require
+separate evidence.
+
 ## Saved FIFO36 fresh-task probe
 
 Build a standalone page from the existing saved report:

@@ -69,6 +69,9 @@ def main() -> None:
         type=Path,
         help="separate sensor or coherent-stream cost JSON; source association remains unverified",
     )
+    parser.add_argument(
+        "--source-sha256", help="verify the exact source bytes against a previously recorded digest"
+    )
     parser.add_argument("--output", type=Path, required=True, help="new standalone HTML file")
     args = parser.parse_args()
     try:
@@ -83,7 +86,14 @@ def main() -> None:
             context = nullcontext(args.source_artifact)
             source_label = str(args.source_artifact.resolve())
         with context as source_path:
-            if args.resource_artifact is None:
+            if args.source_sha256 is not None:
+                result = write_key_door_inspector(
+                    source_path,
+                    args.output,
+                    resource_artifact=args.resource_artifact,
+                    source_sha256=args.source_sha256,
+                )
+            elif args.resource_artifact is None:
                 result = write_key_door_inspector(source_path, args.output)
             else:
                 result = write_key_door_inspector(
@@ -91,15 +101,10 @@ def main() -> None:
                 )
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    print(
-        json.dumps(
-            dict(
-                output=str(result.resolve()),
-                source=source_label,
-                bytes=result.stat().st_size,
-            )
-        )
-    )
+    receipt = dict(output=str(result.resolve()), source=source_label, bytes=result.stat().st_size)
+    if args.source_sha256 is not None:
+        receipt["source_sha256"] = args.source_sha256.lower()
+    print(json.dumps(receipt))
 
 
 if __name__ == "__main__":
