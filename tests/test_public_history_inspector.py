@@ -327,10 +327,26 @@ def test_should_refuse_more_than_eight_mebibytes_before_any_output(tmp_path):
     assert not output.parent.exists()
 
 
+@pytest.mark.parametrize("recorded_study", [False, True], ids=["literal", "recorded"])
 def test_should_route_the_existing_builder_cli_to_the_new_saved_report_projection(
-    tmp_path, monkeypatch, capsys
+    tmp_path, monkeypatch, capsys, recorded_study
 ):
-    source = artifact("action-memory-probes")
+    if recorded_study:
+        source = artifact("action-memory-probes")
+        if not source.exists():
+            pytest.skip("recorded study artifact unavailable; historical export unverified")
+    else:
+        source = tmp_path / "literal-probe.json"
+        source.write_text(
+            json.dumps(
+                dict(
+                    status="incomplete",
+                    protocol=dict(protocol_id="local_key_door_bounded_action_memory_probe_v1"),
+                    runs=[dict(method="observation_memory", status="not_run")],
+                )
+            ),
+            encoding="utf-8",
+        )
     output = tmp_path / "probe.html"
     monkeypatch.setattr(
         sys,
@@ -342,7 +358,10 @@ def test_should_route_the_existing_builder_cli_to_the_new_saved_report_projectio
     assert result["source"] == str(source.resolve())
     assert result["output"] == str(output.resolve())
     assert result["bytes"] == output.stat().st_size
-    assert Page(output.read_text(encoding="utf-8")).payload()["mode"] == "memory_probe"
+    payload = Page(output.read_text(encoding="utf-8")).payload()
+    assert payload["mode"] == "memory_probe"
+    assert payload["source"] == json.loads(source.read_text(encoding="utf-8"))
+    assert payload["runs"][0]["episodes"] == []
 
 
 def test_should_refuse_partial_snapshot_from_a_different_observed_checkpoint(saved):

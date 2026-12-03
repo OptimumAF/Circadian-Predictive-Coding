@@ -5,6 +5,7 @@ No released model, tokenizer, warm rerun or new random initializer is used.
 """
 
 from copy import deepcopy
+from dataclasses import asdict
 import hashlib
 import json
 from math import log
@@ -198,6 +199,8 @@ def accepted_warm():
         Path(__file__).resolve().parents[1]
         / "artifacts/runs/native-reserved-text-probe-20261022/actual.json"
     )
+    if not path.exists():
+        pytest.skip("recorded study artifact unavailable; historical comparison unverified")
     with path.open("rb") as stream:
         body = stream.read(1024 * 1024 + 1)
     assert len(body) <= 1024 * 1024
@@ -208,8 +211,28 @@ def accepted_warm():
     return path, body, json.loads(body)
 
 
-def test_should_load_one_bound_accepted_warm_summary_without_reexecuting_its_model(accepted_warm):
-    path, body, payload = accepted_warm
+@pytest.fixture
+def portable_warm(tmp_path, monkeypatch):
+    _, summary = comparison_inputs()
+    payload = dict(
+        definition="native_reserved_text_probe_v1",
+        complete=True,
+        probe_complete=True,
+        source_preserved=True,
+        prediction_interface="native_owner_candidate_batched_probability_v1",
+        examples=[asdict(example) for example in runner.probe_examples()],
+        summary=summary,
+    )
+    body = json.dumps(payload, allow_nan=False).encode()
+    path = tmp_path / "portable-warm.json"
+    path.write_bytes(body)
+    monkeypatch.setattr(runner, "WARM_PROBE_SHA256", hashlib.sha256(body).hexdigest())
+    return path, body, json.loads(body)
+
+
+@pytest.mark.parametrize("reference", ["portable_warm", "accepted_warm"])
+def test_should_load_one_bound_warm_summary_without_reexecuting_its_model(request, reference):
+    path, body, payload = request.getfixturevalue(reference)
     report = runner.load_warm_probe(path)
     assert report == dict(
         source_sha256=hashlib.sha256(body).hexdigest(), summary=payload["summary"]
@@ -220,21 +243,22 @@ def test_should_load_one_bound_accepted_warm_summary_without_reexecuting_its_mod
 
 @pytest.mark.parametrize("fault", ["changed_bytes", "oversized"])
 def test_should_refuse_changed_or_oversized_warm_reference_before_json_use(
-    accepted_warm, tmp_path, fault
+    portable_warm, tmp_path, monkeypatch, fault
 ):
     path = tmp_path / "refused.json"
-    path.write_bytes(
-        accepted_warm[1] + b" " if fault == "changed_bytes" else b" " * (1024 * 1024 + 1)
-    )
+    body = portable_warm[1] + b" " if fault == "changed_bytes" else b" " * (1024 * 1024 + 1)
+    path.write_bytes(body)
+    if fault == "oversized":
+        monkeypatch.setattr(runner, "WARM_PROBE_SHA256", hashlib.sha256(body).hexdigest())
     with pytest.raises(ValueError):
         runner.load_warm_probe(path)
 
 
 @pytest.mark.parametrize("fault", ["definition", "incomplete", "interface", "corpus"])
 def test_should_refuse_unqualified_warm_metadata_even_when_fixture_bytes_are_hash_bound(
-    accepted_warm, tmp_path, monkeypatch, fault
+    portable_warm, tmp_path, monkeypatch, fault
 ):
-    payload = deepcopy(accepted_warm[2])
+    payload = deepcopy(portable_warm[2])
     if fault == "definition":
         payload["definition"] = "foreign_study"
     elif fault == "incomplete":
