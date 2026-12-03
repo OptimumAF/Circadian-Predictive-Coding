@@ -144,6 +144,8 @@ def test_should_preview_new_return_protocol_without_loading_or_running_either_mo
 def test_should_route_opt_in_return_inputs_once_and_preserve_negative_publication(
     tmp_path, monkeypatch, capsys
 ):
+    source = tmp_path / "source-stub.json"
+    source.write_bytes(b"{}")
     output = tmp_path / "return.json"
     states: Any = (object(), object())
     episodes: Any = (object(), object())
@@ -166,15 +168,15 @@ def test_should_route_opt_in_return_inputs_once_and_preserve_negative_publicatio
     monkeypatch.setattr(cli, "run_return_pilot", run)
     monkeypatch.setattr(cli, "load_snapshots", forbidden)
     monkeypatch.setattr(cli, "run_pilot", forbidden)
-    before = SOURCE.read_bytes()
+    before = source.read_bytes()
     assert (
-        cli.main(["--return-comparison", "--source-artifact", str(SOURCE), "--output", str(output)])
+        cli.main(["--return-comparison", "--source-artifact", str(source), "--output", str(output)])
         == 2
     )
-    assert calls == [("load", SOURCE), ("run",)]
+    assert calls == [("load", source), ("run",)]
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["status"] == "incomplete" and report["cohorts"][0]["charged_updates"] == 1
-    assert json.loads(capsys.readouterr().out) == report and SOURCE.read_bytes() == before
+    assert json.loads(capsys.readouterr().out) == report and source.read_bytes() == before
 
 
 @pytest.mark.parametrize(

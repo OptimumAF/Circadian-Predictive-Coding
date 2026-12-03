@@ -245,7 +245,7 @@ def test_should_close_public_getter_boundary_from_original_native_owners(monkeyp
     "options",
     [
         dict(probe_test_seed=24),
-        dict(probe_train_seed=23),
+        dict(probe_train_seed=25),
         dict(guard_seed=31),
         dict(corrective_queries=True),
         dict(visual_observation=True),

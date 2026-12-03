@@ -11,15 +11,17 @@ from scripts.run_minigrid_invariant_pilot import load_inputs
 from src.adapters import minigrid_invariant_pilot as pilot
 from src.adapters import minigrid_learning_pilot as shared
 from src.app import toy_execution_budget as budgets
+from retained_artifact import retained_artifact
 from test_torch_feature_rehearsal_pilot import Sampler, forbidden
 
 
 @pytest.fixture(scope="module")
 def admitted():
-    return load_inputs(
+    source = (
         Path(__file__).resolve().parents[1]
         / "artifacts/runs/minigrid-action-memory-live-20261017/native.json"
     )
+    return load_inputs(retained_artifact(source))
 
 
 @pytest.fixture

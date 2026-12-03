@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from dataclasses import asdict
+from hashlib import sha256
 import json
 from typing import Any
 
@@ -12,13 +13,14 @@ from scripts import context_head_live as live
 from scripts import run_bp_ticket_serving as cli
 from scripts.context_training_streams import WITHHELD_CONTEXT_RECIPES as RECIPES
 from src.core.reference_controller import ReferencePolicy
+from retained_artifact import retained_artifact
 from test_context_stream_comparison import SOURCE, PERIODIC, FIT
 
 
 @pytest.fixture(scope="module")
 def saved():
-    base = json.loads(PERIODIC.read_bytes())["cases"][0]
-    fit = study.restore_scalar_policy(json.loads(FIT.read_bytes()))
+    base = json.loads(retained_artifact(PERIODIC).read_bytes())["cases"][0]
+    fit = study.restore_scalar_policy(json.loads(retained_artifact(FIT).read_bytes()))
     return base, fit
 
 
@@ -285,7 +287,11 @@ def test_should_refuse_prior_paid_changes_and_stop_without_score(saved, replace,
     assert result["cases"][0]["result"]["training_work"]["attempted_rows"] == 0
 
 
-def test_should_stop_after_first_failed_fresh_case(monkeypatch):
+def test_should_stop_after_first_failed_fresh_case(monkeypatch, tmp_path):
+    fit = tmp_path / "synthetic-fit.json"
+    fit.write_bytes(b'{"elapsed_seconds":0,"memory":null,"trials":[]}')
+    monkeypatch.setattr(study, "FIT_SHA", sha256(fit.read_bytes()).hexdigest())
+    monkeypatch.setattr(study, "restore_scalar_policy", lambda _: ReferencePolicy("drift"))
     seen = []
 
     def case(*args, **kwargs):
@@ -293,7 +299,7 @@ def test_should_stop_after_first_failed_fresh_case(monkeypatch):
         return dict(complete=False, error="lost return")
 
     monkeypatch.setattr(live, "run_case", case)
-    result = study.run_comparison(SOURCE, None, FIT, withheld=True)
+    result = study.run_comparison(SOURCE, None, fit, withheld=True)
     assert not result["complete"] and len(seen) == len(result["cases"]) == 1
     assert result["scores"] == []
 
