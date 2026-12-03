@@ -138,6 +138,8 @@ def test_should_keep_rehearsal_on_the_disposable_f_learner_then_return_without_m
         85248,
     )
     helper = plan.rehearsal
+    runtime = helper._runtime
+    assert runtime is not None
     assert (
         report["rehearsal"]["wake_role"] == report["probe_stream"]["training_role"] == "probe_train"
     )
@@ -149,8 +151,8 @@ def test_should_keep_rehearsal_on_the_disposable_f_learner_then_return_without_m
     assert len(report["probe_stream"]["applied_updates"]) == 16
     assert len(report["probe_stream"]["applied_consolidations"]) == 16
     assert report["probe_stream"]["score_forward_calls"] == 0
-    assert all(row.role == "probe_train" for row in helper._runtime._inbox._experiences.values())
-    assert all(row.role == "probe_train" for row in helper._runtime._inbox._labels.values())
+    assert all(row.role == "probe_train" for row in runtime._inbox._experiences.values())
+    assert all(row.role == "probe_train" for row in runtime._inbox._labels.values())
     for event in report["rehearsal"]["events"]:
         assert event["selected_episodes"] == [asdict(packet) for packet in bank]
     for phase in (report, report["return_phase"]):
@@ -171,7 +173,7 @@ def test_should_keep_rehearsal_on_the_disposable_f_learner_then_return_without_m
     assert_tree(torch, source.snapshot_state(), state)
     assert_tree(torch, actor.snapshot_state(), actor_before)
     assert_tree(torch, helper._learner.snapshot_state(), state)
-    assert_tree(torch, helper._runtime.actor.snapshot_state().state, state)
+    assert_tree(torch, runtime.actor.snapshot_state().state, state)
     assert pickle.dumps((training, evaluation, monitors, returns, bank)) == original_inputs
     assert torch.equal(torch.get_rng_state(), global_rng)
     assert pickle.dumps(np.random.get_state()) == numpy_rng
