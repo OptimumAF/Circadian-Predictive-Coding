@@ -6,3 +6,5 @@ tools/pytest_recorded_drivers/**/LICENSE -text whitespace=cr-at-eol
 # The qualified CPU example is bound to exact project-generated JSON bytes.
 examples/context_head_source/source.json -text
 examples/ticket_workflow/*.json -text
+examples/continuous_comparison/controls.json -text whitespace=cr-at-eol
+examples/minigrid_affine_train/episodes.json -text whitespace=cr-at-eol

@@ -5,19 +5,23 @@ study execution, runtime learning plans and learner constructors are forbidden.
 """
 
 from copy import deepcopy
+from hashlib import sha256
 import json
 from pathlib import Path
 from typing import Any
 from zipfile import Path as ZipPath, ZipFile
 
 import pytest
+from retained_artifact import retained_artifact
 
 from scripts import continuous_replay_example as study
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "artifacts/runs/continuous-probe-continuation-20261020/remaining-arms.log"
+BUNDLED = ROOT / "examples/continuous_comparison/controls.json"
 PACKAGE_LABEL = "package:src.infra.continuous_comparison_data/controls.json"
+CONTROL_SHA256 = "0329ee62cb2891dc40449e9694410b7d26c363fd6c99cfd1df3f196887c72e87"
 
 
 def forbidden(*args, **options):
@@ -38,8 +42,9 @@ def no_scientific_execution(monkeypatch):
 
 @pytest.fixture(scope="module")
 def saved():
-    raw = SOURCE.read_bytes()
+    raw = BUNDLED.read_bytes()
     assert len(raw) == 1647144
+    assert sha256(raw).hexdigest() == CONTROL_SHA256
     return json.loads(raw), raw
 
 
@@ -48,6 +53,10 @@ def test_should_preserve_the_original_default_control_path_and_label(monkeypatch
     with study._baseline_source(None, False) as (path, label):
         assert path == Path(study.__file__).resolve().parents[1] / study.BASELINE_PATH
         assert label == str(path)
+
+
+def test_bundled_controls_match_retained_original(saved):
+    assert retained_artifact(SOURCE).read_bytes() == saved[1]
 
 
 def test_should_prefer_the_exact_explicit_path_without_default_or_resource_lookup(
@@ -64,7 +73,7 @@ def test_should_resolve_one_byte_identical_checkout_example_with_stable_package_
 ):
     monkeypatch.setattr(study.resources, "files", forbidden)
     with study._baseline_source(None, True) as (path, label):
-        assert path.name == "controls.json" and path.read_bytes() == SOURCE.read_bytes()
+        assert path.name == "controls.json" and path.read_bytes() == BUNDLED.read_bytes()
         assert label == PACKAGE_LABEL
 
 
@@ -208,7 +217,7 @@ def test_should_admit_the_original_saved_metadata_without_mutation_or_runtime_le
     result = study._preflight(baseline, "preserved original controls")
     assert result["baseline_validated"] is True and result["training_executed"] is False
     assert result["baseline_source"]["original_disposition"] == "FAILED/SPENT"
-    assert baseline == before and SOURCE.read_bytes() == raw
+    assert baseline == before and BUNDLED.read_bytes() == raw
 
 
 @pytest.mark.parametrize("complete", [True, False])
