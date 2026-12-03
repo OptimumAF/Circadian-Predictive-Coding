@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from retained_artifact import retained_artifact
 
 import scripts.diagnose_ticket_training as diagnosis
 
@@ -17,7 +18,7 @@ SOURCE = (
 
 
 def saved():
-    data = SOURCE.read_bytes()
+    data = retained_artifact(SOURCE).read_bytes()
     assert hashlib.sha256(data).hexdigest() == diagnosis.POLICY_STUDY_SHA
     return json.loads(data)
 
@@ -180,11 +181,14 @@ def test_should_refuse_nontrain_v1_teacher_before_projection(monkeypatch):
 
 def test_should_protect_cli_and_sealed_source(tmp_path, monkeypatch):
     output = tmp_path / "result.json"
-    before = SOURCE.read_bytes()
+    source = tmp_path / "source.json"
+    before = b'{"complete":true}' + b" " * (512 * 1024)
+    source.write_bytes(before)
+    monkeypatch.setattr(diagnosis, "POLICY_STUDY_SHA", hashlib.sha256(before).hexdigest())
     monkeypatch.setattr(
         diagnosis, "diagnose_policy_study", lambda *a, **k: dict(complete=True, stub=True)
     )
-    args = ["--policy-comparison", "--input", str(SOURCE), "--output", str(output)]
+    args = ["--policy-comparison", "--input", str(source), "--output", str(output)]
     assert diagnosis.main(args) == 0 and json.loads(output.read_bytes())["stub"]
     with pytest.raises(FileExistsError):
         diagnosis.main(args)
@@ -195,6 +199,8 @@ def test_should_protect_cli_and_sealed_source(tmp_path, monkeypatch):
         diagnosis.main(["--policy-comparison", "--input", str(bad), "--output", str(failed)]) == 1
     )
     assert "frozen original" in json.loads(failed.read_bytes())["error"]
-    assert SOURCE.read_bytes() == before
+    assert source.read_bytes() == before
+    with pytest.raises(ValueError, match="sealed"):
+        diagnosis.main(["--policy-comparison", "--input", str(source), "--output", str(source)])
     with pytest.raises(ValueError, match="bound"):
-        diagnosis.main(["--input", str(SOURCE), "--output", str(tmp_path / "old.json")])
+        diagnosis.main(["--input", str(source), "--output", str(tmp_path / "old.json")])
