@@ -131,6 +131,7 @@ def test_should_preserve_original_label_ticks_unique_exposure_ids_and_all_charge
     json.dumps(report, allow_nan=False)
 
 
+@pytest.mark.prospective_native
 def test_should_match_direct_reference_from_full_pretrained_momentum(completed):
     """Exactly8 additional SGD; executable runner selects this once globally."""
     owner, corrections, initial, result, _ = completed

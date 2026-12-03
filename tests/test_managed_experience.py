@@ -267,6 +267,7 @@ def test_should_refuse_reentrant_catalog_mutation_during_payload_copy_and_clear_
     record(owner)
 
 
+@pytest.mark.prospective_native
 @pytest.mark.parametrize("kind", ["backprop", "circadian"])
 def test_should_apply_one_native_wake_then_revoke_second_pair_without_actor_mutation(kind):
     import pickle

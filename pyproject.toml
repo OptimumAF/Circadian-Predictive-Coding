@@ -69,7 +69,7 @@ python_files = ["test_*.py"]
 markers = [
   "prospective_native: case requires a separately declared native execution allowance",
 ]
-addopts = "-q"
+addopts = "-q -m 'not prospective_native'"
 
 [tool.ruff]
 line-length = 100

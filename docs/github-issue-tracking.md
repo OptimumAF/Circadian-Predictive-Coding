@@ -78,6 +78,13 @@ independent review. Local evidence paths do not imply committed/published bytes.
 Do not upload secrets, private raw data or bulky artifacts just to update status.
 Tracking does not authorize experiments, paid work, deployment or other messaging.
 
+Tests tied to a separately declared native execution allowance carry the
+`prospective_native` marker. Routine pytest and CI exclude them. An explicit
+marker selection can verify discovery with
+`python -m pytest --collect-only -m prospective_native PATH`.
+Run a marked case by node ID with `-m prospective_native` only after its own
+protocol and allowance have been established.
+
 ## Initial migration crosswalk
 
 | Work | Issue |

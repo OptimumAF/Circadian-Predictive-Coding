@@ -492,6 +492,7 @@ def test_should_refuse_existing_cli_output_before_loading_native_resources(monke
     assert error.value.code == 2 and output.read_bytes() == b"keep existing"
 
 
+@pytest.mark.prospective_native
 def test_should_match_five_candidate_native_port():
     """Separately selected WSL-only nine-scalar model; no initializer or TRAIN."""
     torch = pytest.importorskip(

@@ -354,6 +354,7 @@ def test_new_cli_requires_fit_preserves_default_and_exclusive_output(tmp_path, m
     assert len(calls) == 1
 
 
+@pytest.mark.prospective_native
 def test_sole_frozen_native_policy_comparison():
     output = os.environ.get("PHASE_MATCHED_COMPARISON_REPORT")
     if not output:

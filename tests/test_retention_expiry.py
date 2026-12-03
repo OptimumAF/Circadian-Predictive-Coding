@@ -489,6 +489,7 @@ def test_should_purge_auxiliary_arrays_without_any_declared_sample():
     assert actor._slot.bundle.metadata == {} and cleanup._auxiliary_started_at is None
 
 
+@pytest.mark.prospective_native
 @pytest.mark.parametrize("method", ["backprop", "circadian"])
 def test_should_automatically_expire_real_handoff_and_stop_after_two_fixed_wakes(method):
     import pickle

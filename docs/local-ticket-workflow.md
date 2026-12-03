@@ -128,7 +128,7 @@ budget):
 
 ```bash
 python -m pytest -q tests/test_native_ticket_workflow.py -k 'not test_should_match_five_candidate_native_port'
-python -m pytest -q tests/test_native_ticket_workflow.py -k test_should_match_five_candidate_native_port
+python -m pytest -q -m prospective_native tests/test_native_ticket_workflow.py::test_should_match_five_candidate_native_port
 python -m ruff check scripts/run_open_jev_ticket_workflow.py tests/test_native_ticket_workflow.py
 python -m ruff format --check scripts/run_open_jev_ticket_workflow.py tests/test_native_ticket_workflow.py
 python -m mypy --explicit-package-bases --follow-imports=silent scripts/run_open_jev_ticket_workflow.py tests/test_native_ticket_workflow.py

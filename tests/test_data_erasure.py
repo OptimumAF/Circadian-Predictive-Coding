@@ -286,6 +286,7 @@ def test_should_reject_invalid_native_erasure_counts(counts):
         ReplayPayloadErasure(*counts)
 
 
+@pytest.mark.prospective_native
 @pytest.mark.parametrize(
     "mode", ["backprop", "default", "budget", "content_hash", "recent_fifo", "seeded_reservoir"]
 )

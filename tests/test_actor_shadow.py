@@ -488,6 +488,7 @@ def test_should_fork_complete_native_policy_and_train_only_the_shadow_with_exact
     assert pickle.dumps(runtime.candidate_snapshot()) == candidate_bytes
 
 
+@pytest.mark.prospective_native
 def test_should_apply_real_native_cpc_consolidation_to_detached_shadow_state_only():
     from src.adapters.numpy_learners import CircadianLearner
     from src.core.circadian_predictive_coding import (

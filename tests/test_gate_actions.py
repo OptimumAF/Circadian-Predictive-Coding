@@ -331,6 +331,7 @@ def test_existing_counted_native_forks_charge_gate_once_and_unchanged_once():
     assert before == [2, 2] and after == [True, True] and source.completed_updates == 0
 
 
+@pytest.mark.prospective_native
 def test_native_fixed_three_update_gate_case():
     """Run only after prerequisite gates; no warmup, teacher or selection."""
     output = os.environ.get("GATE_ACTION_NATIVE_REPORT")

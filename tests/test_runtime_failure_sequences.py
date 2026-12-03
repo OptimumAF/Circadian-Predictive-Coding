@@ -231,6 +231,7 @@ def test_should_refuse_repeated_stale_labels_and_cache_time_without_payload_copy
     assert pickle.dumps(actor.serving_snapshot()) == before
 
 
+@pytest.mark.prospective_native
 @pytest.mark.parametrize("method", ["backprop", "circadian"])
 def test_should_bound_eight_native_stream_cycles_with_original_authority_and_observed_memory(
     method,

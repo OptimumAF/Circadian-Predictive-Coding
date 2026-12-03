@@ -261,6 +261,7 @@ def test_explicit_cli_preserves_default_dispatch_and_occupied_output(tmp_path, m
     assert not (tmp_path / "bad.json").exists()
 
 
+@pytest.mark.prospective_native
 def test_sole_fixed_perceptron_policy_case():
     output = os.environ.get("VERSIONED_POLICY_CASE_REPORT")
     if not output:

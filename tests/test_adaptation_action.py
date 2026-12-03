@@ -337,6 +337,7 @@ def test_nested_selection_cannot_spend_another_decision():
     assert w.adaptation_snapshot().progress.decisions_attempted == 1
 
 
+@pytest.mark.prospective_native
 def test_native_no_update_and_bounded_wake_preserve_original_authorities():
     from src.adapters.torch_feature_learner import TorchFeatureLearner, TorchFeaturePolicy
     from src.adapters.torch_decision import _same_values
