@@ -160,6 +160,26 @@ reached neither B goal. The comparison demonstrates the cost of unobserved
 context changes under this fixed deterministic recipe. Active CPC provided no
 improvement in arrivals to success.
 
+### Reuse a retained actuator model after delayed feedback
+
+```powershell
+python -m scripts.run_line_dynamics_demo --routed-actuator --describe
+python -m scripts.run_line_dynamics_demo --routed-actuator --output routed-actuator.json
+```
+
+Keep two native models per method. The sign of an arrived TRAIN transition
+chooses the model for the next prediction and update. A phase change alone
+never switches the active route. Each learner still sees the constant feature.
+The old model's parameters, optimizer velocity and circadian state remain
+unchanged while the other owner trains.
+
+All native routed arms reached both goals after one label at each hidden
+change. The previous one-owner reference needed four labels entering B and
+three on return to A. The simple last-arrived-gain rule also needed one label.
+The routed control shows retention in an inactive owner and reuse after
+feedback confirms the return. It uses two native states per method and
+provided no advantage over the simple rule on this fixed task.
+
 ### Native wake-gate comparison
 
 ```powershell
