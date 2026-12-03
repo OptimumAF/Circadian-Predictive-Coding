@@ -38,3 +38,21 @@ loading took 2.76 seconds. Sampled peak process RSS was 1,615,159,296 bytes.
 The one-time 1,303,947,864-byte download took 71.90 seconds and was outside the
 15.76-second host inference qualification. All inputs were generated RGB
 clips. [Frozen protocol and run evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/526#issuecomment-7393003803).
+
+## Reuse a saved frozen feature report
+
+```powershell
+python -m scripts.run_vjepa2_local_features --saved-report frozen-video-features.json `
+  --saved-report-sha256 $knownReportSha256 --clip ordered-rgb.npy --output reused-features.json
+```
+
+Supply the SHA-256 recorded independently when the original complete
+encoder report was published. The readback validates the pinned encoder
+configuration, source provenance, ordered RGB bytes and exact float32
+feature digest. Equal repeated records can share an entry. Conflicting
+records for the same input or changed frame order are refused.
+
+The output contains the original feature provenance and a separate
+cached-read measurement. The readback performs zero native model loads
+and zero encoder forwards. Original encoder timings remain in the
+digest-pinned source report.
