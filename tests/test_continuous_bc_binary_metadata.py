@@ -4,6 +4,7 @@ from dataclasses import asdict
 import importlib
 import json
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -81,7 +82,7 @@ def legacy_reader(request, monkeypatch, tmp_path):
         report = dict(complete=True, initial_arrays_and_counters_exact=True, methods=[metadata])
         path = tmp_path / "train-comparison.json"
     shapes = ((dimension, 64), (64,), (64, 4), (4,))
-    arrays = {
+    arrays: dict[str, Any] = {
         f"{prefix}{index}": np.full(shape, index * 0.01, dtype=np.float64)
         for prefix in ("p", "v")
         for index, shape in enumerate(shapes)

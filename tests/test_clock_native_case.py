@@ -5,6 +5,7 @@ import importlib
 import json
 import math
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -51,7 +52,7 @@ def training_episode(role="train"):
 @pytest.fixture
 def synthetic_source(monkeypatch, tmp_path):
     teacher = training_episode()
-    report = dict(complete=True, initial_arrays_and_counters_exact=True, methods=[])
+    report: dict[str, Any] = dict(complete=True, initial_arrays_and_counters_exact=True, methods=[])
     stored = {}
     for method in ("zero", "elapsed"):
         elapsed = method == "elapsed"
@@ -63,7 +64,7 @@ def synthetic_source(monkeypatch, tmp_path):
         spec = ContinuousActionSpec(43, ACTION_UNITS, (-1.0,) * 4, (1.0,) * 4)
         policy = ContinuousBCPolicy(spec, observation_standardization=transform)
         shapes = ((43, 64), (64,), (64, 4), (4,))
-        arrays = {
+        arrays: dict[str, Any] = {
             f"{prefix}{index}": np.full(
                 shape, (index + 1) * (0.01 if prefix == "p" else -0.01), dtype=np.float64
             )

@@ -67,6 +67,9 @@ jobs:
         run: |
           python -c "import torch, torchvision; assert torch.version.cuda is None, 'Expected CPU-only Torch wheel'; print('Torch', torch.__version__, 'torchvision', torchvision.__version__)"
 
+      - name: Test Linux legacy state readers
+        run: python -m pytest -q tests/test_continuous_bc_metadata_compatibility.py tests/test_continuous_bc_binary_metadata.py tests/test_clock_native_case.py
+
       - name: Test Torch suites
         run: pytest -q -ra --junitxml=torch-cpu.xml tests/test_resnet50_variants.py tests/test_resnet50_benchmark.py tests/test_matched_head_benchmark.py tests/test_matched_head_capacity.py tests/test_isolated_head_memory.py tests/test_matched_head_tuning.py tests/test_repeated_head_confirmation.py tests/test_process_memory.py tests/test_phase6_isolated_memory_cli_smoke.py tests/test_phase6_multiseed_cli_smoke.py tests/test_cifar_representative_confirmation.py tests/test_cifar_representative_feasibility.py tests/test_cifar_representative_restore.py tests/test_cifar_representative_selection.py tests/test_cifar_representative_study.py
 
