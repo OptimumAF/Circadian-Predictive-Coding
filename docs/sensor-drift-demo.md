@@ -61,6 +61,23 @@ The control reuses the fixed TRAIN stream and scorer. It measures recognition
 and retention of exact repeated frames. The recipe has no held-out score, probe,
 replay, schedule, monitoring or serving promotion. [Protocol and verification](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/517).
 
+The fixed CPU run returned probability 0.5 on the first three batches of
+each newly seen phase. The fourth batch was completely correct after the
+first label arrived. Both known clean-A frames were recognized in the first
+return batch, before any return labels arrived. Accuracy was 62.5% in each
+first-visit phase and 100% on return. The 0.5 score ties classify as positive,
+so the first three balanced batches each contribute 50% accuracy. Mean BCE
+was 0.519860 in the three first-visit phases and approximately zero on return.
+The original BP, PC and CPC arms missed every inverted label at the fixed
+dose. They used different computations and require separate generalization
+evidence.
+
+The FIFO run recorded 16 count updates and 64 TRAIN rows, 16 prearrival
+forecasts, six retained entries using 864 logical table bytes, zero evictions,
+and zero final or gradient work. It used 42,205,184 bytes of sampled peak RSS
+in 0.388 seconds of app time and 0.506 seconds of host time.
+[Fixed observation and readback](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/517).
+
 ## Low-data inversion condition
 
 ```powershell
