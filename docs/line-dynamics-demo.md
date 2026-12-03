@@ -137,3 +137,24 @@ Host time was 0.143 seconds and peak sampled RSS was 23,564,288 bytes.
 The 119,661-byte report has SHA-256
 `3acd1963f630bf12bdb1446ccd428bc23f72a5793e4b5c02b150c23b4398fdf3`.
 [Fixed protocol and matched dose](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/538#issuecomment-7394093497).
+
+### Native wake-gate comparison
+
+```powershell
+python -m scripts.run_line_dynamics_demo --actuator-cpc --describe
+python -m scripts.run_line_dynamics_demo --actuator-cpc --output actuator-native.json
+```
+
+This mode uses the existing continuous BP, bare PC, neutral CPC, and
+active CPC learners. All four start from the same cold 1→4→1
+parameters and velocity and consume the same arrived replay rows.
+Only the active gate can scale the hidden gradients. Neutral CPC
+still records chemistry while its gates stay at one. The runner
+checks exact PC and neutral parameter and velocity parity, native
+update and exposure counts, wake state, and read-only development
+at each completed phase.
+
+The native mode records optimizer or inference work per returned
+update. The same real action readback and control plans score the
+predictions. The conventional pilot used a calibrated linear model,
+so its scores remain a separate comparison.

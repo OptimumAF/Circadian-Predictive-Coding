@@ -1,6 +1,7 @@
 """Describe or execute the fixed LineNavigation dynamics comparison."""
 
 import argparse
+from functools import partial
 import json
 from pathlib import Path
 
@@ -17,14 +18,17 @@ def main(argv: list[str] | None = None) -> int:
     modes.add_argument(
         "--actuator-replay", action="store_true", help="compare recurring actuator updates"
     )
+    modes.add_argument(
+        "--actuator-cpc", action="store_true", help="compare matched continuous wake gates"
+    )
     args = parser.parse_args(argv)
     describe_case = lambda: describe(closed_loop=args.closed_loop)
     run_case = lambda: run_demo(closed_loop=args.closed_loop)
-    if args.actuator_replay:
+    if args.actuator_replay or args.actuator_cpc:
         from src.adapters import line_actuator_adaptation
 
-        describe_case = line_actuator_adaptation.describe
-        run_case = line_actuator_adaptation.run_demo
+        describe_case = partial(line_actuator_adaptation.describe, native=args.actuator_cpc)
+        run_case = partial(line_actuator_adaptation.run_demo, native=args.actuator_cpc)
     if args.describe:
         print(json.dumps(describe_case(), indent=2, allow_nan=False))
         return 0
