@@ -306,6 +306,7 @@ def test_should_pass_selected_parent_deadline_to_existing_training_runner(
     assert report["work"]["training_rows"] == 0
 
 
+@pytest.mark.prospective_native
 def test_should_execute_public_extended_bp192_isolated_chain_and_all_sixteen_native_games(
     monkeypatch, tmp_path
 ):

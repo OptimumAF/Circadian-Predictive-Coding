@@ -348,6 +348,7 @@ def test_should_validate_preceding_paid_report_and_budget_before_next_phase(fake
     assert observer.records == paid
 
 
+@pytest.mark.prospective_native
 def test_should_execute_public_bp192_isolated_chain_and_all_sixteen_native_games(
     monkeypatch, tmp_path
 ):
