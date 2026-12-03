@@ -148,20 +148,26 @@ def test_should_collect_fresh_a4_train_for_both_cues_without_assuming_g_length(c
 
 
 @pytest.mark.parametrize(
-    "layout",
+    ("layout", "message"),
     [
-        layouts.MiniGridKeyDoorLayout("A"),
-        layouts.predefined_layouts()[1],
-        layouts.predefined_layouts()[3],
-        layouts.predefined_distinct_probe_layouts()[0],
-        layouts.MiniGridKeyDoorLayout("A", branch_row=4, wall_color="blue"),
-        True,
-        {},
+        (layouts.MiniGridKeyDoorLayout("A"), "only original G, fixed A4 or fixed red-wall A3"),
+        (layouts.predefined_layouts()[1], "only original G, fixed A4 or fixed red-wall A3"),
+        (layouts.predefined_layouts()[3], "only original G, fixed A4 or fixed red-wall A3"),
+        (
+            layouts.predefined_distinct_probe_layouts()[0],
+            "only original G, fixed A4 or fixed red-wall A3",
+        ),
+        (
+            layouts.MiniGridKeyDoorLayout("A", branch_row=4, wall_color="blue"),
+            "only original G, fixed A4 or fixed red-wall A3",
+        ),
+        (True, "requires an exact G or A4 layout"),
+        ({}, "requires an exact G or A4 layout"),
     ],
 )
-def test_should_refuse_non_g_a4_geometry_before_any_work(collection, layout):
+def test_should_refuse_unsupported_geometry_before_any_work(collection, layout, message):
     reports: list[dict[str, Any]] = []
-    with pytest.raises(ValueError, match="G or"):
+    with pytest.raises(ValueError, match=message):
         workflow._collect_recurring_train_sources(
             lambda: pytest.fail("callback"), reports, layout=layout
         )
