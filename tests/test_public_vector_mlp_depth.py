@@ -11,12 +11,13 @@ import json
 import math
 import sys
 from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
 
 from src.adapters.numpy_continuous_bc import ContinuousBCPolicy, NumpyContinuousBCLearner
-from src.core.continuous_bc import OBJECTIVE
+from src.core.continuous_bc import OBJECTIVE, Parameters
 from src.core.continuous_demonstration import (
     ContinuousActionSpec,
     ContinuousEpisode,
@@ -182,7 +183,7 @@ def sequence(warm, new, policy, count):
     total_rows = 0
     for index in range(3 * count):
         episode = new if count <= index < 2 * count else warm
-        phase = "warm" if index < count else "new" if index < 2 * count else "warm_return"
+        phase_name = "warm" if index < count else "new" if index < 2 * count else "warm_return"
         total_rows += len(episode.transitions)
         receipt = dict(
             sample_id=f"mlp-batch-{index}",
@@ -200,7 +201,7 @@ def sequence(warm, new, policy, count):
         events.append(
             dict(
                 index=index,
-                phase=phase,
+                phase=phase_name,
                 context="new" if episode is new else "warm",
                 observed_at=2 * index,
                 arrived_at=2 * index + 1,
@@ -264,7 +265,12 @@ def candidate(data):
         np.full_like(value, (index + 1) * 0.125) for index, value in enumerate(initial.velocity)
     )
     owner.restore_state(
-        replace(initial, velocity=velocity, completed_updates=96, training_examples=224)
+        replace(
+            initial,
+            velocity=cast(Parameters, velocity),
+            completed_updates=96,
+            training_examples=224,
+        )
     )
     return owner
 
@@ -568,7 +574,7 @@ def test_should_admit_valid_baseline_and_refuse_changes_before_new_fit(
             "active"
         ] = 1
     path.write_text(json.dumps(accepted), encoding="utf8")
-    report = {}
+    report: dict[str, Any] = {}
     if damage is not None:
         with pytest.raises((AssertionError, ValueError)):
             case.load_inputs(report)
@@ -716,7 +722,7 @@ def test_should_compose_one_fixed32_call_with_accepted_statistics_and_save_retur
         return result
 
     monkeypatch.setattr(case, "run_continuous_learnability", run)
-    report = dict(complete=False)
+    report: dict[str, Any] = dict(complete=False)
     case.run_case(report)
     assert report["complete"] is True and report["sequence_attempted"] is True
     assert calls == [
