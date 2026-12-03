@@ -8,11 +8,10 @@ from typing import Any
 
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
+
 CASE = runpy.run_path(
-    str(
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/full-network-native-control-20261101/study.py"
-    ),
+    str(RUN_DRIVERS / "full-network-native-control-20261101/study.py"),
     run_name="literal_procedure_only",
 )
 

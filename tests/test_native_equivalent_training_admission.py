@@ -1,15 +1,13 @@
 """New literal-only materiality/provenance boundary; no learner or data imports."""
 
-from pathlib import Path
 import runpy
 
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
+
 SOURCE = runpy.run_path(
-    str(
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/full-network-native-control-20261101/materiality-study.py"
-    ),
+    str(RUN_DRIVERS / "full-network-native-control-20261101/materiality-study.py"),
     run_name="literal_materiality_only",
 )
 

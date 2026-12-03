@@ -12,11 +12,10 @@ import struct
 import numpy as np
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
 from test_complete_b22_neural import groups
 
-PATH = (
-    Path(__file__).resolve().parents[1] / "artifacts/runs/train-command-diagnosis-20261101/study.py"
-)
+PATH = RUN_DRIVERS / "train-command-diagnosis-20261101/study.py"
 spec = importlib.util.spec_from_file_location("train_command_diagnosis_procedure", PATH)
 assert spec is not None and spec.loader is not None
 study = importlib.util.module_from_spec(spec)
