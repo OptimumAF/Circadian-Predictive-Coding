@@ -2,9 +2,11 @@
 
 import json
 import ctypes
+from hashlib import sha256
 from pathlib import Path
 import subprocess
 import sys
+from zipfile import ZipFile
 
 import pytest
 
@@ -42,5 +44,19 @@ def test_should_deny_mutations_persist_after_caught_failure_and_release_actual_c
         assert rows[0]["actual_complete_observations"] == 3
         assert len(rows[0]["all_control_names_and_outcomes"]) == 23
         assert all(row["passed"] for row in rows[0]["all_control_names_and_outcomes"])
+        evidence = json.loads((folder / "validation.json").read_text(encoding="utf8"))
+        catalog = evidence["complete_execution_catalog"]
+        archive = catalog["raw_code_archive"]
+        payload = (folder / archive["name"]).read_bytes()
+        assert len(payload) == archive["byte_count"]
+        assert sha256(payload).hexdigest() == archive["sha256"]
+        pins = catalog["every_raw_code_pin"]
+        assert len(pins) == catalog["actual_recursive_code_count"]
+        with ZipFile(folder / archive["name"]) as contents:
+            assert sorted(contents.namelist()) == sorted(pins)
+            for name, identity in pins.items():
+                raw = contents.read(name)
+                assert len(raw) == identity["byte_count"]
+                assert sha256(raw).hexdigest() == identity["sha256"]
     else:
         assert rows[0]["actual_complete_observations"] == 0

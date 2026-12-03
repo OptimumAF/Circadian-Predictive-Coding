@@ -10,6 +10,7 @@ import sys
 import threading
 import types
 from typing import Any
+from zipfile import ZIP_STORED, ZipFile
 import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -297,18 +298,23 @@ def preflight_controls():
 
 def save_catalog(out, catalog):
     codes = []
-    for code in catalog.codes_by_id.values():
-        raw = marshal.dumps(code)
-        name = "catalog-code-" + str(id(code)) + ".marshal"
-        codes.append(
-            {
-                "code_id": id(code),
-                "name": name,
-                "identity": write(out, name, raw),
-                "complete_native_public_fields": describe_complete(code)["fields"],
-                "complete_disassembly": instructions(code),
-            }
-        )
+    archive_path = out / "complete-catalog-raw-code.zip"
+    # Thousands of individual file opens slow down the hosted Windows child.
+    # Retain each complete byte string and its hash as a separately named entry.
+    with ZipFile(archive_path, "x", compression=ZIP_STORED) as archive:
+        for code in catalog.codes_by_id.values():
+            raw = marshal.dumps(code)
+            name = "catalog-code-" + str(id(code)) + ".marshal"
+            archive.writestr(name, raw)
+            codes.append(
+                {
+                    "code_id": id(code),
+                    "name": name,
+                    "identity": payload.identity(raw),
+                    "complete_native_public_fields": describe_complete(code)["fields"],
+                    "complete_disassembly": instructions(code),
+                }
+            )
     contents = {
         "every_actual_gc_function": [
             {
@@ -326,6 +332,10 @@ def save_catalog(out, catalog):
         "name": "complete-catalog.json.zlib",
         "identity": write(out, "complete-catalog.json.zlib", packed),
         "complete_contents_identity": {"byte_count": len(raw), "sha256": sha256(raw).hexdigest()},
+        "raw_code_archive": {
+            "name": archive_path.name,
+            **payload.identity(archive_path.read_bytes()),
+        },
         "every_raw_code_pin": {row["name"]: row["identity"] for row in codes},
         "actual_gc_function_count": len(catalog.functions_by_id),
         "actual_recursive_code_count": len(codes),
