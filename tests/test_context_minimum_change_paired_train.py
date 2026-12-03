@@ -1,5 +1,7 @@
 """Paired ordinary TRAIN selection; bounded fixtures, not comparative science."""
 
+import numpy as np
+
 from scripts import context_head_live as live
 from scripts import context_training_streams as streams
 from scripts import recurring_ticket_workflow_example as entry
@@ -155,7 +157,21 @@ def test_should_execute_paired_train_with_guarded_publication_and_rollback(
 ):
     from scripts import context_head_probe as private
     from scripts import context_head_rehearsal as rehearsal
+    from src.adapters import context_linear_serving as linear_binding
 
+    categorical_guard = linear_binding.categorical_guard
+
+    def guard_with_fixture_ties(spec, clock):
+        guard = categorical_guard(spec, clock)
+        utility = guard._utility
+        # The incumbent has analytically tied classes on two new-task rows.
+        # Canonicalize roundoff in this transaction fixture so BLAS tie ordering
+        # cannot decide whether it exercises publication. Keep the real guard
+        # thresholds, state digest, ownership, prediction and rollback checks.
+        guard._utility = lambda p, y: utility(np.round(p, decimals=12), y)
+        return guard
+
+    monkeypatch.setattr(linear_binding, "categorical_guard", guard_with_fixture_ties)
     monkeypatch.setattr(private, "build_head_cohorts", lambda *a, **kw: pytest.fail("probe data"))
     monkeypatch.setattr(rehearsal, "prepare_cohorts", lambda *a, **kw: pytest.fail("probe bank"))
     result = run_paired()

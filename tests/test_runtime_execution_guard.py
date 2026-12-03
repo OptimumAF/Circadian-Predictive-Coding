@@ -1,5 +1,6 @@
 """The global enforcement mechanism must deny before actual mutation or execution."""
 
+import dis
 import json
 import ctypes
 from hashlib import sha256
@@ -9,6 +10,8 @@ import sys
 from zipfile import ZipFile
 
 import pytest
+
+from src.infra.runtime_execution_guard import _instruction_names
 
 
 @pytest.mark.skipif(
@@ -60,3 +63,23 @@ def test_should_deny_mutations_persist_after_caught_failure_and_release_actual_c
                 assert sha256(raw).hexdigest() == identity["sha256"]
     else:
         assert rows[0]["actual_complete_observations"] == 0
+
+
+def test_should_keep_all_public_instruction_names_and_offsets() -> None:
+    # Trigger EXTENDED_ARG and include branches, calls, and inline cache slots.
+    body = "\n".join(f"    v{index} = {index}" for index in range(270))
+    namespace: dict = {}
+    exec(
+        compile(
+            "def f(items):\n" + body + "\n    return len(items) if items else v269",
+            "<opcode-parity>",
+            "exec",
+        ),
+        namespace,
+    )
+    function = namespace["f"]
+    for _ in range(50):
+        assert function((0, 1)) == 2
+    expected = {row.offset: row.opname for row in dis.get_instructions(function)}
+    assert "EXTENDED_ARG" in expected.values()
+    assert _instruction_names(function.__code__) == expected
