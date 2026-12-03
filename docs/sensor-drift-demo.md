@@ -661,3 +661,24 @@ external descendant preemption remain untested; see [RESOURCE_NOTE](../artifacts
 All native allowance SPENT; these examples do not renew it. Future native study
 requires its own prospective protocol and actual trainer supervision. Fullsuite/
 cleanclone/CI/Linuxruntime/GPU/statisticalFPR/recovery/scientific benefit remain open.
+
+### Monitoring the three-context stream
+
+```powershell
+python -m scripts.run_sensor_drift_demo --describe --three-context --monitoring
+python -m scripts.run_sensor_drift_demo --three-context --monitoring --output observed-three-context.json
+```
+
+The detector retains the existing four-batch calibration prefix and fixed
+uncertainty, feature and residual policies. Each update joins the copied
+prior prediction and pixels with its own arrived labels. The detector makes
+its decision before the report groups it by the known fixture phase. These
+diagnostics add zero native forecasts and send no feedback to the learner.
+
+The four `phase_windows` separate new onsets, continued alarms and clears for
+each channel. Ticks are feature ticks. The corresponding label and decision
+arrive two ticks later. A partial report shows the observed batch count beside
+the four scheduled batches, including windows that have yet to begin.
+The return-A window can carry over alarms from contrast inversion. The
+stationary false-alarm denominator in this protocol is zero, with rates
+unavailable. Use the separate stationary-noise control for that observation.

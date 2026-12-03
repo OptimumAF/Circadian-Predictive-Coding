@@ -120,3 +120,66 @@ def test_should_keep_paid_wake_and_diagnostic_counts_when_monitoring_fails(fake_
     assert len(report["rows"]) == 3
     assert report["sensor_monitoring"]["complete"] is False
     assert len([e for e in FakeLearner.trace if e[0] == "train"]) == 3
+
+
+def test_should_monitor_three_context_stream_after_its_own_delayed_receipts(
+    fake_ports, monkeypatch, tmp_path
+):
+    from scripts.run_sensor_drift_demo import main
+    import json
+
+    original = SensorMonitoring.observe
+    fixture = make_sensor_stream(three_context=True)
+    observed = []
+
+    def observe(self, tick, features, probabilities, targets):
+        assert len([x for x in FakeLearner.trace if x[0] == "train"]) == tick + 1
+        np.testing.assert_array_equal(features, fixture[tick].features)
+        np.testing.assert_array_equal(targets, fixture[tick].targets)
+        observed.append(tick)
+        return original(self, tick, features, probabilities, targets)
+
+    monkeypatch.setattr(SensorMonitoring, "observe", observe)
+    baseline = sensor_drift_demo.run_demo(three_context=True)
+    original_trace = FakeLearner.trace.copy()
+    FakeLearner.trace = []
+    output = tmp_path / "monitor.json"
+    assert main(["--three-context", "--monitoring", "--output", str(output)]) == 0
+    report = json.loads(output.read_bytes())
+    assert observed == list(range(16))
+    assert report["rows"] == baseline["rows"]
+    assert report["charged_training_updates"] == baseline["charged_training_updates"] == 16
+    assert report["diagnostics"]["prediction_calls_completed"] == 16
+    assert len(original_trace) == len(FakeLearner.trace) == 32
+    for old, new in zip(original_trace, FakeLearner.trace, strict=True):
+        assert old[:2] == new[:2]
+        for existing, actual in zip(old[2:], new[2:], strict=True):
+            np.testing.assert_array_equal(existing, actual)
+    monitor = report["sensor_monitoring"]
+    assert monitor["complete"] and monitor["native_forward_calls"] == 0
+    windows = monitor["phase_windows"]
+    assert list(windows) == report["protocol"]["phases"]
+    assert [w["observed_batches"] for w in windows.values()] == [4, 4, 4, 4]
+    assert [w["monitoring_batches"] for w in windows.values()] == [0, 4, 4, 4]
+    assert windows["A_return"]["feature_ticks"] == [12, 15]
+    assert monitor["false_alarms"]["stationary_A"]["monitoring_batches"] == 0
+    assert monitor["false_alarms"]["stationary_A"]["rates"] == [None] * 3
+
+
+def test_should_preserve_three_context_partial_measurements_and_paid_work(fake_ports, monkeypatch):
+    original = SensorMonitoring.observe
+
+    def fail(self, tick, features, probabilities, targets):
+        if tick == 10:
+            raise RuntimeError("simulated monitor failure in contrast phase")
+        return original(self, tick, features, probabilities, targets)
+
+    monkeypatch.setattr(SensorMonitoring, "observe", fail)
+    report = sensor_drift_demo.run_demo(three_context=True, monitoring=True)
+    assert report["status"] == "incomplete" and "monitor failure" in report["reason"]
+    assert report["charged_training_updates"] == len(report["rows"]) == 11
+    monitor = report["sensor_monitoring"]
+    assert not monitor["complete"] and monitor["metrics_batches_completed"] == 10
+    windows = monitor["phase_windows"]
+    assert [w["observed_batches"] for w in windows.values()] == [4, 4, 2, 0]
+    assert all(not values for values in windows["A_return"]["channels"]["feature"].values())
