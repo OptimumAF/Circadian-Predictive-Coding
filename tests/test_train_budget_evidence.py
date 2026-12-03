@@ -4,10 +4,10 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 import importlib.util
 import json
-from pathlib import Path
 from time import monotonic
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 from src.adapters import minigrid_learning_pilot as shared
 from src.adapters.minigrid_public_cue_recurrent_learner import METHOD, PublicCueRecurrentLearner
@@ -139,10 +139,7 @@ def test_should_keep_original_birth_and_report_changed_bindings(scripted, monkey
 
 
 def test_should_keep_off_default_schema_against_prechange_source(scripted, monkeypatch):
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/train-budget-evidence-20261025/pilot_before.py"
-    )
+    path = RUN_DRIVERS / "train-budget-evidence-20261025/pilot_before.py"
     spec = importlib.util.spec_from_file_location("before_train_budget", path)
     assert spec is not None and spec.loader is not None
     old = importlib.util.module_from_spec(spec)

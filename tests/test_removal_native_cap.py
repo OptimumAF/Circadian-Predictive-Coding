@@ -1,17 +1,15 @@
 """Real profile refusal must bypass ordinary per-arm failure handling."""
 
 import ast
-from pathlib import Path
 import sys
 from time import monotonic
 from typing import Any
 
+from recorded_driver_paths import RUN_DRIVERS
+
 
 def test_should_stop_before_another_arm_when_actual_profile_budget_raises():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/r28-removal-confirmation-20261017/native_case.py"
-    )
+    path = RUN_DRIVERS / "r28-removal-confirmation-20261017/native_case.py"
     tree = ast.parse(path.read_text())
     cap_class = next(
         n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "NativeCapExceeded"

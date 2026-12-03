@@ -7,11 +7,11 @@ summarizer execute here. Fake calls establish no empirical timing or benefit.
 from copy import deepcopy
 from dataclasses import asdict, replace
 import importlib.util
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 import src.adapters.coupled_inference_comparison as retained
 import src.app.toy_execution_budget as budget_module
@@ -23,10 +23,7 @@ from src.shared.process_memory import ProcessRssSegment
 from test_timed_coupled_inference import fake_model
 
 
-STAGE = (
-    Path(__file__).resolve().parents[1]
-    / "artifacts/runs/r15-engineering-preset-comparison-20261017/comparison_case.py"
-)
+STAGE = RUN_DRIVERS / "r15-engineering-preset-comparison-20261017/comparison_case.py"
 
 
 def forbidden(*args, **kwargs):
