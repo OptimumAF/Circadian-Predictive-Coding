@@ -20,6 +20,7 @@ from src.core.demonstration_episode import (
     decode_episode,
     episode_arrays,
 )
+from retained_artifact import retained_artifact
 
 
 @pytest.fixture(scope="module")
@@ -191,9 +192,26 @@ def test_should_dispatch_explicit_replay_without_changing_context_default(tmp_pa
         )
         == 0
     )
-    assert seen == [dict(context_return=True, replay="coverage")]
+    assert (
+        study.main(["--context-return", "--method", "bp", "--output", str(tmp_path / "bp.json")])
+        == 0
+    )
     with pytest.raises(SystemExit):
-        study.main(["--context-return", "--method", "bp", "--output", str(tmp_path / "bad.json")])
+        study.main(
+            [
+                "--context-return",
+                "--method",
+                "bp",
+                "--replay",
+                "coverage",
+                "--output",
+                str(tmp_path / "bad.json"),
+            ]
+        )
+    assert seen == [
+        dict(context_return=True, replay="coverage"),
+        dict(context_return=True, method="bp"),
+    ]
     assert not (tmp_path / "bad.json").exists()
 
 
@@ -211,8 +229,11 @@ def test_should_describe_queue_scope_before_fitting(monkeypatch):
     assert r["training_work"]["attempted_updates"] == 0
 
 
+@pytest.mark.prospective_native
 def test_should_preserve_saved_no_replay_case_exactly():
-    prior_path = Path("artifacts/runs/context-return-stream-20261023/actual.json")
+    prior_path = retained_artifact(
+        Path("artifacts/runs/context-return-stream-20261023/actual.json")
+    )
     assert (
         hashlib.sha256(prior_path.read_bytes()).hexdigest()
         == "581a68d8badbaed81fb6dbf85b78aab3e08798149de86448feb31936e3d7b4b0"

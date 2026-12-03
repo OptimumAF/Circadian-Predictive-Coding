@@ -13,6 +13,7 @@ from scripts import context_reference_validation as study
 from scripts.context_fifo_reference_study import case_outcome
 from scripts.context_fifo_reference_study import score_cases
 from src.app.controller_chronology import ControllerChronology
+from retained_artifact import retained_artifact
 
 DEV = Path("artifacts/runs/context-fifo-reference-20261024/actual.json")
 SOURCE = Path("examples/context_head_source/source.json")
@@ -20,7 +21,7 @@ SOURCE = Path("examples/context_head_source/source.json")
 
 @lru_cache
 def known():
-    return json.loads(DEV.read_text(encoding="utf8"))
+    return json.loads(retained_artifact(DEV).read_text(encoding="utf8"))
 
 
 def test_should_preserve_all_accepted102_scores_without_model_work():
@@ -137,6 +138,7 @@ def test_should_refuse_wrong_validation_source_or_corruption_provenance(fault):
 
 
 def test_should_keep_validation_out_of_training_and_never_supply_final_callback(monkeypatch):
+    retained_artifact(DEV)
     events, chronologies = [], []
     original = ControllerChronology.run_development
 
@@ -178,6 +180,7 @@ def test_should_keep_validation_out_of_training_and_never_supply_final_callback(
 
 @pytest.mark.parametrize("failure", study.MODES)
 def test_should_latch_failed_paid_validation_and_stop_remaining_cases(monkeypatch, failure):
+    retained_artifact(DEV)
     seen = []
 
     def run(path, **kwargs):
@@ -197,6 +200,7 @@ def test_should_latch_failed_paid_validation_and_stop_remaining_cases(monkeypatc
 
 
 def test_should_refuse_config_replacement_after_paid_call_before_metrics(monkeypatch):
+    retained_artifact(DEV)
     calls = []
 
     def run(path, **kwargs):
