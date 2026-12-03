@@ -50,7 +50,7 @@ jobs:
           SHARDS: ${{ strategy.job-total }}
         run: |
           # Match the earlier fresh-interpreter groups of 64 sorted test files.
-          # Assign whole groups to runners, retaining the original file order.
+          # Assign whole groups to runners, then isolate tests with absolute RSS caps.
           find tests -type f -name 'test_*.py' -print0 | sort -z > "$RUNNER_TEMP/test-files"
           mapfile -d '' files < "$RUNNER_TEMP/test-files"
           batch_size=64
@@ -58,7 +58,29 @@ jobs:
           step=$((batch_size * SHARDS))
           test "$start" -lt "${#files[@]}"
           status=0
+          run_tests() {
+            local group="$1"
+            shift
+            python -m pytest -q --tb=line -m 'not prospective_native' \
+              --basetemp="$RUNNER_TEMP/pytest-$group" "$@" || status=1
+          }
           for (( offset=start; offset<${#files[@]}; offset+=step )); do
-            python -m pytest -q --tb=line -m 'not prospective_native' "${files[@]:offset:batch_size}" || status=1
+            batch=()
+            for file in "${files[@]:offset:batch_size}"; do
+              # Absolute process RSS limits must include the workload's own imports
+              # and memory, without allocations retained by unrelated test modules.
+              case "${file##*/}" in
+                test_contrast_sensor_demo.py|test_published_affine_cli.py|test_stationary_sensor_demo.py|\
+                test_temporal_decision_reference.py|test_ticket_bp_qualification.py|\
+                test_ticket_catalog_control.py|test_ticket_ce_rehearsal.py|test_ticket_ce_task_guards.py|\
+                test_ticket_ce_tasks.py|test_ticket_linear_reference.py)
+                  run_tests "${file##*/}" "$file"
+                  ;;
+                *) batch+=("$file") ;;
+              esac
+            done
+            if (( ${#batch[@]} > 0 )); then
+              run_tests "$offset" "${batch[@]}"
+            fi
           done
           exit "$status"

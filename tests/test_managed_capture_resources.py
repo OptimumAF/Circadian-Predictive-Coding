@@ -1,6 +1,5 @@
 """NEW original-sampler graphs, bounded contention, no training/native restore."""
 
-from pathlib import Path
 from threading import Event, Thread, Lock
 from unittest.mock import patch
 import json
@@ -56,7 +55,7 @@ class Reading:
 
 
 @pytest.fixture(scope="module")
-def ledger(request):
+def ledger(tmp_path_factory):
     counts = dict(
         graphs=0,
         readers=0,
@@ -73,7 +72,7 @@ def ledger(request):
     )
     yield counts
     assert counts["graphs"] <= 32 and counts["live_threads"] == 0
-    p = Path(request.config.option.basetemp) / "resource-native-work.json"
+    p = tmp_path_factory.getbasetemp() / "resource-native-work.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(counts, indent=2), encoding="utf8")
 

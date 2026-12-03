@@ -1,7 +1,6 @@
 """NEW bounded issued checkpoints and labeled synthetic retained graph controls."""
 
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 import json
@@ -47,7 +46,7 @@ from test_managed_composite_capture import LIMITS, values
 
 
 @pytest.fixture(scope="module")
-def histories(request):
+def histories(tmp_path_factory):
     counts: dict[str, Any] = dict(
         graphs=0,
         snapshots=0,
@@ -264,7 +263,7 @@ def histories(request):
             assert life._sampler._thread is None
         assert all(row[0] <= 128 for row in reader_counts)
         counts["sampler_reads_per_graph"] = [row[0] for row in reader_counts]
-        folder = Path(request.config.option.basetemp)
+        folder = tmp_path_factory.getbasetemp()
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "bindings-native-work.json").write_text(
             json.dumps(counts, indent=2), encoding="utf8"

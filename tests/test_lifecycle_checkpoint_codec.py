@@ -548,7 +548,7 @@ class Port:
 
 
 @pytest.fixture(scope="module")
-def actual(request):
+def actual(tmp_path_factory):
     from src.adapters.numpy_learners import BackpropLearner
     from src.app.actor_shadow import ActorShadowRuntime
     from src.app.managed_data_lifecycle import ManagedDataLifecycle
@@ -678,7 +678,7 @@ def actual(request):
         workers=0,
         threads=0,
     )
-    folder = Path(request.config.option.basetemp)
+    folder = tmp_path_factory.getbasetemp()
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "native-work.json").write_text(json.dumps(ledger, indent=2), encoding="utf8")
 
