@@ -1,10 +1,14 @@
 """Full BP readback plus tiny new-context stream/failure integration."""
 
 from copy import deepcopy
+from dataclasses import replace
+from hashlib import sha256
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
+from retained_artifact import retained_artifact
 
 import scripts.run_bp_new_contexts as study
 from scripts import ticket_workflow_native as native
@@ -19,12 +23,53 @@ SOURCE = (
 )
 
 
-def record():
-    return json.loads(SOURCE.read_bytes())["checkpoints"][-1]["state"]
+@pytest.fixture(scope="module")
+def synthetic_record():
+    # One fixed literal update supplies real tensor, gradient and momentum fields.
+    # Fixture counters exercise prior-work offsets without a 96-update warmup.
+    learner = native.counted_learner("bp", 7, 6, lambda _: None, lambda: None)
+    learner.train_batch(np.eye(7, dtype=np.float64)[:6], np.arange(6, dtype=np.float64)[:, None])
+    state = replace(learner.snapshot_state(), completed_updates=96, training_examples=576)
+    return json.loads(json.dumps(native.snapshot_record(state)))
 
 
-def test_complete_bp_readback_preserves_all_values_and_detached_storage():
-    original = record()
+@pytest.fixture(scope="module")
+def synthetic_source_file(tmp_path_factory, synthetic_record):
+    source = dict(
+        complete=True,
+        role="disposable_train_fit_qualification",
+        training_work=dict(
+            attempted_updates=96,
+            attempted_rows=576,
+            returned_updates=96,
+            unreturned_work_unknown=False,
+        ),
+        costs={"fixture_only": True},
+        checkpoints=[{"state": synthetic_record}],
+    )
+    payload = json.dumps(source).encode("utf-8")
+    path = tmp_path_factory.mktemp("bp-offset-source") / "synthetic.json"
+    path.write_bytes(payload)
+    return path, sha256(payload).hexdigest()
+
+
+@pytest.fixture
+def synthetic_source(monkeypatch, synthetic_source_file):
+    path, digest = synthetic_source_file
+    monkeypatch.setattr(study, "SOURCE_SHA", digest)
+    return path
+
+
+def test_exact_retained_source_has_lossless_native_readback():
+    _, source = study._source(retained_artifact(SOURCE))
+    saved = source["checkpoints"][-1]["state"]
+    snapshot = bp_snapshot_from_record(saved)
+    assert json.loads(json.dumps(native.snapshot_record(snapshot))) == saved
+    assert (snapshot.completed_updates, snapshot.training_examples) == (96, 576)
+
+
+def test_complete_bp_readback_preserves_all_values_and_detached_storage(synthetic_record):
+    original = deepcopy(synthetic_record)
     before = deepcopy(original)
     snapshot = bp_snapshot_from_record(original)
     actual = json.loads(json.dumps(native.snapshot_record(snapshot)))
@@ -37,10 +82,10 @@ def test_complete_bp_readback_preserves_all_values_and_detached_storage():
     assert json.loads(json.dumps(native.snapshot_record(snapshot))) == before
 
 
-def test_readback_exact_continuation_against_live_owned_snapshot():
+def test_readback_exact_continuation_against_live_owned_snapshot(synthetic_record):
     # Two live steps, not a warmup refit: compare actual pre-serialization state
     # with readback before continuation, including SGD momentum and gradients.
-    snapshot = bp_snapshot_from_record(record())
+    snapshot = bp_snapshot_from_record(synthetic_record)
     first = TorchFeatureLearner(snapshot.policy)
     first.restore_state(snapshot)
     in_memory = first.snapshot_state()
@@ -71,8 +116,8 @@ def test_readback_exact_continuation_against_live_owned_snapshot():
         "method",
     ],
 )
-def test_readback_refuses_corrupt_complete_state(fault):
-    r = record()
+def test_readback_refuses_corrupt_complete_state(fault, synthetic_record):
+    r = deepcopy(synthetic_record)
     if fault == "extra":
         r["unknown"] = 1
     elif fault in ("dtype", "shape", "nonfinite", "rounded"):
@@ -100,10 +145,12 @@ def test_readback_refuses_corrupt_complete_state(fault):
 
 
 @pytest.fixture(scope="module")
-def completed():
+def completed(synthetic_source_file):
+    path, digest = synthetic_source_file
     with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(study, "SOURCE_SHA", digest)
         patch.setattr(study, "BATCHES_PER_PHASE", 1)
-        result = study.run_case(SOURCE)
+        result = study.run_case(path)
     assert result["complete"], result.get("error")
     return result
 
@@ -158,7 +205,7 @@ def test_all_four_contexts_fixed_slots_teacher_and_summary(completed, monkeypatc
     assert json.loads(study._encode_report(r))["complete"]
 
 
-def test_lost_second_update_keeps_native_and_local_prefix(monkeypatch):
+def test_lost_second_update_keeps_native_and_local_prefix(monkeypatch, synthetic_source):
     original = TorchFeatureLearner.train_batch
     calls = 0
 
@@ -171,7 +218,7 @@ def test_lost_second_update_keeps_native_and_local_prefix(monkeypatch):
 
     monkeypatch.setattr(study, "BATCHES_PER_PHASE", 1)
     monkeypatch.setattr(TorchFeatureLearner, "train_batch", fail)
-    r = study.run_case(SOURCE)
+    r = study.run_case(synthetic_source)
     assert not r["complete"] and "return lost" in r["error"]
     assert r["training_work"] == dict(
         attempted_updates=2, attempted_rows=12, returned_updates=1, unreturned_work_unknown=True
@@ -181,7 +228,7 @@ def test_lost_second_update_keeps_native_and_local_prefix(monkeypatch):
     assert r["prior_training_work"]["attempted_updates"] == 96
 
 
-def test_wrong_native_offset_refused_before_more_readouts(monkeypatch):
+def test_wrong_native_offset_refused_before_more_readouts(monkeypatch, synthetic_source):
     original = study.AttributionStream.run_until
 
     def corrupt(self, point):
@@ -192,14 +239,14 @@ def test_wrong_native_offset_refused_before_more_readouts(monkeypatch):
 
     monkeypatch.setattr(study, "BATCHES_PER_PHASE", 1)
     monkeypatch.setattr(study.AttributionStream, "run_until", corrupt)
-    r = study.run_case(SOURCE)
+    r = study.run_case(synthetic_source)
     assert not r["complete"] and "offset mismatch" in r["error"]
     assert r["training_work"]["returned_updates"] == 1 and len(r["checkpoints"]) == 1
 
 
 def test_replaced_prior_source_refused_without_model(tmp_path, monkeypatch):
     source = tmp_path / "changed.json"
-    source.write_bytes(SOURCE.read_bytes() + b" ")
+    source.write_bytes(b'{"replacement": true}')
     monkeypatch.setattr(
         study.native, "counted_learner", lambda *a: pytest.fail("changed source reached native")
     )
@@ -208,25 +255,25 @@ def test_replaced_prior_source_refused_without_model(tmp_path, monkeypatch):
     assert r["training_work"]["attempted_updates"] == 0 and r["episodes"] == []
 
 
-def test_probe_teacher_refused_before_fit(monkeypatch):
+def test_probe_teacher_refused_before_fit(monkeypatch, synthetic_source):
     cases = study.training_cases()
     object.__setattr__(cases[0], "role", "probe_train")
     monkeypatch.setattr(study, "training_cases", lambda: cases)
     monkeypatch.setattr(
         study.native, "counted_learner", lambda *a: pytest.fail("probe reached fit")
     )
-    r = study.run_case(SOURCE)
+    r = study.run_case(synthetic_source)
     assert not r["complete"] and "TRAIN teacher" in r["error"]
     assert r["training_work"]["attempted_updates"] == 0
 
 
-def test_teacher_readout_failure_stays_paid_without_fit(monkeypatch):
+def test_teacher_readout_failure_stays_paid_without_fit(monkeypatch, synthetic_source):
     def fail(*args):
         raise RuntimeError("new teacher return lost")
 
     monkeypatch.setattr(study, "BATCHES_PER_PHASE", 1)
     monkeypatch.setattr(TorchFeatureLearner, "predict_logits", fail)
-    r = study.run_case(SOURCE)
+    r = study.run_case(synthetic_source)
     assert not r["complete"] and "teacher return lost" in r["error"]
     assert r["teacher_reads"] == dict(attempted=1, returned=0, rows_attempted=12)
     assert r["training_work"]["attempted_updates"] == 0 and r["episodes"] == []
