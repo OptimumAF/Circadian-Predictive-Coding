@@ -5,6 +5,7 @@ No simulator, learner, optimizer, teacher or prototype update is executed here.
 """
 
 from dataclasses import FrozenInstanceError, asdict, replace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -61,7 +62,7 @@ class FakeCube:
 class MassEnvironment(FakeEnvironment):
     def __init__(self, *, mass=0.125, visual=False, **kwargs):
         super().__init__(**kwargs)
-        self.events = []
+        self.events: list[str] = []
         self.cube = FakeCube(self.events, mass)
         self.reset_cube = None
         self.after_step = None
@@ -112,7 +113,7 @@ def boundary(monkeypatch):
 
 
 def open_mass(**kwargs):
-    options = dict(context=CONTEXT, seed=17, mass_context=pick_cube_mass_context())
+    options: dict[str, Any] = dict(context=CONTEXT, seed=17, mass_context=pick_cube_mass_context())
     options.update(kwargs)
     return port.ManiSkillPickCubeEpisode("mass-train-17", **options)
 
@@ -128,7 +129,7 @@ def test_should_return_fresh_strict_immutable_mass_only_metadata():
     owned = validate_pick_cube_mass_context(value)
     assert owned == value and owned is not value and pick_cube_mass_context() is not value
     with pytest.raises(FrozenInstanceError):
-        value.mass_multiplier = 3.0
+        setattr(value, "mass_multiplier", 3.0)
     object.__setattr__(value, "seed", 19)
     assert owned.seed == 17
 
@@ -158,20 +159,21 @@ def test_should_refuse_changed_or_equal_wrong_type_metadata(changes):
 @pytest.mark.parametrize("damage", ["none", "mapping", "subclass", "mutated"])
 def test_should_refuse_nonexact_or_corrupted_records(damage):
     value = pick_cube_mass_context()
+    malformed: object = value
     if damage == "none":
-        value = None
+        malformed = None
     elif damage == "mapping":
-        value = asdict(value)
+        malformed = asdict(value)
     elif damage == "subclass":
 
         class Derived(PickCubeMassContext):
             pass
 
-        value = Derived()
+        malformed = Derived()
     else:
         object.__setattr__(value, "mass_multiplier", 2)
     with pytest.raises(ValueError):
-        validate_pick_cube_mass_context(value)
+        validate_pick_cube_mass_context(cast(PickCubeMassContext, malformed))
 
 
 @pytest.mark.parametrize(
@@ -190,7 +192,7 @@ def test_should_refuse_nonexact_or_corrupted_records(damage):
     ],
 )
 def test_should_bind_only_declared_train17(changes):
-    options = dict(context=CONTEXT, seed=17, role="train")
+    options: dict[str, Any] = dict(context=CONTEXT, seed=17, role="train")
     options.update(changes)
     with pytest.raises(ValueError):
         require_mass_binding(pick_cube_mass_context(), **options)
@@ -293,9 +295,9 @@ def test_should_own_original_readback_and_work_without_implicit_native_reads(bou
     assert type(work) is port.ManiSkillMassWork
     assert session.mass_readback is not readback and session.mass_work is not work
     with pytest.raises(FrozenInstanceError):
-        readback.applied_mass_kg = 9.0
+        setattr(readback, "applied_mass_kg", 9.0)
     with pytest.raises(FrozenInstanceError):
-        work.read_attempts = 0
+        setattr(work, "read_attempts", 0)
     object.__setattr__(source, "seed", 19)
     object.__setattr__(context, "seed", 19)
     object.__setattr__(readback.context, "mass_multiplier", 3.0)
@@ -474,10 +476,13 @@ def test_should_leave_default_factory_and_mass_access_untouched(monkeypatch, vis
             pass
 
     environment = DefaultEnvironment(visual=visual, steps=1)
-    calls = []
-    monkeypatch.setattr(
-        port, "_make_environment", lambda **kwargs: calls.append(kwargs) or environment
-    )
+    calls: list[dict[str, Any]] = []
+
+    def make_environment(**kwargs):
+        calls.append(kwargs)
+        return environment
+
+    monkeypatch.setattr(port, "_make_environment", make_environment)
     with port.ManiSkillPickCubeEpisode(
         "default", "pick-cube", visual_observation=visual
     ) as session:
@@ -491,10 +496,13 @@ def test_should_leave_default_factory_and_mass_access_untouched(monkeypatch, vis
 
 def test_should_combine_mass_with_public_rgb_without_changing_recipe_or_action(monkeypatch):
     environment = MassEnvironment(visual=True, steps=1)
-    calls = []
-    monkeypatch.setattr(
-        port, "_make_environment", lambda **kwargs: calls.append(kwargs) or environment
-    )
+    calls: list[dict[str, Any]] = []
+
+    def make_environment(**kwargs):
+        calls.append(kwargs)
+        return environment
+
+    monkeypatch.setattr(port, "_make_environment", make_environment)
     with open_mass(visual_observation=True) as session:
         assert session.observation == tuple(public_feature_oracle(environment.reset_observation))
         assert session.spec.observation_dim == 789
@@ -540,16 +548,20 @@ def test_should_refuse_identity_changes_inside_native_mass_accessor(boundary, ph
                 session._mass_context = None
 
     cube.on_read = corrupt_at_external_return
-    arguments = dict(context=CONTEXT, seed=17, mass_context=pick_cube_mass_context())
     if phase == "source":
         with pytest.raises(ValueError):
-            session.__init__("mass-train-17", **arguments)
+            port.ManiSkillPickCubeEpisode.__init__(
+                session, "mass-train-17", CONTEXT, seed=17, mass_context=pick_cube_mass_context()
+            )
     else:
-        session.__init__("mass-train-17", **arguments)
+        port.ManiSkillPickCubeEpisode.__init__(
+            session, "mass-train-17", CONTEXT, seed=17, mass_context=pick_cube_mass_context()
+        )
         with pytest.raises(ValueError):
             session.step(ACTION)
     assert cube.reads == fail_read
     assert len(cube.writes) == int(phase != "source")
+    assert session.mass_work is not None
     assert session.mass_work.read_returns == fail_read - 1
     paid = int(phase == "after_paid_control")
     assert (
@@ -586,7 +598,9 @@ def test_should_revalidate_identity_after_setter_before_accepting_readback(bound
 
     cube.after_write = corrupt_after_write
     with pytest.raises(ValueError):
-        session.__init__("mass-train-17", CONTEXT, mass_context=pick_cube_mass_context())
+        port.ManiSkillPickCubeEpisode.__init__(
+            session, "mass-train-17", CONTEXT, mass_context=pick_cube_mass_context()
+        )
     assert environment.events == ["reset", "read", "write", "close"]
     assert cube.writes == [0.25]
     assert session.mass_work == port.ManiSkillMassWork(1, 1, 1, 1)
