@@ -34,7 +34,7 @@ def _spec(value: ContinuousActionSpec) -> ContinuousActionSpec:
     )
 
 
-def _array(value: Array, shape: tuple[int, ...], name: str) -> Array:
+def _array(value: Array, shape: tuple[int, ...], name: str, *, copy: bool = True) -> Array:
     if (
         type(value) is not np.ndarray
         or value.dtype != np.float64
@@ -42,7 +42,7 @@ def _array(value: Array, shape: tuple[int, ...], name: str) -> Array:
         or not np.isfinite(value).all()
     ):
         raise ValueError(f"{name} must be a finite float64 ndarray with shape{shape}")
-    return value.copy()
+    return value.copy() if copy else value
 
 
 def _features(value: Array, spec: ContinuousActionSpec) -> Array:
@@ -82,7 +82,9 @@ def _row_masses(owned: Array | None) -> Array | None:
     return masses
 
 
-def _parameters(values: Parameters, spec: ContinuousActionSpec) -> Parameters:
+def _parameters(
+    values: Parameters, spec: ContinuousActionSpec, *, copy_arrays: bool = True
+) -> Parameters:
     if type(values) is not tuple or len(values) != 4:
         raise ValueError("continuous BC requires exactly four parameter arrays")
     first = values[0]
@@ -93,7 +95,8 @@ def _parameters(values: Parameters, spec: ContinuousActionSpec) -> Parameters:
     return cast(
         Parameters,
         tuple(
-            _array(value, shape, "parameter") for value, shape in zip(values, shapes, strict=True)
+            _array(value, shape, "parameter", copy=copy_arrays)
+            for value, shape in zip(values, shapes, strict=True)
         ),
     )
 
@@ -173,6 +176,51 @@ class ContinuousBCResult:
     gradients: Parameters
 
 
+def _task_loss_and_delta(
+    normalized: Array,
+    logits: Array,
+    actions: Array,
+    center: Array,
+    half: Array,
+    active: NDArray[np.bool_],
+    *,
+    binary_gripper_axis: int | None = None,
+    masses: Array | None = None,
+) -> tuple[float, Array]:
+    """Shared task loss and preactivation partial for validated BC and PC heads."""
+    error = np.zeros_like(normalized)
+    error[:, active] = normalized[:, active] - (actions[:, active] - center[active]) / half[active]
+    axes = int(np.count_nonzero(active))
+    denominator = len(actions) * axes
+    if binary_gripper_axis is not None:
+        error[:, binary_gripper_axis] = 0.0
+    if masses is None:
+        loss = 0.0 if denominator == 0 else float(0.5 * np.sum(error * error) / denominator)
+        delta = (
+            np.zeros_like(error) if denominator == 0 else error * (1 - normalized**2) / denominator
+        )
+    else:
+        loss = 0.0 if axes == 0 else float(0.5 * np.sum(masses[:, None] * error * error) / axes)
+        delta = (
+            np.zeros_like(error)
+            if axes == 0
+            else error * (1 - normalized**2) * (masses[:, None] / axes)
+        )
+    if binary_gripper_axis is not None:
+        axis = binary_gripper_axis
+        signs = actions[:, axis]
+        # tanh(z) maps to binary probability sigmoid(2z). The chain factor
+        # two stays explicit; a wrong saturated sign must retain a gradient.
+        signed_logits = 2 * signs * logits[:, axis]
+        if masses is None:
+            loss += float(np.sum(np.logaddexp(0.0, -signed_logits)) / denominator)
+            delta[:, axis] = -2 * signs * np.exp(-np.logaddexp(0.0, signed_logits)) / denominator
+        else:
+            loss += float(np.sum(masses * np.logaddexp(0.0, -signed_logits)) / axes)
+            delta[:, axis] = -2 * signs * np.exp(-np.logaddexp(0.0, signed_logits)) * masses / axes
+    return loss, delta
+
+
 def continuous_bc_loss_and_gradients(
     features: Array,
     targets: Array,
@@ -191,45 +239,16 @@ def continuous_bc_loss_and_gradients(
     hidden, normalized, predictions, logits = _forward(values, owned, owned_spec)
     _, _, center, half, active = _geometry(owned_spec)
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-        error = np.zeros_like(normalized)
-        error[:, active] = (
-            normalized[:, active] - (actions[:, active] - center[active]) / half[active]
+        loss, delta = _task_loss_and_delta(
+            normalized,
+            logits,
+            actions,
+            center,
+            half,
+            active,
+            binary_gripper_axis=binary_gripper_axis,
+            masses=masses,
         )
-        denominator = len(values) * int(np.count_nonzero(active))
-        if binary_gripper_axis is not None:
-            error[:, binary_gripper_axis] = 0.0
-        if masses is None:
-            loss = 0.0 if denominator == 0 else float(0.5 * np.sum(error * error) / denominator)
-            delta = (
-                np.zeros_like(error)
-                if denominator == 0
-                else error * (1 - normalized**2) / denominator
-            )
-        else:
-            axes = int(np.count_nonzero(active))
-            loss = 0.0 if axes == 0 else float(0.5 * np.sum(masses[:, None] * error * error) / axes)
-            delta = (
-                np.zeros_like(error)
-                if axes == 0
-                else error * (1 - normalized**2) * (masses[:, None] / axes)
-            )
-        if binary_gripper_axis is not None:
-            axis = binary_gripper_axis
-            signs = actions[:, axis]
-            # tanh(z) maps to binary probability sigmoid(2z). The chain factor
-            # two stays explicit; a wrong saturated sign must retain a gradient.
-            signed_logits = 2 * signs * logits[:, axis]
-            if masses is None:
-                loss += float(np.sum(np.logaddexp(0.0, -signed_logits)) / denominator)
-                delta[:, axis] = (
-                    -2 * signs * np.exp(-np.logaddexp(0.0, signed_logits)) / denominator
-                )
-            else:
-                axes = int(np.count_nonzero(active))
-                loss += float(np.sum(masses * np.logaddexp(0.0, -signed_logits)) / axes)
-                delta[:, axis] = (
-                    -2 * signs * np.exp(-np.logaddexp(0.0, signed_logits)) * masses / axes
-                )
         hidden_delta = (delta @ owned[2].T) * (1 - hidden**2)
         gradients = (
             values.T @ hidden_delta,

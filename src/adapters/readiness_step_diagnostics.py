@@ -18,7 +18,6 @@ from src.adapters.numpy_continuous_bc import (
 )
 from src.adapters.numpy_continuous_pc import ContinuousPCSnapshot, _snapshot as own_pc_snapshot
 from src.core import continuous_bc as task
-from src.core.continuous_pc import CONTINUOUS_PC_ENERGY_ID
 from src.core.continuous_demonstration import ContinuousActionSpec
 from src.core.continuous_step_diagnostics import _StepDirectionWork, diagnose_step_direction
 from src.core.pick_cube_action_history import (
@@ -72,7 +71,7 @@ def _own_step(before, after):
         first = own_pc_snapshot(before, before.policy)
         final = own_pc_snapshot(after, after.policy)
         base = first.policy.base
-        native_objective = CONTINUOUS_PC_ENERGY_ID
+        native_objective = first.policy.energy_definition
     else:
         raise ValueError("readiness step diagnostics require matching exact native snapshots")
     if final.policy != first.policy or final.completed_updates != first.completed_updates + 1:

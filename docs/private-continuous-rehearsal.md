@@ -57,6 +57,23 @@ benchmark learner stay unchanged, with original full-state/owner/receipt guards.
 No private child is adopted or promoted. Native kernel math/loss/normalization is
 unchanged; extra old rows change the training population and computation.
 
+## Fixed indexed TRAIN rehearsal
+
+For an equal-row composition comparison, pass `replay_row_indices` alongside
+the same three replay arguments. For example, `((0, 3), (1,))` uses rows 0 and
+3 of the first replay episode and row 1 of the second. Each source needs one
+nonempty tuple of strictly increasing zero-based indices. Supply the complete
+original TRAIN episodes in both `replay_episodes` and `training_readouts`.
+The indexed fit uses the selected original observations and targets, including
+their recorded history. Full episodes remain available for scoring.
+
+Set the replay exposure budget using the selected row count per fit. Retained
+row and byte caps still cover the complete source episodes. The report records
+`replay_rows_per_fit`, the retained `bank_rows`, and original indices in each
+TRAIN span. Without the option, the full-bank fit and report schema apply.
+When composing `return_training`, the ordinary return update uses the whole
+declared TRAIN episode. [Focused indexed replay verification](reports/indexed-train-rehearsal-20261109.md)
+
 Read `rehearsal` for admitted bank/row spans, retained payload, per-fit joint array
 payload, original replay limits, charged exposures, native attempts/returns and
 unknown work. `work.training_rows_attempted/completed` count physical joint rows;

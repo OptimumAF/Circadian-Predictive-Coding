@@ -6,6 +6,7 @@ study charges source reconstruction and references; native failure is an outcome
 Run only under the separately frozen PLC or mixed protocol/resource limits.
 """
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import asdict, replace
 import hashlib
@@ -45,7 +46,11 @@ from scripts.diagnose_learned_robot_control import _read_push_study, PUSH_STUDY_
 from src.adapters.continuous_train_continuation import run_continuous_train_continuation
 from src.adapters.joint_readiness_corrections import run_joint_readiness_corrections
 from src.adapters.joint_readiness_stream import run_joint_readiness_stream
-from src.adapters.numpy_continuous_bc import NumpyContinuousBCLearner, _snapshot
+from src.adapters.numpy_continuous_bc import (
+    ContinuousBCSnapshot,
+    NumpyContinuousBCLearner,
+    _snapshot,
+)
 from src.adapters.readonly_continuous_affine import ReadonlyContinuousAffine
 from src.adapters.numpy_nearest_continuous_bc import (
     FixedInputNearestContinuousBCPolicy,
@@ -54,14 +59,28 @@ from src.adapters.numpy_nearest_continuous_bc import (
 )
 from src.core.nearest_continuous_bc import NearestPrediction
 from src.adapters.continuous_learnability_modes import same_continuous_state
-from src.core.continuous_demonstration import ContinuousEpisode
+from src.core.continuous_demonstration import (
+    ContinuousEpisode,
+    ContinuousTransition,
+    copy_continuous_episode,
+)
 from src.core.push_cube_corrections import PushCubeCorrectionBatch
 from src.core.continuous_bc import MIXED_OBJECTIVE, OBJECTIVE, WEIGHTED_MIXED_OBJECTIVE, _row_masses
 from src.core.cube_taskspace_state import CubeTaskSpaceState, cube_taskspace_spec
-from src.core.pick_cube_action_history import action_history_training_episode
+from src.core.pick_cube_action_history import (
+    ActionHistoryState,
+    _validate_encoded_history,
+    action_history_training_episode,
+    advance_action_history,
+)
 from src.core.pick_cube_action_history_corrections import action_history_correction_view
 from src.core.pick_cube_taskspace_history import PickCubeTaskSpaceHistoryRecipe
-from src.core.push_cube_teacher import PushCubeDecision
+from src.core.push_cube_teacher import (
+    PHASE_OBSERVATION_DEFINITION,
+    PushCubeDecision,
+    push_cube_phase_observation,
+    push_cube_phase_spec,
+)
 from src.infra.maniskill_push_cube import ManiSkillPushCubeEpisode, PushCubeWork
 from src.infra.maniskill_push_teacher import PushCubeTeacherResult
 
@@ -309,8 +328,9 @@ def _require_reused_continuation(
         raise RuntimeError("reconstructed mixed continuation differs from accepted Push producer")
 
 
-def read_push_training(path: Path) -> ContinuousEpisode:
-    """Read the exact accepted release; never regenerate labels or native work."""
+def _read_push_training_release(
+    path: Path,
+) -> tuple[ContinuousEpisode, tuple[CubeTaskSpaceState, ...]]:
     with path.open("rb") as handle:
         payload = handle.read(1024**2 + 1)
     if len(payload) > 1024**2 or hashlib.sha256(payload).hexdigest() != PUSH_SHA256:
@@ -356,7 +376,63 @@ def read_push_training(path: Path) -> ContinuousEpisode:
         or len(training.transitions) != 18
     ):
         raise ValueError("Push exported TRAIN rows changed")
+    return training, result.states
+
+
+def read_push_training(path: Path) -> ContinuousEpisode:
+    """Read the exact accepted release; never regenerate labels or native work."""
+    training, _ = _read_push_training_release(path)
     return training
+
+
+def read_push_phase_training_pairs(
+    path: Path,
+) -> tuple[tuple[tuple[float, ...], ...], tuple[tuple[float, ...], ...]]:
+    """Project the released Push17 pre-action states and original native targets."""
+    training, states = _read_push_training_release(path)
+    if training.episode_id != "push-cube-teacher-17":
+        raise ValueError("phase training requires the original Push17 TRAIN release")
+    history = ActionHistoryState()
+    phase = "align"
+    features = []
+    for state, row in zip(states, training.transitions, strict=True):
+        phase, observation = push_cube_phase_observation(
+            state, history=history, previous_phase=phase
+        )
+        if observation[:12] != row.observation:
+            raise ValueError("phase training projection differs from the released TS12 prefix")
+        features.append(observation)
+        # Release admission already binds this action to both native receipts.
+        history = advance_action_history(history, row.action)
+    return tuple(features), tuple(row.action for row in training.transitions)
+
+
+def fork_push_phase_policy(source: NumpyContinuousBCLearner) -> NumpyContinuousBCLearner:
+    """Extend the input layer of a frozen TRAIN TS12 owner for a matched comparison."""
+    if type(source) is not NumpyContinuousBCLearner:
+        raise ValueError("phase initialization requires exact TRAIN TS12 BP")
+    before = source.snapshot_state()
+    if (
+        before.policy.spec != cube_taskspace_spec()
+        or before.policy.training_role != "train"
+        or before.policy.observation_standardization is not None
+    ):
+        raise ValueError("phase initialization requires unstandardized TRAIN TS12 BP")
+    spec = push_cube_phase_spec()
+    policy = replace(before.policy, spec=spec)
+    padding = ((0, spec.observation_dim - before.policy.spec.observation_dim), (0, 0))
+    child = object.__new__(NumpyContinuousBCLearner)
+    child._policy = policy
+    child.restore_state(
+        ContinuousBCSnapshot(
+            policy,
+            (np.pad(before.parameters[0], padding), *before.parameters[1:]),
+            (np.pad(before.velocity[0], padding), *before.velocity[1:]),
+            before.completed_updates,
+            before.training_examples,
+        )
+    )
+    return child
 
 
 def _pin(learner):
@@ -643,15 +719,56 @@ def _roll_push_nearest(learner, *, label: str, seed: int = 17) -> dict[str, Any]
     return report
 
 
-def roll_push(learner, *, label: str, seed: int = 17) -> dict[str, Any]:
-    """One bounded frozen TRAIN Push return; complete negative scores are valid."""
+def _own_push17_first_command(teacher: ContinuousEpisode) -> ContinuousTransition:
+    """Own the first executed row from an already released Push17 teacher."""
+    owned = copy_continuous_episode(teacher)
+    if (
+        owned.role != "train"
+        or owned.episode_id != "push-cube-teacher-17"
+        or owned.context != "push-cube-train-17"
+        or owned.spec != cube_taskspace_spec()
+        or len(owned.transitions) != 18
+        or not owned.transitions[-1].terminated
+        or owned.transitions[-1].reward != 1.0
+    ):
+        raise ValueError("first command requires the released 18-row Push17 TRAIN teacher")
+    return _validate_encoded_history(owned, PickCubeTaskSpaceHistoryRecipe()).transitions[0]
+
+
+def roll_push(
+    learner,
+    *,
+    label: str,
+    seed: int = 17,
+    first_command_from: ContinuousEpisode | None = None,
+    phase_observation: bool = False,
+) -> dict[str, Any]:
+    """Run frozen TRAIN Push with an optional causal phase input or first-command diagnostic."""
     if type(seed) is not int or seed not in (17, 19, 20):
         raise ValueError("Push frozen rollout seed must be an exact TRAIN integer17,19,20")
+    if type(phase_observation) is not bool:
+        raise ValueError("phase_observation must be an exact bool")
+    if phase_observation and (
+        first_command_from is not None
+        or type(learner) is not NumpyContinuousBCLearner
+        or learner._policy.training_role != "train"
+        or learner._policy.spec != push_cube_phase_spec()
+    ):
+        raise ValueError("phase rollout requires exact TRAIN TS17 BP without a teacher command")
+    first = None
+    if first_command_from is not None:
+        if (
+            seed != 17
+            or type(learner) is not NumpyContinuousBCLearner
+            or learner._policy.training_role != "train"
+        ):
+            raise ValueError("first command requires exact TRAIN BP and Push17")
+        first = _own_push17_first_command(first_command_from)
     if type(learner) in (NumpyNearestContinuousBCLearner, NumpyRetainedNearestBCLearner):
         if seed == 17:
             return _roll_push_nearest(learner, label=label)
         return _roll_push_nearest(learner, label=label, seed=seed)
-    if (
+    if not phase_observation and (
         type(learner) not in (NumpyContinuousBCLearner, ReadonlyContinuousAffine)
         or (
             learner.policy.spec
@@ -681,21 +798,73 @@ def roll_push(learner, *, label: str, seed: int = 17) -> dict[str, Any]:
         unreturned_prediction_possible=False,
         unreturned_native_work_unknown=False,
     )
+    intervention: dict[str, Any] = {}
+    if first is not None:
+        intervention.update(
+            teacher_episode_id="push-cube-teacher-17",
+            reset_checks=0,
+            reset_exact=None,
+            attempts=0,
+            returns=0,
+            recorded_reset_exact=None,
+            executed_command_exact=None,
+            next_grasp_geometry_exact=None,
+        )
+        report["first_command_intervention"] = intervention
     if type(learner) is ReadonlyContinuousAffine:
         report["policy"] = "frozen_readonly_continuous_affine"
         report["source_affine_fit_rows"] = pin[2].model.fit_rows
         report["optimizer_updates"] = 0
+    phase = "align"
+    history = ActionHistoryState() if phase_observation else None
+    expected_observation: tuple[float, ...] | None = None
+    stages: list[str] = []
+    if phase_observation:
+        report["phase_observation"] = dict(definition=PHASE_OBSERVATION_DEFINITION, stages=stages)
     port = None
     started = monotonic()
     try:
         port = ManiSkillPushCubeEpisode(f"push-frozen-{label}", seed=seed, role="train")
         report["metadata"] = port.metadata
-        for _ in range(50):
+        if phase_observation and (
+            port.spec != cube_taskspace_spec()
+            or report["metadata"].get("task_id") != "PushCube-v1"
+            or report["metadata"].get("role") != "train"
+            or type(report["metadata"].get("seed")) is not int
+            or report["metadata"]["seed"] != seed
+            or report["metadata"].get("context") != f"push-cube-train-{seed}"
+        ):
+            raise ValueError("phase rollout requires the matching TS12 TRAIN port")
+        if first is not None and (
+            report["metadata"].get("task_id") != "PushCube-v1"
+            or report["metadata"].get("role") != "train"
+            or type(report["metadata"].get("seed")) is not int
+            or report["metadata"]["seed"] != 17
+            or report["metadata"].get("context") != "push-cube-train-17"
+        ):
+            raise ValueError("first command requires the original Push17 TRAIN port")
+        for step in range(50):
+            teacher_step = first if step == 0 else None
             _require(learner, pin)
             observation = port.observation
+            features = observation
+            if history is not None:
+                phase, features = push_cube_phase_observation(
+                    port.state, history=history, previous_phase=phase
+                )
+                if features[:12] != observation or (
+                    expected_observation is not None and observation != expected_observation
+                ):
+                    raise ValueError("phase observation differs from the checked TS12 trajectory")
+                stages.append(phase)
             _require(learner, pin)
+            if teacher_step is not None:
+                intervention["reset_checks"] += 1
+                intervention["reset_exact"] = observation == teacher_step.observation
+                if not intervention["reset_exact"]:
+                    raise ValueError("first command requires an exact TS12 reset")
             report["prediction_attempts"] += 1
-            prediction = learner.predict(np.asarray([observation], dtype=np.float64))
+            prediction = learner.predict(np.asarray([features], dtype=np.float64))
             report["prediction_returns"] += 1
             # Retain the returned readout even when validation/control refuses it.
             # String values also preserve NaN/Inf without emitting invalid JSON.
@@ -717,10 +886,50 @@ def roll_push(learner, *, label: str, seed: int = 17) -> dict[str, Any]:
                 or not np.isfinite(prediction).all()
             ):
                 raise ValueError("Push policy must return one finite four-axis action")
+            if teacher_step is not None:
+                # Keep the ordinary frozen prediction, but send the one recorded
+                # teacher command only after the reset still matches.
+                intervention["reset_checks"] += 1
+                intervention["reset_exact"] = port.observation == teacher_step.observation
+                _require(learner, pin)
+                if not intervention["reset_exact"]:
+                    raise ValueError("TS12 reset changed before first command")
             report["control_attempts"] += 1
-            row = port.step(tuple(float(value) for value in prediction[0]))
+            command = tuple(float(value) for value in prediction[0])
+            if teacher_step is not None:
+                command = teacher_step.action
+                intervention["attempts"] += 1
+            row = port.step(command)
             report["control_returns"] += 1
+            if teacher_step is not None:
+                intervention["returns"] += 1
             report["transitions"].append(asdict(row))
+            if history is not None:
+                # Only the returned native action may advance the feature history.
+                following = advance_action_history(history, row.action)
+                if (
+                    type(row.step) is not int
+                    or row.step != step
+                    or row.observation != observation
+                    or row.next_observation[7:]
+                    != (*following.previous_action, following.closing_count / 6)
+                ):
+                    raise ValueError(
+                        "returned phase rollout transition differs from the executed history"
+                    )
+                history, expected_observation = following, row.next_observation
+            if teacher_step is not None:
+                intervention["recorded_reset_exact"] = row.observation == teacher_step.observation
+                intervention["executed_command_exact"] = row.action == command
+                intervention["next_grasp_geometry_exact"] = (
+                    row.next_observation[:7] == teacher_step.next_observation[:7]
+                )
+                if (
+                    row.step != 0
+                    or not intervention["recorded_reset_exact"]
+                    or not intervention["executed_command_exact"]
+                ):
+                    raise RuntimeError("returned first-command intervention differs")
             report["work"] = asdict(port.work)
             _require(learner, pin)
             if row.terminated or row.truncated:
@@ -771,6 +980,69 @@ def roll_push(learner, *, label: str, seed: int = 17) -> dict[str, Any]:
         )
         report["sparse_return"] = sum(row["reward"] for row in rows)
     return report
+
+
+def push_retention_observer(
+    observations: dict[str, dict[str, Any]],
+) -> Callable[[NumpyContinuousBCLearner, str, Callable[..., None]], None]:
+    """Observe Push17 on borrowed BP endpoints and keep scalar evidence only."""
+    if type(observations) is not dict or observations:
+        raise ValueError("Push retention requires an empty observation dict")
+    phases = ("before_probe", "after_probe", "after_return")
+
+    def observe(readout, phase, guard):
+        if (
+            type(phase) is not str
+            or phase not in phases
+            or tuple(observations) != phases[: phases.index(phase)]
+        ):
+            raise ValueError("Push retention requires the next fixed endpoint")
+        if (
+            type(readout) is not NumpyContinuousBCLearner
+            or readout._policy.spec != cube_taskspace_spec()
+            or readout._policy.training_role != "train"
+        ):
+            raise ValueError("Push retention requires an exact TRAIN TS12 BP readout")
+
+        def read_ports():
+            result = roll_push(readout, label=f"retention-{phase}", seed=17)
+            rows = result["transitions"]
+            observations[phase] = {
+                key: result.get(key)
+                for key in (
+                    "seed",
+                    "role",
+                    "complete",
+                    "source_unchanged",
+                    "error",
+                    "state_error",
+                    "close_error",
+                    "work_error",
+                    "prediction_attempts",
+                    "prediction_returns",
+                    "control_attempts",
+                    "control_returns",
+                    "unreturned_prediction_possible",
+                    "unreturned_native_work_unknown",
+                    "any_success",
+                    "final_success",
+                    "sparse_return",
+                    "elapsed_seconds",
+                )
+            }
+            observations[phase].update(
+                work=deepcopy(result["work"]),
+                terminated=bool(rows and rows[-1]["terminated"]),
+                truncated=bool(rows and rows[-1]["truncated"]),
+            )
+            if not (result["complete"] and result["source_unchanged"]):
+                raise RuntimeError(f"Push17 retention rollout incomplete at {phase}")
+
+        guard(read_ports)
+        if phase not in observations:
+            raise RuntimeError("Push retention guard did not observe its endpoint")
+
+    return observe
 
 
 def _write(output, report, *, exclusive=False):

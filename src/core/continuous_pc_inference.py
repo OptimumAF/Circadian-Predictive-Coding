@@ -6,9 +6,10 @@ No parameter update, deployed prediction, role authority, history, RNG or IO.
 """
 
 from dataclasses import dataclass
+from functools import partial
 
 from src.core import continuous_pc as energy
-from src.core.continuous_bc import Array, _targets
+from src.core.continuous_bc import Array, _binary_gripper_targets, _targets
 from src.core.continuous_demonstration import ContinuousActionSpec
 from src.core.continuous_pc import ContinuousPCEvaluation
 from src.core.coupled_energy import CoupledParameters
@@ -38,6 +39,7 @@ def infer_continuous_pc(
     max_steps: int,
     learning_rate: float,
     policy: CoupledInferencePolicy,
+    binary_gripper_axis: int | None = None,
 ) -> ContinuousPCInferenceResult:
     """Infer target-conditioned free latents; leave all parameters unchanged.
 
@@ -62,13 +64,17 @@ def infer_continuous_pc(
     )
     owned, values, owned_spec = energy._inputs(parameters, features, spec)
     actions = _targets(targets, len(values), owned_spec)
+    _binary_gripper_targets(actions, owned_spec, binary_gripper_axis)
     beta = energy._own_precisions(precisions, len(owned.hidden_weights))
     initial = energy.feedforward_continuous_latents(owned, values, owned_spec)
+    evaluate = (
+        energy.evaluate_continuous_pc
+        if binary_gripper_axis is None
+        else partial(energy.evaluate_continuous_pc_mixed, binary_gripper_axis=binary_gripper_axis)
+    )
     latents, evaluation, diagnostics = _run_inference(
         initial,
-        lambda current: energy.evaluate_continuous_pc(
-            owned, values, actions, current, beta, owned_spec
-        ),
+        lambda current: evaluate(owned, values, actions, current, beta, owned_spec),
         max_steps,
         rate,
         owned_policy,

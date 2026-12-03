@@ -32,6 +32,7 @@ from src.adapters.continuous_learnability_demo import (
     PHASE_UPDATES,
     run_continuous_learnability,
     validate_phase_updates,
+    _require_mixed_pc_warm,
     _require_stage_diagnostics,
     _readiness_checkpoint_counts,
     _require_training_packet_evidence,
@@ -56,7 +57,7 @@ from src.adapters.numpy_continuous_pc import (
 )
 from src.core.continuous_demonstration import ContinuousEpisode
 from src.core.continuous_bc import MIXED_OBJECTIVE, OBJECTIVE
-from src.core.continuous_pc import CONTINUOUS_PC_ENERGY_ID
+from src.core.continuous_pc import CONTINUOUS_PC_ENERGY_ID, CONTINUOUS_PC_MIXED_ENERGY_ID
 from src.core.coupled_circadian_predictive_coding import CoupledCircadianConfig
 from src.core.pick_cube_rgb_features import pick_cube_rgb_recipe
 from src.core.pick_cube_rgb_standardization import PREFIX_DIMENSIONS
@@ -134,9 +135,18 @@ def _candidate_state(candidate, expected=None):
     return owned
 
 
-def _require_binary_gripper_request(family, axis):
-    if axis is not None and (type(axis) is not int or axis != 3 or family != "bp"):
-        raise ValueError("robot binary gripper requires BP and exact axis3")
+def _require_binary_gripper_request(
+    family, axis, *, a_only_control, action_history_recipe, stage_balanced_packets=False
+):
+    if axis is not None and (type(axis) is not int or axis != 3):
+        raise ValueError("robot binary gripper requires exact axis3")
+    _require_mixed_pc_warm(
+        family,
+        axis,
+        a_only_control=a_only_control,
+        action_history_recipe=action_history_recipe,
+        stage_balanced_packets=stage_balanced_packets,
+    )
 
 
 def _admit_a_only_history(
@@ -148,7 +158,12 @@ def _admit_a_only_history(
     have equal lengths. Validate source identity and arrival evidence as well.
     This checks an in-process result; it does not authenticate saved model data.
     """
-    _require_binary_gripper_request(family, binary_gripper_axis)
+    _require_binary_gripper_request(
+        family,
+        binary_gripper_axis,
+        a_only_control=True,
+        action_history_recipe=action_history_recipe,
+    )
     updates, rows = 3 * phase_updates, len(warm.transitions)
     fit_dimensions = warm.spec.observation_dim
     fit_calls, fit_rows = 1, rows
@@ -208,7 +223,7 @@ def _admit_a_only_history(
         or len(report["applied_updates"]) != updates
     ):
         raise ValueError("A-only candidate settings, exposure or progress differs")
-    if family == "bp" or "training_rows_by_context" in work:
+    if family == "bp" or binary_gripper_axis is not None or "training_rows_by_context" in work:
         exposure = work.get("training_rows_by_context")
         if exposure != dict(warm=updates * rows, new=0) or any(
             type(value) is not int for value in exposure.values()
@@ -222,6 +237,13 @@ def _admit_a_only_history(
         )
     ):
         raise ValueError("A-only native PC exposure differs from its A packets")
+    mixed_pc = family != "bp" and binary_gripper_axis is not None
+    if mixed_pc and (
+        report.get("protocol_id") != "continuous_matched_mixed_train_a_only_v1"
+        or report.get("training_objective") != CONTINUOUS_PC_MIXED_ENERGY_ID
+        or report.get("task_objective") != MIXED_OBJECTIVE
+    ):
+        raise ValueError("A-only candidate lost its mixed PC objective")
     for index, (event, receipt) in enumerate(
         zip(report["events"], report["applied_updates"], strict=True)
     ):
@@ -235,6 +257,13 @@ def _admit_a_only_history(
             family,
             binary_gripper_axis=binary_gripper_axis,
         )
+        if mixed_pc:
+            native = report["native_updates"][index]
+            published = native["work"]["published_updates"]
+            if native["diagnostic"] != receipt["diagnostic"] or (
+                type(published) is not int or published != 1
+            ):
+                raise ValueError("A-only mixed PC native result differs from its paid receipt")
 
 
 def _admit_a_only_packet(
@@ -279,6 +308,8 @@ def _admit_a_only_packet(
             (OBJECTIVE if binary_gripper_axis is None else MIXED_OBJECTIVE)
             if family == "bp"
             else CONTINUOUS_PC_ENERGY_ID
+            if binary_gripper_axis is None
+            else CONTINUOUS_PC_MIXED_ENERGY_ID
         )
         or type(value) not in (int, float)
         or not math.isfinite(value)
@@ -299,7 +330,13 @@ def _admit_candidate(
     stage_balanced_packets=False,
     diagnostic_stage_bindings=None,
 ):
-    _require_binary_gripper_request(family, binary_gripper_axis)
+    _require_binary_gripper_request(
+        family,
+        binary_gripper_axis,
+        a_only_control=a_only_control,
+        action_history_recipe=action_history_recipe,
+        stage_balanced_packets=stage_balanced_packets,
+    )
     if type(a_only_control) is not bool:
         raise ValueError("a_only_control must be an exact bool")
     if type(stage_balanced_packets) is not bool:
@@ -465,6 +502,12 @@ def _frozen_return(
         or native["context"] != pick_cube_training_context(17)
     ):
         raise RuntimeError("frozen return incomplete or differs from the admitted candidate")
+    if (
+        isinstance(before, ContinuousPCSnapshot)
+        and before.policy.base.binary_gripper_axis is not None
+        and native.get("source_update_definition") != before.policy.energy_definition
+    ):
+        raise ValueError("frozen return lost its mixed PC source objective")
     if observation_projection is not None:
         _admit_state_projection(native, report, observation_projection)
     if action_history_recipe is not None:
@@ -619,7 +662,13 @@ def run_learning_rollout(
             raise ValueError("robot scale floors require the nonvisual state42 route")
         scale_floors = validate_scale_floors(scale_floors, 42)
     learner_family = validate_learner_family(learner_family)
-    _require_binary_gripper_request(learner_family, binary_gripper_axis)
+    _require_binary_gripper_request(
+        learner_family,
+        binary_gripper_axis,
+        a_only_control=a_only_control,
+        action_history_recipe=action_history_recipe,
+        stage_balanced_packets=stage_balanced_packets,
+    )
     phase_updates = validate_phase_updates(phase_updates)
     warm, new = _admit_inputs(warm_episode, new_episode, visual_observation)
     if diagnostic_stage_bindings is not None:
@@ -683,7 +732,11 @@ def run_learning_rollout(
     if binary_gripper_axis is not None:
         training_options["binary_gripper_axis"] = binary_gripper_axis
         report["binary_gripper_axis"] = binary_gripper_axis
-        report["training_objective"] = MIXED_OBJECTIVE
+        report["training_objective"] = (
+            MIXED_OBJECTIVE if learner_family == "bp" else CONTINUOUS_PC_MIXED_ENERGY_ID
+        )
+        if learner_family != "bp":
+            report["task_objective"] = MIXED_OBJECTIVE
     if action_history_recipe is not None:
         training_options["action_history_recipe"] = action_history_recipe
     if scale_floors is not None:
@@ -749,7 +802,11 @@ def run_learning_rollout(
         report["protocol_id"] = report["protocol_id"].replace(
             "_train_v1", "_binary_gripper_train_v1"
         )
-        report["scope"] += "; BP binary gripper likelihood; unchanged soft tanh controller"
+        report["scope"] += (
+            "; BP binary gripper likelihood; unchanged soft tanh controller"
+            if learner_family == "bp"
+            else "; mixed PC/CPC gripper energy; unchanged soft tanh controller"
+        )
     with output.open("x", encoding="utf8") as handle:
         try:
             result = run_continuous_learnability(
@@ -876,7 +933,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--binary-gripper",
         action="store_true",
-        help="Use BP's existing binary likelihood on normalized gripper axis3; BP only.",
+        help="Use binary gripper axis3. PC/CPC requires A-only executed taskspace history.",
     )
     parser.add_argument(
         "--observation-scale-floors",
@@ -989,8 +1046,6 @@ def main(argv: list[str] | None = None) -> int:
             "--observed-grasp-warm-teacher requires --readiness-teachers, "
             "--a-only-control and nonvisual inputs"
         )
-    if args.binary_gripper and args.learner_family != "bp":
-        parser.error("--binary-gripper requires --learner-family bp")
     if args.taskspace_history is not None and (
         args.action_history is not None
         or args.canonical_state_quaternions
@@ -1016,6 +1071,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.lighting_drift and not args.visual_observation:
         parser.error("--lighting-drift requires --visual-observation")
     try:
+        taskspace_recipe = (
+            action_history.PickCubeTaskSpaceHistoryRecipe(mode=args.taskspace_history)
+            if args.taskspace_history is not None
+            else None
+        )
+        _require_binary_gripper_request(
+            args.learner_family,
+            3 if args.binary_gripper else None,
+            a_only_control=args.a_only_control,
+            action_history_recipe=taskspace_recipe,
+            stage_balanced_packets=args.stage_balanced_packets,
+        )
         validate_phase_updates(args.phase_updates)
         _output_paths(args.output)
         options = dict(visual_observation=args.visual_observation)
@@ -1047,10 +1114,8 @@ def main(argv: list[str] | None = None) -> int:
             request_options["binary_gripper_axis"] = 3
         if args.a_only_control:
             request_options["a_only_control"] = True
-        if args.taskspace_history is not None:
-            request_options["action_history_recipe"] = (
-                action_history.PickCubeTaskSpaceHistoryRecipe(mode=args.taskspace_history)
-            )
+        if taskspace_recipe is not None:
+            request_options["action_history_recipe"] = taskspace_recipe
         elif args.action_history is not None:
             request_options["action_history_recipe"] = action_history.PickCubeActionHistoryRecipe(
                 mode=args.action_history,

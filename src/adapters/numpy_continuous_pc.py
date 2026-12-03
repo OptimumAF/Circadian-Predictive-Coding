@@ -6,6 +6,7 @@ No replay, data selection, simulator, durable checkpoint, promotion or new runne
 """
 
 from dataclasses import asdict, dataclass, field
+from functools import partial
 from typing import cast
 
 import numpy as np
@@ -43,8 +44,6 @@ class ContinuousPCPolicy:
 
     def __post_init__(self) -> None:
         base = bc._policy(self.base)
-        if base.binary_gripper_axis is not None:
-            raise ValueError("continuous PC supports only the matched default BC likelihood")
         precision = energy._own_precisions((self.precision,), 1)[0]
         if bc._count(self.inference_steps, "inference_steps", 10000) == 0:
             raise ValueError("inference_steps must be positive")
@@ -64,6 +63,14 @@ class ContinuousPCPolicy:
         object.__setattr__(self, "inference_learning_rate", rate)
         object.__setattr__(self, "inference_policy", stopping)
         object.__setattr__(self, "circadian", cpc.copy_continuous_config(self.circadian))
+
+    @property
+    def energy_definition(self) -> str:
+        return (
+            energy.CONTINUOUS_PC_ENERGY_ID
+            if self.base.binary_gripper_axis is None
+            else energy.CONTINUOUS_PC_MIXED_ENERGY_ID
+        )
 
 
 def _policy(value: ContinuousPCPolicy) -> ContinuousPCPolicy:
@@ -142,12 +149,18 @@ class ContinuousPCUpdateResult:
 
 def _infer_update(before, features, targets, work, progress) -> ContinuousPCInferenceResult:
     policy, parameters = before.policy, _coupled(before.parameters)
+    axis = policy.base.binary_gripper_axis
+    evaluate = (
+        energy.evaluate_continuous_pc
+        if axis is None
+        else partial(energy.evaluate_continuous_pc_mixed, binary_gripper_axis=axis)
+    )
     work["initialization_attempts"] += 1
     initial = energy.feedforward_continuous_latents(parameters, features, policy.base.spec)
     work["initialization_returns"] += 1
     latents, evaluated, diagnostics = _run_inference(
         initial,
-        lambda current: energy.evaluate_continuous_pc(
+        lambda current: evaluate(
             parameters, features, targets, current, (policy.precision,), policy.base.spec
         ),
         policy.inference_steps,
@@ -189,9 +202,15 @@ def _propose_update(before, gradients, rows, wake_state=None) -> ContinuousPCSna
 
 
 class NumpyContinuousPCLearner:
-    def __init__(self, policy: ContinuousPCPolicy) -> None:
+    def __init__(
+        self, policy: ContinuousPCPolicy, *, initial_parameters: Parameters | None = None
+    ) -> None:
         self._policy = _policy(policy)
-        initial = bc.NumpyContinuousBCLearner(self._policy.base).snapshot_state()
+        options = {} if initial_parameters is None else dict(initial_parameters=initial_parameters)
+        base = bc.NumpyContinuousBCLearner(self._policy.base, **options)
+        # The explicit parameter path owns a new BP state. The PC snapshot
+        # validates and copies it without a public observation before admission.
+        initial = base.snapshot_state() if initial_parameters is None else base._state
         self._state = _snapshot(
             ContinuousPCSnapshot(
                 self._policy,
@@ -264,6 +283,9 @@ class NumpyContinuousPCLearner:
         before = self.snapshot_state()
         raw = task._features(features, before.policy.base.spec)
         actions = task._targets(targets, len(raw), before.policy.base.spec)
+        task._binary_gripper_targets(
+            actions, before.policy.base.spec, before.policy.base.binary_gripper_axis
+        )
         bc._count(before.completed_updates + 1, "completed_updates", 2**53 - 1)
         bc._count(before.training_examples + len(raw), "training_examples", 2**53 - 1)
         work: dict[str, int | bool] = dict(
@@ -279,6 +301,7 @@ class NumpyContinuousPCLearner:
             published_updates=0,
         )
         progress = _InferenceWork()
+        definition = before.policy.energy_definition
         if before.policy.circadian is not None:
             work.update(
                 chemistry_attempts=0,
@@ -293,6 +316,8 @@ class NumpyContinuousPCLearner:
             )
             work["normalization_returns"] += 1
             inferred = _infer_update(before, values, actions, work, progress)
+            if inferred.evaluation.energy_definition != definition:
+                raise ValueError("continuous PC inference returned a different energy definition")
             gradients = inferred.evaluation.parameter_gradients
             wake = None
             if before.policy.circadian is not None:
@@ -313,9 +338,7 @@ class NumpyContinuousPCLearner:
                 _coupled(candidate.parameters), values, candidate.policy.base.spec
             )
             work["candidate_predictions_completed"] += 1
-            diagnostic = TrainingDiagnostic(
-                energy.CONTINUOUS_PC_ENERGY_ID, inferred.evaluation.energy
-            )
+            diagnostic = TrainingDiagnostic(definition, inferred.evaluation.energy)
             result = ContinuousPCUpdateResult(
                 diagnostic,
                 inferred.evaluation.task_loss,
@@ -325,7 +348,7 @@ class NumpyContinuousPCLearner:
         except Exception as error:
             raise TrainingUpdateFailed(
                 str(error) or type(error).__name__,
-                energy.CONTINUOUS_PC_ENERGY_ID,
+                definition,
                 dict(work, **asdict(progress)),
             ) from error
         self._state = candidate
