@@ -3,6 +3,7 @@
 from dataclasses import replace
 import json
 import sys
+from typing import cast
 
 import numpy as np
 import pytest
@@ -214,7 +215,7 @@ def test_should_refuse_invalid_capacity(capacity):
 
 @pytest.mark.parametrize("bad", [None, "foreign", "dimension", "corrupt"])
 def test_should_require_exact_valid_dimension_matching_frozen_statistics(bad):
-    transform = ObservationStandardization((0.0, 0.0), (1.0, 1.0), 2)
+    transform: object = ObservationStandardization((0.0, 0.0), (1.0, 1.0), 2)
     if bad is None:
         transform = None
     elif bad == "foreign":
@@ -224,7 +225,7 @@ def test_should_require_exact_valid_dimension_matching_frozen_statistics(bad):
     else:
         object.__setattr__(transform, "scales", (0.0, 1.0))
     with pytest.raises(ValueError):
-        adapter.NearestContinuousBCPolicy(spec(), transform)
+        adapter.NearestContinuousBCPolicy(spec(), cast(ObservationStandardization, transform))
 
 
 @pytest.mark.parametrize("argument", ["query", "features", "actions"])
@@ -335,8 +336,13 @@ def test_should_refuse_corrupt_restore_atomically(bad):
 @pytest.fixture
 def native_boundary(monkeypatch, tmp_path):
     environment = FakeEnvironment()
-    creations = []
-    monkeypatch.setattr(port, "_make_environment", lambda: (creations.append(True), environment)[1])
+    creations: list[bool] = []
+
+    def make_environment():
+        creations.append(True)
+        return environment
+
+    monkeypatch.setattr(port, "_make_environment", make_environment)
     monkeypatch.setattr(smoke, "version", lambda _: "fake-native-boundary")
     output = tmp_path / "nearest-trace.json"
     monkeypatch.setattr(sys, "argv", ["smoke", "--output", str(output)])
@@ -452,7 +458,7 @@ def test_should_refuse_corrupted_nearest_report_before_control_and_preserve_retu
     environment, _, output = native_boundary
     report = core.NearestPrediction(np.zeros((1, 4), dtype=np.float64), (0,), 2, 6)
     if bad == "foreign":
-        report = object()
+        report = cast(core.NearestPrediction, object())
     elif bad == "candidates":
         report = replace(report, distance_candidates=3)
     elif bad == "features":
@@ -460,9 +466,9 @@ def test_should_refuse_corrupted_nearest_report_before_control_and_preserve_retu
     elif bad == "bool_count":
         report = replace(report, distance_candidates=True)
     elif bad == "indices_list":
-        report = replace(report, selected_indices=[0])
+        report = replace(report, selected_indices=cast(tuple[int, ...], [0]))
     elif bad == "foreign_index":
-        report = replace(report, selected_indices=(np.int64(0),))
+        report = replace(report, selected_indices=cast(tuple[int, ...], (np.int64(0),)))
     elif bad == "index_range":
         report = replace(report, selected_indices=(2,))
     elif bad == "action_dtype":
@@ -543,6 +549,7 @@ def test_should_refuse_non_train_or_foreign_nearest_subclass_before_scene(native
         pass
 
     declared = native_learner().policy
+    invalid: adapter.NumpyNearestContinuousBCLearner
     if bad == "subclass":
         invalid = ForeignLearner(declared)
     else:
