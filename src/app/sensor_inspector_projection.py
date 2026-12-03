@@ -21,6 +21,20 @@ _METHODS = {
 }
 _MISSING = object()
 _NOISY_STATIONARY_PROTOCOL = "sensor_stationary_noise_prearrival_monitoring_bp_v1"
+_THREE_PHASES = ("A", "brightness_plus_0.25", "contrast_inversion", "A_return")
+_THREE_CHANNELS = ("uncertainty", "feature", "residual")
+_FIFO_METHOD = "observation_memory_fifo"
+_THREE_CONTEXT_PRESETS = {
+    f"sensor_three_context_prearrival_{option}{method}_v1": (resolved, bool(option))
+    for option in ("", "monitoring_")
+    for method, resolved in (
+        ("bp", "matched_bp"),
+        ("pc", "pc"),
+        ("neutral_cpc", "neutral_cpc"),
+        ("gated_cpc", "gated_cpc"),
+        (_FIFO_METHOD, _FIFO_METHOD),
+    )
+}
 
 
 def _require(condition: bool, message: str) -> None:
@@ -141,20 +155,33 @@ def _scores(scores: Any, contexts: set[str]) -> None:
             _number(value, name, 0, 1 if name == "accuracy" else None)
 
 
-def _prearrival(report: dict[str, Any]) -> dict[str, Any]:
+def _prearrival(report: dict[str, Any], *, three_context: bool = False) -> dict[str, Any]:
     section = _section(
         "prearrival",
         "Before label arrival",
         "Recorded shadow forecasts joined only to arrived labels; no heldout feedback.",
         ["Feature tick", "State updates", "Label tick", "BCE", "Accuracy"],
     )
+    if three_context:
+        section["columns"].insert(0, "Phase")
     previous = -1
-    for index, row in enumerate(_records(report.get("rows"), 12, "prearrival rows")):
-        tick = _integer(row.get("feature_tick"), "feature tick", 11)
+    planned = 16 if three_context else 12
+    records = _records(report.get("rows"), planned, "prearrival rows")
+    for index, row in enumerate(records):
+        tick = _integer(row.get("feature_tick"), "feature tick", planned - 1)
         _require(tick > previous, "prearrival feature ticks must increase")
         previous = tick
-        _integer(row.get("prediction_state_updates"), "prediction state updates", 12)
-        _integer(row.get("label_tick"), "label tick", 14)
+        _integer(row.get("prediction_state_updates"), "prediction state updates", planned)
+        _integer(row.get("label_tick"), "label tick", planned + 2)
+        if three_context:
+            _require(row.get("phase") == _THREE_PHASES[tick // 4], "recorded sensor phase differs")
+            _require(
+                tick == index and row["label_tick"] == tick + 2, "three-context arrival differs"
+            )
+            _require(
+                row["prediction_state_updates"] == max(0, tick - 2),
+                "three-context prearrival state differs",
+            )
         _require(row["label_tick"] > tick, "label tick must follow feature tick")
         _scores({"scores": row.get("scores")}, {"scores"})
         base = f"/rows/{index}"
@@ -163,6 +190,7 @@ def _prearrival(report: dict[str, Any]) -> dict[str, Any]:
                 "cells": [
                     _cell(report, base + path)
                     for path in (
+                        *(("/phase",) if three_context else ()),
                         "/feature_tick",
                         "/prediction_state_updates",
                         "/label_tick",
@@ -172,6 +200,8 @@ def _prearrival(report: dict[str, Any]) -> dict[str, Any]:
                 ]
             }
         )
+    if three_context and report["status"] == "complete":
+        _require(len(records) == planned, "completed three-context report requires 16 arrived rows")
     return section
 
 
@@ -373,13 +403,13 @@ def _validate_measured(value: Any, key: str = "") -> None:
             _number(value, key, 0)
 
 
-def _validate_monitoring(record: dict[str, Any]) -> None:
+def _validate_monitoring(record: dict[str, Any], *, batches: int = 12) -> None:
     for name in ("complete", "stopped"):
         if name in record:
             _require(type(record[name]) is bool, "invalid monitoring flag")
-    for row in _records(record.get("rows", []), 12, "monitoring rows"):
+    for row in _records(record.get("rows", []), batches, "monitoring rows"):
         for name in ("feature_tick", "label_tick"):
-            _integer(row.get(name), "monitoring " + name, 14)
+            _integer(row.get(name), "monitoring " + name, batches + 2)
         decision: Any = row.get("decision")
         _require(type(decision) is dict, "invalid monitoring decision")
         alarms = decision.get("alarms")
@@ -499,6 +529,119 @@ def _validate_stationary_noise(protocol: dict[str, Any]) -> None:
     _require(bounds[0] < bounds[1], "empty stationary noise range")
 
 
+def _three_context_windows(report: dict[str, Any], monitoring: dict[str, Any]) -> dict[str, Any]:
+    windows: Any = monitoring.get("phase_windows")
+    _require(
+        type(windows) is dict and set(windows) == set(_THREE_PHASES), "invalid sensor phase windows"
+    )
+    forecasts = _records(report.get("rows"), 16, "prearrival rows")
+    rows = _records(monitoring.get("rows"), 16, "monitoring rows")
+    _require(len(rows) <= len(forecasts), "monitoring exceeds recorded arrived forecasts")
+    _require(
+        type(monitoring.get("complete")) is bool
+        and type(monitoring.get("stopped")) is bool
+        and monitoring["complete"] == (len(rows) == 16 and not monitoring["stopped"])
+        and (report["status"] != "complete" or monitoring["complete"]),
+        "incomplete three-context monitoring",
+    )
+    _require(
+        type(monitoring.get("metrics_batches_completed")) is int
+        and monitoring["metrics_batches_completed"] == len(rows)
+        and type(monitoring.get("native_forward_calls")) is int
+        and monitoring["native_forward_calls"] == 0,
+        "three-context observation work differs from saved rows",
+    )
+    false_alarms: Any = monitoring.get("false_alarms")
+    _require(
+        type(false_alarms) is dict and set(false_alarms) == {"stationary_A"},
+        "invalid three-context stationary denominator",
+    )
+    stationary = false_alarms["stationary_A"]
+    _require(
+        type(stationary) is dict
+        and set(stationary) == {"monitoring_batches", "alarm_batches", "incident_onsets", "rates"},
+        "missing three-context stationary denominator",
+    )
+    _stationary_absent_phase(
+        stationary,
+        dict(
+            monitoring_batches=0,
+            alarm_batches=[0, 0, 0],
+            incident_onsets=[0, 0, 0],
+            rates=[None, None, None],
+        ),
+    )
+    result = _section(
+        "phase-signals",
+        "Delayed incident windows",
+        "Feature ticks identify the observed frames. Each decision used its arrived labels two ticks later.",
+        ["Phase", "Observed", "Monitor batches", "Uncertainty", "Feature", "Residual"],
+    )
+    active = dict.fromkeys(_THREE_CHANNELS, False)
+    for index, name in enumerate(_THREE_PHASES):
+        start = 4 * index
+        current = rows[start : start + 4]
+        expected_channels: dict[str, dict[str, list[int]]] = {
+            channel: {state: [] for state in ("onset", "continued", "cleared")}
+            for channel in _THREE_CHANNELS
+        }
+        for tick, row in enumerate(current, start):
+            _require(
+                row["feature_tick"] == tick
+                and row["label_tick"] == forecasts[tick]["label_tick"]
+                and row["decision"].get("phase") == ("monitor" if index else "calibration"),
+                "monitoring observation is detached from its sensor window",
+            )
+            incident = row.get("incident")
+            states: Any = incident.get("states") if type(incident) is dict else None
+            _require(
+                type(states) is list and len(states) == 3, "invalid sensor incident state list"
+            )
+            for channel, state, alarm in zip(
+                _THREE_CHANNELS, states, row["decision"]["alarms"], strict=True
+            ):
+                _require(index > 0 or not alarm, "calibration row cannot report an alarm")
+                if alarm:
+                    expected_state = "continued" if active[channel] else "onset"
+                else:
+                    expected_state = "cleared" if active[channel] else "inactive"
+                _require(
+                    state == expected_state, "sensor incident state differs from recorded alarms"
+                )
+                active[channel] = alarm
+                if state != "inactive":
+                    expected_channels[channel][state].append(tick)
+        expected = dict(
+            feature_ticks=[start, start + 3],
+            planned_batches=4,
+            observed_batches=len(current),
+            monitoring_batches=len(current) if index > 0 else 0,
+            channels=expected_channels,
+        )
+        _require(
+            type(windows[name]) is dict
+            and json.dumps(windows[name], sort_keys=True) == json.dumps(expected, sort_keys=True),
+            "recorded sensor phase window contradicts its observation rows",
+        )
+        pointer = "/sensor_monitoring/phase_windows/" + name
+        result["rows"].append(
+            {
+                "cells": [_cell(report, f"/protocol/phases/{index}")]
+                + [
+                    _cell(report, pointer + "/" + suffix)
+                    for suffix in (
+                        "observed_batches",
+                        "monitoring_batches",
+                        "channels/uncertainty",
+                        "channels/feature",
+                        "channels/residual",
+                    )
+                ]
+            }
+        )
+    return result
+
+
 def project_sensor_report(
     report: dict[str, Any],
     *,
@@ -519,10 +662,12 @@ def project_sensor_report(
     protocol: Any = report.get("protocol")
     _require(type(protocol) is dict, "invalid sensor protocol")
     identity = protocol.get("protocol")
+    three_context = type(identity) is str and identity in _THREE_CONTEXT_PRESETS
     _require(
         type(identity) is str
         and (
-            identity == _NOISY_STATIONARY_PROTOCOL
+            three_context
+            or identity == _NOISY_STATIONARY_PROTOCOL
             or identity.startswith(
                 (
                     "sensor_brightness_prearrival_",
@@ -537,17 +682,34 @@ def project_sensor_report(
         and identity.endswith("_v1"),
         "unsupported sensor protocol",
     )
-    _require(
-        type(protocol.get("method")) is str and protocol["method"] in _METHODS,
-        "unsupported sensor method",
-    )
+    if three_context:
+        expected_method, expected_monitoring = _THREE_CONTEXT_PRESETS[identity]
+        _require(
+            protocol.get("method") == expected_method
+            and protocol.get("phases") == list(_THREE_PHASES)
+            and type(protocol.get("label_delay")) is int
+            and protocol["label_delay"] == 2
+            and protocol.get("final_evaluation") is False,
+            "invalid three-context sensor preset",
+        )
+        observed = report.get("sensor_monitoring")
+        _require(
+            (expected_monitoring or observed is None)
+            and (not expected_monitoring or observed is not None or report["status"] != "complete"),
+            "three-context monitoring does not match the preset",
+        )
+    else:
+        _require(
+            type(protocol.get("method")) is str and protocol["method"] in _METHODS,
+            "unsupported sensor method",
+        )
     stationary = identity.startswith("sensor_stationary_")
     stationary_noise = identity == _NOISY_STATIONARY_PROTOCOL
     if stationary_noise:
         _validate_stationary_noise(protocol)
     if stationary:
         _validate_stationary(report, protocol)
-    sections = [_prearrival(report), _heldout(report), _probes(report)]
+    sections = [_prearrival(report, three_context=three_context), _heldout(report), _probes(report)]
     if stationary:
         sections[0]["note"] += (
             " Stationary A throughout with seeded pixel noise."
@@ -600,8 +762,11 @@ def project_sensor_report(
         )
     if monitoring is not None:
         _require(type(monitoring) is dict, "invalid sensor monitoring")
-        _validate_monitoring(monitoring)
-        for index, row in enumerate(_records(monitoring.get("rows", []), 12, "monitoring rows")):
+        batches = 16 if three_context else 12
+        _validate_monitoring(monitoring, batches=batches)
+        for index, row in enumerate(
+            _records(monitoring.get("rows", []), batches, "monitoring rows")
+        ):
             for field in ("feature_tick", "label_tick", "decision", "incident"):
                 _fields(
                     sections[-1],
@@ -611,6 +776,8 @@ def project_sensor_report(
                 )
             if "accuracy" in row:
                 _number(row["accuracy"], "monitoring accuracy", 0, 1)
+        if three_context:
+            sections.append(_three_context_windows(report, monitoring))
     measured_paths = (
         "diagnostics",
         "prearrival_observation",
@@ -685,6 +852,21 @@ def project_sensor_report(
                     f"/learnability/observations/{index}/{field}",
                     f"probe {index} / {field}",
                 )
+    if three_context and monitoring is not None:
+        for name in ("metrics_batches_completed", "native_forward_calls"):
+            _fields(costs, report, "/sensor_monitoring/" + name, "Monitoring / " + name)
+    if three_context and protocol["method"] == _FIFO_METHOD:
+        if "memory" in report:
+            _validate_measured(report["memory"], "memory")
+        for name in (
+            "retained_entries",
+            "retained_table_payload_bytes",
+            "completed_updates",
+            "training_examples",
+            "evictions",
+            "retired_examples",
+        ):
+            _fields(costs, report, "/memory/" + name, "FIFO memory / " + name)
     if resources is not None:
         for field in (
             "status",
@@ -745,6 +927,9 @@ def project_sensor_report(
             "protocol/limitations",
             "protocol/monitoring/false_alarm_scope",
         ):
+            _fields(sections[-1], report, "/" + path, path)
+    if three_context:
+        for path in ("protocol/protocol", "protocol/phases", "protocol/label_delay"):
             _fields(sections[-1], report, "/" + path, path)
     if stationary_noise:
         for field in ("generator", "seed", "uniform_range"):
