@@ -158,3 +158,34 @@ The native mode records optimizer or inference work per returned
 update. The same real action readback and control plans score the
 predictions. The conventional pilot used a calibrated linear model,
 so its scores remain a separate comparison.
+
+#### Observed matched native result
+
+| Family | Final predicted A gain | Final predicted B gain | Goals reached across the four endpoints |
+| --- | ---: | ---: | ---: |
+| BP | 0.803978 | −0.725465 | 16/16 |
+| PC | 0.781125 | −0.695648 | 16/16 |
+| Neutral CPC | 0.781125 | −0.695648 | 16/16 |
+| Active CPC | 0.768456 | −0.680831 | 16/16 |
+
+The observed gains were +1 for A and −1 for B. Every family already
+predicted the correct direction at the first recorded arrival in each
+cue. All scored directions and real goals were correct at every
+endpoint, leaving acquisition from a deficit and recovery unobserved.
+BP had lower magnitude error on both cues at every endpoint. Neutral
+CPC matched bare PC parameters and velocity bit for bit throughout.
+Active CPC retained measurable chemistry, with final gates spanning
+0.833744–0.931554, and had higher magnitude error than neutral CPC on
+both cues at every endpoint.
+
+The four families completed 16 updates and 32 row exposures each,
+including 12 replayed rows per arm. BP returned 16 gradient
+evaluations. Each PC-family arm returned 64 accepted latent steps and
+80 energy evaluations. Neutral and active CPC each recorded 16
+chemistry updates and 16 gate applications. The simulator recorded
+144 owners and 144 real steps, alongside 384 imagined forecasts and
+64 forecasts each for TRAIN and development readouts. Host time was
+0.412 seconds and sampled process peak RSS was 38,719,488 bytes.
+The 240,880-byte report has SHA-256
+`cf52166d51461e77969817bd6efcf49f980a87444b19c2fc82a505b60249dfa8`.
+[Fixed protocol and matched physical work](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/540#issuecomment-7394228990).
