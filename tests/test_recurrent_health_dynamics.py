@@ -3,11 +3,11 @@
 from copy import deepcopy
 import importlib.util
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 from src.adapters import minigrid_learning_pilot as shared
 from src.adapters import minigrid_public_cue_health as health
@@ -19,10 +19,7 @@ from test_public_cue_health import sources, hidden
 
 @pytest.fixture
 def case():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/recurrent-health-dynamics-20261025/run_case.py"
-    )
+    path = RUN_DRIVERS / "recurrent-health-dynamics-20261025/run_case.py"
     spec = importlib.util.spec_from_file_location("recurrent_health_dynamics_case", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
