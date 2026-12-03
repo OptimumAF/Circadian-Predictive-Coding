@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from key_door_inspector_fixture import literal_key_door_success
+from retained_artifact import retained_artifact
 from src.app.key_door_inspector import project_key_door_report
 
 
@@ -16,11 +18,14 @@ def accepted():
         Path(__file__).resolve().parents[1]
         / "artifacts/runs/r21-return-fresh-task-probes-20261016/native.json"
     )
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(retained_artifact(path).read_text(encoding="utf-8"))
 
 
-@pytest.fixture
-def success(accepted):
+@pytest.fixture(params=(False, True), ids=("literal", "recorded"))
+def success(request):
+    if not request.param:
+        return literal_key_door_success()
+    accepted = request.getfixturevalue("accepted")
     return deepcopy(
         next(
             episode
@@ -127,8 +132,23 @@ def test_should_preserve_wrong_key_terminal_and_negative_return(success):
     assert result["frames"][-1]["door_open"] is False
 
 
-def test_should_preserve_unresolved_prediction_and_no_layout_failure_slots(accepted):
-    partial = deepcopy(accepted["conditions"]["off"]["policy_evaluation"]["episodes"][0])
+@pytest.mark.parametrize("recorded", [False, True], ids=["literal", "recorded"])
+def test_should_preserve_unresolved_prediction_and_no_layout_failure_slots(request, recorded):
+    if recorded:
+        accepted = request.getfixturevalue("accepted")
+        partial = deepcopy(accepted["conditions"]["off"]["policy_evaluation"]["episodes"][0])
+    else:
+        partial = literal_key_door_success()
+        partial.update(
+            terminal=False,
+            success=False,
+            steps_executed=0,
+            prediction_calls_attempted=1,
+        )
+        partial["return"] = 0.0
+        first = partial["transitions"][0]
+        first.update(applied=False, next_observation=first["observation"].copy())
+        partial["transitions"] = [first]
     partial.update(
         status="failed",
         reason="prediction failed",
