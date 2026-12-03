@@ -1375,6 +1375,7 @@ def evaluate_context_linear_stream_checkpoint(
     retained_catalogue=False,
     after_c_capacity=False,
     recurring_catalogue=False,
+    recurring_prefix=False,
     development_a4=False,
     a4_training=False,
     a4_current_only=False,
@@ -1385,7 +1386,7 @@ def evaluate_context_linear_stream_checkpoint(
     reference_applied_cues=None,
     reference_nuisance=False,
 ):
-    """Known current-phase or retained old/new games; no new updates."""
+    """Run frozen games, with opt-in recurring TRAIN readout at updates 2, 6 and 8."""
     from src.adapters.minigrid_context_linear_learner import (
         ContextLinearLearner,
         copy_context_linear_training_snapshot,
@@ -1480,6 +1481,10 @@ def evaluate_context_linear_stream_checkpoint(
     a4_matched_shape = a4_training or a4_current_repeated
     if type(development_a4) is not bool or (development_a4 and recurring_catalogue is not True):
         raise ValueError("development A4 requires an exact flag and ordinary recurring endpoint")
+    if type(recurring_prefix) is not bool or (
+        recurring_prefix and (recurring_catalogue is not True or development_a4)
+    ):
+        raise ValueError("recurring prefix requires the exact ordinary recurring TRAIN mode")
     if (
         type(retained_catalogue) is not bool
         or type(after_c_capacity) is not bool
@@ -1490,6 +1495,13 @@ def evaluate_context_linear_stream_checkpoint(
         raise ValueError("exact mutually exclusive retained/after-C flags required")
     owned = copy_context_linear_training_snapshot(state)
     updates = owned.completed_updates
+    # The controls use the same batch sizes. Each cue's final head at a
+    # prefix has its most recent batch size, not the cumulative row count.
+    recurring_rows, recurring_head_rows = (
+        {2: (18, 9), 6: (108, 27), 8: (180, 36)}.get(updates, (-1, -1))
+        if recurring_prefix
+        else (252, 36)
+    )
     if reference_window:
         # Why: the first blue/red fits have no prior packet; each later FIFO
         # fit adds nine current and nine previously arrived same-cue rows.
@@ -1528,7 +1540,7 @@ def evaluate_context_linear_stream_checkpoint(
     if not reference_window and (
         updates
         not in (
-            (10,)
+            ((2, 6, 8) if recurring_prefix else (10,))
             if recurring_catalogue
             else (6,)
             if after_c_capacity
@@ -1540,7 +1552,7 @@ def evaluate_context_linear_stream_checkpoint(
         != (
             {2: 18, 4: 54, 6: 90}.get(updates, -1)
             if a4_matched_shape
-            else 252
+            else recurring_rows
             if recurring_catalogue
             else 108
             if after_c_capacity
@@ -1557,7 +1569,7 @@ def evaluate_context_linear_stream_checkpoint(
                 if a4_matched_shape and updates == 2
                 else 18
                 if a4_matched_shape
-                else 36
+                else recurring_head_rows
                 if recurring_catalogue
                 else 27
                 if after_c_capacity
@@ -1655,6 +1667,8 @@ def evaluate_context_linear_stream_checkpoint(
         if a4_training
         else "development_A4_from_ordinary_MAIN"
         if development_a4
+        else "knownTRAIN_GA_recurring_prefix"
+        if recurring_prefix
         else "knownTRAIN_GA_return"
         if recurring_catalogue
         else "knownTRAIN_BC_afterC"
@@ -1710,6 +1724,8 @@ def evaluate_context_linear_stream_checkpoint(
                 if a4_training or a4_current_only or a4_current_repeated or reference_window
                 else "A branch4 development observations via probe_test role; ordinary main state; no probe training or refit/final"
                 if development_a4
+                else "known G_train then A TRAIN at a fixed recurring prefix; no refit/final/probe"
+                if recurring_prefix
                 else "known G_train then returned A TRAIN; ten252-row causal fit; no refit/final/probe"
                 if recurring_catalogue
                 else "known B and NEW C_train games afterC; capacity2 saved fit; raw K7 argmax; no refit/final/probe"
