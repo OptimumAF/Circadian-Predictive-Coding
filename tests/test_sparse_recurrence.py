@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from scripts import run_sparse_recurrence_demo as demo
+from src.adapters.line_sensorimotor import _wiring
 from src.core.sparse_recurrence import SparseRecurrence
 
 
@@ -46,6 +47,20 @@ def test_rejects_invalid_edges_and_states() -> None:
         empty.project(np.array([0.0, np.inf]))
     with pytest.raises(ValueError, match="recurrent state"):
         empty.project(np.ones(3))
+
+
+@pytest.mark.parametrize("mode", ["structured", "rewired", "dense", "no_recurrence"])
+def test_matches_existing_sensorimotor_recurrent_wiring(mode: str) -> None:
+    _, matrices, _ = _wiring()
+    matrix = matrices[mode]
+    sources, destinations = np.nonzero(matrix)
+    recurrence = SparseRecurrence(
+        matrix.shape[0], sources, destinations, matrix[sources, destinations]
+    )
+    for state in np.vstack((np.eye(matrix.shape[0]), np.linspace(-0.5, 0.6, matrix.shape[0]))):
+        np.testing.assert_allclose(
+            recurrence.project(state), state @ matrix, atol=1e-12, rtol=1e-12
+        )
 
 
 def test_cli_reports_paired_work_and_preserves_existing_output(
