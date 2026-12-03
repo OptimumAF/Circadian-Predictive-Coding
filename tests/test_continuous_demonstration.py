@@ -1,6 +1,8 @@
 """Continuous demonstrations retain physical values and release only training roles."""
 
+from collections.abc import MutableSequence
 from dataclasses import FrozenInstanceError, replace
+from typing import Any, cast
 
 import pytest
 
@@ -25,8 +27,8 @@ class ForeignTuple(tuple):
     pass
 
 
-def action_spec(**changes):
-    values = dict(
+def action_spec(**changes: Any) -> ContinuousActionSpec:
+    values: dict[str, Any] = dict(
         observation_dim=2,
         action_units=("rad/s", "N"),
         lower_bounds=(-2.5, 4),
@@ -36,8 +38,8 @@ def action_spec(**changes):
     return ContinuousActionSpec(**values)
 
 
-def transition(**changes):
-    values = dict(
+def transition(**changes: Any) -> ContinuousTransition:
+    values: dict[str, Any] = dict(
         step=0,
         observation=(100, -50),
         action=(-2.5, 4),
@@ -65,7 +67,7 @@ def episode(*, steps=2, spec=None, **changes):
         )
         for index in range(steps)
     )
-    values = dict(
+    values: dict[str, Any] = dict(
         episode_id="robot-episode-1",
         context="reach",
         role="train",
@@ -147,9 +149,9 @@ def test_should_own_all_copied_records_and_tuple_rows():
     assert copied.transitions[0].observation == features[0] == (0.0, 100.0)
     assert copied.spec.lower_bounds == targets[0] == (-2.5, 4.0)
     with pytest.raises(FrozenInstanceError):
-        copied.role = "final_test"
+        setattr(copied, "role", "final_test")
     with pytest.raises(TypeError):
-        features[0][0] = 9.0
+        cast(MutableSequence[float], features[0])[0] = 9.0
 
 
 @pytest.mark.parametrize("role", ["train", "probe_train", "probe_test", "final_test"])
@@ -325,6 +327,7 @@ def test_should_refuse_invalid_episode_metadata_or_record_container(changes):
 def test_should_refuse_partial_discontinuous_or_mixed_geometry_episodes(defect):
     packet = episode()
     first, last = packet.transitions
+    records: tuple[ContinuousTransition, ...]
     if defect == "reordered":
         records = (last, first)
     elif defect == "early_terminated":
