@@ -118,3 +118,23 @@ digest and readback. The pre-replacement staging file is retained for
 inspection. This is a named-file visibility check for one trusted local
 writer. A resumed optimizer and a power-loss guarantee require
 separate qualification.
+
+### Observed process-loss result
+
+| Writer boundary | Checkpoint selected after exit | Stale digest exit | Matching digest exit |
+| --- | --- | ---: | ---: |
+| After fsync, before replace | A | 2 | 0 |
+| After successful replace | B | 2 | 0 |
+
+Both owned writers exited with code 1 on Windows. At each matching
+digest, a fresh public CLI process returned the two predictions
+exactly as prepared. The accepted reads left the selected bytes
+unchanged. One staged orphan from the first writer remains and
+matches B byte for byte.
+
+Preparation took two active-CPC updates over four TRAIN rows.
+There were zero child training updates and two successful read-only
+forwards across four feature rows. The host completed in 2.029 seconds.
+The 6,484-byte report has SHA-256
+`99a6f20046e015d6b3404b66d21103bb4b500bbb043b79fad3f932e5c4feaa51`.
+[Fixed protocol and expected digests](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/542#issuecomment-7394371328).
