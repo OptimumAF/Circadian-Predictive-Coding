@@ -15,6 +15,7 @@ from src.adapters.minigrid_learning_pilot import _batch
 from src.app.coupled_attribution import _same_value
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.categorical_linear_fit import CategoricalLinearFit
+from src.core.demonstration_episode import DemonstrationEpisode, episode_arrays
 from src.core.learner_ports import TrainingUpdateFailed
 from test_public_cue_recurrent_learner import configure_scripted_native, data, episode
 
@@ -150,6 +151,98 @@ def nine(cue, context="A"):
             replace(original.transitions[min(i, 1)], step=i, terminal=i == 8) for i in range(9)
         ),
     )
+
+
+def test_joint_readout_resets_each_episode_before_one_fit_and_owns_the_snapshot(scripted):
+    policy = readout.RecurrentReadoutPolicy(joint_episodes=True)
+    owner = readout.RecurrentReadoutLearner(policy)
+    owner.train_episode(episode("red"))
+    before = owner.snapshot_state()
+    original = (nine("blue", "A"), nine("blue", "B"), nine("blue", "C_train"))
+
+    def numbered_features(state, raw):
+        result = scripted.feature_port(state, raw)
+        result[:, 0] = np.arange(len(raw))
+        return result
+
+    scripted.feature_override = numbered_features
+    result = owner.train_joint_episodes(original)
+    assert result.definition == readout.DEFINITION
+    assert [len(raw) for _, raw in scripted.features] == [2, 9, 9, 9]
+    for (_, original_raw), record in zip(scripted.features[1:], original, strict=True):
+        assert np.array_equal(original_raw, episode_arrays(record)[0])
+    assert len(scripted.fits) == 2
+    hidden, labels, classes = scripted.fits[-1]
+    assert hidden[:, 0].tolist() == list(range(9)) * 3
+    assert labels.tolist() == np.concatenate([episode_arrays(ep)[1] for ep in original]).tolist()
+    assert classes == 7
+    after = owner.snapshot_state()
+    assert after.fit_updates == (1, 1) and after.fit_rows == (27, 2)
+    assert after.readouts[1] == before.readouts[1] and _same_value(after.native, before.native)
+    sibling = owner.fork()
+    sibling.restore_state(before)
+    assert _same_value(sibling.snapshot_state(), before)
+    sibling.restore_state(after)
+    assert _same_value(sibling.snapshot_state(), after)
+    assert owner.start_episode().predict(episode_arrays(original[0])[0][:1]).shape == (1, 7)
+    with pytest.raises(ValueError, match="fit clocks"):
+        readout.copy_snapshot(replace(after, policy=readout.RecurrentReadoutPolicy()))
+
+
+@pytest.mark.parametrize("fault", ["default", "role", "cue", "duplicate", "length"])
+def test_joint_readout_refuses_invalid_admission_before_any_feature_call(scripted, fault):
+    owner = readout.RecurrentReadoutLearner(
+        readout.RecurrentReadoutPolicy(joint_episodes=fault != "default")
+    )
+    first, second = nine("blue", "A"), nine("blue", "B")
+    episodes: tuple[DemonstrationEpisode, ...] = (first, second)
+    if fault == "role":
+        episodes = (first, replace(second, role="final_test"))
+    if fault == "cue":
+        episodes = (first, nine("red", "B"))
+    if fault == "duplicate":
+        episodes = (first, replace(second, episode_id=first.episode_id))
+    if fault == "length":
+        episodes += (nine("blue", "C_train"), nine("blue", "D"))
+    with pytest.raises(ValueError):
+        owner.train_joint_episodes(episodes)
+    assert not scripted.features and not scripted.fits
+    assert owner.snapshot_state().failure is None
+
+
+def test_joint_readout_preserves_a_lost_second_feature_call_and_previous_fit(scripted):
+    owner = readout.RecurrentReadoutLearner(readout.RecurrentReadoutPolicy(joint_episodes=True))
+    owner.train_episode(episode("blue"))
+    before = owner.snapshot_state()
+
+    def lose_second(state, raw):
+        result = scripted.feature_port(state, raw)
+        if len(scripted.features) == 3:
+            raise RuntimeError("second feature call lost")
+        return result
+
+    scripted.feature_override = lose_second
+    episodes = (nine("blue", "A"), nine("blue", "B"), nine("blue", "C_train"))
+    with pytest.raises(TrainingUpdateFailed) as failure:
+        owner.train_joint_episodes(episodes)
+    assert failure.value.work == dict(
+        feature_calls_attempted=2,
+        feature_calls_returned=1,
+        feature_rows_attempted=18,
+        feature_rows_returned=9,
+        fit_calls_attempted=0,
+        fit_calls_returned=0,
+        fit_rows_attempted=0,
+        fit_rows_returned=0,
+        committed_updates=1,
+        committed_rows=2,
+        failure_work_may_be_unobserved=True,
+    )
+    failed = owner.snapshot_state()
+    assert _same_value(replace(failed, failure=None), before)
+    with pytest.raises(TrainingUpdateFailed):
+        owner.train_joint_episodes(episodes)
+    assert len(scripted.features) == 3 and len(scripted.fits) == 1
 
 
 def budget(updates=0):

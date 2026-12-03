@@ -30,16 +30,21 @@ from src.core.learner_ports import TrainingDiagnostic, TrainingUpdateFailed
 METHOD = "recurrent_readout_fit"
 DEFINITION = "frozen_recurrent_readout_squared_error_sum_v1"
 FAILURE = "frozen_recurrent_readout_failed_work_v1"
+MAX_EPISODE_ROWS = 16
+MAX_JOINT_EPISODES = 3
 
 
 @dataclass(frozen=True)
 class RecurrentReadoutPolicy:
     source_policy: public.PublicCueRecurrentPolicy = public.PublicCueRecurrentPolicy()
+    joint_episodes: bool = False
 
     def __post_init__(self) -> None:
         source = public.copy_policy(self.source_policy)
         if source != public.PublicCueRecurrentPolicy():
             raise ValueError("readout control requires original frozen raw148/H8/K7/seed17 policy")
+        if type(self.joint_episodes) is not bool:
+            raise ValueError("joint recurrent readout mode requires an exact bool")
         object.__setattr__(self, "source_policy", source)
 
     @property
@@ -88,7 +93,9 @@ class RecurrentReadoutSnapshot:
 def copy_snapshot(state: RecurrentReadoutSnapshot) -> RecurrentReadoutSnapshot:
     public._record(state, RecurrentReadoutSnapshot)
     public._record(state.policy, RecurrentReadoutPolicy)
-    policy = RecurrentReadoutPolicy(state.policy.source_policy)
+    policy = replace(state.policy)
+    feature_call_limit = MAX_JOINT_EPISODES if policy.joint_episodes else 1
+    fit_row_limit = MAX_EPISODE_ROWS * feature_call_limit
     native = public.copy_snapshot(state.native)
     if (
         native.policy != policy.source_policy
@@ -104,7 +111,7 @@ def copy_snapshot(state: RecurrentReadoutSnapshot) -> RecurrentReadoutSnapshot:
         if (
             type(updates) is not int
             or type(rows) is not int
-            or not 0 <= updates <= rows <= 16 * updates <= 2**53 - 1
+            or not 0 <= updates <= rows <= fit_row_limit * updates <= 2**53 - 1
         ):
             raise ValueError("readout fit clocks differ from complete bounded episodes")
         if not updates:
@@ -117,7 +124,7 @@ def copy_snapshot(state: RecurrentReadoutSnapshot) -> RecurrentReadoutSnapshot:
             if (
                 model.feature_dim != 8
                 or model.num_classes != 7
-                or not 1 <= model.fit_rows <= min(rows, 16)
+                or not 1 <= model.fit_rows <= min(rows, fit_row_limit)
             ):
                 raise ValueError("readout geometry differs from frozen H8/K7 features")
     if max(state.completed_updates, state.training_examples) > 2**53 - 1:
@@ -125,23 +132,40 @@ def copy_snapshot(state: RecurrentReadoutSnapshot) -> RecurrentReadoutSnapshot:
     if state.failure is not None:
         public._record(state.failure, ReadoutFailure)
         w = asdict(state.failure)
-        for name in ("feature", "fit"):
+        for name, call_limit, rows_per_call in (
+            ("feature", feature_call_limit, MAX_EPISODE_ROWS),
+            ("fit", 1, fit_row_limit),
+        ):
+            calls_attempted, calls_returned = (
+                w[f"{name}_calls_{s}"] for s in ("attempted", "returned")
+            )
+            rows_attempted, rows_returned = (
+                w[f"{name}_rows_{s}"] for s in ("attempted", "returned")
+            )
             if not (
-                type(w[name + "_calls_attempted"]) is int
-                and type(w[name + "_calls_returned"]) is int
-                and 0 <= w[name + "_calls_returned"] <= w[name + "_calls_attempted"] <= 1
+                type(calls_attempted) is int
+                and type(calls_returned) is int
+                and 0 <= calls_returned <= calls_attempted <= call_limit
+                and calls_attempted - calls_returned <= 1
             ):
                 raise ValueError("invalid permanent failed readout calls")
-            for suffix in ("attempted", "returned"):
-                rows = w[name + "_rows_" + suffix]
-                if (
-                    type(rows) is not int
-                    or not 0 <= rows <= 16
-                    or bool(rows) != bool(w[name + "_calls_" + suffix])
-                ):
-                    raise ValueError("invalid permanent failed readout rows")
-        if state.failure.fit_calls_attempted > state.failure.feature_calls_returned:
-            raise ValueError("fit cannot precede returned features")
+            if not (
+                type(rows_attempted) is int
+                and type(rows_returned) is int
+                and calls_attempted <= rows_attempted <= rows_per_call * calls_attempted
+                and calls_returned <= rows_returned <= rows_per_call * calls_returned
+                and calls_attempted - calls_returned
+                <= rows_attempted - rows_returned
+                <= rows_per_call * (calls_attempted - calls_returned)
+            ):
+                raise ValueError("invalid permanent failed readout rows")
+        failure = state.failure
+        if failure.fit_calls_attempted and (
+            not failure.feature_calls_returned
+            or failure.feature_calls_attempted != failure.feature_calls_returned
+            or failure.fit_rows_attempted != failure.feature_rows_returned
+        ):
+            raise ValueError("fit must account for all returned feature rows")
     return RecurrentReadoutSnapshot(
         policy, native, deepcopy(state.readouts), state.fit_updates, state.fit_rows, state.failure
     )
@@ -202,7 +226,7 @@ class RecurrentReadoutLearner:
 
     def __init__(self, policy: RecurrentReadoutPolicy = RecurrentReadoutPolicy()) -> None:
         public._record(policy, RecurrentReadoutPolicy)
-        policy = RecurrentReadoutPolicy(policy.source_policy)
+        policy = replace(policy)
         native = public.PublicCueRecurrentLearner(policy.source_policy).snapshot_state()
         self._terminal: tuple[ReadoutFailure, int, int] | None = None
         self._seal(RecurrentReadoutSnapshot(policy, native))
@@ -240,7 +264,7 @@ class RecurrentReadoutLearner:
 
     @property
     def policy(self) -> RecurrentReadoutPolicy:
-        return RecurrentReadoutPolicy(self._state.policy.source_policy)
+        return replace(self._state.policy)
 
     @property
     def completed_updates(self) -> int:
@@ -285,13 +309,49 @@ class RecurrentReadoutLearner:
 
     def train_batch(self, features: np.ndarray, targets: np.ndarray) -> TrainingDiagnostic:
         before = self._ready()
+        return self._train_sequences(before, ((features, targets),))
+
+    def train_joint_episodes(
+        self, episodes: tuple[DemonstrationEpisode, ...]
+    ) -> TrainingDiagnostic:
+        """Refit one head from 2–3 already released, distinct same-cue TRAIN episodes.
+
+        The caller owns arrival and reuse authorization. This operation retains
+        only the fitted readout and work counters, with no implicit episode bank.
+        """
+        before = self._ready()
+        if not before.policy.joint_episodes:
+            raise ValueError("joint fitting requires the explicit joint readout policy")
+        if type(episodes) is not tuple or not 2 <= len(episodes) <= MAX_JOINT_EPISODES:
+            raise ValueError("joint fitting requires two or three complete TRAIN episodes")
+        saved = tuple(copy_episode(episode) for episode in episodes)
+        if len({episode.episode_id for episode in saved}) != len(saved) or any(
+            episode.role != "train" or episode.num_classes != 7 for episode in saved
+        ):
+            raise ValueError("joint fitting requires distinct-ID complete K7 TRAIN episodes")
+        return self._train_sequences(before, tuple(episode_arrays(episode) for episode in saved))
+
+    def _train_sequences(
+        self,
+        before: RecurrentReadoutSnapshot,
+        inputs: tuple[tuple[np.ndarray, np.ndarray], ...],
+    ) -> TrainingDiagnostic:
         failure_baseline = deepcopy(before)
-        raw = public._raw(features)
-        selected = public._cue(raw[0])
-        public._consistent_cues(raw, selected)
-        validate_class_targets(targets, len(raw), 7)
-        labels = targets.copy()
-        raw_pin, labels_pin = raw.copy(), labels.copy()
+        raw_sequences = tuple(public._raw(features) for features, _ in inputs)
+        selected = public._cue(raw_sequences[0][0])
+        for raw, (_, targets) in zip(raw_sequences, inputs, strict=True):
+            if public._cue(raw[0]) != selected:
+                raise ValueError("joint fit requires episodes from the same initial public cue")
+            public._consistent_cues(raw, selected)
+            validate_class_targets(targets, len(raw), 7)
+        label_sequences = tuple(targets.copy() for _, targets in inputs)
+        raw_pins = tuple(raw.copy() for raw in raw_sequences)
+        label_pins = tuple(labels.copy() for labels in label_sequences)
+        inputs_pin = tuple(zip(raw_pins, label_pins, strict=True))
+        labels = (
+            label_sequences[0] if len(label_sequences) == 1 else np.concatenate(label_sequences)
+        )
+        labels_pin = labels.copy()
         owner = self._state
         work = ReadoutFailure()
 
@@ -301,24 +361,49 @@ class RecurrentReadoutLearner:
                 self._state is not owner
                 or not _same_state(before, self._expected)
                 or not _same_state(
-                    (features, raw, targets, labels), (raw_pin, raw_pin, labels_pin, labels_pin)
+                    (inputs, raw_sequences, label_sequences, labels),
+                    (inputs_pin, raw_pins, label_pins, labels_pin),
                 )
             ):
                 raise ValueError("readout TRAIN input or original owner changed")
 
         try:
-            work = replace(work, feature_calls_attempted=1, feature_rows_attempted=len(raw))
-            hidden = read_native_activations(before.native.heads[selected], raw)
-            work = replace(work, feature_calls_returned=1, feature_rows_returned=len(raw))
-            guard()
+            hidden_sequences = []
+            for raw in raw_sequences:
+                work = replace(
+                    work,
+                    feature_calls_attempted=work.feature_calls_attempted + 1,
+                    feature_rows_attempted=work.feature_rows_attempted + len(raw),
+                )
+                features = read_native_activations(before.native.heads[selected], raw)
+                work = replace(
+                    work,
+                    feature_calls_returned=work.feature_calls_returned + 1,
+                    feature_rows_returned=work.feature_rows_returned + len(raw),
+                )
+                guard()
+                if (
+                    type(features) is not np.ndarray
+                    or features.dtype != np.float64
+                    or features.shape != (len(raw), 8)
+                    or not np.isfinite(features).all()
+                ):
+                    raise ValueError("returned features differ from the frozen recurrent geometry")
+                hidden_sequences.append(features.copy())
+            hidden = (
+                np.concatenate(hidden_sequences)
+                if len(hidden_sequences) > 1
+                else hidden_sequences[0]
+            )
+            fit_rows = len(hidden)
             hidden_pin = hidden.copy()
-            work = replace(work, fit_calls_attempted=1, fit_rows_attempted=len(raw))
+            work = replace(work, fit_calls_attempted=1, fit_rows_attempted=fit_rows)
             fit = fit_categorical_linear(hidden, labels, 7)
-            work = replace(work, fit_calls_returned=1, fit_rows_returned=len(raw))
+            work = replace(work, fit_calls_returned=1, fit_rows_returned=fit_rows)
             guard()
             if not _same_state(hidden, hidden_pin):
                 raise ValueError("readout fit changed its frozen hidden input")
-            if type(fit) is not CategoricalLinearFit or fit.fit_rows != len(raw):
+            if type(fit) is not CategoricalLinearFit or fit.fit_rows != fit_rows:
                 raise ValueError("readout fit returned inconsistent geometry")
             models, updates, rows = (
                 list(before.readouts),
@@ -328,7 +413,7 @@ class RecurrentReadoutLearner:
             models[selected], updates[selected], rows[selected] = (
                 fit,
                 updates[selected] + 1,
-                rows[selected] + len(raw),
+                rows[selected] + fit_rows,
             )
             candidate = copy_snapshot(
                 replace(
