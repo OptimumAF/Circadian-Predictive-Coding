@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from src.adapters.native_stream_demo import run_demo, run_coupled_demo, run_matched_demo
-from src.adapters.promotion_rejection_demo import run_rejection_demo
+from src.adapters.promotion_rejection_demo import run_rejection_demo, run_rejection_soak
 from src.adapters.continuous_stream_demo import run_continuous_demo
 from src.adapters.continuous_learnability_demo import (
     run_continuous_learnability_demo,
@@ -868,6 +868,7 @@ def main() -> None:
     scenarios = {
         "stream": run_demo,
         "promotion-rejection": run_rejection_demo,
+        "promotion-rejection-soak": run_rejection_soak,
         "coupled-neutral": run_coupled_demo,
         "matched-baselines": run_matched_demo,
     }
@@ -1111,7 +1112,9 @@ def main() -> None:
     except (ValueError, OSError) as error:
         parser.error(str(error))
     print(json.dumps(report, allow_nan=False, indent=2))
-    if continuous and report.get("complete") is False:
+    if (continuous or args.scenario == "promotion-rejection-soak") and report.get(
+        "complete"
+    ) is False:
         raise SystemExit(1)
 
 

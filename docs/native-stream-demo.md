@@ -89,6 +89,36 @@ comparisons need their own protocol and evaluation-isolation decisions.
 
 ## Focused checks
 
+
+### Exercise serving across repeated refusals
+
+```powershell
+python -m scripts.run_native_stream_demo --scenario promotion-rejection-soak --seed 23
+```
+
+The native BP shadow consumes 24 delayed two-row TRAIN packets in each of
+A, B and returning A. Context B reverses the binary labels. The serving
+actor answers before and after each fixed resource-guard refusal. Guard
+batches use separate rows. The guard must leave the entire serving snapshot
+and cache unchanged. The post-refusal call must return the same prediction
+from the original cache. Serving never hands off to the trained candidate
+in this scenario.
+
+The report retains the attempt and return state for every TRAIN packet and
+serving call. It reports p50 and p95 separately for regular cache hits and
+misses. At each phase endpoint, four separate development rows are evaluated
+with fixed A and B labels by both the deployed actor and private candidate.
+The development reads are separate from regular serving latency.
+
+One finite local run allows 72 updates, at most 72 retained experience
+identities, two cache entries and no replay or consolidation. The runtime
+checks a 20-second body limit and 256 MiB sampled RSS. The report stays
+incomplete and the CLI exits with status 1 if an operation fails. This
+scenario exercises sequential availability through actual local refusals.
+Concurrent contention, process restart and service-level guarantees need
+their own evidence. See [prior in-process faults](runtime-failure-sequences.md)
+for distinct checkpoint and consent coverage.
+
 ### Inspect a rejected candidate
 
 ```powershell
