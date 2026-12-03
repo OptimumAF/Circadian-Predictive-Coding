@@ -197,10 +197,10 @@ linear critic using short model trajectories. The conventional arm observes
 real LineNavigation rewards and termination under the same reset distribution,
 seed, horizon and update recipe. A third arm keeps its original zero weights.
 
-\`\`\`powershell
+```powershell
 python -m scripts.run_line_dynamics_demo --imagined-actor --describe
 python -m scripts.run_line_dynamics_demo --imagined-actor --output imagined-actor.json
-\`\`\`
+```
 
 The fitted world model sees 12 real TRAIN transitions with extreme goals. Both
 learning arms use three-step trajectories, bootstrapped lambda returns and 96
