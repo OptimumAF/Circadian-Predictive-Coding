@@ -84,3 +84,29 @@ sampled peak process RSS was 32,149,504 bytes. The 30,092-byte report
 has SHA-256
 `802e868e33d9ccc776601fe5a3c1c46ca30b9d2cce01fdba82022bde7a509975`.
 [Fixed protocol and held-out cases](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/536#issuecomment-7393931005).
+
+## Recurring actuator adaptation
+
+```powershell
+python -m scripts.run_line_dynamics_demo --actuator-replay --describe
+python -m scripts.run_line_dynamics_demo --actuator-replay --output actuator-replay.json
+```
+
+A public binary setting selects the command mapping. Cue 0 uses the
+original actuator. Cue 1 reverses the two command IDs while the real
+LineNavigation mechanics and returned observations stay the same. The
+actual environment supplies the currently legal commands.
+
+All arms start from the same two cue-0 calibration steps. The two
+learning arms then see 16 identical delayed TRAIN transitions over four
+phases. Both fit a shared motion gain plus a public-cue residual, using
+one mean squared-error gradient over two rows per update. The current
+control repeats the new row. The replay arm uses its latest arrived
+opposite-cue row if one exists, and repeats the current row otherwise.
+At most one TRAIN row per cue is retained.
+
+After each phase, the original two-step planner evaluates both cues on
+held-out goal IDs. The report preserves actual single-step directions,
+closed-loop goals and returns, and workload per arm. Evaluation outputs
+are kept outside learning and replay. This is a matched conventional
+control for future circadian adaptation work.

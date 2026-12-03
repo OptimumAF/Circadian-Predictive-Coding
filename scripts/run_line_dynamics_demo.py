@@ -12,14 +12,25 @@ def main(argv: list[str] | None = None) -> int:
     selected = parser.add_mutually_exclusive_group(required=True)
     selected.add_argument("--describe", action="store_true", help="print the fixed protocol")
     selected.add_argument("--output", type=Path, help="write one new comparison report")
-    parser.add_argument("--closed-loop", action="store_true", help="run short model-guided control")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--closed-loop", action="store_true", help="run short model-guided control")
+    modes.add_argument(
+        "--actuator-replay", action="store_true", help="compare recurring actuator updates"
+    )
     args = parser.parse_args(argv)
+    describe_case = lambda: describe(closed_loop=args.closed_loop)
+    run_case = lambda: run_demo(closed_loop=args.closed_loop)
+    if args.actuator_replay:
+        from src.adapters import line_actuator_adaptation
+
+        describe_case = line_actuator_adaptation.describe
+        run_case = line_actuator_adaptation.run_demo
     if args.describe:
-        print(json.dumps(describe(closed_loop=args.closed_loop), indent=2, allow_nan=False))
+        print(json.dumps(describe_case(), indent=2, allow_nan=False))
         return 0
     try:
         with args.output.open("x", encoding="utf-8", newline="\n") as output:
-            report = run_demo(closed_loop=args.closed_loop)
+            report = run_case()
             json.dump(report, output, indent=2, allow_nan=False)
             output.write("\n")
     except OSError as error:
