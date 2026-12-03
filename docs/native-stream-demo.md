@@ -119,6 +119,29 @@ Concurrent contention, process restart and service-level guarantees need
 their own evidence. See [prior in-process faults](runtime-failure-sequences.md)
 for distinct checkpoint and consent coverage.
 
+
+#### Observed seed-23 result
+
+All 72 two-row updates and all 72 resource refusals returned. The guard
+preserved the actor's entire serving snapshot on each trial. All 144
+regular requests returned, and the three four-row development requests
+also returned. With 72 observations per cache class, hit p50/p95 was
+14.8/19.2 µs and miss p50/p95 was 26.6/42.6 µs for the local serving
+call. The run took 0.808 seconds on the host and peak sampled RSS was
+50,593,792 bytes.
+
+| Endpoint | Deployed A/B correct | Private A/B correct | Private A/B Brier |
+| --- | ---: | ---: | ---: |
+| A | 4/4, 0/4 | 4/4, 0/4 | 0.09708, 0.47934 |
+| B | 4/4, 0/4 | 2/4, 2/4 | 0.26255, 0.23889 |
+| A return | 4/4, 0/4 | 4/4, 0/4 | 0.14085, 0.39206 |
+
+The frozen actor already answered all four A rows correctly. The
+private candidate partly adapted to B while losing two A responses,
+then regained those A responses and lost both B responses. These
+four fixed rows do not establish generalization or B retention.
+[Fixed protocol and resource limits](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/532#issuecomment-7393549018).
+
 ### Inspect a rejected candidate
 
 ```powershell
