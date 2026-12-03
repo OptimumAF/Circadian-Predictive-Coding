@@ -14,16 +14,14 @@ from src.app.coupled_attribution import _same_value
 from src.app.probe_return_phase import budget_binding
 from src.app.resource_sharing import ResourceSharedRuntime, ServingPriorityGate
 from src.app.serving_promotion import PromotableActor, _digest
+from src.core.adaptation_action import AdaptationEnvelope, AdaptationProgress
 from src.core.experience import LogicalClock, require_identifier
 from src.core.inbox_cursor import GenerationInboxCursor
 from src.shared.process_memory import ProcessRssSampler
 
 
 def _ordinary(controller, shared, publication, version, *, consumed=False):
-    if (
-        type(shared) is not ResourceSharedRuntime
-        or type(shared._sharing) is not ServingPriorityGate
-    ):
+    if type(shared._sharing) is not ServingPriorityGate:
         raise ValueError("candidate start requires the exact original sharing wrapper/gate")
     owner, gate = shared._runtime, shared._sharing
     if gate._paused is not True or gate._retention_hold is not None:
@@ -44,16 +42,24 @@ def _ordinary(controller, shared, publication, version, *, consumed=False):
         raise ValueError(
             "candidate start requires ordinary quiescent TRAIN without pending tickets or sleep"
         )
-    if (
-        shared._action_envelope is not None
-        or shared._action_pin is not None
-        or any(name in vars(shared) for name in ("_action_replay", "_action_sleep_quota"))
-        or any(
-            getattr(owner._inbox, name) is not None
-            for name in ("_registration_guard", "_training_guard", "_payload_copy_guard")
-        )
+    if any(
+        name in vars(shared)
+        for name in ("_action_replay", "_action_sleep_quota", "_wake_rehearsal")
+    ) or any(
+        getattr(owner._inbox, name) is not None
+        for name in ("_registration_guard", "_training_guard", "_payload_copy_guard")
     ):
-        raise ValueError("candidate start does not transfer action/replay/consent guard authority")
+        raise ValueError("candidate start does not transfer replay, sleep or consent authority")
+    if shared._action_envelope is not None or shared._action_pin is not None:
+        envelope = shared._require_action_owner()
+        if (
+            type(envelope) is not AdaptationEnvelope
+            or not _same_value(envelope, shared._action_pin)
+            or envelope.max_replay_examples != 0
+            or envelope.max_sleep_updates != 0
+            or any(action.needs_extended_executor for action in envelope.actions)
+        ):
+            raise ValueError("candidate start supports only its original wait and wake actions")
     if (
         controller._latest is None
         or publication is not controller._latest[0]
@@ -74,7 +80,9 @@ def _ordinary(controller, shared, publication, version, *, consumed=False):
 
 
 def start_published_candidate(controller, shared, publication, version):
-    with controller._exclusive():
+    if type(shared) is not ResourceSharedRuntime:
+        raise ValueError("candidate start requires the exact original sharing wrapper/gate")
+    with controller._exclusive(), shared._action_exclusive():
         owner, gate = _ordinary(controller, shared, publication, version)
         with owner._exclusive(), gate._checkpoint_lease():
             owner._require_open()
@@ -96,6 +104,49 @@ def start_published_candidate(controller, shared, publication, version):
                 or (gate.snapshot().limits, budget.budget) != shared._action_limits
             ):
                 raise ValueError("candidate start requires original resource authorities")
+            action_envelope, action_pin, action_gate, action_progress = (
+                shared._action_envelope,
+                shared._action_pin,
+                shared._action_gate,
+                shared._action_progress,
+            )
+            action_values = deepcopy((action_envelope, action_pin, action_progress))
+            if type(action_progress) is not AdaptationProgress:
+                raise ValueError("candidate start requires its original action progress record")
+            if action_envelope is not None:
+                updates = budget.updates_completed
+                admissions = gate.snapshot().admitted_updates
+                progress = action_progress
+                counts = (
+                    progress.decisions_attempted,
+                    progress.decisions_returned,
+                    progress.decisions_refused,
+                    progress.wake_admissions,
+                )
+                if (
+                    any(type(count) is not int or count < 0 for count in counts)
+                    or type(updates) is not int
+                    or type(admissions) is not int
+                    or progress.decisions_attempted
+                    != progress.decisions_returned + progress.decisions_refused
+                    or progress.decisions_attempted > action_envelope.max_decisions
+                    or not updates <= admissions <= action_envelope.max_wake_updates
+                    or not _same_value(
+                        progress,
+                        AdaptationProgress(
+                            decisions_attempted=progress.decisions_attempted,
+                            decisions_returned=progress.decisions_returned,
+                            decisions_refused=progress.decisions_refused,
+                            wake_admissions=admissions,
+                            native_attempts=updates,
+                            native_completions=updates,
+                            poll_updates_returned=updates,
+                        ),
+                    )
+                ):
+                    raise ValueError(
+                        "candidate start requires settled original wake action accounting"
+                    )
             slot = actor._slot
             actor_view = actor.serving_snapshot()
             candidate_digest = _digest(controller._digest, owner._candidate.snapshot_state())
@@ -127,13 +178,29 @@ def start_published_candidate(controller, shared, publication, version):
             if evaluator._build is not build:
                 raise ValueError("candidate start requires the original guard/preparation builder")
 
+            def check_actions():
+                if shared._action_progress is not action_progress or not _same_value(
+                    shared._action_progress, action_values[2]
+                ):
+                    # Selection is locked throughout preparation, so no legitimate
+                    # decision can account for a changed counter here.
+                    shared._action_progress = deepcopy(action_values[2])
+                    raise ValueError("candidate start changed original wake action progress")
+
             def check():
+                check_actions()
                 _ordinary(controller, shared, publication, version, consumed=True)
                 if (
                     shared._runtime is not owner
                     or shared._sharing is not gate
                     or shared._action_authority is not authority
                     or shared._action_limits != action_limits
+                    or shared._action_envelope is not action_envelope
+                    or shared._action_pin is not action_pin
+                    or shared._action_gate is not action_gate
+                    or not _same_value(
+                        (action_envelope, action_pin, action_progress), action_values
+                    )
                     or owner._budget is not budget
                     or owner._inbox._budget is not budget
                     or owner._inbox._clock is not clock
@@ -191,7 +258,10 @@ def start_published_candidate(controller, shared, publication, version):
             controller._candidate_start_publication = publication
             check()
             budget.before_final()
-            model = build(deepcopy(actor_view.model_state))
+            try:
+                model = build(deepcopy(actor_view.model_state))
+            finally:
+                check_actions()
             if (
                 owner._owns_candidate(model)
                 or actor._owns(model)
@@ -203,7 +273,10 @@ def start_published_candidate(controller, shared, publication, version):
                 raise ValueError(
                     "candidate start builder must return an independent complete learner"
                 )
-            model.restore_state(deepcopy(actor_view.model_state))
+            try:
+                model.restore_state(deepcopy(actor_view.model_state))
+            finally:
+                check_actions()
             if _digest(digest, model.snapshot_state()) != candidate_digest:
                 raise ValueError("candidate start prepared state differs from published weights")
             check()

@@ -453,12 +453,13 @@ class ResourceSharedRuntime(Generic[Features, Targets, Prediction, State]):
 
     @contextmanager
     def _action_exclusive(self) -> Iterator[None]:
-        if not self._action_gate.acquire(blocking=False):
+        acquired_gate = self._action_gate
+        if not acquired_gate.acquire(blocking=False):
             raise ValueError("adaptation choice is busy; nested/concurrent selection refused")
         try:
             yield
         finally:
-            self._action_gate.release()
+            acquired_gate.release()
 
     def _wake_action(self, action, replay) -> TrainingPoll:
         def observe(stage, read_origin):

@@ -10,6 +10,7 @@ from src.app.candidate_checkpoint import CandidateCheckpointController
 from src.app.resource_sharing import ResourceSharedRuntime, ServingPriorityGate
 from src.app.serving_promotion import PromotableActor, ServingPromotionController
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
+from src.core.adaptation_action import AdaptationAction, AdaptationEnvelope
 from src.core.experience import (
     Experience,
     ExperiencePermissions,
@@ -80,8 +81,7 @@ def publish(controller, owner):
     return controller.commit(owner, ticket)
 
 
-@pytest.fixture
-def case():
+def make_case(action_envelope=None):
     source = Native([0.5, 0.8])
     actor = PromotableActor(
         source,
@@ -105,9 +105,12 @@ def case():
         max_consolidations=0,
     )
     gate = ServingPriorityGate(SharingLimits(1, 4, 1), resource_available=lambda: True)
-    shared = ResourceSharedRuntime(old, gate)
+    shared = ResourceSharedRuntime(old, gate, action_envelope=action_envelope)
     queue(old, clock, 0, 0.75)
-    assert len(shared.train_ready().updates) == 1
+    first = (
+        shared.train_ready() if action_envelope is None else shared.train_action("wake").training
+    )
+    assert len(first.updates) == 1
     evaluator = make_evaluator(build_learner=Native)
     controller = ServingPromotionController(
         actor, policy=policy(), evaluator=evaluator, build_learner=Native, state_digest=digest
@@ -124,6 +127,18 @@ def case():
         shared=shared,
         controller=controller,
         receipt=receipt,
+    )
+
+
+@pytest.fixture
+def case():
+    return make_case()
+
+
+@pytest.fixture
+def wake_case():
+    return make_case(
+        AdaptationEnvelope((AdaptationAction("wait"), AdaptationAction("wake", 1)), 3, 2)
     )
 
 
@@ -161,6 +176,96 @@ def test_should_start_from_current_actor_keep_charges_and_deploy_the_next_candid
     assert case["source"].state == [0.5, 0.8]
     with pytest.raises(ValueError, match="retired"):
         old.train_ready()
+
+
+def test_should_keep_paid_action_counts_and_serve_until_the_second_guarded_publication(wake_case):
+    box = wake_case
+    shared, gate, clock = box["shared"], box["gate"], box["clock"]
+    old = box["old"]
+    assert shared.train_action("wait").training.updates == ()
+    before = shared.adaptation_snapshot()
+    old_cursor = old._inbox.capture_cursor()
+    new = start(box)
+    assert shared.adaptation_snapshot() == before
+    assert before.progress.decisions_attempted == 2 and before.progress.wake_admissions == 1
+    assert new._budget is box["budget"] and new._inbox._clock is clock
+    assert shared.predict([0]).prediction == [0.75]
+    gate.resume()
+    queue(new, clock, 1, 0.95)
+    result = shared.train_action("wake")
+    update = result.training.updates[0]
+    assert (update.update_number, update.actor_version, update.learner_version) == (2, "c0", "c1")
+    assert result.progress.decisions_attempted == result.progress.decisions_returned == 3
+    assert result.progress.native_completions == result.progress.wake_admissions == 2
+    assert gate.snapshot().admitted_updates == box["budget"].updates_completed == 2
+    with pytest.raises(ValueError, match="decision quota exhausted"):
+        shared.train_action("wait")
+    assert shared.predict([0]).prediction == [0.75]
+    assert publish(box["controller"], new).generation == 2
+    assert shared.predict([0]).prediction == [0.95]
+    assert old._inbox.capture_cursor() == old_cursor and box["source"].state == [0.5, 0.8]
+
+
+def test_should_refuse_handoff_during_action_selection(wake_case):
+    box = wake_case
+    shared = box["shared"]
+    owners = WORK["owners"]
+    with shared._action_exclusive(), pytest.raises(ValueError, match="adaptation choice is busy"):
+        start(box)
+    assert shared._runtime is box["old"] and WORK["owners"] == owners
+    assert start(box) is shared._runtime
+
+
+def test_should_refuse_effects_outside_ordinary_wait_and_wake_before_builder():
+    box = make_case(
+        AdaptationEnvelope(
+            (
+                AdaptationAction("wake", 1),
+                AdaptationAction("rate", 1, learning_rate_multiplier=2.0),
+            ),
+            3,
+            2,
+            max_learning_rate_multiplier=2.0,
+        )
+    )
+    owners = WORK["owners"]
+    with pytest.raises(ValueError, match="only its original wait and wake actions"):
+        start(box)
+    assert box["shared"]._runtime is box["old"] and WORK["owners"] == owners
+
+
+def test_should_refuse_an_unsettled_action_history_before_builder(wake_case):
+    box = wake_case
+    shared = box["shared"]
+    shared._action_progress = replace(shared._action_progress, unreturned_work_unknown=True)
+    owners = WORK["owners"]
+    with pytest.raises(ValueError, match="settled original wake action accounting"):
+        start(box)
+    assert shared._runtime is box["old"] and WORK["owners"] == owners
+
+
+@pytest.mark.parametrize("lost_return", [False, True])
+def test_should_preserve_paid_counters_and_old_owner_if_builder_alters_progress(
+    wake_case, lost_return
+):
+    box = wake_case
+    shared, controller = box["shared"], box["controller"]
+    paid = shared.adaptation_snapshot().progress
+
+    def corrupt(state):
+        shared._action_progress = replace(paid, decisions_attempted=0)
+        if lost_return:
+            raise RuntimeError("lost builder return")
+        return Native(state)
+
+    controller._build = controller._evaluator._build = corrupt
+    with pytest.raises(ValueError, match="changed original wake action progress"):
+        start(box)
+    assert shared.adaptation_snapshot().progress == paid
+    assert shared._runtime is box["old"] and not box["old"]._retired
+    assert shared.predict([0]).prediction == [0.75]
+    with pytest.raises(ValueError, match="attempt already consumed"):
+        start(box)
 
 
 def test_should_capture_and_checkpoint_generation_offset_without_renumbering_prior_work(case):

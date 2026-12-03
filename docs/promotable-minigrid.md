@@ -201,7 +201,7 @@ original_gate.resume()
 The exact latest publication receipt is single-use for this preparation attempt.
 The preceding candidate must still equal those published weights, its ledger
 must be completely consumed, and history capacity must remain. Advanced private
-weights, pending labels/tickets, failed owners, managed/probe/replay/action or
+weights, pending labels/tickets, failed owners, managed/probe/replay/sleep or
 consent-guard configurations are refused. Pause must be explicit; serving stays
 available through the existing gate while preparation runs. Failure consumes
 the attempt without retiring the old owner or authorizing a retry.
@@ -213,6 +213,13 @@ the previous capacity minus consumed identities; no capacity or budget is renewe
 The new candidate has the current actor as its base and a distinct learner version.
 The actor itself does not change. Starting this owner does not authorize training
 data reuse or the next publication; normal permissions and guards still apply.
+
+A configured envelope with only ordinary wake and no-update choices can also
+continue through `train_action(...)`. The same envelope and all spent decisions,
+wake admissions and returned counts carry across the handoff. Existing action
+selection excludes a concurrent handoff. Rate, gate, replay and sleep effects
+require separate ownership support. A later guarded publication still evaluates
+the new candidate against the current actor.
 
 Its `GenerationInboxCursor` format3 explicitly records the prior lifetime-update
 offset. New receipts retain cumulative numbering; old receipts are not relabeled
