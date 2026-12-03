@@ -61,3 +61,26 @@ include an overoptimistic model that predicts immediate success but
 chooses a physically unproductive action. The matched CPU comparison
 uses coordinates and a conventional planner. Learned latent policies
 and Dreamer-style training are separate research stages.
+
+### Observed closed-loop result
+
+| Predictor | Reached goal | Real steps | Imagined forecasts | Mean selected one-step L2 |
+| --- | ---: | ---: | ---: | ---: |
+| Action-conditioned | 4/4 | 10 | 42 | 3.03e-16 |
+| Action-blind | 2/4 | 17 | 74 | 0.50 |
+
+The action-blind controller reached both leftward goals and exhausted
+its six-step allowance on both rightward goals. The action-conditioned
+controller reached every goal in the minimum two or three steps. The
+two arms returned 4.0 and 2.0 respectively. No chosen step exhibited
+false predicted progress or a false immediate goal in this deterministic
+case. The separate overoptimistic software model exercises those
+failure paths.
+
+The fits used the same 12 TRAIN transitions. The full case recorded 20
+real environment owners, 39 returned real steps, 116 returned forecasts
+and zero rejected imagined nodes. Host time was 0.189 seconds and
+sampled peak process RSS was 32,149,504 bytes. The 30,092-byte report
+has SHA-256
+`802e868e33d9ccc776601fe5a3c1c46ca30b9d2cce01fdba82022bde7a509975`.
+[Fixed protocol and held-out cases](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/536#issuecomment-7393931005).
