@@ -99,9 +99,11 @@ def test_should_refuse_known_native_abi_crash_before_scene_creation(monkeypatch)
     calls = []
     monkeypatch.setattr(boundary, "_make_environment", lambda **kwargs: calls.append(kwargs))
     result = expert.collect_pick_cube_expert()
+    assert result.error is not None
     assert "NumPy<2" in result.error
     assert calls == []
     assert result.source_creation_attempts == result.target_creation_attempts == 0
+    assert result.source_work is not None
     assert result.source_work.reset_attempts == 0
     assert result.source_work.collection_attempts == result.source_work.replay_attempts == 0
     assert result.candidate_episode is None
@@ -122,8 +124,10 @@ def test_should_preserve_missing_planner_dependency_before_scene_creation(monkey
 
     monkeypatch.setattr(expert, "version", missing)
     result = expert.collect_pick_cube_expert()
+    assert result.error is not None
     assert "PackageNotFoundError" in result.error
     assert result.source_creation_attempts == result.target_creation_attempts == 0
+    assert result.source_work is not None
     assert result.source_work.collection_attempts == 0
     assert not result.qualified
 
@@ -140,11 +144,13 @@ def test_should_qualify_only_actual_target_commands_and_separate_reference_work(
     assert source.close_calls == target.close_calls == 1
     assert result.source_creation_attempts == result.target_creation_attempts == 1
     work = result.source_work
+    assert work is not None
     assert (work.reset_attempts, work.reset_returns) == (2, 2)
     assert (work.collection_attempts, work.collection_returns) == (2, 2)
     assert (work.replay_attempts, work.replay_returns) == (2, 2)
     assert work.completed_control_physics_steps == 20
     assert work.possible_failed_physics_steps == 0
+    assert result.target_work is not None
     assert result.target_work.completed_steps == 2
     assert result.target_work.completed_control_physics_steps == 10
     episode = result.training_episode()
@@ -168,10 +174,13 @@ def test_should_hold_last_actual_joint_target_to_original_horizon(scenes):
     assert result.qualified
     assert [len(phase) for phase in source.phase_commands] == [50, 50]
     assert len(target.commands) == 50
+    assert result.source_work is not None
     assert result.source_work.completed_control_physics_steps == 500
+    assert result.target_work is not None
     assert result.target_work.completed_control_physics_steps == 250
     for command in source.commands:
         np.testing.assert_array_equal(command, source.commands[0])
+    assert result.candidate_episode is not None
     assert result.candidate_episode.transitions[-1].step == 49
 
 
@@ -185,8 +194,10 @@ def test_should_preserve_zero_success_horizon_as_negative_candidate(scenes):
     assert result.collection_success and result.replay_success
     assert not result.target_success
     assert result.error is None
+    assert result.candidate_episode is not None
     assert len(result.candidate_episode.transitions) == 50
     assert all(record.reward == 0 for record in result.candidate_episode.transitions)
+    assert result.target_work is not None
     assert result.target_work.completed_steps == 50
     with pytest.raises(ValueError, match="not qualified"):
         result.training_episode()
@@ -222,6 +233,7 @@ def test_should_qualify_successful_prefix_replay_when_target_completes(scenes, m
     assert len(target.commands) == 2
     assert result.replay_success and result.target_success
     assert result.qualified
+    assert result.source_work is not None
     assert result.source_work.replay_returns == 1
     assert result.source_work.completed_control_physics_steps == 15
     assert result.training_episode().role == "train"
@@ -286,6 +298,7 @@ def test_should_refuse_invalid_joint_commands_before_native_admission(scenes, mo
     assert not result.qualified
     assert result.error is not None
     assert source.commands == []
+    assert result.source_work is not None
     assert result.source_work.collection_attempts == 0
     assert source.close_calls == 1
 
@@ -356,8 +369,10 @@ def test_should_refuse_missing_reference_terminal_at_fifty_without_fifty_first_c
     source.horizon = 51
     result = expert.collect_pick_cube_expert()
     assert not result.qualified
+    assert result.error is not None
     assert "terminal" in result.error
     assert len(source.commands) == 50
+    assert result.source_work is not None
     assert result.source_work.collection_returns == 50
     assert result.target_creation_attempts == 0
 
@@ -376,6 +391,7 @@ def test_should_route_target_validation_before_any_native_step(scenes, monkeypat
     assert not result.qualified
     assert result.error is not None
     assert target.commands == []
+    assert result.target_work is not None
     assert result.target_work.step_attempts == 0
     assert target.close_calls == 1
 
@@ -410,11 +426,14 @@ def test_should_preserve_source_factory_failure_and_avoid_target_creation(scenes
     result = expert.collect_pick_cube_expert()
     assert result.source_creation_attempts == 1
     assert result.target_creation_attempts == 0
+    assert result.source_work is not None
     assert result.source_work.collection_attempts == 0
     assert result.source_work.reset_attempts == 0
     assert result.target_work is None
     assert calls == [{"control_mode": "pd_joint_pos"}]
+    assert result.error is not None
     assert "source creation failed" in result.error
+    assert result.traceback is not None
     assert "RuntimeError" in result.traceback
 
 
@@ -430,10 +449,12 @@ def test_should_close_source_when_target_factory_fails_after_source_work(scenes,
     result = expert.collect_pick_cube_expert()
     assert not result.qualified
     assert result.source_creation_attempts == result.target_creation_attempts == 1
+    assert result.source_work is not None
     assert result.source_work.collection_returns == 2
     assert result.source_work.reset_returns == 2
     assert result.target_work is None
     assert source.close_calls == 1
+    assert result.error is not None
     assert "target creation failed" in result.error
 
 
@@ -441,11 +462,13 @@ def test_should_preserve_failed_reference_step_work_and_cleanup(scenes):
     source, _, _ = scenes
     source.step_error = RuntimeError("reference step failed")
     result = expert.collect_pick_cube_expert()
+    assert result.source_work is not None
     assert result.source_work.collection_attempts == 1
     assert result.source_work.collection_returns == 0
     assert result.source_work.possible_failed_physics_steps == 5
     assert result.source_work.completed_control_physics_steps == 0
     assert result.target_creation_attempts == 0
+    assert result.error is not None
     assert "reference step failed" in result.error
     assert source.close_calls == 1
 
@@ -455,10 +478,13 @@ def test_should_preserve_failed_target_step_work_and_cleanup_both_scenes(scenes)
     target.step_error = RuntimeError("target step failed")
     result = expert.collect_pick_cube_expert()
     assert not result.qualified
+    assert result.source_work is not None
     assert result.source_work.replay_returns == 2
+    assert result.target_work is not None
     assert result.target_work.step_attempts == 1
     assert result.target_work.completed_steps == 0
     assert result.target_work.possible_failed_physics_steps == 5
+    assert result.error is not None
     assert "target step failed" in result.error
     assert source.close_calls == target.close_calls == 1
 
@@ -475,6 +501,7 @@ def test_should_refuse_official_planning_failure_without_holds_or_target(scenes,
     result = expert.collect_pick_cube_expert()
     assert not result.qualified
     assert result.solver_completed
+    assert result.error is not None
     assert "planning failure" in result.error
     assert len(source.commands) == 1
     assert result.target_creation_attempts == 0
@@ -487,6 +514,7 @@ def test_should_fail_qualification_on_cleanup_failure_but_close_both_scenes(scen
     assert source.close_calls == target.close_calls == 1
     assert result.candidate_episode is not None
     assert not result.qualified
+    assert result.error is not None
     assert "target close failed" in result.error
 
 

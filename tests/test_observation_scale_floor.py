@@ -112,6 +112,7 @@ def test_should_preserve_default_three_field_serialization_and_own_selected_meta
 def test_should_fit_adapter_only_from_training_observations_not_terminal_next_observation():
     source = episode()
     fitted = adapter.fit_training_standardization(source, scale_floors=(2.0, 4.0))
+    assert fitted is not None
     assert fitted.means == (2.0, 10.0) and fitted.scales == (1.0, 1.0)
     assert getattr(fitted, "effective_scales") == (2.0, 4.0) and fitted.fitted_rows == 2
     assert source.transitions[-1].next_observation == (5.0, 14.0)
