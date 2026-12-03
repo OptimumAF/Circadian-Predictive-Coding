@@ -66,6 +66,9 @@ include-package-data = false
 testpaths = ["tests"]
 pythonpath = ["tools/pytest_recorded_drivers"]
 python_files = ["test_*.py"]
+markers = [
+  "prospective_native: case requires a separately declared native execution allowance",
+]
 addopts = "-q"
 
 [tool.ruff]

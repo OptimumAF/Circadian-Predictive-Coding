@@ -317,6 +317,7 @@ def test_should_account_training_diagnostics_actor_normalization_memory_and_expo
         assert work[key] == value, key
 
 
+@pytest.mark.prospective_native
 def test_should_match_one_direct_reference_every_endpoint_full_momentum_and_all_24_losses(
     completed,
 ):

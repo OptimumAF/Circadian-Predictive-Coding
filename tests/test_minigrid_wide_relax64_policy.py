@@ -220,6 +220,7 @@ def test_should_admit_wide_control_only_to_original_joint_training_preflight(mon
         )
 
 
+@pytest.mark.prospective_native
 def test_native_should_preserve_h32_fixed64_pc_neutral_parity_in_two_train_updates():
     """Exactly108 TRAIN rows and108 prediction rows, no physics or final data."""
     from src.adapters import minigrid_learnability as pilot

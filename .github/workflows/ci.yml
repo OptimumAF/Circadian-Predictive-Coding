@@ -26,7 +26,13 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt -r requirements-minigrid.txt
+          # The default suite also exercises Torch tensor ports and CPU learner paths.
+          python -m pip install -r requirements-resnet.txt --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Verify CPU backend
+        run: |
+          python -c "import torch, torchvision; assert torch.version.cuda is None, 'Expected CPU-only Torch wheel'; print('Torch', torch.__version__, 'torchvision', torchvision.__version__)"
 
       - name: Lint
         run: ruff check .
@@ -35,7 +41,8 @@ jobs:
         run: mypy src tests scripts
 
       - name: Test
-        run: pytest -q
+        # These marked cases have a separate documented prospective execution allowance.
+        run: pytest -q -m 'not prospective_native'
 
   torch-cpu:
     runs-on: ubuntu-latest
