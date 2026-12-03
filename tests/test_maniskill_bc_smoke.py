@@ -4,12 +4,14 @@ from dataclasses import replace
 import json
 import sys
 from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
 
 from scripts import maniskill_continuous_smoke as smoke
 from src.adapters.numpy_continuous_bc import ContinuousBCPolicy, NumpyContinuousBCLearner
+from src.core.continuous_bc import Parameters
 from src.core.continuous_demonstration import ContinuousActionSpec
 from src.infra import maniskill_continuous as port
 
@@ -79,17 +81,19 @@ def boundary(monkeypatch, tmp_path):
 
 def learner(**changes):
     spec = ContinuousActionSpec(3, port.ACTION_UNITS, (-1.0,) * 4, (1.0,) * 4)
-    options = dict(spec=spec, hidden_dim=2, seed=17)
+    options: dict[str, Any] = dict(spec=spec, hidden_dim=2, seed=17)
     options.update(changes)
     model = NumpyContinuousBCLearner(ContinuousBCPolicy(**options))
     initial = model.snapshot_state()
-    weights = tuple(np.zeros_like(value) for value in initial.parameters)
+    weights = cast(Parameters, tuple(np.zeros_like(value) for value in initial.parameters))
     weights[3][:] = [0.2, -0.3, 0.4, -0.5]
     model.restore_state(
         replace(
             initial,
             parameters=weights,
-            velocity=tuple(np.full_like(value, 0.125) for value in initial.velocity),
+            velocity=cast(
+                Parameters, tuple(np.full_like(value, 0.125) for value in initial.velocity)
+            ),
             completed_updates=32,
             training_examples=928,
         )
@@ -203,7 +207,7 @@ def test_should_refuse_invalid_policy_before_scene_creation(boundary, bad):
             else replace(spec, lower_bounds=(-2.0,) * 4)
         )
         model = learner(spec=spec)
-    assert smoke.main(learner=model) == 1
+    assert smoke.main(learner=cast(smoke.Learner, model)) == 1
     result = receipt(output)
     assert creations == []
     assert result["creation_attempts"] == result["creation_returns"] == 0
@@ -234,19 +238,20 @@ def test_should_refuse_bad_predictions_before_control_and_keep_work_receipt(
 ):
     environment, _, output = boundary
     values = np.zeros((1, 4), dtype=np.float64)
+    prediction: object = values
     if bad == "list":
-        values = values.tolist()
+        prediction = values.tolist()
     elif bad == "float32":
-        values = values.astype(np.float32)
+        prediction = values.astype(np.float32)
     elif bad == "flat":
-        values = values.ravel()
+        prediction = values.ravel()
     elif bad == "batch":
-        values = np.zeros((2, 4), dtype=np.float64)
+        prediction = np.zeros((2, 4), dtype=np.float64)
     elif bad == "axis":
-        values = np.zeros((1, 3), dtype=np.float64)
+        prediction = np.zeros((1, 3), dtype=np.float64)
     elif bad in ("nan", "inf", "bounds"):
         values[0, 0] = {"nan": np.nan, "inf": np.inf, "bounds": 1.00000001}[bad]
-    monkeypatch.setattr(NumpyContinuousBCLearner, "predict", lambda *_: values)
+    monkeypatch.setattr(NumpyContinuousBCLearner, "predict", lambda *_: prediction)
     assert smoke.main(learner=learner()) == 1
     result = receipt(output)
     assert environment.commands == [] and environment.close_calls == 1
