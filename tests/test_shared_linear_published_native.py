@@ -12,8 +12,10 @@ from typing import Any
 
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
+
 ROOT = Path(__file__).resolve().parents[1]
-STAGE = ROOT / "artifacts/runs/shared-linear-published-native-20261031"
+STAGE = RUN_DRIVERS / "shared-linear-published-native-20261031"
 
 
 def load(name, path):

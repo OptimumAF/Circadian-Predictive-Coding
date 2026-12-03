@@ -5,14 +5,13 @@ from copy import deepcopy
 import importlib.util
 import hashlib
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-STAGE = (
-    Path(__file__).resolve().parents[1] / "artifacts/runs/shared-linear-probe-comparison-20261031"
-)
+from recorded_driver_paths import RUN_DRIVERS
+
+STAGE = RUN_DRIVERS / "shared-linear-probe-comparison-20261031"
 spec = importlib.util.spec_from_file_location("shared_case_checks", STAGE / "case_checks.py")
 assert spec is not None and spec.loader is not None
 gate = importlib.util.module_from_spec(spec)
