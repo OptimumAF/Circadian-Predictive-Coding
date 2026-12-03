@@ -92,3 +92,23 @@ the current source command on Windows, while the original failed run above
 remains FAILED/SPENT. Observed reacquisition is limited to these known TRAIN
 tasks and repeated A data; it is not reliable or unseen-task recovery.
 [Corrected-caller evidence](reports/recurrent-readout-caller-native-20261031.md).
+
+## Joint rehearsal in a delayed TRAIN stream
+
+Use `RecurrentReadoutPolicy(joint_episodes=True)` with `RecurrentReadoutLearner`.
+Configure `StreamRehearsal` with `RecurrentJointReplayPolicy`, a
+`RecentStreamReplayPolicy`, a raw-148 K7 `EpisodeReplaySchema`, and a separate
+finite replay budget. Then pass the helper to `AttributionStream` or
+`run_attribution_stream` with `training_only=True`, `replay_consent=True`, and
+an empty heldout tuple. Each TRAIN packet must carry one complete episode.
+
+On a rehearsal boundary the helper verifies the current wake's arrived label
+and reuse permission. It selects up to two distinct previously admitted
+episodes with the same initial public cue, newest first. With no eligible
+prior episode it skips the extra fit. The original feature reader starts from
+zero for each record and combines only the returned hidden rows. The extra
+least-squares fit charges every row it consumes, including the current episode
+again. The report records selected episodes, resets, row exposures, and paid
+failure work. The tests exercise this through the real delayed stream with
+synthetic packets and scripted numerical ports. Native retention and recovery
+from this online mode remain unmeasured.

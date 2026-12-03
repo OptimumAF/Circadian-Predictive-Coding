@@ -7,12 +7,20 @@ import sys
 from typing import Any
 
 import pytest
+import numpy as np
 
 from scripts import recurrent_readout_example as example
 from src.adapters import minigrid_policy_evaluation as evaluation
 from src.adapters import minigrid_recurrent_readout as readout
 from src.adapters.minigrid_learning_pilot import _batch
-from src.app.coupled_attribution import _same_value
+from src.app import coupled_attribution as attribution
+from src.app.context_joint_rehearsal import RecurrentJointReplayPolicy
+from src.app.coupled_attribution import AttributionStream, _same_value
+from src.app.stream_rehearsal import RecentStreamReplayPolicy, StreamRehearsal
+from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget, ToyExecutionStopped
+from src.core.circadian_predictive_coding import ReplayRetentionBudget
+from src.core.demonstration_episode import EpisodeReplaySchema
+from src.core.learner_ports import TrainingUpdateFailed
 from test_recurrent_readout import scripted as scripted, fake_loop as fake_loop, nine, budget
 
 
@@ -26,6 +34,148 @@ def fitted(point):
     for packet in example._recurring_packets(packets)[:point]:
         owner.train_episode(packet.episode)
     return owner, owner.snapshot_state(), packets[: min(point, 6)]
+
+
+def joint_cohort(*, consent=True, replay_limit=72, observe_features=None):
+    def shifted(context, offset):
+        record = nine("blue", context)
+        return replace(
+            record,
+            transitions=tuple(
+                replace(row, action=(row.action + offset) % 7) for row in record.transitions
+            ),
+        )
+
+    initial = nine("blue", "A")
+    packets = tuple(
+        _batch(episode)
+        for episode in (
+            initial,
+            nine("red", "A"),
+            shifted("B", 1),
+            shifted("C_train", 2),
+            replace(initial, episode_id="returned-A-blue"),
+        )
+    )
+    owner = readout.RecurrentReadoutLearner(readout.RecurrentReadoutPolicy(joint_episodes=True))
+    wake = ToyBudgetSession(ToyExecutionBudget(max_training_updates=5), lambda: 0.0)
+    replay = ToyBudgetSession(ToyExecutionBudget(max_replay_examples=replay_limit), lambda: 0.0)
+    schema = EpisodeReplaySchema(148, 9, 7)
+    helper = StreamRehearsal(
+        owner,
+        wake,
+        RecentStreamReplayPolicy(
+            1, 27, ReplayRetentionBudget(45, 5 * 8 * (schema.encoded_dim + 1))
+        ),
+        replay_budget=replay,
+        total_updates=5,
+        input_dim=148,
+        episode_schema=schema,
+        joint_recurrent=RecurrentJointReplayPolicy(),
+    )
+    stream = AttributionStream(
+        owner,
+        packets,
+        (),
+        checkpoint_updates=(0, 5),
+        label_delay=2,
+        budget=wake,
+        rehearsal=helper,
+        training_only=True,
+        replay_consent=consent,
+        observe_features=observe_features,
+    )
+    return owner, stream, helper, replay
+
+
+def test_joint_stream_replays_only_arrived_distinct_same_cue_episodes(scripted):
+    first_arrivals = []
+
+    def before_label(observation, candidate):
+        first_arrivals.append((observation.tick, candidate.wake_updates, len(scripted.fits)))
+
+    source, stream, helper, replay = joint_cohort(observe_features=before_label)
+    initial = source.snapshot_state()
+    actor = stream._runtime.actor.snapshot_state()
+    rng = deepcopy(np.random.get_state())
+    stream.run_until(2)
+    assert first_arrivals[:3] == [(0, 0, 0), (1, 0, 0), (2, 0, 0)]
+    assert replay.replay_examples_completed == 0
+    assert [event["status"] for event in helper.report["events"]] == ["skipped"] * 2 + [
+        "not_run"
+    ] * 3
+    stream.run_until(5)
+    candidate = stream.candidate_snapshot()
+    report = stream.finish()
+    event_rows = report["rehearsal"]["events"]
+    assert [event["status"] for event in event_rows] == ["skipped"] * 2 + ["complete"] * 3
+    assert [event["charged_exposures"] for event in event_rows] == [0, 0, 18, 27, 27]
+    assert [event["joint_recurrent"]["retained_episode_ids"] for event in event_rows[2:]] == [
+        ["minigrid-source-A-blue"],
+        ["minigrid-source-B-blue", "minigrid-source-A-blue"],
+        ["minigrid-source-C_train-blue", "minigrid-source-B-blue"],
+    ]
+    assert len(report["applied_consolidations"]) == 3
+    assert [row["arrived_at"] for row in report["applied_updates"]] == [2, 3, 4, 5, 6]
+    assert [len(hidden) for hidden, _, _ in scripted.fits] == [9, 9, 9, 18, 9, 27, 9, 27]
+    assert [len(raw) for _, raw in scripted.features] == [9] * 13
+    assert report["training_examples"] == 45 and replay.replay_examples_completed == 72
+    assert candidate.completed_updates == 8 and candidate.training_examples == 117
+    assert report["score_forward_calls"] == 0 and report["evaluation_scope"] == "training_only"
+    assert _same_value(source.snapshot_state(), initial)
+    assert _same_value(stream._runtime.actor.snapshot_state(), actor)
+    assert _same_value(np.random.get_state(), rng)
+
+
+def test_joint_stream_refuses_missing_consent_before_fit_or_bank(scripted, monkeypatch):
+    with pytest.raises(ValueError, match="original explicit TRAIN replay consent"):
+        joint_cohort(consent=False)
+    _, stream, helper, replay = joint_cohort()
+    original = attribution._record_tick
+
+    def missing(runtime, training, tick, delay, *, replay_consent=False):
+        assert replay_consent
+        original(runtime, training, tick, delay, replay_consent=False)
+
+    monkeypatch.setattr(attribution, "_record_tick", missing)
+    with pytest.raises(ValueError, match="consented TRAIN receipt"):
+        stream.run_until(1)
+    assert len(scripted.fits) == 1  # Ordinary TRAIN was still permitted.
+    assert helper.retention.example_count == replay.replay_examples_completed == 0
+
+
+def test_joint_stream_does_not_refund_a_lost_replay_feature_call(scripted):
+    _, stream, helper, replay = joint_cohort()
+
+    def lose_second(state, raw):
+        result = scripted.feature_port(state, raw)
+        if len(scripted.features) == 5:
+            raise RuntimeError("lost old feature return")
+        return result
+
+    scripted.feature_override = lose_second
+    with pytest.raises(TrainingUpdateFailed):
+        stream.run_until(3)
+    row = helper.report["events"][2]
+    assert row["status"] == "failed" and row["attempted_updates"] == 1
+    assert row["returned_updates"] == row["committed_updates"] == 0
+    assert row["native_failure_work"]["work"]["feature_rows_returned"] == 9
+    assert row["charged_exposures"] == replay.replay_examples_completed == 18
+    assert len(stream.applied_updates) == 3 and not stream._runtime.applied_consolidations
+    with pytest.raises(ValueError):
+        stream.run_until(4)
+
+
+def test_joint_stream_preflights_the_entire_repeated_fit_before_charging(scripted):
+    _, stream, helper, replay = joint_cohort(replay_limit=17)
+    with pytest.raises(ToyExecutionStopped):
+        stream.run_until(3)
+    row = helper.report["events"][2]
+    assert row["status"] == "failed" and row["joint_recurrent"]["total_fit_rows"] == 18
+    assert row["charged_exposures"] == replay.replay_examples_completed == 0
+    assert row["attempted_updates"] == row["returned_updates"] == row["committed_updates"] == 0
+    assert len(scripted.fits) == len(stream.applied_updates) == 3
+    assert not stream._runtime.applied_consolidations
 
 
 def observed(point, *, lost=True, initially=True, returned=True):

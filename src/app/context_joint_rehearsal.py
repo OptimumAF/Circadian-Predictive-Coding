@@ -5,13 +5,94 @@ and never enter the contextual bank; the shared path admits ordinary TRAIN only.
 No runtime, fit, budget authority or data-role rewrite lives here.
 """
 
+from dataclasses import dataclass
+
 from src.core.context_joint_replay import packet_context, compose_joint_packet
-from src.core.demonstration_episode import decode_episode, episode_arrays
+from src.core.demonstration_episode import (
+    DemonstrationEpisode,
+    EpisodeReplaySchema,
+    decode_episode,
+    episode_arrays,
+)
+from src.core.minigrid_context_encoding import context_public_history
 from src.core.shared_replay_schedule import SharedReplaySelection
 from src.core.coupled_energy import Array
 from src.core.shared_linear_replay import SharedJointReplayPolicy, compose_shared_packet
 from src.core.categorical_linear_fit import _features
 from src.core.categorical_probability_scores import validate_class_targets
+
+
+@dataclass(frozen=True)
+class RecurrentJointReplayPolicy:
+    max_episodes: int = 3
+
+    def __post_init__(self) -> None:
+        if type(self.max_episodes) is not int or not 2 <= self.max_episodes <= 3:
+            raise ValueError("recurrent joint rehearsal requires a two- or three-episode limit")
+
+
+def prepare_recurrent_rehearsal(
+    policy: RecurrentJointReplayPolicy,
+    schema: EpisodeReplaySchema,
+    selection: SharedReplaySelection,
+    current: DemonstrationEpisode,
+    maximum_rows: int,
+) -> tuple[SharedReplaySelection, tuple[DemonstrationEpisode, ...], dict | None]:
+    """Pull distinct arrived same-cue episodes while retaining their raw boundaries."""
+    if current.role != "train":
+        raise ValueError("recurrent joint rehearsal requires ordinary TRAIN")
+
+    def key(episode: DemonstrationEpisode) -> tuple[bytes, bytes]:
+        features, targets = episode_arrays(episode)
+        return features.tobytes(), targets.tobytes()
+
+    def cue(episode: DemonstrationEpisode) -> float:
+        initial = episode.transitions[0].observation
+        return context_public_history(initial + initial)[-1]
+
+    current_cue = cue(current)
+    content = {key(current)}
+    selected_ids = {current.episode_id}
+    pool = [current]
+    wires = []
+    ids = []
+    rows = len(current.transitions)
+    # Prefer the most recently admitted distinct episode, independent of outcomes.
+    candidates = tuple(zip(selection.sample_ids, selection.training_batches(), strict=True))
+    for identifier, wire in reversed(candidates):
+        episode = decode_episode(*wire, schema)
+        if episode.role != "train":
+            raise ValueError("recurrent rehearsal bank requires original TRAIN only")
+        signature = key(episode)
+        if (
+            cue(episode) != current_cue
+            or episode.episode_id in selected_ids
+            or signature in content
+            or len(pool) == policy.max_episodes
+            or rows + len(episode.transitions) > maximum_rows
+        ):
+            continue
+        selected_ids.add(episode.episode_id)
+        content.add(signature)
+        pool.append(episode)
+        rows += len(episode.transitions)
+        ids.append(identifier)
+        wires.append(wire)
+    chosen = SharedReplaySelection(tuple(ids), tuple(wires))
+    if not ids:
+        return chosen, (), None
+    return (
+        chosen,
+        tuple(pool),
+        dict(
+            current_episode_id=current.episode_id,
+            retained_episode_ids=[episode.episode_id for episode in pool[1:]],
+            current_packet_rows=len(current.transitions),
+            retained_train_rows_used=rows - len(current.transitions),
+            total_fit_rows=rows,
+            feature_resets=len(pool),
+        ),
+    )
 
 
 def prepare_joint_rehearsal(policy, schema, selection, current, maximum_rows, wake_role):
