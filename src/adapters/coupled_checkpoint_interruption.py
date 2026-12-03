@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import subprocess
 import sys
 import sysconfig
 import time
@@ -109,7 +110,7 @@ def _fixtures(family: str):
     return actor, snapshot_a, candidate.snapshot_state(), x
 
 
-def _new_child(stack: ExitStack) -> BoundedJsonChild:
+def _new_child(stack: ExitStack, *, publish_fixture: bool = False) -> BoundedJsonChild:
     executable = getattr(sys, "_base_executable", None)
     if type(executable) is not str or not Path(executable).is_file():
         raise ValueError("checkpoint example requires the existing physical base interpreter")
@@ -118,9 +119,12 @@ def _new_child(stack: ExitStack) -> BoundedJsonChild:
     # the base interpreter directly with this environment's existing imports.
     env = dict(os.environ)
     env["PYTHONPATH"] = os.pathsep.join((str(repository), sysconfig.get_path("purelib")))
+    command = [executable, "-u", "-B", "-X", "utf8", "-m", "src.adapters.coupled_checkpoint_worker"]
+    if publish_fixture:
+        command.append("--publish-fixture")
     child = stack.enter_context(
         BoundedJsonChild(
-            [executable, "-u", "-B", "-X", "utf8", "-m", "src.adapters.coupled_checkpoint_worker"],
+            command,
             cwd=repository,
             env=env,
         )
@@ -361,3 +365,174 @@ def run_example(directory: Path) -> dict[str, Any]:
             retained_file_bytes=retained,
         )
     )
+
+
+def describe_target_free_recovery() -> dict[str, Any]:
+    return dict(
+        protocol_id="coupled_target_free_publisher_process_loss_v1",
+        seed=23,
+        method="active_cpc",
+        native_training_calls=2,
+        native_energy_evaluations=8,
+        child_training_calls=0,
+        writer_processes=2,
+        prediction_subprocesses=4,
+        writer_boundaries=["after_fsync_before_replace", "after_replace_before_return"],
+        binding=asdict(BINDING),
+        limits=asdict(LIMITS),
+        transport="single trusted local writer and independently pinned model bytes",
+        cleanup="keep the owned pre-replacement orphan as part of the evidence",
+    )
+
+
+def _fresh_cli_prediction(path: Path, features: Path, digest: str, receipt: dict[str, Any]) -> None:
+    command = [
+        sys.executable,
+        "-B",
+        "-X",
+        "utf8",
+        "-m",
+        "scripts.run_coupled_checkpoint_files",
+        "--predict",
+        str(path),
+        "--features",
+        str(features),
+        "--checkpoint-sha256",
+        digest,
+        "--source-sha256",
+        BINDING.source_sha256,
+        "--policy-sha256",
+        BINDING.policy_sha256,
+    ]
+    receipt["requested_sha256"] = digest
+    completed = subprocess.run(
+        command,
+        cwd=Path(__file__).resolve().parents[2],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=8,
+        check=False,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    receipt.update(exit_code=completed.returncode, stderr=completed.stderr)
+    if completed.returncode == 0:
+        receipt["prediction"] = json.loads(completed.stdout)
+    elif completed.stdout:
+        raise ValueError("refused prediction unexpectedly produced a result")
+
+
+def run_target_free_recovery(directory: Path) -> dict[str, Any]:
+    directory = directory.absolute()
+    directory.mkdir(parents=True, exist_ok=False)
+    report: dict[str, Any] = dict(
+        protocol=describe_target_free_recovery(),
+        directory=str(directory),
+        status="incomplete",
+        reason=None,
+        prepared=[],
+        episodes=[],
+    )
+    path = directory / "selected.json"
+    features = directory / "features.json"
+    started = time.monotonic()
+    try:
+        model = _model("active_cpc")
+        codec = CoupledCheckpointCodec()
+        store = BoundedCheckpointFileStore(path, codec)
+        queries = np.array([[0.12, -0.33], [-0.2, 0.37]], dtype=np.float64)
+        features.write_text(json.dumps(queries.tolist()), encoding="utf-8")
+        raw_states = []
+        for name, inputs, labels in (
+            ("A", [[0.35, -0.2], [-0.45, 0.3]], [[1.0], [0.0]]),
+            ("B", [[-0.15, 0.22], [0.47, -0.34]], [[1.0], [0.0]]),
+        ):
+            row: dict[str, Any] = dict(name=name, train_attempted=True, train_returned=False)
+            report["prepared"].append(row)
+            metrics = model.train_epoch(np.array(inputs), np.array(labels), 0.02, 2, 0.05)
+            row.update(train_returned=True, energy=metrics.energy, training_rows=2)
+            state = model.snapshot_state()
+            raw = codec.encode(state, binding=BINDING, limits=LIMITS)
+            raw_states.append(raw)
+            digest = sha256(raw).hexdigest()
+            row.update(
+                sha256=digest, bytes=len(raw), predictions=model.predict_proba(queries).tolist()
+            )
+            with (directory / f"reference-{name}.json").open("xb") as out:
+                out.write(raw)
+            if name == "A":
+                if store.save(state, binding=BINDING, limits=LIMITS) != digest:
+                    raise ValueError("initial checkpoint publication changed its prepared bytes")
+        raw_a, raw_b = raw_states
+        checkpoint_a, checkpoint_b = report["prepared"]
+        if checkpoint_a["sha256"] == checkpoint_b["sha256"] or _bytes(path) != raw_a:
+            raise ValueError("the test requires distinct complete checkpoints and selected A")
+        for publish, expected, stale, expected_raw in (
+            (False, checkpoint_a, checkpoint_b, raw_a),
+            (True, checkpoint_b, checkpoint_a, raw_b),
+        ):
+            row = dict(publish=publish, prediction_requests=[])
+            report["episodes"].append(row)
+            with ExitStack() as stack:
+                child = _new_child(stack, publish_fixture=publish)
+                row["writer_pid"] = child.pid
+                request = _request(path, checkpoint_b["sha256"], payload=raw_b)
+                if publish:
+                    request["op"] = "publish"
+                child.send(request)
+                event = child.receive()
+                row["writer_event"] = event
+                if event.get("digest") != checkpoint_b["sha256"] or child.returncode is not None:
+                    raise ValueError("writer lost its boundary or changed the replacement digest")
+                if publish:
+                    if event != dict(event="published", digest=checkpoint_b["sha256"]):
+                        raise ValueError("writer did not return the actual committed boundary")
+                else:
+                    temporary = _staging_path(path, event, raw_b)
+                    row["preserved_orphan"] = temporary.name
+                if _bytes(path) != expected_raw:
+                    raise ValueError("wrong bytes visible at the writer's live boundary")
+                row["writer_exit"] = child.kill()
+                if row["writer_exit"] == 0 or child.stderr:
+                    raise ValueError("writer loss did not end the owned child abruptly and cleanly")
+            if _bytes(path) != expected_raw:
+                raise ValueError("writer process loss changed the selected bytes")
+            stale_read: dict[str, Any] = {}
+            row["prediction_requests"].append(stale_read)
+            _fresh_cli_prediction(path, features, stale["sha256"], stale_read)
+            if (
+                stale_read["exit_code"] != 2
+                or "independently expected digest" not in stale_read["stderr"]
+            ):
+                raise ValueError("prediction observer did not refuse the stale digest")
+            valid_read: dict[str, Any] = {}
+            row["prediction_requests"].append(valid_read)
+            _fresh_cli_prediction(path, features, expected["sha256"], valid_read)
+            prediction = valid_read.get("prediction", {})
+            if (
+                valid_read["exit_code"] != 0
+                or valid_read["stderr"]
+                or prediction.get("checkpoint_sha256") != expected["sha256"]
+                or prediction.get("probabilities") != expected["predictions"]
+                or prediction.get("forward_calls") != 1
+            ):
+                raise ValueError(
+                    "fresh prediction did not match the independently pinned checkpoint"
+                )
+            row["visible_sha256_after_read"] = sha256(_bytes(path)).hexdigest()
+            if row["visible_sha256_after_read"] != expected["sha256"]:
+                raise ValueError("target-free read changed the selected bytes")
+        if _bytes(directory / report["episodes"][0]["preserved_orphan"]) != raw_b:
+            raise ValueError("pre-replacement evidence did not retain complete candidate bytes")
+        report["status"] = "complete"
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        FloatingPointError,
+        subprocess.TimeoutExpired,
+    ) as error:
+        report["reason"] = f"{type(error).__name__}: {error}"
+    finally:
+        report["elapsed_seconds"] = time.monotonic() - started
+    return report

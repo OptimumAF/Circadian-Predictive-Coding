@@ -96,3 +96,25 @@ coordinator-loss restart, full cursor/lifecycle/consent/budget reconstruction,
 hostile filesystem/multiwriter/CAS or power-loss recovery follows. Extend the
 existing inner completion/admission contracts before enabling resumed training;
 valid native bytes alone never grant authority or renew allowances. See ADR0274.
+
+## Prediction after writer loss on either side of replacement
+
+```powershell
+python -m scripts.run_coupled_checkpoint_interruption --target-free --describe
+python -m scripts.run_coupled_checkpoint_interruption --target-free --directory artifacts/publisher-loss
+```
+
+This model-file check uses one active-CPC fixture and a new dedicated
+directory. The first owned writer is terminated after fsync, before
+replacement. The second is terminated after its atomic replacement
+returns, before the outer save returns. The parent verifies which
+checkpoint bytes are visible before and after each exit.
+
+Two fresh target-free CLI processes inspect each outcome. A stale
+caller digest must refuse. The matching digest and both independently
+recorded bindings must reproduce the prepared prediction exactly. The
+report binds the writer PID, exit, observed commit boundary, selected
+digest and readback. The pre-replacement staging file is retained for
+inspection. This is a named-file visibility check for one trusted local
+writer. A resumed optimizer and a power-loss guarantee require
+separate qualification.
