@@ -682,3 +682,27 @@ the four scheduled batches, including windows that have yet to begin.
 The return-A window can carry over alarms from contrast inversion. The
 stationary false-alarm denominator in this protocol is zero, with rates
 unavailable. Use the separate stationary-noise control for that observation.
+
+#### Observed delayed signals
+
+The retained baseline and monitored run matched on all 16 prearrival
+forecasts, all 64 arrived labels and the original stream and actor proofs.
+Monitoring added no model forwards. It retained up to 1,536 bytes of
+pending copied pixels.
+
+| Phase | Feature channel | Residual channel | Uncertainty channel |
+| --- | --- | --- | --- |
+| Brightness starts at 4 | Onset at 5 | No alarm | No alarm |
+| Contrast starts at 8 | Continues through 11 | Onset at 9 | No alarm |
+| A returns at 12 | Continues at 12, clears at 13 | Continues at 12, clears at 13 | No alarm |
+
+The feature and residual decisions became available at ticks 7 and 11
+respectively after the original two-tick label delay. Neither channel
+reported a new onset at return. The contrast phase still scored 0/16
+correct, and the original A scored 16/16 on return. These signals did
+not change the learner and measure no adaptation benefit.
+
+The run took 0.509 seconds host time with 44,511,232 bytes sampled peak
+process RSS. Its 48,826-byte report had SHA-256
+`99aae47d87f6db47fb475723bb0e60f67a6067f22454109767f75c8ab209c4f4`.
+[Fixed native protocol and comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/534#issuecomment-7393676166).
