@@ -13,6 +13,8 @@ from typing import Any
 import pytest
 
 import scripts.build_key_door_inspector as cli
+from retained_artifact import retained_artifact
+from sensor_inspector_fixture import literal_stationary_report
 from src.app.key_door_inspector import project_key_door_report
 from src.app.sensor_inspector_projection import project_sensor_report
 from src.infra.key_door_inspector_files import write_key_door_inspector
@@ -25,7 +27,22 @@ CASES = ("bp", "pc", "neutral_cpc", "gated_cpc", "scheduled", "periodic", "incid
 
 
 def saved(case="bp"):
-    return json.loads((STAGE / f"native-{case}.json").read_text(encoding="utf8"))
+    path = retained_artifact(STAGE / f"native-{case}.json")
+    return json.loads(path.read_text(encoding="utf8"))
+
+
+@pytest.fixture(params=(False, True), ids=("literal", "recorded"))
+def source(request):
+    return saved() if request.param else literal_stationary_report()
+
+
+@pytest.fixture
+def evidence_path(case, tmp_path):
+    if case != "literal":
+        return retained_artifact(STAGE / f"native-{case}.json")
+    path = tmp_path / "synthetic-stationary.json"
+    path.write_text(json.dumps(literal_stationary_report()), encoding="utf-8")
+    return path
 
 
 def section(view, name):
@@ -67,9 +84,9 @@ def assert_pointers(view):
                     assert type(cell["value"]) is str
 
 
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", (*CASES, "literal"))
 def test_should_route_all_seven_saved_stationary_reports_with_source_exact_cells(case):
-    source = saved(case)
+    source = literal_stationary_report() if case == "literal" else saved(case)
     before = deepcopy(source)
     direct = project_sensor_report(source, source_label=f"native-{case}.json")
     routed = project_key_door_report(source, source_label=f"native-{case}.json")
@@ -106,9 +123,10 @@ def test_should_route_all_seven_saved_stationary_reports_with_source_exact_cells
     assert_pointers(routed)
 
 
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", (*CASES, "literal"))
 def test_should_keep_zero_of_eight_opportunities_and_recorded_null_nonexistent_phases(case):
-    view = project_sensor_report(saved(case), source_label=f"native-{case}.json")
+    report = literal_stationary_report() if case == "literal" else saved(case)
+    view = project_sensor_report(report, source_label=f"native-{case}.json")
     prefix = "/sensor_monitoring/false_alarms/stationary_A"
     assert at(view, prefix + "/monitoring_batches")["value"] == 8
     for channel in range(3):
@@ -160,8 +178,7 @@ def test_should_keep_incident_skips_and_zero_admissions_visible_as_recorded_evid
     assert_pointers(view)
 
 
-def test_should_detach_report_metadata_and_cells_without_mutating_saved_source():
-    source = saved()
+def test_should_detach_report_metadata_and_cells_without_mutating_saved_source(source):
     original = deepcopy(source)
     view = project_sensor_report(source, source_label="stationary.json")
     assert source == original
@@ -177,8 +194,7 @@ def at_value(view, pointer):
 
 
 @pytest.mark.parametrize("missing", [False, True])
-def test_should_distinguish_missing_partial_costs_from_explicit_recorded_null(missing):
-    source = saved()
+def test_should_distinguish_missing_partial_costs_from_explicit_recorded_null(source, missing):
     source.update(status="incomplete", reason="synthetic partial evidence")
     if missing:
         del source["charged_training_updates"]
@@ -221,8 +237,9 @@ def test_should_distinguish_missing_partial_costs_from_explicit_recorded_null(mi
         ("/protocol/final_evaluation", True),
     ],
 )
-def test_should_refuse_contradictory_stationary_claims_instead_of_relabelling_them(pointer, value):
-    source = saved()
+def test_should_refuse_contradictory_stationary_claims_instead_of_relabelling_them(
+    source, pointer, value
+):
     parent, key = pointer.rsplit("/", 1)
     resolve(source, parent)[key] = value
     before = deepcopy(source)
@@ -234,15 +251,13 @@ def test_should_refuse_contradictory_stationary_claims_instead_of_relabelling_th
 
 
 @pytest.mark.parametrize("field", ["stationary", "phases", "monitoring"])
-def test_should_refuse_stationary_identity_without_its_required_protocol_truth(field):
-    source = saved()
+def test_should_refuse_stationary_identity_without_its_required_protocol_truth(source, field):
     del source["protocol"][field]
     with pytest.raises(ValueError):
         project_sensor_report(source, source_label="missing-identity.json")
 
 
-def test_should_require_the_explicit_stationary_monitoring_configuration():
-    source = saved()
+def test_should_require_the_explicit_stationary_monitoring_configuration(source):
     del source["protocol"]["monitoring"]["stationary"]
     with pytest.raises(ValueError):
         project_sensor_report(source, source_label="missing-monitor-mode.json")
@@ -255,14 +270,13 @@ def test_should_require_the_explicit_stationary_monitoring_configuration():
         ("learnability", {"status": "not_run", "observations": []}),
     ],
 )
-def test_should_refuse_unqualified_stationary_probe_or_heldout_records(field, value):
-    source = saved()
+def test_should_refuse_unqualified_stationary_probe_or_heldout_records(source, field, value):
     source[field] = value
     with pytest.raises(ValueError):
         project_sensor_report(source, source_label="unsupported-extension.json")
 
 
-def test_should_leave_optional_aggregate_resource_association_unverified_and_unallocated():
+def test_should_leave_optional_aggregate_resource_association_unverified_and_unallocated(source):
     resources: dict[str, Any] = dict(
         status="complete",
         case="aggregate-seven-controls",
@@ -270,7 +284,6 @@ def test_should_leave_optional_aggregate_resource_association_unverified_and_una
         elapsed_seconds=0.5,
         process_rss=dict(peak_bytes=1000),
     )
-    source = saved("bp")
     view = project_sensor_report(
         source,
         source_label="native-bp.json",
@@ -295,16 +308,17 @@ def test_should_leave_optional_aggregate_resource_association_unverified_and_una
     assert_pointers(view)
 
 
-def test_should_refuse_declared_stationary_heldout_mode_without_results():
-    source = saved()
+def test_should_refuse_declared_stationary_heldout_mode_without_results(source):
     source["protocol"]["heldout"] = {"contexts": ["A", "B"]}
     with pytest.raises(ValueError, match="stationary heldout"):
         project_sensor_report(source, source_label="unsupported-heldout-mode.json")
 
 
-@pytest.mark.parametrize("case", CASES)
-def test_should_publish_each_saved_stationary_case_through_shared_file_boundary(tmp_path, case):
-    source, output = STAGE / f"native-{case}.json", tmp_path / f"{case}.html"
+@pytest.mark.parametrize("case", (*CASES, "literal"))
+def test_should_publish_each_saved_stationary_case_through_shared_file_boundary(
+    tmp_path, case, evidence_path
+):
+    source, output = evidence_path, tmp_path / f"{case}.html"
     original = source.read_bytes()
     assert write_key_door_inspector(source, output) == output
     page = Page(output.read_text(encoding="utf8"))
@@ -319,11 +333,11 @@ def test_should_publish_each_saved_stationary_case_through_shared_file_boundary(
     assert_pointers(view)
 
 
-@pytest.mark.parametrize("case", CASES)
+@pytest.mark.parametrize("case", (*CASES, "literal"))
 def test_should_use_the_existing_cli_for_all_stationary_reports(
-    tmp_path, monkeypatch, capsys, case
+    tmp_path, monkeypatch, capsys, case, evidence_path
 ):
-    source, output = STAGE / f"native-{case}.json", tmp_path / f"cli-{case}.html"
+    source, output = evidence_path, tmp_path / f"cli-{case}.html"
     before = source.read_bytes()
     monkeypatch.setattr(
         sys, "argv", ["builder", "--source-artifact", str(source), "--output", str(output)]
@@ -337,8 +351,7 @@ def test_should_use_the_existing_cli_for_all_stationary_reports(
     assert source.read_bytes() == before
 
 
-def test_should_keep_stationary_metadata_and_failure_text_inert_when_published(tmp_path):
-    source = saved()
+def test_should_keep_stationary_metadata_and_failure_text_inert_when_published(source, tmp_path):
     danger = '</script><img id="injected" src="https://example.invalid" onerror="alert(1)"> &'
     source.update(status="incomplete", reason=danger)
     source["protocol"]["fixture"] = danger
@@ -359,8 +372,7 @@ def test_should_keep_stationary_metadata_and_failure_text_inert_when_published(t
     assert path.read_bytes() == before
 
 
-def test_should_refuse_invalid_stationary_input_before_creating_output_parent(tmp_path):
-    source = saved()
+def test_should_refuse_invalid_stationary_input_before_creating_output_parent(source, tmp_path):
     source["protocol"]["phases"] = ["A", "B", "A"]
     path, output = tmp_path / "invalid.json", tmp_path / "new-directory" / "invalid.html"
     path.write_text(json.dumps(source), encoding="utf8")
