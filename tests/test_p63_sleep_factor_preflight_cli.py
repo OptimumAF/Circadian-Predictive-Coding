@@ -10,7 +10,7 @@ import subprocess
 import sys
 
 import pytest
-from factor_cli_value_fixtures import factor_source_root, retained_factor_result
+from factor_cli_value_fixtures import factor_source_root, retained_factor_result, patch_factor_worker_run
 
 from scripts import run_p63_sleep_factor_preflight as adapter
 
@@ -98,7 +98,7 @@ def test_should_save_failure_after_child_timeout_without_result(
     def timeout(*args: object, **kwargs: object) -> None:
         raise subprocess.TimeoutExpired(cmd="worker", timeout=120)
 
-    monkeypatch.setattr(adapter.subprocess, "run", timeout)
+    patch_factor_worker_run(monkeypatch, adapter, timeout)
     with pytest.raises(subprocess.TimeoutExpired):
         adapter.run_bounded_preflight(tmp_path)
     paths = adapter.artifact_paths(tmp_path)

@@ -10,7 +10,7 @@ import sys
 from types import SimpleNamespace
 
 import pytest
-from factor_cli_value_fixtures import factor_source_root
+from factor_cli_value_fixtures import factor_source_root, patch_factor_worker_run
 
 from scripts import run_p63_combined_factor_preflight as adapter
 from scripts import run_p63_sleep_factor_preflight as artifacts
@@ -90,7 +90,7 @@ def test_should_save_failure_without_unscored_result(
             raise subprocess.TimeoutExpired(cmd="worker", timeout=120)
         return SimpleNamespace(returncode=0, stdout='{"result": NaN}', stderr="")
 
-    monkeypatch.setattr(adapter.subprocess, "run", failed)
+    patch_factor_worker_run(monkeypatch, adapter, failed)
     with pytest.raises((subprocess.TimeoutExpired, ValueError)):
         adapter.run_bounded_preflight(tmp_path)
     paths = adapter.artifact_paths(tmp_path)

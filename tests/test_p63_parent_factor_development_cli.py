@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from factor_cli_value_fixtures import factor_source_root
+from factor_cli_value_fixtures import factor_source_root, patch_factor_worker_run
 from retained_artifact import retained_artifact
 
 from scripts import run_p63_parent_factor_development as adapter
@@ -153,7 +153,7 @@ def test_should_repeat_real_workers_publish_complete_artifacts_and_refuse_duplic
         launched.append((command, kwargs))
         return worker_pair[0]
 
-    monkeypatch.setattr(adapter.subprocess, "run", completed)
+    patch_factor_worker_run(monkeypatch, adapter, completed)
     adapter.run_bounded_development(tmp_path)
     assert len(launched) == 1 and launched[0][1]["timeout"] == 120
     assert launched[0][0][-3:] == ["-m", "scripts.run_p63_parent_factor_development", "--worker"]
@@ -270,7 +270,7 @@ def test_should_keep_failed_run_without_success_result_or_audit(
             returncode=0, stdout='{"result": NaN}' if kind == "nonfinite" else "{}", stderr=""
         )
 
-    monkeypatch.setattr(adapter.subprocess, "run", failed)
+    patch_factor_worker_run(monkeypatch, adapter, failed)
     with pytest.raises((subprocess.TimeoutExpired, ValueError, RuntimeError, KeyError)):
         adapter.run_bounded_development(tmp_path)
     paths = adapter.artifact_paths(tmp_path)

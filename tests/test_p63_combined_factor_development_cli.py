@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -17,7 +18,7 @@ from scripts import run_p63_combined_factor_preflight as c7_adapter
 from scripts import run_p63_sleep_factor_preflight as artifacts
 
 
-from factor_cli_value_fixtures import factor_cli_command, factor_source_root
+from factor_cli_value_fixtures import factor_cli_command, factor_source_root, patch_factor_worker_run
 from retained_artifact import retained_artifact
 
 
@@ -146,12 +147,26 @@ def test_should_save_failure_without_result_or_audit(
             raise subprocess.TimeoutExpired(cmd="worker", timeout=120)
         return SimpleNamespace(returncode=0, stdout='{"result": NaN}', stderr="")
 
+    def processor() -> str:
+        # Exercise an unrelated child process even on hosts with cached CPU metadata.
+        result = subprocess.run(
+            [sys.executable, "-B", "-c", "print('software-fixture-cpu')"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+        return result.stdout.strip()
+
     monkeypatch.setattr(adapter, "read_reference", lambda: {})
-    monkeypatch.setattr(adapter.subprocess, "run", failed)
-    with pytest.raises((subprocess.TimeoutExpired, ValueError)):
+    monkeypatch.setattr(adapter.platform, "processor", processor)
+    patch_factor_worker_run(monkeypatch, adapter, failed)
+    expected_error = subprocess.TimeoutExpired if failure_kind == "timeout" else ValueError
+    with pytest.raises(expected_error):
         adapter.run_bounded_development(tmp_path)
     paths = adapter.artifact_paths(tmp_path)
-    assert paths["request"].exists()
+    request = json.loads(paths["request"].read_text(encoding="utf-8"))
+    assert request["processor"] == "software-fixture-cpu"
     assert not paths["result"].exists() and not paths["audit"].exists()
     failure = json.loads(paths["failure"].read_text(encoding="utf-8"))
     assert failure["reason"] == ("wall_limit" if failure_kind == "timeout" else "worker_or_audit")

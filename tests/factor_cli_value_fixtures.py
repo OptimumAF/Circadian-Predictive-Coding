@@ -10,14 +10,23 @@ import importlib
 from pathlib import Path
 import subprocess
 import sys
-from types import ModuleType
-from typing import Any
+from types import ModuleType, SimpleNamespace
+from typing import Any, Callable
 
 import pytest
 from confirmation_source_fixture import materialize_frozen_sources
 from retained_artifact import retained_artifact
 
 from scripts.run_p63_sleep_factor_preflight import parse_finite_json
+
+
+def patch_factor_worker_run(
+    monkeypatch: pytest.MonkeyPatch, adapter: ModuleType, run: Callable[..., Any]
+) -> None:
+    # Host provenance can use the real subprocess module while locating the CPU.
+    monkeypatch.setattr(
+        adapter, "subprocess", SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired)
+    )
 
 
 def factor_source_root(

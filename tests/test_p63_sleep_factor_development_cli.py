@@ -15,7 +15,7 @@ from scripts import run_p63_sleep_factor_development as adapter
 from scripts import run_p63_sleep_factor_preflight as c3_adapter
 
 
-from factor_cli_value_fixtures import factor_cli_command, factor_source_root
+from factor_cli_value_fixtures import factor_cli_command, factor_source_root, patch_factor_worker_run
 from retained_artifact import retained_artifact
 
 
@@ -118,7 +118,7 @@ def test_should_save_failure_after_child_timeout_without_scored_result(
         raise subprocess.TimeoutExpired(cmd="worker", timeout=120)
 
     monkeypatch.setattr(adapter, "read_reference", lambda: {})
-    monkeypatch.setattr(adapter.subprocess, "run", timeout)
+    patch_factor_worker_run(monkeypatch, adapter, timeout)
     with pytest.raises(subprocess.TimeoutExpired):
         adapter.run_bounded_development(tmp_path)
     paths = adapter.artifact_paths(tmp_path)
