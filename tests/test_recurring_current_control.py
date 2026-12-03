@@ -1,7 +1,7 @@
 """Matched recurring row exposure through real admission; no numerical solver."""
 
 from copy import deepcopy
-from dataclasses import replace
+from dataclasses import asdict, replace
 import pickle
 import random
 from typing import Any
@@ -300,8 +300,14 @@ def test_should_separate_current_exposure_from_retained_replay_and_defer_all_sco
 
 def test_should_keep_eight_paid_receipts_and_unknown_ninth_fit_work(ports):
     ports["fail_at"] = 9
-    result = run(sources(), endpoint_observer=ports["handoff"].append)
+    checkpoints: list[tuple[tuple[int, port.ContextLinearTrainingSnapshot], ...]] = []
+    result = run(
+        sources(),
+        endpoint_observer=ports["handoff"].append,
+        recurring_checkpoint_observer=checkpoints.append,
+    )
     assert result["status"] == "failed"
+    assert checkpoints == []
     assert len(ports["fits"]) == 9 and not ports["scores"] and not ports["handoff"]
     assert result["budget"]["updates_completed"] == len(result["committed_receipts"]) == 8
     assert result["current_repetition"]["committed_rows"] == dict(
@@ -376,6 +382,102 @@ def test_should_preserve_original_recurring_joint_and_default_false_outputs(port
     assert implicit["protocol"] == explicit["protocol"]
     assert implicit["endpoints"] == explicit["endpoints"]
     assert implicit["catalogue"]["committed_rows"] == dict(arrivals=90, replay=162, native=252)
+
+
+@pytest.mark.parametrize("current_only", [False, True])
+def test_should_hand_off_only_detached_recurring_prefixes_after_complete_fit(
+    ports, monkeypatch, current_only
+):
+    originals, delivered = {}, []
+    init = AttributionStream.__init__
+
+    def track_checkpoints(owner, *args, **kwargs):
+        observe = kwargs["observe_checkpoint"]
+
+        def remember(n, state, batch):
+            observe(n, state, batch)
+            originals[n] = state
+
+        kwargs["observe_checkpoint"] = remember
+        init(owner, *args, **kwargs)
+
+    def receive(checkpoints):
+        assert len(ports["fits"]) == 10 and ports["scores"] == [10] * 48
+        assert ports["handoff"] == [originals[10]]
+        delivered.append(checkpoints)
+
+    monkeypatch.setattr(AttributionStream, "__init__", track_checkpoints)
+    result = cli.run_context_linear_stream(
+        sources(),
+        retain_arrived=not current_only,
+        recurring_catalogue=True,
+        recurring_current_only=current_only,
+        endpoint_observer=ports["handoff"].append,
+        recurring_checkpoint_observer=receive,
+    )
+    assert result["status"] == "complete", result["reason"]
+    assert len(result["committed_receipts"]) == result["budget"]["updates_completed"] == 10
+    assert len(delivered) == 1 and type(delivered[0]) is tuple
+    assert [(n, state.training_examples) for n, state in delivered[0]] == [
+        (2, 18),
+        (6, 108),
+        (8, 180),
+    ]
+    scored = {row["updates"]: row["state"] for row in result["endpoints"]}
+    for n, state in delivered[0]:
+        original = originals[n]
+        assert state is not original and state.policy is not original.policy
+        assert all(a is not b for a, b in zip(state.heads, original.heads, strict=True))
+        assert asdict(state) == scored[n] == asdict(original)
+
+
+def test_should_withhold_recurring_handoff_when_final_receipt_capture_disagrees(ports, monkeypatch):
+    receipts = AttributionStream.applied_updates
+
+    def changed_capture(owner):
+        captured = receipts.__get__(owner)
+        return (*captured[:-1], replace(captured[-1], sample_id="replaced"))
+
+    monkeypatch.setattr(AttributionStream, "applied_updates", property(changed_capture))
+    result = cli.run_context_linear_stream(
+        sources(),
+        retain_arrived=True,
+        recurring_catalogue=True,
+        recurring_checkpoint_observer=lambda _: pytest.fail("changed receipt escaped"),
+    )
+    assert len(ports["fits"]) == result["budget"]["updates_completed"] == 10
+    assert result["status"] == "failed" and "lacks complete receipts" in result["reason"]
+    assert result["committed_receipts"][-1]["sample_id"] == "replaced"
+
+
+def test_should_withhold_both_handoffs_if_receipt_capture_expires_budget(ports, monkeypatch):
+    now = 100.0
+    receipts = AttributionStream.applied_updates
+
+    def slow_capture(owner):
+        nonlocal now
+        captured = receipts.__get__(owner)
+        now += 91.0
+        return captured
+
+    monkeypatch.setattr(cli, "monotonic", lambda: now)
+    monkeypatch.setattr(AttributionStream, "applied_updates", property(slow_capture))
+    result = cli.run_context_linear_stream(
+        sources(),
+        retain_arrived=True,
+        recurring_catalogue=True,
+        endpoint_observer=lambda _: pytest.fail("expired endpoint escaped"),
+        recurring_checkpoint_observer=lambda _: pytest.fail("expired checkpoints escaped"),
+    )
+    assert len(ports["fits"]) == len(result["committed_receipts"]) == 10
+    assert result["budget"]["updates_completed"] == 10
+    assert result["budget"]["elapsed_seconds"] == 91
+    assert result["status"] == "failed" and "wall" in result["reason"].lower()
+
+
+def test_should_refuse_recurring_observer_in_default_lane_before_source_admission():
+    with pytest.raises(ValueError, match="observer requires ordinary recurring TRAIN"):
+        cli.run_context_linear_stream(object(), recurring_checkpoint_observer=lambda _: None)
 
 
 def test_should_describe_without_any_owner_or_solver(ports):

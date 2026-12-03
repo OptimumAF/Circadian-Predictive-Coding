@@ -752,6 +752,7 @@ def run_context_linear_stream(
     retain_arrived=False,
     abc_catalogue=False,
     endpoint_observer=None,
+    recurring_checkpoint_observer=None,
     check_boundary=None,
     recurring_catalogue=False,
     recurring_current_only=False,
@@ -765,7 +766,19 @@ def run_context_linear_stream(
     acknowledge_correct=False,
     train_update=None,
 ):
+    """Fit and score TRAIN packets, optionally handing off completed recurring prefixes.
+
+    The recurring observer receives one tuple of (update, detached snapshot)
+    pairs after all ten fits, TRAIN scoring, and receipt capture complete.
+    """
     _train_update_protocol({}, train_update)
+    if recurring_checkpoint_observer is not None and (
+        not callable(recurring_checkpoint_observer)
+        or recurring_catalogue is not True
+        or reference_policy is not None
+        or train_update is not None
+    ):
+        raise ValueError("recurring checkpoint observer requires ordinary recurring TRAIN")
     if train_update is not None and (
         reference_policy is not None
         or a4_training
@@ -776,7 +789,10 @@ def run_context_linear_stream(
         raise ValueError(
             "minimum-change TRAIN requires the ordinary stream without A4/reference modes"
         )
-    from src.adapters.minigrid_context_linear_learner import ContextLinearLearner
+    from src.adapters.minigrid_context_linear_learner import (
+        ContextLinearLearner,
+        copy_context_linear_training_snapshot,
+    )
     from src.adapters.minigrid_train_catalogue import (
         _validate_sources,
         compose_arrived_cue_catalogue,
@@ -1018,6 +1034,7 @@ def run_context_linear_stream(
         max_training_updates=update_count, max_wall_seconds=90, max_process_rss_bytes=512 * 1024**2
     )
     states: list[tuple[int, Any]] = []
+    recurring_checkpoints: tuple[tuple[int, Any], ...] = ()
     stream = None
     verified_repeated_receipts: tuple[Any, ...] = ()
     verified_repeated_state = None
@@ -1234,6 +1251,17 @@ def run_context_linear_stream(
             witness.check(selected)
             if source.snapshot_state() != initial or actor.snapshot_state() != original_actor:
                 raise ValueError("affine TRAIN stream changed source or actor")
+            if recurring_checkpoint_observer is not None:
+                required_points = (2, 6, 8)
+                recurring_checkpoints = tuple(
+                    (n, copy_context_linear_training_snapshot(state))
+                    for n, state in states
+                    if n in required_points
+                )
+                if tuple(n for n, _ in recurring_checkpoints) != required_points or any(
+                    state.failed_work is not None for _, state in recurring_checkpoints
+                ):
+                    raise ValueError("recurring TRAIN handoff requires successful updates 2, 6, 8")
             budget.before_final()
             boundary()
             report.update(status="complete", source_unchanged=True, actor_unchanged=True)
@@ -1300,6 +1328,19 @@ def run_context_linear_stream(
                     report["receipt_capture_error"] = f"{type(error).__name__}: {error}"[:512]
                     if report["status"] == "complete":
                         report.update(status="failed", reason="committed receipt capture failed")
+            if report["status"] == "complete" and recurring_checkpoint_observer is not None:
+                try:
+                    receipts = report["committed_receipts"]
+                    if (
+                        len(receipts) != update_count
+                        or budget.updates_completed != update_count
+                        or not _same_value(receipts, report["stream"]["applied_updates"])
+                    ):
+                        raise ValueError("recurring TRAIN handoff lacks complete receipts")
+                    # Receipt capture also consumes the original fit budget.
+                    budget.before_final()
+                except Exception as error:
+                    report.update(status="failed", reason=f"{type(error).__name__}: {error}"[:512])
             if repetition is not None:
                 report["current_repetition"]["verified_receipts"] = [
                     asdict(r) for r in verified_repeated_receipts
@@ -1410,13 +1451,15 @@ def run_context_linear_stream(
                 elapsed_seconds=monotonic() - started,
                 sampled_peak_rss_bytes=memory.peak_bytes,
             )
-    # Why: native endpoint handoff follows final receipt/failure capture, never a
-    # reconstructed saved-report checkpoint or an incompletely observed fit.
+    # Why: external consumers only see the prefixes after the original fit,
+    # scoring and receipt capture are finished; their results cannot select updates.
     if report["status"] == "complete" and endpoint_observer is not None:
         if len(report["committed_receipts"]) != update_count or states[-1][0] != update_count:
             required = "10" if recurring_catalogue else "six"
             raise ValueError(f"complete native endpoint requires {required} committed receipts")
         endpoint_observer(states[-1][1])
+    if report["status"] == "complete" and recurring_checkpoint_observer is not None:
+        recurring_checkpoint_observer(recurring_checkpoints)
     return report
 
 
