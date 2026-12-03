@@ -31,6 +31,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="use one original camera-negative frame per B batch with ordinary TRAIN-only BP",
     )
+    condition.add_argument(
+        "--three-context",
+        action="store_true",
+        help="visit brightness and contrast shifts before returning to the original A",
+    )
     parser.add_argument("--method", choices=("bp", "pc", "neutral_cpc", "gated_cpc"), default="bp")
     parser.add_argument(
         "--heldout",
@@ -81,6 +86,16 @@ def main(argv: list[str] | None = None) -> int:
         or args.incident_replay
     ):
         parser.error("--low-data-inversion requires ordinary TRAIN-only BP")
+    if args.three_context and (
+        args.method != "bp"
+        or args.monitoring
+        or args.scheduled
+        or args.replay
+        or args.learnability
+        or args.heldout
+        or args.incident_replay
+    ):
+        parser.error("--three-context requires ordinary TRAIN-only BP")
     if args.method != "bp" and (args.scheduled or args.replay):
         parser.error("--scheduled and --replay require --method bp")
     if args.learnability and (args.scheduled or args.replay):
@@ -104,6 +119,8 @@ def main(argv: list[str] | None = None) -> int:
         options["gradual_brightness"] = True
     if args.low_data_inversion:
         options["low_data_inversion"] = True
+    if args.three_context:
+        options["three_context"] = True
     if args.monitoring:
         options["monitoring"] = True
     if args.scheduled:

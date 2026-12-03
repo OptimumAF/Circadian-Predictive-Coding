@@ -1,5 +1,27 @@
 # Recurring sensor demo
 
+## Three-context condition
+
+```powershell
+python -m scripts.run_sensor_drift_demo --describe --three-context
+python -m scripts.run_sensor_drift_demo --three-context --output sensor-three-context.json
+```
+
+The sixteen batches visit clean A, a brightness increase of 0.25, full
+contrast inversion, and the original A. Each phase has four batches with
+four frames per batch. The matched BP learner receives pixels and labels
+with the same two-tick delay as the original demo. The report labels phases
+after arrival and preserves all prearrival predictions. The mode uses a
+frozen serving actor and TRAIN-only scoring from the stored forecasts.
+
+The fixed Windows run completed all 16 updates and 64 TRAIN rows. Every
+forecast matched its label two ticks later, with zero final score calls.
+Accuracy by phase was 100%, 100%, 0%, and 100%. All four inverted batches
+were misclassified at this dose. Returning to clean A restored correct
+predictions immediately on the known frames. The measured scope is one
+initialization and four repeated TRAIN frames.
+[Run evidence and costs](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/509).
+
 ## Low-data inversion condition
 
 ```powershell
