@@ -32,13 +32,13 @@ def _invalid_constant(value: str) -> None:
     raise ValueError(f"nonfinite cached JSON value: {value}")
 
 
-def _read_pinned_report(source: Path, digest: str) -> bytes:
+def _read_pinned_report(source: Path, digest: str, *, max_bytes: int = SAVED_REPORT_BYTES) -> bytes:
     require_codec_digest(digest)
     before = source.lstat()
-    if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= SAVED_REPORT_BYTES:
+    if not stat.S_ISREG(before.st_mode) or not 0 < before.st_size <= max_bytes:
         raise ValueError("saved feature report must be a bounded local regular file")
     with source.open("rb") as stream:
-        raw = stream.read(SAVED_REPORT_BYTES + 1)
+        raw = stream.read(max_bytes + 1)
     after = source.lstat()
     if (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) != (
         after.st_dev,

@@ -159,3 +159,23 @@ observations.
 The 620,181-byte report has SHA-256
 `c3addb08c23ab1962b2d863f7f1334e2e9d87bc93c181eb44f9d40a008753d68`.
 [Fixed protocol and measured limits](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/530#issuecomment-7393395109).
+
+## State-dependent line dynamics from saved TRAIN features
+
+The comparison reuses the ten TRAIN observations from the original line
+dynamics report after checking its expected SHA-256 and rendered clip
+identities. New development scenes use the same pinned native checkpoint.
+The four predictors share twelve TRAIN transition rows. The original two
+mean residuals provide reference scores for the two dual ridge residuals
+using state with and without action.
+
+```powershell
+python -m scripts.run_vjepa2_line_dynamics --cached-train --describe
+python -m scripts.run_vjepa2_line_dynamics --cached-train --train-cache original-run.json --train-cache-sha256 <expected-digest> --model-dir <pinned-dir> --output fresh-dynamics.json
+```
+
+The native encoder uses the optional matching local Torch and Transformers
+environment. The first fixed comparison completed its four cached-TRAIN fits
+and stopped at encoder loading because the launcher omitted the retained
+dependency directory. No fresh development prediction was produced. The
+earlier mean-residual results therefore remain the visual reference.
