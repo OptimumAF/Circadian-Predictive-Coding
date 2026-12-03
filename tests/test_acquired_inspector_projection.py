@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from retained_artifact import retained_artifact
 from src.app.key_door_inspector import project_key_door_report
 from src.core.context_return_metrics import summarize_acquired_return
 
@@ -21,7 +22,7 @@ PATHS = {
 @pytest.fixture(scope="module")
 def saved():
     return {
-        control: json.loads((ROOT / path).read_text(encoding="utf-8"))
+        control: json.loads(retained_artifact(ROOT / path).read_text(encoding="utf-8"))
         for control, path in PATHS.items()
     }
 
@@ -70,11 +71,10 @@ def test_should_preserve_original_train_pointers_records_frames_and_unavailable_
 
 
 def test_should_keep_legacy_paired_projection_schema_and_episode_pointers():
-    source = json.loads(
-        (ROOT / "artifacts/runs/r21-return-fresh-task-probes-20261016/native.json").read_text(
-            encoding="utf-8"
-        )
+    path = retained_artifact(
+        ROOT / "artifacts/runs/r21-return-fresh-task-probes-20261016/native.json"
     )
+    source = json.loads(path.read_text(encoding="utf-8"))
     result = project(source)
     for condition in result["conditions"]:
         assert set(condition) == {

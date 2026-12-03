@@ -9,6 +9,7 @@ import pytest
 
 import scripts.build_key_door_inspector as cli
 import src.infra.key_door_inspector_files as files
+from retained_artifact import retained_artifact
 from test_key_door_inspector_files import Page
 
 
@@ -22,7 +23,10 @@ FIXTURES = {
 
 @pytest.fixture(scope="module")
 def accepted():
-    return {name: json.loads(path.read_text(encoding="utf8")) for name, path in FIXTURES.items()}
+    return {
+        name: json.loads(retained_artifact(path).read_text(encoding="utf8"))
+        for name, path in FIXTURES.items()
+    }
 
 
 def pointer(document, reference):
@@ -231,7 +235,7 @@ def test_should_report_actual_cli_validation_error_without_publishing_or_mutatin
 
 
 def test_should_preserve_existing_published_html_and_source_for_new_train_selector(tmp_path):
-    source, destination = FIXTURES["off"], tmp_path / "existing.html"
+    source, destination = retained_artifact(FIXTURES["off"]), tmp_path / "existing.html"
     before = source.read_bytes()
     destination.write_bytes(b"user-owned existing dashboard")
     with pytest.raises(FileExistsError):

@@ -11,6 +11,8 @@ import sys
 
 import pytest
 
+from coherent_stream_fixture import ORDER, literal_stream_report
+from retained_artifact import retained_artifact
 import scripts.build_key_door_inspector as cli
 from src.app.coherent_stream_inspector_projection import project_coherent_stream_report
 from src.app.key_door_inspector import project_key_door_report
@@ -22,19 +24,42 @@ ROOT = Path(__file__).resolve().parents[1]
 STAGE = ROOT / "artifacts/runs/r28-removal-confirmation-20261017"
 SOURCE = STAGE / "native-stdout.txt"
 RESOURCE = STAGE / "native-resources.json"
-ORDER = tuple(
-    (policy, method)
-    for policy in ("none", "rotating")
-    for method in ("bp", "pc", "neutral_cpc", "gated_cpc")
-)
 
 
-def saved():
-    return json.loads(SOURCE.read_text(encoding="utf8"))
+@pytest.fixture(params=(False, True), ids=("literal", "recorded"))
+def recorded(request: pytest.FixtureRequest) -> bool:
+    return bool(request.param)
 
 
-def resources():
-    return json.loads(RESOURCE.read_text(encoding="utf8"))
+@pytest.fixture
+def source_path(recorded, tmp_path):
+    if recorded:
+        return retained_artifact(SOURCE)
+    path = tmp_path / "synthetic-coherent.json"
+    path.write_text(json.dumps(literal_stream_report()), encoding="utf8")
+    return path
+
+
+@pytest.fixture
+def resource_path(recorded, tmp_path):
+    if recorded:
+        return retained_artifact(RESOURCE)
+    path = tmp_path / "synthetic-resources.json"
+    path.write_text(
+        json.dumps(dict(seconds=8.0, physical_work=dict(train=dict(attempted_calls=192)))),
+        encoding="utf8",
+    )
+    return path
+
+
+@pytest.fixture
+def saved(source_path):
+    return json.loads(source_path.read_text(encoding="utf8"))
+
+
+@pytest.fixture
+def resources(resource_path):
+    return json.loads(resource_path.read_text(encoding="utf8"))
 
 
 def section(view, identity):
@@ -83,8 +108,7 @@ def at(view, pointer, origin="report"):
     return matches[0]
 
 
-def partial_report():
-    report = saved()
+def partial_report(report):
     report["status"] = "incomplete"
     report["runs"] = report["runs"][:4]
     report["pairs"] = []
@@ -94,8 +118,8 @@ def partial_report():
     return report
 
 
-def test_should_route_the_saved_report_to_all_eight_arms_and_four_source_exact_pairs():
-    source = saved()
+def test_should_route_the_saved_report_to_all_eight_arms_and_four_source_exact_pairs(saved):
+    source = saved
     before = deepcopy(source)
     direct = project_coherent_stream_report(source, source_label=SOURCE.name)
     routed = project_key_door_report(source, source_label=SOURCE.name)
@@ -134,9 +158,10 @@ def test_should_route_the_saved_report_to_all_eight_arms_and_four_source_exact_p
     assert_pointers(direct)
 
 
-def test_should_preserve_negative_losses_and_the_negative_bp_return_difference():
-    view = project_coherent_stream_report(saved(), source_label=SOURCE.name)
-    assert at(view, "/pairs/0/rotating_minus_none/return_gain")["value"] == -0.0037670547576639235
+def test_should_preserve_negative_losses_and_the_negative_bp_return_difference(saved, recorded):
+    view = project_coherent_stream_report(saved, source_label=SOURCE.name)
+    expected_gain = -0.0037670547576639235 if recorded else -0.125
+    assert at(view, "/pairs/0/rotating_minus_none/return_gain")["value"] == expected_gain
     assert at(view, "/pairs/0/rotating_minus_none/retention_loss")["value"] < 0
     assert at(view, "/runs/0/outcomes/retention_loss")["value"] < 0
     assert at(view, "/scientific_advantage_verified")["value"] is False
@@ -144,8 +169,8 @@ def test_should_preserve_negative_losses_and_the_negative_bp_return_difference()
     assert_pointers(view)
 
 
-def test_should_separate_measured_work_from_planned_counts_and_keep_null_facts():
-    view = project_coherent_stream_report(saved(), source_label=SOURCE.name)
+def test_should_separate_measured_work_from_planned_counts_and_keep_null_facts(saved):
+    view = project_coherent_stream_report(saved, source_label=SOURCE.name)
     assert at(view, "/wake_updates")["value"] == 144
     assert at(view, "/native_train_calls")["value"] == 192
     assert at(view, "/row_exposures_charged")["value"] == 1200
@@ -161,8 +186,8 @@ def test_should_separate_measured_work_from_planned_counts_and_keep_null_facts()
     )
 
 
-def test_should_distinguish_recorded_null_reasons_from_missing_scope_metadata():
-    view = project_coherent_stream_report(saved(), source_label=SOURCE.name)
+def test_should_distinguish_recorded_null_reasons_from_missing_scope_metadata(saved):
+    view = project_coherent_stream_report(saved, source_label=SOURCE.name)
     assert view["reason"]["missing"] is True and view["reason"]["pointer"] is None
     arm_reason = view["arms"][0]["reason"]
     assert arm_reason["value"] is None and arm_reason["missing"] is False
@@ -172,8 +197,8 @@ def test_should_distinguish_recorded_null_reasons_from_missing_scope_metadata():
     )
 
 
-def test_should_detach_source_resources_and_each_projected_cell():
-    source, costs = saved(), resources()
+def test_should_detach_source_resources_and_each_projected_cell(saved, resources):
+    source, costs = saved, resources
     expected, expected_costs = deepcopy(source), deepcopy(costs)
     view = project_coherent_stream_report(
         source, source_label="source.json", resources=costs, resource_label="costs.json"
@@ -189,8 +214,8 @@ def test_should_detach_source_resources_and_each_projected_cell():
     assert view["source"]["runs"][0]["stream_result"]["checkpoints"][0]["scores"]["A"]["bce"] == 888
 
 
-def test_should_preserve_missing_arm_and_pair_slots_without_fabricating_scores():
-    source = partial_report()
+def test_should_preserve_missing_arm_and_pair_slots_without_fabricating_scores(saved):
+    source = partial_report(saved)
     view = project_coherent_stream_report(source, source_label="synthetic-unreached.json")
     assert len(view["arms"]) == 8 and len(section(view, "pairs")["rows"]) == 4
     for arm in view["arms"][4:]:
@@ -204,8 +229,8 @@ def test_should_preserve_missing_arm_and_pair_slots_without_fabricating_scores()
     assert_pointers(view)
 
 
-def test_should_leave_omitted_checkpoint_metrics_as_gaps_in_fixed_curves():
-    source = saved()
+def test_should_leave_omitted_checkpoint_metrics_as_gaps_in_fixed_curves(saved):
+    source = saved
     source["status"] = "incomplete"
     source["runs"][0].update(status="failed", reason="synthetic omitted score", outcomes=None)
     source["runs"][0]["stream_result"]["checkpoints"] = []
@@ -219,8 +244,8 @@ def test_should_leave_omitted_checkpoint_metrics_as_gaps_in_fixed_curves():
     assert_pointers(view)
 
 
-def test_should_retain_one_paid_replay_failure_and_unknown_unreleased_scores():
-    source = saved()
+def test_should_retain_one_paid_replay_failure_and_unknown_unreleased_scores(saved):
+    source = saved
     source["status"] = "incomplete"
     arm = source["runs"][4]
     arm.update(
@@ -302,8 +327,8 @@ def test_should_retain_one_paid_replay_failure_and_unknown_unreleased_scores():
         ("/final_score_forwards", 0),
     ],
 )
-def test_should_refuse_malformed_or_contradictory_recorded_claims(pointer, value):
-    source = saved()
+def test_should_refuse_malformed_or_contradictory_recorded_claims(saved, pointer, value):
+    source = saved
     parent, token = pointer.rsplit("/", 1)
     node = resolve(source, parent)
     node[int(token) if type(node) is list else token] = value
@@ -323,8 +348,8 @@ def test_should_refuse_malformed_or_contradictory_recorded_claims(pointer, value
         "duplicate_checkpoint",
     ],
 )
-def test_should_refuse_complete_claims_with_missing_duplicate_or_unordered_evidence(fault):
-    source = saved()
+def test_should_refuse_complete_claims_with_missing_duplicate_or_unordered_evidence(saved, fault):
+    source = saved
     if fault == "duplicate_arm":
         source["runs"][1] = deepcopy(source["runs"][0])
     elif fault == "reordered_arms":
@@ -345,8 +370,8 @@ def test_should_refuse_complete_claims_with_missing_duplicate_or_unordered_evide
         project_coherent_stream_report(source, source_label="false-complete.json")
 
 
-def test_should_refuse_a_complete_claim_with_all_measured_global_counts_zero():
-    source = saved()
+def test_should_refuse_a_complete_claim_with_all_measured_global_counts_zero(saved):
+    source = saved
     for field in (
         "wake_updates",
         "replay_charged_examples",
@@ -373,23 +398,25 @@ def test_should_refuse_a_complete_claim_with_all_measured_global_counts_zero():
         ("/physical_work/train/attempted_calls", True),
     ],
 )
-def test_should_refuse_negative_or_boolean_separate_resource_measurements(pointer, value):
-    costs = resources()
+def test_should_refuse_negative_or_boolean_separate_resource_measurements(
+    saved, resources, pointer, value
+):
+    costs = resources
     parent, key = pointer.rsplit("/", 1)
     resolve(costs, parent)[key] = value
     with pytest.raises(ValueError):
         project_coherent_stream_report(
-            saved(),
+            saved,
             source_label=SOURCE.name,
             resources=costs,
             resource_label="invalid-resources.json",
         )
 
 
-def test_should_display_separate_resource_values_with_unverified_association():
-    costs = resources()
+def test_should_display_separate_resource_values_with_unverified_association(saved, resources):
+    costs = resources
     view = project_coherent_stream_report(
-        saved(), source_label=SOURCE.name, resources=costs, resource_label=RESOURCE.name
+        saved, source_label=SOURCE.name, resources=costs, resource_label=RESOURCE.name
     )
     assert view["resources"] == costs
     assert "UNVERIFIED" in section(view, "work")["note"]
@@ -405,33 +432,33 @@ def test_should_display_separate_resource_values_with_unverified_association():
 
 
 def test_should_publish_through_shared_file_and_cli_boundaries_without_source_writes(
-    tmp_path, monkeypatch, capsys
+    source_path, resource_path, tmp_path, monkeypatch, capsys
 ):
-    before = SOURCE.read_bytes(), RESOURCE.read_bytes()
+    before = source_path.read_bytes(), resource_path.read_bytes()
     output = tmp_path / "coherent.html"
-    files.write_key_door_inspector(SOURCE, output, resource_artifact=RESOURCE)
+    files.write_key_door_inspector(source_path, output, resource_artifact=resource_path)
     view = Page(output.read_text(encoding="utf8")).payload()
     assert view["schema_id"] == "coherent_stream_inspector_v1"
     assert view["source"] == json.loads(before[0]) and view["resources"] == json.loads(before[1])
     assert_pointers(view)
     original = output.read_bytes()
     with pytest.raises(FileExistsError):
-        files.write_key_door_inspector(SOURCE, output)
+        files.write_key_door_inspector(source_path, output)
     assert output.read_bytes() == original
     cli_output = tmp_path / "cli.html"
     monkeypatch.setattr(
-        sys, "argv", ["builder", "--source-artifact", str(SOURCE), "--output", str(cli_output)]
+        sys, "argv", ["builder", "--source-artifact", str(source_path), "--output", str(cli_output)]
     )
     cli.main()
     response = json.loads(capsys.readouterr().out)
     assert response["output"] == str(cli_output.resolve())
     assert response["bytes"] == cli_output.stat().st_size
     assert Page(cli_output.read_text(encoding="utf8")).payload()["source"] == json.loads(before[0])
-    assert (SOURCE.read_bytes(), RESOURCE.read_bytes()) == before
+    assert (source_path.read_bytes(), resource_path.read_bytes()) == before
 
 
-def test_should_publish_untrusted_failure_text_only_as_inert_json(tmp_path):
-    source = partial_report()
+def test_should_publish_untrusted_failure_text_only_as_inert_json(saved, tmp_path):
+    source = partial_report(saved)
     danger = '</script><img id="injected" src="https://example.invalid" onerror="alert(1)"> &'
     source["global_errors"] = [danger]
     source["runs"][0].update(status="failed", reason=danger)
