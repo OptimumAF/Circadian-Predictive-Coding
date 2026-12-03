@@ -2,16 +2,16 @@
 
 import ast
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 
 @pytest.fixture
 def procedure(tmp_path):
-    path = Path("artifacts/runs/nearest-reserved-native-study-20261101/study.py")
+    path = RUN_DRIVERS / "nearest-reserved-native-study-20261101/study.py"
     tree = ast.parse(path.read_text())
     nodes: list[ast.stmt] = [
         n

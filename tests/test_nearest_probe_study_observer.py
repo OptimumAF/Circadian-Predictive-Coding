@@ -7,11 +7,12 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 
 @pytest.fixture
 def observer(tmp_path):
-    path = Path("artifacts/runs/nearest-reserved-probe-study-20261101/study.py")
+    path = RUN_DRIVERS / "nearest-reserved-probe-study-20261101/study.py"
     tree = ast.parse(path.read_text())
     nodes: list[ast.stmt] = [
         n
