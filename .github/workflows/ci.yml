@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: ["main", "master"]
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   python-311:
     uses: ./.github/workflows/python-test.yml
@@ -182,13 +186,26 @@ jobs:
                   foreach ($nativeEvidenceRow in $nativeEvidenceRows) {
                       $nativeTotalBytes += [long]$nativeEvidenceRow.bytes
                   }
+                  $nativeTimingRows = @($nativeEvidenceRows |
+                      Where-Object { $_.path -match '/(?:entry|complete)-capture-timings\.json$' } |
+                      ForEach-Object {
+                          if ($_.bytes -gt 65536) {
+                              throw 'Native capture timings exceed their receipt allowance.'
+                          }
+                          $nativeTimingPath = Join-Path $nativeEvidenceBase $_.path
+                          [ordered]@{
+                              path = $_.path
+                              timings = Get-Content -LiteralPath $nativeTimingPath -Raw | ConvertFrom-Json
+                          }
+                      })
                   $nativeEvidenceReport = [ordered]@{
                       schema = 'windows_native_ci_file_metadata_v1'
                       pytest_exit_status = $nativeTestExit
                       file_count = $nativeEvidenceRows.Count
                       total_file_bytes = $nativeTotalBytes
                       files = $nativeEvidenceRows
-                      limits = 'Metadata only; no true-child resources or correctness attestation.'
+                      runtime_capture_timings = $nativeTimingRows
+                      limits = 'File metadata and bounded capture-phase timings; no child resource or correctness attestation.'
                   }
                   $nativeEvidenceJson = $nativeEvidenceReport | ConvertTo-Json -Depth 5
                   if ([Text.Encoding]::UTF8.GetByteCount($nativeEvidenceJson) -gt 4 * 1024 * 1024) {
