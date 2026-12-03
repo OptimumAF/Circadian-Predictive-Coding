@@ -38,6 +38,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="visit brightness and contrast shifts before returning to the original A",
     )
+    parser.add_argument(
+        "--stationary-noise",
+        action="store_true",
+        help="add fixed uniform pixel noise to ordinary BP with --stationary --monitoring",
+    )
     parser.add_argument("--method", choices=(*METHODS, SENSOR_MEMORY_METHOD), default="bp")
     parser.add_argument(
         "--heldout",
@@ -70,6 +75,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--output", type=Path, help="new JSON path; preserve existing attempts")
     args = parser.parse_args(argv)
+    if args.stationary_noise and (
+        not args.stationary
+        or not args.monitoring
+        or args.method != "bp"
+        or args.scheduled
+        or args.replay
+    ):
+        parser.error("--stationary-noise requires ordinary BP with --stationary --monitoring")
     if args.stationary and not args.monitoring:
         parser.error("--stationary requires --monitoring")
     if args.stationary and (args.heldout or args.learnability):
@@ -118,6 +131,8 @@ def main(argv: list[str] | None = None) -> int:
         options["contrast_inversion"] = True
     if args.stationary:
         options["stationary"] = True
+    if args.stationary_noise:
+        options["stationary_noise"] = True
     if args.gradual_brightness:
         options["gradual_brightness"] = True
     if args.low_data_inversion:

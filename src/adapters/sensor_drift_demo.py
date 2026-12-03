@@ -48,6 +48,7 @@ def _validate_modes(
     gradual_brightness: bool = False,
     low_data_inversion: bool = False,
     three_context: bool = False,
+    stationary_noise: bool = False,
 ) -> None:
     from src.adapters.sensor_learners import validate_sensor_method
 
@@ -66,6 +67,7 @@ def _validate_modes(
             gradual_brightness,
             low_data_inversion,
             three_context,
+            stationary_noise,
         )
     ):
         raise ValueError("sensor mode flags must be exact bools")
@@ -99,6 +101,10 @@ def _validate_modes(
         raise ValueError(
             "sensor FIFO memory requires the ordinary TRAIN-only three-context condition"
         )
+    if stationary_noise and (
+        not stationary or not monitoring or method != "bp" or scheduled or replay
+    ):
+        raise ValueError("stationary noise requires ordinary BP with stationary monitoring")
     if stationary and not monitoring:
         raise ValueError("stationary sensor control requires monitoring")
     if stationary and (learnability or heldout):
@@ -131,6 +137,7 @@ def describe_protocol(
     gradual_brightness: bool = False,
     low_data_inversion: bool = False,
     three_context: bool = False,
+    stationary_noise: bool = False,
 ) -> dict[str, Any]:
     _validate_modes(
         monitoring,
@@ -145,6 +152,7 @@ def describe_protocol(
         gradual_brightness,
         low_data_inversion,
         three_context,
+        stationary_noise,
     )
     result: dict[str, Any] = dict(
         protocol="sensor_brightness_prearrival_bp_v1",
@@ -382,6 +390,22 @@ def describe_protocol(
                 training_forward_backward_evaluations=36,
                 training_evaluated_rows=108,
             )
+    if stationary_noise:
+        from src.core.sensor_stream import STATIONARY_NOISE_RANGE, STATIONARY_NOISE_SEED
+
+        result.update(
+            protocol=result["protocol"].replace("sensor_stationary_", "sensor_stationary_noise_"),
+            fixture="twelve baseline-A batches with independent uniform pixel noise",
+            stationary_noise=dict(
+                generator="numpy.default_rng",
+                seed=STATIONARY_NOISE_SEED,
+                uniform_range=list(STATIONARY_NOISE_RANGE),
+            ),
+            limitations=(
+                "eight post-calibration stationary opportunities with overlapping monitor windows; "
+                "descriptive observed alarms and delayed TRAIN scores"
+            ),
+        )
     return result
 
 
@@ -399,6 +423,7 @@ def run_demo(
     gradual_brightness: bool = False,
     low_data_inversion: bool = False,
     three_context: bool = False,
+    stationary_noise: bool = False,
 ) -> dict[str, Any]:
     """Run one fixed small qualification; failures retain attempted diagnostic work."""
     _validate_modes(
@@ -414,6 +439,7 @@ def run_demo(
         gradual_brightness,
         low_data_inversion,
         three_context,
+        stationary_noise,
     )
     started = monotonic()
     from src.adapters.sensor_learners import build_sensor_learner
@@ -446,6 +472,7 @@ def run_demo(
         heldout=heldout,
         incident_replay=incident_replay,
         **({"stationary": True} if stationary else {}),
+        **({"stationary_noise": True} if stationary_noise else {}),
         **({"contrast_inversion": True} if contrast_inversion else {}),
         **({"gradual_brightness": True} if gradual_brightness else {}),
         **({"low_data_inversion": True} if low_data_inversion else {}),
@@ -505,6 +532,8 @@ def run_demo(
                 fixture_options["low_data_inversion"] = True
             if three_context:
                 fixture_options["three_context"] = True
+            if stationary_noise:
+                fixture_options["stationary_noise"] = True
             fixture = make_sensor_stream(**fixture_options)
             if (
                 low_data_inversion
