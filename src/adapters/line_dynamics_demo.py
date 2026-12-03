@@ -203,6 +203,19 @@ def _control_comparison(models, work, report) -> None:
         )
 
 
+def collect_line_training(work: dict[str, int]) -> tuple["Transition", ...]:
+    """Read the fixed TRAIN grid through real environment transitions."""
+    rows: list["Transition"] = []
+    for goal in TRAIN_GOALS:
+        for start in TRAIN_STARTS:
+            for action in (0, 1):
+                environment = _construct(start, goal, work)
+                before = environment.observation
+                step = _step(environment, action, "train", work)
+                rows.append((before, action, step.observation))
+    return tuple(rows)
+
+
 def run_demo(*, closed_loop: bool = False) -> dict[str, Any]:
     from src.core.line_dynamics import fit_line_dynamics
 
@@ -238,16 +251,8 @@ def run_demo(*, closed_loop: bool = False) -> dict[str, Any]:
         report.pop("counterfactual")
         report.pop("summary")
         report.update(control_trials={}, control_summary={})
-    rows: list["Transition"] = []
     try:
-        for goal in TRAIN_GOALS:
-            for start in TRAIN_STARTS:
-                for action in (0, 1):
-                    environment = _construct(start, goal, work)
-                    before = environment.observation
-                    step = _step(environment, action, "train", work)
-                    rows.append((before, action, step.observation))
-        training = tuple(rows)
+        training = collect_line_training(work)
         models = {}
         for name in METHODS:
             work["fit_attempts"] += 1
