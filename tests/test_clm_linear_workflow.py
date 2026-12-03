@@ -4,11 +4,11 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 import importlib.util
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 torch = pytest.importorskip("torch")
 from torch import nn
@@ -433,10 +433,7 @@ def test_should_route_public_cli_explicit_flag_without_overwriting_output(tmp_pa
 
 
 def test_should_preserve_saved_before_default_report_except_observed_timing():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/clm-linear-workflow-20261025/workflow_before.py"
-    )
+    path = RUN_DRIVERS / "clm-linear-workflow-20261025/workflow_before.py"
     spec = importlib.util.spec_from_file_location("before_linear_workflow", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

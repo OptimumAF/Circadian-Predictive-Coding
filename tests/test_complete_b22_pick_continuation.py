@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 from src.adapters import numpy_continuous_bc as bc
 from src.core.cube_taskspace_state import cube_taskspace_spec
@@ -13,9 +14,8 @@ from src.core.cube_taskspace_state import cube_taskspace_spec
 
 @pytest.fixture
 def continuation():
-    return runpy.run_path(
-        "artifacts/runs/complete-b22-neural-study-20261101/pick-continuation/run.py"
-    )
+    path = RUN_DRIVERS / "complete-b22-neural-study-20261101/pick-continuation/run.py"
+    return runpy.run_path(str(path))
 
 
 @pytest.fixture

@@ -1,11 +1,11 @@
 """Native tiny integrations for the frozen TRAIN-only artifact, no pretrained assets."""
 
 import importlib.util
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 torch = pytest.importorskip("torch")
 
@@ -15,9 +15,7 @@ from test_clm_catalog_learning import parts
 from test_clm_frozen_encoder import FakeTokenizer, backbone
 from test_clm_ticket_workflow import PublicTextTokens
 
-CASE = (
-    Path(__file__).resolve().parents[1] / "artifacts/runs/clm-train32-native-20261025/train_only.py"
-)
+CASE = RUN_DRIVERS / "clm-train32-native-20261025/train_only.py"
 
 
 def execute(*, fail=False):
