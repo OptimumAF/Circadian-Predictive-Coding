@@ -8,7 +8,6 @@ controls inject malformed records while real native/runtime holders are active.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from copy import deepcopy
 from dataclasses import asdict, replace
 from datetime import datetime, timedelta
 from hashlib import sha256
@@ -376,7 +375,9 @@ def run_payload(out, outcomes):
     validate_runtime_observation(snapshot, first)
     assert id(DETACHED) in {row["object_id"] for row in body["python"]["functions"]}
     for name, change in payload_controls(body):
-        malformed = deepcopy(body)
+        # The source is already canonical JSON. Decode a new complete value for
+        # each control without walking the large Python object graph in deepcopy.
+        malformed = json.loads(first.runtime_json)
         change(malformed)
         # The digest correctly covers all the malformed content. Schema must
         # reject the content itself rather than merely notice a stale hash.
