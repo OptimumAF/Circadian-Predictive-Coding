@@ -83,3 +83,27 @@ The fixed protocol has SHA-256
 The 409,233-byte report has SHA-256
 `bea5fba9de9cbfac1ad65ef4f302c176e15ce8bbde03e862b41dab0c91b63a38`.
 [Protocol and retained evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/528#issuecomment-7393106199).
+
+## Predicting future visual states
+
+Use `python -m scripts.run_vjepa2_line_dynamics --describe` to inspect the
+fixed experiment. For the run, supply the same `--model-dir` and a new
+`--output` path. The encoder sees four copies of the current synthetic
+frame. A real LineNavigation action moves the marker to the next observed
+position. Scene composition and goal IDs are disjoint between TRAIN and
+development. No encoder forward observes the future from the current clip.
+
+The two least-squares arms predict a residual change in the normalized
+pooled vector. The conditioned arm fits one mean residual per action. The
+blind arm fits one mean residual across both actions, using exactly the
+same TRAIN transitions. Recursive forecasts feed each predicted vector
+back into the next forecast without re-encoding or resetting it. Held-out
+left and right actions from a common state also measure the separation and
+direction of the predicted effects against the observed effects.
+
+The output includes each transition, exact clip and feature identities,
+role-specific encoder calls and timings, fit exposures and forecast counts.
+An observation cache reuses each exact scene and state within this run.
+An incomplete report preserves attempted work. This is a synthetic
+latent prediction check using fixed teacher trajectories. No learned
+controller, imagined policy, encoder update or final evaluation is involved.
