@@ -1,18 +1,20 @@
 """Synthetic saved MLP restoration/readout/native gates, without fit or SGD."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import asdict, replace
 import importlib
 import json
 import math
 import sys
+from typing import Any, TypedDict, cast
 import zipfile
 
 import numpy as np
 import pytest
 
 from src.adapters.numpy_continuous_bc import ContinuousBCPolicy, NumpyContinuousBCLearner
-from src.core.continuous_bc import OBJECTIVE
+from src.core.continuous_bc import OBJECTIVE, Parameters
 from src.core.observation_standardization import ObservationStandardization
 from src.core.pick_cube_public_vectors import public_vector_projection
 from test_maniskill_bc_smoke import assert_same_state
@@ -26,7 +28,8 @@ BIAS = (0.2, -0.3, 0.4, -0.5)
 
 def residual_reference(episode):
     """Independent scalar arithmetic for the manually constant model's42 quantities."""
-    axes, squares = [], []
+    axes = []
+    squares: list[float] = []
     for index, (unit, bias) in enumerate(zip(episode.spec.action_units, BIAS, strict=True)):
         errors = [math.tanh(bias) - row.action[index] for row in episode.transitions]
         mse = math.fsum(value * value for value in errors) / len(errors)
@@ -79,8 +82,8 @@ def saved_data():
     owner.restore_state(
         replace(
             initial,
-            parameters=parameters,
-            velocity=velocity,
+            parameters=cast(Parameters, parameters),
+            velocity=cast(Parameters, velocity),
             completed_updates=24,
             training_examples=704,
         )
@@ -229,7 +232,7 @@ def test_should_restore_all_parameters_momentum_counters_and_owned_policy_withou
     path, record = archived
     original = deepcopy(record)
     monkeypatch.setattr(NumpyContinuousBCLearner, "train_batch", forbidden)
-    audit = {}
+    audit: dict[str, Any] = {}
     model = case.restore_candidate(record, path, saved_data["projected"]["warm"].spec, audit)
     assert_same_state(saved_data["state"], model.snapshot_state())
     assert record == original
@@ -348,7 +351,7 @@ def test_should_bound_and_validate_the_complete_archive_before_allocation(
         path.write_bytes(b"x" * (128 * 1024 + 1))
     if damage != "nan":
         monkeypatch.setattr(case.np, "load", forbidden)
-    audit = {}
+    audit: dict[str, Any] = {}
     with pytest.raises((AssertionError, ValueError)):
         case.read_arrays(path, audit)
     assert audit.get("archive_read_returns", 0) == 0
@@ -370,7 +373,8 @@ def test_should_compare_all42_independent_scalar_readouts_without_changing_state
 ):
     path, record = archived
     owner = case.restore_candidate(record, path, saved_data["projected"]["warm"].spec, {})
-    before, audit = owner.snapshot_state(), dict(readouts=[])
+    before = owner.snapshot_state()
+    audit: dict[str, Any] = dict(readouts=[])
     case.verify_readouts(
         owner,
         saved_data["projected"]["warm"],
@@ -419,7 +423,7 @@ def test_should_retain_returned_readout_and_stop_on_changed_numeric_or_metadata(
     else:
         overall["axes"][0]["unit"] = "wrong"
         diagnostic["residuals"]["stages"][0]["summary"] = deepcopy(overall)
-    audit = dict(readouts=[])
+    audit: dict[str, Any] = dict(readouts=[])
     with pytest.raises(AssertionError):
         case.verify_readouts(
             owner,
@@ -451,7 +455,7 @@ def test_should_retain_readout_work_when_a_callback_changes_only_momentum(
         return result
 
     monkeypatch.setattr(owner, "diagnose_training_episode", diagnose)
-    audit = dict(readouts=[])
+    audit: dict[str, Any] = dict(readouts=[])
     with pytest.raises(AssertionError, match="state changed"):
         case.verify_readouts(
             owner,
@@ -517,6 +521,13 @@ def model_rollout(raw_teacher, state, *, success=False):
     return raw
 
 
+class ControlObservations(TypedDict):
+    calls: list[tuple[str, int, NumpyContinuousBCLearner]]
+    success: bool
+    callback: Callable[[dict[str, Any], NumpyContinuousBCLearner], None] | None
+    error: bool
+
+
 @pytest.fixture
 def scenario(saved_data, archived, tmp_path, monkeypatch):
     archive, record = archived
@@ -541,7 +552,7 @@ def scenario(saved_data, archived, tmp_path, monkeypatch):
 
     monkeypatch.setattr(case, "_read_teacher", read_teacher)
     monkeypatch.setattr(NumpyContinuousBCLearner, "train_batch", forbidden)
-    observed = dict(calls=[], success=False, callback=None, error=False)
+    observed = ControlObservations(calls=[], success=False, callback=None, error=False)
 
     def rollout(path, *, learner, train_seed, visual_observation, observation_projection):
         assert visual_observation is True
@@ -577,7 +588,7 @@ def test_should_run_saved_controls17_then19_and_accept_negative_results(
     saved_data, scenario, success
 ):
     scenario["observed"]["success"] = success
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     case.run_case(audit)
     assert audit["complete"] is audit["final_full_state_exact"] is True
     assert [(name, seed) for name, seed, _ in scenario["observed"]["calls"]] == [
@@ -630,7 +641,7 @@ def test_should_admit_valid_source_and_refuse_changed_previous_metadata_before_c
         with pytest.raises(AssertionError):
             case.load_candidate(dict(readouts=[]))
     else:
-        audit = dict(readouts=[])
+        audit: dict[str, Any] = dict(readouts=[])
         owner, warm, new = case.load_candidate(audit)
         assert_same_state(saved_data["state"], owner.snapshot_state())
         assert (len(warm.transitions), len(new.transitions)) == (29, 30)
@@ -661,7 +672,7 @@ def test_should_refuse_completed_but_invalid_first_receipt_before_next_controls(
             raw["episode"]["transitions"][0]["action"][0] = 2.0
 
     scenario["observed"]["callback"] = corrupt
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     with pytest.raises((AssertionError, ValueError)):
         case.run_case(audit)
     assert len(scenario["observed"]["calls"]) == 1
@@ -674,7 +685,7 @@ def test_should_refuse_completed_but_invalid_first_receipt_before_next_controls(
 
 def test_should_retain_paid_trace_when_public_rollout_does_not_return(scenario):
     scenario["observed"]["error"] = True
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     with pytest.raises(RuntimeError, match="paid controls"):
         case.run_case(audit)
     assert len(scenario["observed"]["calls"]) == 1
@@ -692,7 +703,7 @@ def test_should_refuse_momentum_mutation_after_controls_before_next_rollout(scen
         owner.restore_state(state)
 
     scenario["observed"]["callback"] = corrupt
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     with pytest.raises(AssertionError, match="state changed"):
         case.run_case(audit)
     assert len(scenario["observed"]["calls"]) == 1
@@ -717,7 +728,7 @@ def test_should_refuse_replaced_or_different_retained_evidence_before_second_rol
         return raw
 
     monkeypatch.setattr(case, "read_json", read)
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     with pytest.raises(AssertionError, match="evidence differs|preceding trace changed"):
         case.run_case(audit)
     assert len(scenario["observed"]["calls"]) == 1

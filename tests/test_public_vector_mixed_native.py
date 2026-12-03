@@ -5,7 +5,9 @@ from dataclasses import replace
 import importlib
 import json
 import math
+from pathlib import Path
 import sys
+from typing import Any, TypedDict
 from types import SimpleNamespace
 
 import numpy as np
@@ -66,7 +68,7 @@ def test_should_restore_full_mixed_policy_parameters_momentum_and_counters(
     path, record = archive
     original = deepcopy(record)
     monkeypatch.setattr(NumpyContinuousBCLearner, "train_batch", forbidden)
-    audit = {}
+    audit: dict[str, Any] = {}
     owner = case.restore_candidate(record, path, data["warm"].spec, audit)
     assert_same_state(data["state"], owner.snapshot_state())
     assert owner.policy.binary_gripper_axis == 3
@@ -133,7 +135,7 @@ def test_should_run_only_physical_readout_for_all42_scalars_without_ce_or_gradie
     monkeypatch.setattr(NumpyContinuousBCLearner, "train_batch", forbidden)
     monkeypatch.setattr(NumpyContinuousBCLearner, "diagnose_training_conditioning", forbidden)
     monkeypatch.setattr(continuous_bc, "continuous_bc_loss_and_gradients", forbidden)
-    audit = dict(readouts=[])
+    audit: dict[str, Any] = dict(readouts=[])
     case.prior.verify_readouts(owner, data["warm"], data["new"], record["sequence"], audit)
     assert audit["readout_numeric_comparisons"] == 42
     assert [row["diagnostic"]["prediction_rows"] for row in audit["readouts"]] == [2, 3]
@@ -150,7 +152,7 @@ def test_should_preserve_returned_physical_diagnostics_when_saved_mixed_readout_
     residual = record["sequence"]["checkpoints"][-1]["contexts"][context]["residual"]
     residual["residuals"]["overall"]["normalized_half_mse"] += 0.001
     residual["residuals"]["stages"][0]["summary"] = deepcopy(residual["residuals"]["overall"])
-    audit = dict(readouts=[])
+    audit: dict[str, Any] = dict(readouts=[])
     with pytest.raises(AssertionError, match="saved residual differs"):
         case.prior.verify_readouts(owner, data["warm"], data["new"], record["sequence"], audit)
     assert audit["readouts"][-1]["returned"] is True and audit["readouts"][-1]["passed"] is False
@@ -208,7 +210,8 @@ def test_should_bind_mixed_source_and_distinct_mse_policy_before_restore_with_re
         record["mse"]["policy"]["binary_gripper_axis"] = 3
     write_new(tmp_path / "case.json", record)
     monkeypatch.setattr(case, "ACCEPTED_STAGE", tmp_path)
-    calls, sentinel = [], object()
+    calls: list[tuple[str] | tuple[str, int, dict[str, Any]] | tuple[str, str, int]] = []
+    sentinel = object()
 
     def read(_path, seed, **options):
         calls.append(("read", seed, options))
@@ -244,7 +247,7 @@ def test_should_bind_mixed_source_and_distinct_mse_policy_before_restore_with_re
     monkeypatch.setattr(case.mixed, "verify_pair", pair)
     monkeypatch.setattr(case, "restore_candidate", restore)
     monkeypatch.setattr(case.prior, "verify_readouts", readout)
-    audit = dict(readouts=[])
+    audit: dict[str, Any] = dict(readouts=[])
     if damage is None:
         owner, observed_warm, observed_new, mse_policy = case.load_candidate(audit)
         assert owner is sentinel and observed_warm is warm and observed_new is new
@@ -269,6 +272,12 @@ def test_should_bind_mixed_source_and_distinct_mse_policy_before_restore_with_re
         assert not any(item[0] == "restore" for item in calls) or damage == "readout"
 
 
+class ControlObservations(TypedDict):
+    calls: list[tuple[str, int, NumpyContinuousBCLearner]]
+    failure: str | None
+    successes: dict[int, bool]
+
+
 @pytest.fixture
 def scenario(data, archive, tmp_path, monkeypatch):
     path, record = archive
@@ -282,7 +291,7 @@ def scenario(data, archive, tmp_path, monkeypatch):
         raw = model_rollout(data["raw"][context], reference_state, success=context == "new")
         raw.update(source_updates=96, source_training_rows=2816)
         write_new(baseline / name, raw)
-    observed = dict(calls=[], failure=None, successes={17: True, 19: False})
+    observed = ControlObservations(calls=[], failure=None, successes={17: True, 19: False})
 
     def load(audit):
         owner = case.restore_candidate(record, path, data["warm"].spec, audit)
@@ -335,7 +344,7 @@ def test_should_keep_mixed_and_mse_policies_distinct_and_accept_negative_task_ou
 ):
     scenario["observed"]["successes"][17] = warm_success
     original_references = {path.name: path.read_bytes() for path in scenario["baseline"].iterdir()}
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     case.run_case(audit)
     assert audit["complete"] is audit["final_full_state_exact"] is True
     assert [(name, seed) for name, seed, _ in scenario["observed"]["calls"]] == [
@@ -384,7 +393,7 @@ def test_should_validate_reference_with_its_own_mse_policy_before_new_controls(s
     else:
         raw["sparse_return"] = False
     path.write_text(json.dumps(raw), encoding="utf8")
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     with pytest.raises((AssertionError, ValueError)):
         case.run_case(audit)
     assert scenario["observed"]["calls"] == [] and audit["rollouts"] == []
@@ -398,7 +407,7 @@ def test_should_keep_first_paid_mixed_trace_and_refuse_further_controls_after_fa
     data, scenario, failure
 ):
     scenario["observed"]["failure"] = failure
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     with pytest.raises((AssertionError, ValueError, RuntimeError)):
         case.run_case(audit)
     assert len(scenario["observed"]["calls"]) == 1
@@ -418,8 +427,9 @@ def test_should_keep_first_paid_mixed_trace_and_refuse_further_controls_after_fa
 def test_should_reread_first_trace_after_owner_getter_before_second_native_call(
     scenario, monkeypatch
 ):
-    audit = dict(complete=False, readouts=[], rollouts=[])
-    guard, changed = case.prior.same_state, []
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
+    guard = case.prior.same_state
+    changed: list[Path] = []
 
     def observe(expected, owner):
         guard(expected, owner)
