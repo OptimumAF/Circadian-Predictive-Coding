@@ -4,11 +4,12 @@ from dataclasses import asdict
 from hashlib import sha256
 import json
 import importlib.util
-from pathlib import Path
 from typing import Any
 
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
+from scripted_process_memory import scripted_rss_sampler
 from scripts import minigrid_affine_development as development
 from scripts import minigrid_affine_workflow as workflow
 from scripts import run_minigrid_linear_fit_control as cli
@@ -75,6 +76,7 @@ def record():
 
 
 def literal_source(path, monkeypatch):
+    monkeypatch.setattr(development, "ProcessRssSampler", scripted_rss_sampler)
     raw = (json.dumps(record()) + "\n").encode()
     path.write_bytes(raw)
     monkeypatch.setattr(development, "SOURCE_BYTES", len(raw))
@@ -122,10 +124,7 @@ def test_should_execute_cli_using_original_loop_on_fixed_development_plan(comple
     assert games["work"]["environment_steps_attempted"] == 4
     assert "development initial frame" in games["public_history"]["storage_scope"]
     assert predefined_layouts()[0].branch_row == 3
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/affine-development-layout-20261025/execute.py"
-    )
+    path = RUN_DRIVERS / "affine-development-layout-20261025/execute.py"
     spec = importlib.util.spec_from_file_location("a4_result_reader", path)
     assert spec is not None and spec.loader is not None
     reader = importlib.util.module_from_spec(spec)
@@ -272,6 +271,7 @@ def test_should_retain_original_receipts_when_provenance_callback_is_corrupted(
 
 
 def test_should_refuse_wrong_source_bytes_before_decode_or_work(monkeypatch, tmp_path):
+    monkeypatch.setattr(development, "ProcessRssSampler", scripted_rss_sampler)
     path = tmp_path / "wrong.json"
     path.write_text("{}")
     monkeypatch.setattr(

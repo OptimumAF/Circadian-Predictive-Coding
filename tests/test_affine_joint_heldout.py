@@ -8,6 +8,7 @@ import sys
 
 import pytest
 
+from scripted_process_memory import scripted_rss_sampler
 from scripts import minigrid_affine_workflow as workflow
 from scripts import minigrid_affine_probe_games as saved
 from scripts import run_minigrid_linear_fit_control as cli
@@ -25,13 +26,19 @@ import test_portable_affine_adaptation as old_workflow
 import test_minigrid_minimum_change_probe as delegates
 
 scripted = old_workflow.scripted
-predictions = delegates.scripted
+literal_predictions = delegates.scripted
 REAL_COMPARE = private.compare_private_rehearsal
 
 
 class FinalEnvironment(AllContextEnvironment):
     def _frame(self, step):
         return public_frame(self.cue, step, wall_color=4, rotation=self.layout.rotation)
+
+
+@pytest.fixture
+def predictions(literal_predictions, monkeypatch):
+    monkeypatch.setattr(private, "ProcessRssSampler", scripted_rss_sampler)
+    return literal_predictions
 
 
 @pytest.fixture

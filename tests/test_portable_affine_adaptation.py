@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 import numpy as np
 
+from scripted_process_memory import scripted_rss_sampler
 from scripts import minigrid_affine_workflow as workflow
 from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_affine_probe as original
@@ -79,6 +80,7 @@ def comparison():
 
 @pytest.fixture
 def scripted(monkeypatch):
+    monkeypatch.setattr(workflow, "ProcessRssSampler", scripted_rss_sampler)
     box = dict(
         training=complete_training(),
         state=reference_state(),
@@ -421,6 +423,7 @@ def test_should_check_outer_boundary_between_absolute_stream_updates_without_ren
         if stop_after_first and stops:
             raise TimeoutError("original outer deadline")
 
+    monkeypatch.setattr(cli, "ProcessRssSampler", scripted_rss_sampler)
     monkeypatch.setattr(stream_module, "AttributionStream", ScriptedStream)
     monkeypatch.setattr(
         ContextLinearLearner, "predict", lambda self, x: np.full((len(x), 7), 1 / 7)
