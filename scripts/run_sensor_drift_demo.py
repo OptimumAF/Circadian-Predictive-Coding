@@ -21,6 +21,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="use twelve baseline-A batches for post-calibration false alarms; requires --monitoring",
     )
+    condition.add_argument(
+        "--gradual-brightness",
+        action="store_true",
+        help="reach the same B brightness in four increments, then return to the original A",
+    )
     parser.add_argument("--method", choices=("bp", "pc", "neutral_cpc", "gated_cpc"), default="bp")
     parser.add_argument(
         "--heldout",
@@ -59,6 +64,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--stationary does not use recurring --heldout or --learnability protocols")
     if args.incident_replay and not (args.replay and args.monitoring):
         parser.error("--incident-replay requires --replay --monitoring")
+    if args.gradual_brightness and args.replay:
+        parser.error("--gradual-brightness replay has no fixed exposure contract")
     if args.method != "bp" and (args.scheduled or args.replay):
         parser.error("--scheduled and --replay require --method bp")
     if args.learnability and (args.scheduled or args.replay):
@@ -78,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
         options["contrast_inversion"] = True
     if args.stationary:
         options["stationary"] = True
+    if args.gradual_brightness:
+        options["gradual_brightness"] = True
     if args.monitoring:
         options["monitoring"] = True
     if args.scheduled:

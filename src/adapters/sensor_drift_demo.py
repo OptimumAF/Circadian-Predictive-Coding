@@ -39,6 +39,7 @@ def _validate_modes(
     incident_replay: bool,
     stationary: bool = False,
     contrast_inversion: bool = False,
+    gradual_brightness: bool = False,
 ) -> None:
     from src.adapters.sensor_learners import validate_sensor_method
 
@@ -54,13 +55,18 @@ def _validate_modes(
             incident_replay,
             stationary,
             contrast_inversion,
+            gradual_brightness,
         )
     ):
         raise ValueError(
-            "sensor monitoring, scheduled, replay, learnability, heldout, incident_replay, stationary and contrast_inversion flags must be exact bools"
+            "sensor monitoring, scheduled, replay, learnability, heldout, incident_replay, stationary, contrast_inversion and gradual_brightness flags must be exact bools"
         )
     if stationary and contrast_inversion:
         raise ValueError("stationary and contrast inversion are separate sensor conditions")
+    if gradual_brightness and (stationary or contrast_inversion):
+        raise ValueError("gradual brightness requires its own sensor condition")
+    if gradual_brightness and replay:
+        raise ValueError("gradual brightness replay has no fixed exposure contract")
     if stationary and not monitoring:
         raise ValueError("stationary sensor control requires monitoring")
     if stationary and (learnability or heldout):
@@ -90,6 +96,7 @@ def describe_protocol(
     incident_replay: bool = False,
     stationary: bool = False,
     contrast_inversion: bool = False,
+    gradual_brightness: bool = False,
 ) -> dict[str, Any]:
     _validate_modes(
         monitoring,
@@ -101,6 +108,7 @@ def describe_protocol(
         incident_replay,
         stationary,
         contrast_inversion,
+        gradual_brightness,
     )
     result: dict[str, Any] = dict(
         protocol="sensor_brightness_prearrival_bp_v1",
@@ -248,6 +256,16 @@ def describe_protocol(
             fixture="B pixels = 1 - original A pixels; semantic labels unchanged; A returns exactly",
             limitations="fixed camera contrast reversal; repeated training frames, one initialization, no comparative benefit established",
         )
+    if gradual_brightness:
+        from src.core.sensor_stream import GRADUAL_BRIGHTNESS_OFFSETS
+
+        result.update(
+            protocol=result["protocol"].removesuffix("_v1") + "_gradual_v1",
+            phases=["A", "gradual_brightness", "A_return"],
+            fixture="four equal brightness increments in B and exact baseline-A return",
+            brightness_offsets=list(GRADUAL_BRIGHTNESS_OFFSETS),
+            phase_information="logged by the stream; the learner receives public pixels and arrived labels",
+        )
     if stationary:
         result.update(
             protocol=result["protocol"].replace("sensor_brightness_", "sensor_stationary_"),
@@ -281,6 +299,7 @@ def run_demo(
     incident_replay: bool = False,
     stationary: bool = False,
     contrast_inversion: bool = False,
+    gradual_brightness: bool = False,
 ) -> dict[str, Any]:
     """Run one fixed small qualification; failures retain attempted diagnostic work."""
     _validate_modes(
@@ -293,6 +312,7 @@ def run_demo(
         incident_replay,
         stationary,
         contrast_inversion,
+        gradual_brightness,
     )
     started = monotonic()
     from src.adapters.sensor_learners import build_sensor_learner
@@ -325,6 +345,7 @@ def run_demo(
         incident_replay=incident_replay,
         **({"stationary": True} if stationary else {}),
         **({"contrast_inversion": True} if contrast_inversion else {}),
+        **({"gradual_brightness": True} if gradual_brightness else {}),
     )
     pending: dict[tuple[str, ...], dict[str, Any]] = {}
     rows: list[dict[str, Any]] = []
@@ -366,6 +387,8 @@ def run_demo(
             fixture_options = {"stationary": True} if stationary else {}
             if contrast_inversion:
                 fixture_options["contrast_inversion"] = True
+            if gradual_brightness:
+                fixture_options["gradual_brightness"] = True
             fixture = make_sensor_stream(**fixture_options)
             training = tuple(
                 AttributionBatch(
