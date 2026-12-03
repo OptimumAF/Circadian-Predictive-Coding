@@ -10,6 +10,7 @@ import importlib
 import json
 import math
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -138,7 +139,7 @@ def test_should_restore_exact_a_prefix_statistics_prototypes_and_owned_state_wit
         "train_batch",
         lambda *_a, **_k: pytest.fail("restore appended prototypes"),
     )
-    audit = {}
+    audit: dict[str, Any] = {}
     model = case.restore_source(source_data["warm"], accepted, archived_source, audit)
     state = model.snapshot_state()
     assert accepted == original
@@ -322,7 +323,7 @@ def synthetic_case(source_data, archived_source, monkeypatch, tmp_path):
     monkeypatch.setattr(case, "REFERENCE_PATH", reference_path)
     monkeypatch.setattr(case, "ACCEPTED_STAGE", accepted_stage)
     monkeypatch.setattr(sys, "argv", ["case", "--output", str(stage / "policy-rollout.json")])
-    observed = dict(calls=[], restored=[], mutate=None, successes={}, fail=None)
+    observed: dict[str, Any] = dict(calls=[], restored=[], mutate=None, successes={}, fail=None)
     actual_restore = case.restore_source
 
     def restored(*args, **kwargs):
