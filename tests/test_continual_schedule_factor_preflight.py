@@ -9,6 +9,10 @@ from typing import Any
 
 import numpy as np
 import pytest
+from factor_cli_value_fixtures import retained_factor_result
+
+from scripts import run_p63_schedule_factor_development as scored_adapter
+from scripts import run_p63_schedule_factor_preflight as adapter
 
 from src.app import continual_arrived_benchmark as arrived
 from src.app import continual_shift_benchmark as base
@@ -64,6 +68,7 @@ def test_should_reject_changed_schedule_manifest_before_source_access(
         study.run_schedule_factor_preflight(replace(manifest, periodic_interval=2))
 
 
+@pytest.mark.prospective_native
 def test_should_repeat_all_train_only_cells_with_arrival_outer_and_final_sentinels(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -118,6 +123,7 @@ def test_should_repeat_all_train_only_cells_with_arrival_outer_and_final_sentine
         )
 
 
+@pytest.mark.prospective_native
 def test_should_count_rejected_replay_executions_and_apply_no_baseline_replay(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -162,6 +168,7 @@ def test_should_count_rejected_replay_executions_and_apply_no_baseline_replay(
                     assert decision.parameter_sha256_before == decision.parameter_sha256_after
 
 
+@pytest.mark.prospective_native
 def test_should_reset_adaptive_spacing_only_on_committed_fixture_events(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -204,7 +211,9 @@ def test_should_reset_adaptive_spacing_only_on_committed_fixture_events(
 
 def test_should_reject_forged_readiness_replay_and_rollback_cost_facts() -> None:
     manifest = study.fixed_schedule_factor_manifest()
-    result = json.loads(json.dumps(asdict(study.run_schedule_factor_preflight(manifest))))
+    result = retained_factor_result(
+        adapter, scored_adapter.REFERENCE_DIR, scored_adapter.REFERENCE_SHA256
+    )
     expected = json.loads(json.dumps(asdict(manifest)))
     broken = deepcopy(result)
     broken["seed_results"][0]["opportunities"][0]["decisions"][1]["adaptive_due"] = True

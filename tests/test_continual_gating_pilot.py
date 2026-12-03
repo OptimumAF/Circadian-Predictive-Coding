@@ -56,6 +56,7 @@ def test_should_preflight_fixed_seeds_and_work_before_source_access(
         run_gating_pilot(replace(manifest, seeds=(41, 43, 59, 61)))
 
 
+@pytest.mark.prospective_native
 def test_should_match_neutral_pc_and_never_open_final_source(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

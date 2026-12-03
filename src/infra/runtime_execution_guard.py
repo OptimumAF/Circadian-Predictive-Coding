@@ -60,6 +60,17 @@ class RuntimeExecutionCatalog:
     instructions_by_id: Mapping[int, Mapping[int, str]]
 
 
+def _instruction_names(code: types.CodeType) -> dict[int, str]:
+    if sys.implementation.name == "cpython" and sys.version_info[:2] == (3, 14):
+        unpack = getattr(dis, "_unpack_opargs", None)
+        names = getattr(dis, "_all_opname", None)
+        if unpack is not None and names is not None:
+            # Use the same raw-code walker as CPython disassembly. The guard only
+            # consumes offsets and names; operand resolution is evidence-only.
+            return {offset: names[opcode] for offset, _, opcode, _ in unpack(code.co_code)}
+    return {row.offset: row.opname for row in dis.get_instructions(code)}
+
+
 def capture_runtime_execution_catalog() -> RuntimeExecutionCatalog:
     functions = tuple(value for value in gc.get_objects() if type(value) is types.FunctionType)
     codes: dict[int, types.CodeType] = {}
@@ -71,9 +82,7 @@ def capture_runtime_execution_catalog() -> RuntimeExecutionCatalog:
         codes[id(code)] = code
         pending.extend(value for value in code.co_consts if type(value) is types.CodeType)
     instructions = {
-        identity: types.MappingProxyType(
-            {row.offset: row.opname for row in dis.get_instructions(code)}
-        )
+        identity: types.MappingProxyType(_instruction_names(code))
         for identity, code in codes.items()
     }
     return RuntimeExecutionCatalog(

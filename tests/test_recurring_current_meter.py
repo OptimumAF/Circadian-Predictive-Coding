@@ -1,16 +1,13 @@
 """AST-extracted real native observer helpers; no producer execution/import."""
 
 import ast
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
-SOURCE = (
-    Path(__file__).resolve().parents[1]
-    / "artifacts/runs/recurring-current-native-20261101/native_observe.py"
-)
+SOURCE = RUN_DRIVERS / "recurring-current-native-20261101/native_observe.py"
 
 
 def helpers(now=0.0, peak=64):

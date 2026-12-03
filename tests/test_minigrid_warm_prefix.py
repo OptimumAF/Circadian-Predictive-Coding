@@ -1,4 +1,4 @@
-"""Exact saved-prefix parity without native training or environment work."""
+"""Exact recurrent prefix parity without native training or environment work."""
 
 from copy import deepcopy
 from typing import Any
@@ -6,12 +6,18 @@ from typing import Any
 import pytest
 
 from src.adapters import minigrid_warm_start as warm
+from test_minigrid_weighted_bc_pilot import simulated_recurrent_readout
+from test_minigrid_weighted_bc_pilot import (
+    original_admitted_reference as original_admitted_reference,
+)
+from test_minigrid_weighted_bc_pilot import raw_reference as raw_reference
 
 
-@pytest.fixture(scope="module")
-def accepted() -> dict[str, Any]:
-    # Reuse existing admission once. No native models/probe/final data.
-    return warm._admit_reference(warm._load_reference())
+@pytest.fixture(scope="module", params=["scripted", "retained"])
+def accepted(request: pytest.FixtureRequest) -> dict[str, Any]:
+    if request.param == "retained":
+        return request.getfixturevalue("original_admitted_reference")
+    return {"evaluations": [simulated_recurrent_readout(point) for point in warm.POINTS]}
 
 
 @pytest.mark.parametrize("index", range(5))

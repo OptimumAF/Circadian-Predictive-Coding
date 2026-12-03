@@ -17,6 +17,10 @@ from provider_construction_profile import ProviderConstructionProfile
 from provider_deferred_construction import DeferredConstructionRole
 from provider_source_classes import FixtureSourceClasses, LoadedSourceClasses, PreparedSourceClasses
 from provider_source_loader import ApprovedSourceImport, FixtureSourceLoader, LoadedFixtureSource
+from provider_profile_platform import requires_construction_profile
+
+
+pytestmark = requires_construction_profile
 
 
 LABELS = (

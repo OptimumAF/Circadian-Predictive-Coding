@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from confirmation_source_fixture import materialize_confirmation_sources
 
 from scripts import run_p67_confirmation_training as adapter
 from src.app import continual_arrived_benchmark as arrived
@@ -624,9 +625,20 @@ def test_should_fail_worker_resources_before_any_builder_or_training(
 
 
 def test_should_pin_the_entire_static_local_dependency_closure_without_saved_artifacts(
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    root = Path(adapter.__file__).resolve().parents[1]
+    root = materialize_confirmation_sources(tmp_path / "frozen-training-sources")
+    older_adapters = [old for old, _ in adapter.inventory.ADAPTERS.values()]
+    for old in (
+        adapter,
+        adapter.inventory.artifacts,
+        adapter.inventory.schedule.c5_adapter,
+        adapter.inventory.combined.c7_adapter,
+        adapter.inventory.parent.c9b_adapter,
+        *older_adapters,
+    ):
+        monkeypatch.setattr(old, "REPO_ROOT", root)
     monkeypatch.setattr(arrived, "_build_phase_a_roles", _forbid)
     monkeypatch.setattr(arrived, "_build_phase_b_roles", _forbid)
     monkeypatch.setattr(CircadianPredictiveCodingNetwork, "__init__", _forbid)

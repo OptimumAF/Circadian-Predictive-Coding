@@ -20,6 +20,10 @@ import pytest
 
 from provider_code_path import pin_provider_code_path
 from provider_construction_profile import OwnerConstructionRole, ProviderConstructionProfile
+from provider_profile_platform import requires_construction_profile
+
+
+pytestmark = requires_construction_profile
 
 
 LABELS = (

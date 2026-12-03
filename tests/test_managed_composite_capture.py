@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 from collections import deque
-from pathlib import Path
 from unittest.mock import patch
 from typing import Any
 import json
@@ -54,7 +53,7 @@ def values(record):
 
 
 @pytest.fixture(scope="module")
-def graphs(request):
+def graphs(tmp_path_factory):
     with pytest.MonkeyPatch.context() as monkey:
         for kind in (BackpropLearner, CircadianLearner):
             for name in ("train_batch", "predict", "snapshot_state", "restore_state"):
@@ -182,7 +181,7 @@ def graphs(request):
         for owner, life, runtime, controller, promotion in result:
             assert runtime._budget.updates_completed == 0
             assert life._admitted_bytes == 32 and life._copy_budget._charged <= 4096
-        folder = Path(request.config.option.basetemp)
+        folder = tmp_path_factory.getbasetemp()
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "composite-native-work.json").write_text(
             json.dumps(

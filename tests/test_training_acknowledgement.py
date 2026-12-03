@@ -223,13 +223,27 @@ def test_should_settle_recurring_receipts_and_call_existing_publication_with_onl
     )
     reports: dict[str, Any] = {}
     published = []
+
     # This test asserts drain admission, not actor swap; actual guarded serving
     # is validated separately with the original PromotableActor and guards.
-    monkeypatch.setattr(
-        cli,
-        "_publish_at_drain",
-        lambda actor, runtime, callback, tick, feedback, report, completed: callback(runtime, tick),
-    )
+    def publish(
+        serving_actor,
+        runtime,
+        callback,
+        tick,
+        feedback,
+        report,
+        completed,
+        *,
+        rejected_guard_digest,
+        record_key,
+    ):
+        assert serving_actor is actor and report is reports
+        assert completed == 2 and record_key == "drain_publication"
+        assert rejected_guard_digest is None
+        return callback(runtime, tick)
+
+    monkeypatch.setattr(cli, "_publish_at_drain", publish)
     runtime, _ = cli._reference_schedule(
         source,
         actor,

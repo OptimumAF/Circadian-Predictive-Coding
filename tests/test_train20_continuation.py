@@ -16,6 +16,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 from src.adapters import numpy_continuous_bc as bp
 from src.core import pick_cube_action_history as history
@@ -31,10 +32,7 @@ def forbidden(*args, **kwargs):
 
 @pytest.fixture(scope="module")
 def continuation():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/train20-corrected-continuation-20261021/continuation.py"
-    )
+    path = RUN_DRIVERS / "train20-corrected-continuation-20261021/continuation.py"
     spec = importlib.util.spec_from_file_location("test_train20_continuation_helper", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

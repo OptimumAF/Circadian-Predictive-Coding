@@ -74,6 +74,7 @@ class _ProcessRuntimeLease:
             "source_attestation": False,
         }
         raw = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+        encoded = raw.encode()
         self._observer.phase_timings.append(
             {
                 "python_seconds": python_done - started,
@@ -83,7 +84,7 @@ class _ProcessRuntimeLease:
                 "python_functions": len(python["functions"]),
                 "native_images": len(native["images"]),
                 "executable_regions": len(native["executable_regions"]),
-                "complete_runtime_bytes": len(raw.encode()),
+                "complete_runtime_bytes": len(encoded),
             }
         )
         if self._baseline is not None and raw != self._baseline:
@@ -101,7 +102,7 @@ class _ProcessRuntimeLease:
             now,
             self._entrypoints,
             raw,
-            EvidenceIdentity(len(raw.encode()), sha256(raw.encode()).hexdigest()),
+            EvidenceIdentity(len(encoded), sha256(encoded).hexdigest()),
         )
         self._baseline, self._last_utc = raw, now
         self._sequence += 1

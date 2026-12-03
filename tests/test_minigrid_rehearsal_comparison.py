@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from retained_artifact import retained_artifact
 
 from src.adapters import minigrid_probe_rehearsal as option
 from src.adapters.minigrid_rehearsal_comparison import compare_reports
@@ -14,7 +15,7 @@ STAGE = Path(__file__).resolve().parents[1] / "artifacts/runs/joint-catalogue-st
 
 def pair(method="bp"):
     """Fabricate work-only replay branches, preserving historical curves as fakes."""
-    control = json.loads((STAGE / (method + ".txt")).read_text(encoding="utf8"))
+    control = json.loads(retained_artifact(STAGE / f"{method}.txt").read_text(encoding="utf8"))
     replay = deepcopy(control)
     option.describe(replay["protocol"])
     old = deepcopy(replay["training_sources"][:2])

@@ -1,6 +1,7 @@
 """Original-clock elapsed purge, quiescent retries and bounded automatic worker."""
 
 from dataclasses import replace
+from threading import Event
 import pytest
 
 from src.app.retention_expiry import RetentionExpiryDriver
@@ -197,6 +198,36 @@ def test_should_stop_with_busy_data_unfinished_then_finish_cleanup_without_nativ
         and not gate.snapshot().paused
         and runtime._inbox._experiences == {}
     )
+
+
+def test_should_join_cleanly_if_stop_wins_worker_poll_admission(monkeypatch):
+    owner, _, driver, _, runtime, _, _, gate, budget = setup()
+    owner.declare(declaration())
+    record(owner)
+    worker_at_poll = Event()
+    original = driver.poll_once
+
+    def after_stop():
+        worker_at_poll.set()
+        assert driver._stop.wait(driver._limits.join_timeout_seconds)
+        return original()
+
+    monkeypatch.setattr(driver, "poll_once", after_stop)
+    try:
+        with runtime._exclusive():
+            driver.start()
+            assert worker_at_poll.wait(driver._limits.join_timeout_seconds)
+            assert driver.stop() is False
+            observed = driver.snapshot()
+            assert observed.state == "stopped" and observed.error_type is None
+            assert not observed.alive and observed.pending_cleanup and observed.purges == 0
+            assert observed.polls == 0 and observed.cleanup_attempts == 1
+            assert gate.snapshot().paused and runtime._inbox._experiences
+        assert driver.finish_cleanup().outcome == "purged"
+        assert not runtime._inbox._experiences and budget.updates_completed == 0
+        assert driver.snapshot().cleanup_attempts == 2 and driver.stop() is True
+    finally:
+        driver.stop()
 
 
 def test_should_run_real_bounded_worker_and_join_after_automatic_purge():

@@ -66,20 +66,23 @@ def _reference() -> dict[str, Any]:
 def test_should_reject_changed_manifest_and_reference_before_source_access(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    reference = _reference()
+    manifest = preflight.fixed_schedule_factor_manifest()
+    serialized = preflight._json_value(manifest)
+    reference = dict(
+        protocol_id=serialized["protocol_id"], manifest=serialized, outer_selection_scored=True
+    )
 
     def no_source(*args: object, **kwargs: object) -> None:
         raise AssertionError("source opened before contract validation")
 
     monkeypatch.setattr(arrived, "_build_phase_a_roles", no_source)
-    manifest = preflight.fixed_schedule_factor_manifest()
     with pytest.raises(ValueError, match="frozen manifest"):
         development.run_schedule_factor_development(replace(manifest, seeds=(79,)), reference)
-    reference["outer_selection_scored"] = True
     with pytest.raises(ValueError, match="evaluation seal differs"):
         development.run_schedule_factor_development(manifest, reference)
 
 
+@pytest.mark.prospective_native
 def test_should_fail_late_seed_fact_mismatch_before_any_outer_access(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -103,6 +106,7 @@ def test_should_fail_late_seed_fact_mismatch_before_any_outer_access(
         )
 
 
+@pytest.mark.prospective_native
 def test_should_reject_changed_replay_fact_before_outer_access(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -131,6 +135,7 @@ def test_should_reject_changed_replay_fact_before_outer_access(
         )
 
 
+@pytest.mark.prospective_native
 def test_should_score_all_cells_only_after_global_gate_with_final_sealed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -196,6 +201,7 @@ def test_should_score_all_cells_only_after_global_gate_with_final_sealed(
                 )
 
 
+@pytest.mark.prospective_native
 def test_should_reject_late_checkpoint_copy_mismatch_before_first_score(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

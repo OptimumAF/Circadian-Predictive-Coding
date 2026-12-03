@@ -161,7 +161,9 @@ class WindowsRuntimeImages:
                 or observed.value != count
             ):
                 raise ValueError("native executable memory cannot be completely observed")
-            digest.update(self._block_buffer.raw[:count])
+            # The native read returned exactly count bytes. Copy only that span,
+            # even when a small region uses the shared one-megabyte buffer.
+            digest.update(ctypes.string_at(self._block_buffer, count))
             offset += count
         return {"byte_count": size, "sha256": digest.hexdigest()}
 

@@ -2,11 +2,11 @@
 
 import importlib.util
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 torch = pytest.importorskip("torch")
 
@@ -18,10 +18,7 @@ from test_clm_ticket_workflow import PublicTextTokens
 
 
 def module():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/clm-workflow-fresh-native-20261025/fresh_case.py"
-    )
+    path = RUN_DRIVERS / "clm-workflow-fresh-native-20261025/fresh_case.py"
     spec = importlib.util.spec_from_file_location("fresh_workflow_case", path)
     assert spec is not None and spec.loader is not None
     value = importlib.util.module_from_spec(spec)

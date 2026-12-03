@@ -3,7 +3,6 @@
 from copy import deepcopy
 from dataclasses import fields, replace
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -143,7 +142,7 @@ def make_owner(variant):
 
 
 @pytest.fixture(scope="module")
-def actual(request):
+def actual(tmp_path_factory):
     with pytest.MonkeyPatch.context() as patch:
         for name in ("train_batch", "predict", "snapshot_state", "restore_state"):
             patch.setattr(BackpropLearner, name, lambda *a, **k: pytest.fail("native operation"))
@@ -158,7 +157,7 @@ def actual(request):
             assert driver is None or (driver._thread is None and driver._polls == 0)
             assert life._copy_budget is None or life._copy_budget._charged == 24
             assert [port.calls for port in ports] == before
-    folder = Path(request.config.option.basetemp)
+    folder = tmp_path_factory.getbasetemp()
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "paired-native-work.json").write_text(
         json.dumps(

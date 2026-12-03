@@ -1,10 +1,8 @@
 """Saved BP reuse and fixed missing-arm admission, with no learner execution.
 
-Parse the two fixed original evidence logs once, then reread bytes once to check
-preservation. Every live arm, final-state
-observer and neutral comparator is a nonnumeric stub: zero model initializers,
-fits, updates, predictions, gradients, random draws or native calls. Only saved
-report scalar arithmetic and finite JSON comparisons execute in the driver.
+Use the bundled accepted comparison to reconstruct the continuation's original
+comparison inputs. Check that projection against the retained logs when present.
+Live arms, final-state checks and neutral comparisons are numeric-free stubs.
 """
 
 from copy import deepcopy
@@ -13,24 +11,55 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from retained_artifact import retained_artifact
 
 from scripts import continue_continuous_probe_control as study
 
 
 FAMILIES = ("pc", "neutral-cpc", "active-cpc")
+ROOT = Path(__file__).resolve().parents[1]
+BUNDLED = ROOT / "examples/continuous_comparison/controls.json"
 
 
 @pytest.fixture(scope="module")
-def originals():
-    root = Path(__file__).resolve().parents[1] / "artifacts" / "runs"
-    reference_path = root / "continuous-probe-direction-20261020" / "example-run.log"
-    failed_path = root / "continuous-probe-control-20261020" / "example-run.log"
-    reference_bytes, failed_bytes = reference_path.read_bytes(), failed_path.read_bytes()
-    reference = json.loads(reference_bytes.decode("utf8"))
-    failed, end = json.JSONDecoder().raw_decode(failed_bytes.decode("utf8"))
-    assert failed["complete"] is False and "Traceback" in failed_bytes.decode("utf8")[end:]
-    assert set(failed["reports"]) == {"bp"} and set(reference["reports"]) == {"bp", *FAMILIES}
-    return reference, failed, reference_bytes, failed_bytes
+def controls():
+    raw = BUNDLED.read_bytes()
+    published = json.loads(raw)
+    assert published["complete"] is True
+    reports = published["reports"]
+    states = published["final_states"]
+    original = published["original_invocation"]
+    assert original["disposition"] == "FAILED/SPENT"
+    reference = dict(
+        reports={name: study._inherited_report(report) for name, report in reports.items()},
+        final_states=states,
+    )
+    failed = dict(
+        complete=original["complete"],
+        error=original["error"],
+        reports={"bp": reports["bp"]},
+        final_states={"bp": deepcopy(states["bp"])},
+    )
+    return reference, failed, raw
+
+
+def test_retained_originals_match_the_bundled_projection(controls):
+    reference, failed, _ = controls
+    root = ROOT / "artifacts/runs"
+    reference_path = retained_artifact(root / "continuous-probe-direction-20261020/example-run.log")
+    failed_path = retained_artifact(root / "continuous-probe-control-20261020/example-run.log")
+    original = json.loads(reference_path.read_bytes())
+    failed_text = failed_path.read_text(encoding="utf-8")
+    failed_original, end = json.JSONDecoder().raw_decode(failed_text)
+    assert "Traceback" in failed_text[end:]
+    assert failed_original["complete"] is failed["complete"] is False
+    assert failed_original["error"] == failed["error"]
+    assert failed_original["reports"] == failed["reports"]
+    assert failed_original["final_states"] == failed["final_states"]
+    assert original["final_states"] == reference["final_states"]
+    assert {
+        name: study._without_elapsed(report) for name, report in original["reports"].items()
+    } == reference["reports"]
 
 
 def synthetic_result(reference, failed, family):
@@ -58,8 +87,8 @@ def synthetic_result(reference, failed, family):
 
 
 @pytest.fixture
-def harness(originals, monkeypatch):
-    reference, failed = deepcopy(originals[0]), deepcopy(originals[1])
+def harness(controls, monkeypatch):
+    reference, failed = deepcopy(controls[:2])
     results = {family: synthetic_result(reference, failed, family) for family in FAMILIES}
     calls, comparisons = [], []
 
@@ -370,22 +399,14 @@ def test_should_keep_malformed_paid_observation_unknown_without_masking_original
     assert "incomplete" in payload["error"]
 
 
-def test_should_return_owned_bp_metadata_without_modifying_original_failed_bytes(
-    harness, originals
-):
+def test_should_return_owned_bp_metadata_without_modifying_bundled_bytes(harness, controls):
     reference, failed, _results, _calls, _comparisons, run_arm = harness
     expected = deepcopy(failed)
     payload = study.continue_study(reference, failed, run_arm=run_arm)
     payload["reports"]["bp"]["work"]["training_rows"] += 1
     payload["final_states"]["bp"]["training_examples"] += 1
     assert failed == expected
-    root = Path(__file__).resolve().parents[1] / "artifacts" / "runs"
-    assert (
-        root / "continuous-probe-direction-20261020" / "example-run.log"
-    ).read_bytes() == originals[2]
-    assert (
-        root / "continuous-probe-control-20261020" / "example-run.log"
-    ).read_bytes() == originals[3]
+    assert BUNDLED.read_bytes() == controls[2]
 
 
 def test_should_refuse_final_control_score_role_replacement_before_next_arm(harness):

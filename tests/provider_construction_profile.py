@@ -685,7 +685,7 @@ class ProviderConstructionProfile(ProviderEntryProfile):
         ):
             raise ValueError(_ERROR)
         pending_count = 0
-        owners: list[object] = []
+        owner_ids: set[int] = set()
         for state in self._states:
             _require_role(state)
             if len(state.ready) + (state.pending is not None) > state.values[7]:
@@ -693,16 +693,17 @@ class ProviderConstructionProfile(ProviderEntryProfile):
             rows = (*state.ready, state.pending) if state.pending is not None else state.ready
             pending_count += state.pending is not None
             for enrollment in rows:
-                if any(enrollment.owner is owner for owner in owners):
+                owner_id = id(enrollment.owner)
+                if owner_id in owner_ids:
                     raise ValueError("duplicate enrollment")
-                owners.append(enrollment.owner)
+                owner_ids.add(owner_id)
                 ready = enrollment is not state.pending
                 if ready and enrollment.frame is not None:
                     raise ValueError("ready frame retained")
                 if not ready and type(enrollment.frame) is not FrameType:
                     raise TypeError("pending frame is not native")
                 _check_owner(state, enrollment, ready)
-        if pending_count > 1 or len(owners) > 64:
+        if pending_count > 1 or len(owner_ids) > 64:
             raise ValueError(_ERROR)
 
     def _pending_state(self):
@@ -851,14 +852,15 @@ class ProviderConstructionProfile(ProviderEntryProfile):
                     break
             self.require_current_enrollments()
             self._observe(frame, event, arg, False)
-            self.require_current_enrollments()
             prior = self._prior_main if threading.get_ident() == self._main else self._prior_thread
+            self.require_current_enrollments()
             if prior is not None:
                 try:
                     prior(frame, event, arg)
                 except BaseException:
                     self._abort("prior_profile_failure")
-            self.require_current_enrollments()
+                # Recheck after real prior-hook work before admitting the return.
+                self.require_current_enrollments()
             self._observe(frame, event, arg, True)
             self.require_current_enrollments()
         except BaseException:

@@ -13,7 +13,11 @@ from typing import Any, NoReturn
 import pytest
 
 from provider_construction_profile import ProviderConstructionProfile
+from provider_profile_platform import requires_construction_profile
 from test_provider_mixed_construction import Parts, TYPE_DICT, ZERO
+
+
+pytestmark = requires_construction_profile
 
 
 HOOK_NAMES = ("len", "hash", "eq", "repr", "getattribute")

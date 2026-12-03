@@ -300,7 +300,6 @@ def test_should_keep_normal_learner_admission_strict_before_spent_budget_checks(
         (FrozenProbeEmbeddingBatch, "train"),
         (FrozenProbeEmbeddingBatch, "probe_test"),
         (FrozenProbeEmbeddingBatch, "final_test"),
-        (FrozenProbeChoiceBatch, "train"),
         (FrozenProbeChoiceBatch, "final_test"),
         (FrozenProbeChoiceBatch, "inner_guard"),
     ],
@@ -308,6 +307,19 @@ def test_should_keep_normal_learner_admission_strict_before_spent_budget_checks(
 def test_should_reject_unadmitted_roles_at_probe_record_birth(probe_case, kind, role):
     with pytest.raises(ValueError):
         kind(probe_case["source"].identity, None, None, role)
+
+
+def test_should_allow_train_choice_readout_without_admitting_training(probe_case):
+    case = probe_case
+    probe = CLMHeadProbe(case["source"], policy=case["policy"], max_readouts=1)
+    readout = replace(case["choice"], role="train")
+    result = probe.predict_choices(readout)
+    assert result.shape == (1, 3)
+    assert probe.work["choice_prediction_attempts"] == probe.work["choice_prediction_returns"] == 1
+    with pytest.raises(ValueError):
+        probe.train_batch(readout, case["targets"])
+    assert probe.completed_updates == probe.training_examples == probe.work["train_attempts"] == 0
+    assert case["source"].work == case["source_work"]
 
 
 @pytest.mark.parametrize(

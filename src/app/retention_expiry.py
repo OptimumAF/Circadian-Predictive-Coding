@@ -22,6 +22,10 @@ from src.core.retention_driver import (
 logger = getLogger(__name__)
 
 
+class _RetentionStopRequested(ValueError):
+    """The worker reached its next poll after stop requested terminal cleanup."""
+
+
 class RetentionExpiryDriver:
     def __init__(self, lifecycle: ManagedDataLifecycle, *, limits: RetentionDriverLimits) -> None:
         if (
@@ -123,6 +127,10 @@ class RetentionExpiryDriver:
     def poll_once(self) -> RetentionPollResult:
         with lease_payload_lock(self._operation_gate, "retention driver"):
             with self._state_gate:
+                if self._state == "stopping":
+                    raise _RetentionStopRequested(
+                        "retention driver terminal;poll allowance cannot renew"
+                    )
                 if self._state not in ("ready", "running"):
                     raise ValueError("retention driver terminal;poll allowance cannot renew")
                 self._polls += 1
@@ -172,6 +180,9 @@ class RetentionExpiryDriver:
         while not self._stop.is_set():
             try:
                 self.poll_once()
+            except _RetentionStopRequested:
+                # Stop can land after the loop's event check, before the poll owns state.
+                break
             except PayloadOwnershipBusy:
                 pass
             except BaseException as error:

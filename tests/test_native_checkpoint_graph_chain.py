@@ -29,14 +29,13 @@ KINDS = [
     "checkpoint_capture",
     "inbox_capture",
     "native_snapshot",
-    "inbox_capture",
+    # Integrity checks borrow the quiescent inbox without copying it.
     "checkpoint_build_state",
     "checkpoint_restore_state",
     "native_restore",
     "native_snapshot",
     "inbox_materialize",
     "native_snapshot",
-    "inbox_capture",
     "native_snapshot",
 ]
 
@@ -258,7 +257,7 @@ def test_should_preserve_original_owner_and_retained_fork_after_observed_native_
         with pytest.raises(RuntimeError, match="restore refused"):
             copies.restore(controller, token)
         assert sequence._window is not None and sequence._window._failed
-    assert [kind for kind, _, _ in trace.records] == KINDS[:8]
+    assert [kind for kind, _, _ in trace.records] == KINDS[: KINDS.index("native_restore") + 1]
     assert owner._shared._runtime is runtime and not runtime._retired
     assert runtime._inbox._historical_completed_updates is None
     learner = controller._models[0]

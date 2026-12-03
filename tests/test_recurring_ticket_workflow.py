@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from retained_artifact import retained_artifact
 
 import scripts.recurring_ticket_workflow_example as study
 from src.adapters.perceptron_learner import PerceptronLearner
@@ -165,12 +166,11 @@ def test_should_write_failed_cli_report_and_nonzero_status(tmp_path, monkeypatch
 def test_should_preserve_saved_no_replay_baseline_after_replay_integration(completed):
     from copy import deepcopy
 
-    baseline = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "artifacts/runs/recurring-ticket-workflow-20261022/actual.json"
-        ).read_bytes()
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "artifacts/runs/recurring-ticket-workflow-20261022/actual.json"
     )
+    baseline = json.loads(retained_artifact(path).read_bytes())
 
     def stable(value):
         result = deepcopy(value)

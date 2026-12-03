@@ -13,6 +13,7 @@ from types import FrameType, FunctionType, GetSetDescriptorType, ModuleType
 from typing import Any, NoReturn, cast
 
 import pytest
+from provider_profile_platform import requires_construction_profile
 
 from provider_code_path import pin_provider_code_path
 from provider_construction_profile import (
@@ -363,6 +364,7 @@ def test_mixed_witness_current_is_fresh_without_charges(tmp_path):
     write_unit(tmp_path, UNIT_NAMES[0], kit, audit, witness=witness)
 
 
+@requires_construction_profile
 def test_mixed_refuses_native_policy_declarations(tmp_path):
     kit, audit = Parts(), Audit()
     guard = audit.check(lambda: kit.profile(tmp_path / BREACH), "profile")
@@ -435,6 +437,7 @@ def test_mixed_refuses_native_policy_declarations(tmp_path):
     write_unit(tmp_path, UNIT_NAMES[1], kit, audit, guard)
 
 
+@requires_construction_profile
 def test_mixed_refuses_hostile_policy_rows_and_keys(tmp_path):
     kit, audit = Parts(), Audit()
     events = audit.hostile_events
@@ -522,6 +525,7 @@ def policy_mutations(kit: Parts):
     )
 
 
+@requires_construction_profile
 def test_mixed_reproves_policy_with_zero_owners(tmp_path):
     kit, audit = Parts(), Audit()
     guard = audit.check(lambda: kit.profile(tmp_path / BREACH), "profile")
@@ -669,14 +673,17 @@ def positive_window(tmp_path: Path, *, deferred: bool, name: str):
     )
 
 
+@requires_construction_profile
 def test_mixed_enrolls_immediate_four_value_modes(tmp_path):
     positive_window(tmp_path, deferred=False, name=UNIT_NAMES[4])
 
 
+@requires_construction_profile
 def test_mixed_enrolls_deferred_four_value_modes(tmp_path):
     positive_window(tmp_path, deferred=True, name=UNIT_NAMES[5])
 
 
+@requires_construction_profile
 def test_mixed_retains_selected_policy_identity(tmp_path):
     kit, audit = Parts(), Audit()
     selected = replace(kit.policy)
@@ -711,6 +718,7 @@ def test_mixed_retains_selected_policy_identity(tmp_path):
     write_unit(tmp_path, UNIT_NAMES[6], kit, audit, guard)
 
 
+@requires_construction_profile
 def test_mixed_preflights_deferred_policy_before_source(tmp_path):
     kit, audit = Parts(deferred=True), Audit()
     guard = audit.check(lambda: kit.profile(tmp_path / BREACH), "profile")
@@ -823,6 +831,7 @@ def run_mixed_negative(mode: str, directory: Path):
 
 
 @pytest.mark.parametrize("mode", MODES, ids=MODES)
+@requires_construction_profile
 def test_mixed_exits_before_foreign_dispatch(tmp_path, mode):
     prior = (sys.getprofile(), threading.getprofile())
     environment = os.environ.copy()

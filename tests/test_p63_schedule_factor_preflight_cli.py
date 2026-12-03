@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -10,15 +9,23 @@ import subprocess
 import sys
 
 import pytest
+from factor_cli_value_fixtures import factor_source_root, retained_factor_result, patch_factor_worker_run
 
 from scripts import run_p63_schedule_factor_preflight as adapter
 from scripts import run_p63_sleep_factor_preflight as artifacts
-from src.app.continual_schedule_factor_preflight import (
-    fixed_schedule_factor_manifest,
-    run_schedule_factor_preflight,
-)
 
 
+@pytest.fixture(autouse=True)
+def source_root(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    if request.node.get_closest_marker("prospective_native") is None:
+        factor_source_root(tmp_path, monkeypatch, adapter.artifacts, adapter)
+
+
+RETAINED = adapter.REPO_ROOT / "artifacts/runs/p63-schedule-factor-preflight"
+RESULT_SHA256 = "87931c5fc3fad5bf50d5b18d07901d04b8a8e827ab4fce4429c0f1644c813c41"
+
+
+@pytest.mark.prospective_native
 def test_should_write_and_read_all_public_schedule_preflight_artifacts(tmp_path: Path) -> None:
     command = [
         sys.executable,
@@ -51,7 +58,7 @@ def test_should_write_and_read_all_public_schedule_preflight_artifacts(tmp_path:
     assert before == {name: path.read_bytes() for name, path in paths.items() if path.exists()}
 
 
-def test_should_reject_changed_source_before_request_and_forged_method_cost(
+def test_should_reject_changed_source_before_request(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     with monkeypatch.context() as patch:
@@ -63,9 +70,10 @@ def test_should_reject_changed_source_before_request_and_forged_method_cost(
         with pytest.raises(ValueError, match="frozen source changed"):
             adapter.run_bounded_preflight(tmp_path)
     assert list(tmp_path.iterdir()) == []
-    result = json.loads(
-        json.dumps(asdict(run_schedule_factor_preflight(fixed_schedule_factor_manifest())))
-    )
+
+
+def test_should_reject_forged_retained_method_cost() -> None:
+    result = retained_factor_result(adapter, RETAINED, RESULT_SHA256)
     result["seed_results"][0]["methods"][0]["applied_replay_updates"] += 2
     with pytest.raises(ValueError, match="work/capacity differs"):
         adapter.verify_result(result)
@@ -77,7 +85,7 @@ def test_should_save_timeout_failure_without_completed_schedule_result(
     def timeout(*args: object, **kwargs: object) -> None:
         raise subprocess.TimeoutExpired(cmd="worker", timeout=120)
 
-    monkeypatch.setattr(adapter.subprocess, "run", timeout)
+    patch_factor_worker_run(monkeypatch, adapter, timeout)
     with pytest.raises(subprocess.TimeoutExpired):
         adapter.run_bounded_preflight(tmp_path)
     paths = adapter.artifact_paths(tmp_path)

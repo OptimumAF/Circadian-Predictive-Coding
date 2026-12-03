@@ -3,13 +3,13 @@
 from copy import deepcopy
 from dataclasses import replace
 import importlib.util
-from pathlib import Path
 import pickle
 from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 from scripts import run_minigrid_paired_bc_smoke as cli
 from src.adapters import minigrid_public_cue_health as health
@@ -271,10 +271,7 @@ def test_should_refuse_invalid_hidden_result_without_reducing_it(scripted, monke
 
 
 def test_should_preserve_default_protocol_bytes_and_describe_extra_costs():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/public-cue-health-20261025/pilot_before.py"
-    )
+    path = RUN_DRIVERS / "public-cue-health-20261025/pilot_before.py"
     spec = importlib.util.spec_from_file_location("before_public_health", path)
     assert spec is not None and spec.loader is not None
     old = importlib.util.module_from_spec(spec)

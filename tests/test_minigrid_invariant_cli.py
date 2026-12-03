@@ -10,6 +10,7 @@ from unittest.mock import patch
 from typing import Any
 
 import pytest
+from retained_artifact import retained_artifact
 
 import scripts.run_minigrid_invariant_pilot as cli
 import scripts.run_minigrid_memory_probe as loader
@@ -70,7 +71,7 @@ def test_should_refuse_ambiguous_or_missing_run_arguments_before_work(monkeypatc
 
 
 def test_should_read_once_validate_full_original_report_and_select_native0_and32(monkeypatch):
-    document = json.loads(SOURCE.read_text(encoding="utf-8"))
+    document = json.loads(retained_artifact(SOURCE).read_text(encoding="utf-8"))
     original = deepcopy(document)
     calls = []
 
@@ -94,7 +95,7 @@ def test_should_read_once_validate_full_original_report_and_select_native0_and32
 
 @pytest.mark.parametrize("fault", ["late_snapshot", "role", "A_record", "prefix_clock"])
 def test_should_reuse_original_full_report_and_A_binding_refusals(monkeypatch, fault):
-    document = json.loads(SOURCE.read_text(encoding="utf-8"))
+    document = json.loads(retained_artifact(SOURCE).read_text(encoding="utf-8"))
     if fault == "late_snapshot":
         document["observations"][-1]["snapshot"]["training_examples"] = 1151
     elif fault == "role":

@@ -10,11 +10,19 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from factor_cli_value_fixtures import factor_source_root, patch_factor_worker_run
 
 from scripts import run_p63_combined_factor_preflight as adapter
 from scripts import run_p63_sleep_factor_preflight as artifacts
 
 
+@pytest.fixture(autouse=True)
+def source_root(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    if request.node.get_closest_marker("prospective_native") is None:
+        factor_source_root(tmp_path, monkeypatch, artifacts, adapter.c5_adapter, adapter)
+
+
+@pytest.mark.prospective_native
 def test_should_publish_all_combined_cells_and_verify_exclusive_artifacts(tmp_path: Path) -> None:
     command = [
         sys.executable,
@@ -82,7 +90,7 @@ def test_should_save_failure_without_unscored_result(
             raise subprocess.TimeoutExpired(cmd="worker", timeout=120)
         return SimpleNamespace(returncode=0, stdout='{"result": NaN}', stderr="")
 
-    monkeypatch.setattr(adapter.subprocess, "run", failed)
+    patch_factor_worker_run(monkeypatch, adapter, failed)
     with pytest.raises((subprocess.TimeoutExpired, ValueError)):
         adapter.run_bounded_preflight(tmp_path)
     paths = adapter.artifact_paths(tmp_path)

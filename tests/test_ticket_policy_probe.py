@@ -2,14 +2,17 @@
 
 from copy import deepcopy
 from dataclasses import replace
+from hashlib import sha256
 import json
 from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from retained_artifact import retained_artifact
 
 import scripts.probe_ticket_policy_learning as recipe
+from scripts import run_bp_new_contexts
 from src.adapters.torch_decision import TorchDecisionWork
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.typed_decision import CandidateScore, DecisionResult
@@ -122,14 +125,50 @@ def test_should_build_detached_roles_and_identical_return_templates(spec):
         assert np.array_equal(monitor.targets, template.targets)
 
 
-@pytest.fixture(scope="module")
-def saved():
-    return json.loads(SOURCE.read_bytes())
+def source_record():
+    return {
+        "complete": True,
+        "role": "disposable_train_fit_qualification",
+        "training_work": {
+            "attempted_updates": 96,
+            "attempted_rows": 576,
+            "returned_updates": 96,
+            "unreturned_work_unknown": False,
+        },
+        "checkpoints": [
+            {
+                "source_updates": updates,
+                "source_rows": 6 * updates,
+                "state": {
+                    "policy": dict(recipe.POLICY),
+                    "completed_updates": updates,
+                    "training_examples": 6 * updates,
+                },
+            }
+            for updates in (0, 96)
+        ],
+    }
+
+
+@pytest.fixture
+def scripted_source(tmp_path, monkeypatch):
+    path = tmp_path / "scripted-source.json"
+    data = json.dumps(source_record()).encode("utf-8")
+    path.write_bytes(data)
+    digest = sha256(data).hexdigest()
+    monkeypatch.setattr(run_bp_new_contexts, "SOURCE_SHA", digest)
+    monkeypatch.setattr(recipe, "SOURCE_SHA", digest)
+    return path
+
+
+def test_retained_source_matches_original_identity_and_qualification():
+    _, record = recipe._source(retained_artifact(SOURCE))
+    recipe._require_source_records(record)
 
 
 @pytest.mark.parametrize("fault", ["points", "method", "seed", "bool", "rows"])
-def test_should_refuse_replaced_source_metadata_before_native(fault, saved):
-    s = deepcopy(saved)
+def test_should_refuse_replaced_source_metadata_before_native(fault):
+    s = source_record()
     if fault == "points":
         s["checkpoints"].reverse()
     elif fault == "method":
@@ -144,9 +183,11 @@ def test_should_refuse_replaced_source_metadata_before_native(fault, saved):
         recipe._require_source_records(s)
 
 
-def test_should_execute_real_probe_return_and_tasks_without_changing_sources(scripted):
-    before = SOURCE.read_bytes()
-    result = recipe.run_case(SOURCE)
+def test_should_execute_real_probe_return_and_tasks_without_changing_sources(
+    scripted, scripted_source
+):
+    before = scripted_source.read_bytes()
+    result = recipe.run_case(scripted_source)
     assert result["complete"], result.get("error")
     assert [r["mode"] for r in result["cases"]] == ["warm", "fresh"]
     assert [r["prior_native_updates"] for r in result["cases"]] == [96, 0]
@@ -154,7 +195,8 @@ def test_should_execute_real_probe_return_and_tasks_without_changing_sources(scr
         attempted_updates=64, attempted_rows=192, returned_updates=64, unreturned_work_unknown=False
     )
     assert [s.state.completed_updates for s in scripted] == [96, 0]
-    assert SOURCE.read_bytes() == before
+    assert scripted_source.read_bytes() == before
+    assert result["source_sha256"] == sha256(before).hexdigest()
     for row in result["cases"]:
         recipe._require_arm(row)
         assert len(row["episodes"]) == 8 and len(row["readout_work"]) == 2
@@ -163,7 +205,7 @@ def test_should_execute_real_probe_return_and_tasks_without_changing_sources(scr
         assert all(not e["episode"]["success"] for e in row["episodes"])
 
 
-def test_should_keep_paid_failed_probe_and_close_later_arm(scripted, monkeypatch):
+def test_should_keep_paid_failed_probe_and_close_later_arm(scripted, scripted_source, monkeypatch):
     original = FakeLearner.train_batch
     calls = []
 
@@ -175,7 +217,7 @@ def test_should_keep_paid_failed_probe_and_close_later_arm(scripted, monkeypatch
         return original(self, features, targets)
 
     monkeypatch.setattr(FakeLearner, "train_batch", failing)
-    result = recipe.run_case(SOURCE)
+    result = recipe.run_case(scripted_source)
     assert not result["complete"] and len(result["cases"]) == len(scripted) == 1
     row = result["cases"][0]
     assert row["probe"]["completed_updates"] == 2
@@ -184,12 +226,14 @@ def test_should_keep_paid_failed_probe_and_close_later_arm(scripted, monkeypatch
     assert result["training_work"]["unreturned_work_unknown"] is True
 
 
-def test_should_preserve_endpoint_failure_and_prevent_return(scripted, monkeypatch):
+def test_should_preserve_endpoint_failure_and_prevent_return(
+    scripted, scripted_source, monkeypatch
+):
     def failing(self, request):
         raise RuntimeError("scripted task reader failure")
 
     monkeypatch.setattr(FakeReader, "__call__", failing)
-    result = recipe.run_case(SOURCE)
+    result = recipe.run_case(scripted_source)
     assert not result["complete"] and len(scripted) == 1
     row = result["cases"][0]
     assert row["probe"]["completed_updates"] == 16
@@ -197,7 +241,7 @@ def test_should_preserve_endpoint_failure_and_prevent_return(scripted, monkeypat
     assert row["readout_work"][0]["work"] is not None
 
 
-def test_should_refuse_nontrain_templates_before_fork(scripted, monkeypatch):
+def test_should_refuse_nontrain_templates_before_fork(scripted, scripted_source, monkeypatch):
     original = recipe.build_cohorts
 
     def corrupted(spec):
@@ -205,14 +249,14 @@ def test_should_refuse_nontrain_templates_before_fork(scripted, monkeypatch):
         return (replace(training[0], role="final_test"), *training[1:]), *rest
 
     monkeypatch.setattr(recipe, "build_cohorts", corrupted)
-    result = recipe.run_case(SOURCE)
+    result = recipe.run_case(scripted_source)
     assert not result["complete"] and result["training_work"]["attempted_updates"] == 0
     assert "probe_train" in result["error"]
 
 
 def test_should_refuse_replaced_source_before_teacher_or_native(tmp_path, monkeypatch):
     p = tmp_path / "replaced.json"
-    p.write_bytes(SOURCE.read_bytes() + b" ")
+    p.write_bytes(json.dumps(source_record()).encode("utf-8") + b" ")
     monkeypatch.setattr(
         recipe, "build_cohorts", lambda *a: pytest.fail("replaced source reached teacher")
     )
@@ -233,7 +277,9 @@ def test_should_protect_existing_output_and_input_before_work(tmp_path, monkeypa
         recipe.main(["--input", str(SOURCE), "--output", str(SOURCE)])
 
 
-def test_should_refuse_corrupted_paid_evidence_before_second_arm(scripted, monkeypatch):
+def test_should_refuse_corrupted_paid_evidence_before_second_arm(
+    scripted, scripted_source, monkeypatch
+):
     original = recipe.run_arm
     saved_row = []
 
@@ -251,7 +297,7 @@ def test_should_refuse_corrupted_paid_evidence_before_second_arm(scripted, monke
 
     monkeypatch.setattr(recipe, "run_arm", capture)
     monkeypatch.setattr(recipe.native, "counted_learner", corrupt)
-    result = recipe.run_case(SOURCE)
+    result = recipe.run_case(scripted_source)
     assert not result["complete"] and "paid probe evidence changed" in result["error"]
     assert result["training_work"]["attempted_updates"] == 32
     assert result["cases"][0]["probe"]["diagnostics"][0]["value"] == 1.0
