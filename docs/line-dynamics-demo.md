@@ -24,3 +24,16 @@ paid counters. It never applies a predicted observation back to a real
 environment. The comparison uses a small deterministic CPU fixture with
 explicit public coordinates. Learned visual representations, model-guided
 control, circadian adaptation and reserved final evaluation are separate work.
+
+## Fixed CPU result
+
+| Predictor | Mean one-step error | Mean open-loop error | Same-state action separation |
+|---|---:|---:|---:|
+| Action-conditioned affine fit | 3.11e-16 | 3.98e-16 | 1.0 |
+| Action-blind affine fit | 0.5 | 1.0 | 0.0 |
+
+Actual left/right separation was 1.0 in normalized coordinates. Both fits used
+the same 12 TRAIN rows, for 24 fit exposures in total. The case recorded 20
+environment steps, 16 environment instances and 28 model forecasts. App time
+was 0.125 seconds and sampled process peak RSS was 31,608,832 bytes.
+[Fixed execution evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/524#issuecomment-7392708315).
