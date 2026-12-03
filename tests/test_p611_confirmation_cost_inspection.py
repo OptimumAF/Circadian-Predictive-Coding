@@ -10,6 +10,7 @@ import sys
 from typing import Any
 
 import pytest
+from confirmation_source_fixture import materialize_confirmation_sources
 
 from scripts import inspect_p611_confirmation_costs as adapter
 from src.infra.continual_confirmation_io import read_json
@@ -181,7 +182,19 @@ def test_should_keep_cli_dry_or_reject_scientific_overrides(options: list[str], 
     assert completed.returncode == code
 
 
-def test_should_extend_the_entire_frozen_scored_source_closure_with_exactly_three_modules() -> None:
+@pytest.fixture
+def frozen_cost_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = materialize_confirmation_sources(
+        tmp_path / "frozen-cost-sources",
+        (*adapter.COST_COMPONENT_SHA256, "scripts/inspect_p611_confirmation_costs.py"),
+    )
+    monkeypatch.setattr(adapter, "REPO_ROOT", root)
+    return root
+
+
+def test_should_extend_the_entire_frozen_scored_source_closure_with_exactly_three_modules(
+    frozen_cost_root: Path,
+) -> None:
     sources = adapter.current_cost_sources()
     assert len(sources) == 100
     original = adapter.current_sources(adapter.REPO_ROOT)
@@ -221,17 +234,17 @@ def test_should_extend_the_entire_frozen_scored_source_closure_with_exactly_thre
     ],
 )
 def test_should_reject_any_changed_pinned_component_before_reading_costs(
-    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frozen_cost_root: Path
 ) -> None:
     sources = adapter.current_cost_sources()
     for relative in sources:
-        path = tmp_path / relative
+        path = tmp_path / "drift" / relative
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes((adapter.REPO_ROOT / relative).read_bytes())
-    path = tmp_path / name
+    path = tmp_path / "drift" / name
     with path.open("a", encoding="utf-8") as output:
         output.write("\n# changed fixture\n")
-    monkeypatch.setattr(adapter, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(adapter, "REPO_ROOT", tmp_path / "drift")
     with pytest.raises(ValueError):
         adapter.current_cost_sources()
 

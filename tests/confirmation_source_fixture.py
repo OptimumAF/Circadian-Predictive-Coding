@@ -17,6 +17,10 @@ def materialize_confirmation_sources(root: Path, extra: tuple[str, ...] = ()) ->
         | set(scoring.OWN_SOURCE_PATHS)
         | set(extra)
     )
+    return materialize_frozen_sources(root, required)
+
+
+def materialize_frozen_sources(root: Path, required: set[str]) -> Path:
     for name in sorted(required):
         destination = root / name
         destination.parent.mkdir(parents=True, exist_ok=True)
