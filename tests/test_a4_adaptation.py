@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from scripted_process_memory import scripted_rss_sampler
 from scripts import minigrid_a4_adaptation as app
 from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_policy_evaluation as evaluation
@@ -83,6 +84,8 @@ def bind_inputs(monkeypatch):
     monkeypatch.setattr(app, "example_affine_training", lambda: nullcontext(Path("literal")))
     monkeypatch.setattr(cli, "read_training_sources", lambda path: sources()[:2])
     monkeypatch.setattr(app, "_require_minigrid", lambda: None)
+    monkeypatch.setattr(app, "ProcessRssSampler", scripted_rss_sampler)
+    monkeypatch.setattr(cli, "ProcessRssSampler", scripted_rss_sampler)
 
 
 @pytest.fixture(scope="module")

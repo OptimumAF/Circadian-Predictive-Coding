@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from scripted_process_memory import scripted_rss_sampler
 from scripts import minigrid_a4_adaptation as app
 from scripts import minigrid_affine_workflow as workflow
 from scripts import run_minigrid_linear_fit_control as cli
@@ -23,6 +24,19 @@ from test_a4_adaptation import literal_record, sources
 from test_context_linear_causal_games import PhaseEnvironment
 
 FLAG = "--example-affine-a4"
+
+
+def bind_scripted_memory(patch):
+    patch.setattr(app, "ProcessRssSampler", scripted_rss_sampler)
+    patch.setattr(workflow, "ProcessRssSampler", scripted_rss_sampler)
+    patch.setattr(cli, "ProcessRssSampler", scripted_rss_sampler)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def memory_reader():
+    with pytest.MonkeyPatch.context() as patch:
+        bind_scripted_memory(patch)
+        yield
 
 
 def bind_collection(patch):
@@ -101,6 +115,7 @@ def bind_collection(patch):
     patch.setattr(layouts, "CueKeyDoorTeacher", Teacher)
     patch.setattr(native, "MiniGridKeyDoor", Environment)
     patch.setattr(app, "_require_minigrid", lambda: None)
+    bind_scripted_memory(patch)
     patch.setattr(app, "example_affine_training", lambda: nullcontext(Path("bundled")))
     patch.setattr(cli, "read_training_sources", lambda path: sources()[:2])
     patch.setattr(app, "read_a4_training", lambda *a: pytest.fail("historical source read"))
