@@ -9,6 +9,7 @@ import json
 from inspect import getclosurevars
 from pathlib import Path
 import sys
+from typing import Any, cast
 
 import pytest
 
@@ -17,6 +18,7 @@ from src.adapters import minigrid_learnability as pilot
 from src.adapters.torch_feature_learner import TorchFeatureLearner
 from src.adapters.torch_feature_rehearsal_pilot import _same_state
 from src.app import toy_execution_budget as budgets
+from src.shared.process_memory import ProcessRssSampler
 from src.shared.torch_runtime import require_torch
 from test_minigrid_bp_update_route_work import FLAGS, record
 from test_minigrid_distinct_probe import raw_probe_data
@@ -79,7 +81,7 @@ def readout():
     return pilot._run_bp_checkpoint_readout(
         dict(row=dict(method="public_invariant_bp"), states=[(128, object())]),
         train_sources(),
-        sampler=Sampler(),
+        sampler=cast(ProcessRssSampler, Sampler()),
         deadline=10.0,
         check_boundary=lambda: None,
     )
@@ -102,8 +104,10 @@ def test_should_refuse_partial_recipe_before_allocating(monkeypatch, key):
     monkeypatch.setattr(pilot, "require_torch", forbidden)
     monkeypatch.setattr(pilot, "ProcessRssSampler", forbidden)
     for operation in (pilot.describe_protocol, pilot.run_pilot):
+        options: dict[str, Any] = dict(FLAGS)
+        options[key] = False
         with pytest.raises(ValueError):
-            operation(**{**FLAGS, key: False}, bp_update_diagnostics=True)
+            operation(**options, bp_update_diagnostics=True)
 
 
 @pytest.mark.parametrize(
@@ -179,7 +183,8 @@ def test_should_not_accept_replaced_allowance_during_enrollment(monkeypatch, sca
 def test_should_stop_before_next_work_and_preserve_observed_child(monkeypatch, scalar_case, fault):
     monkeypatch.setattr(pilot.shared, "_collect_sources", lambda *a: raw_sources())
     monkeypatch.setattr(pilot.shared, "_readback", lambda *a: None)
-    admitted, collected = [], []
+    admitted: list[dict[str, Any]] = []
+    collected: list[bool] = []
 
     def train(row, *args, **kwargs):
         row.update(
@@ -299,7 +304,8 @@ def test_should_run_native_public_cli_with_owned_checkpoint128_and_exact_costs(
     monkeypatch.setattr(
         torch.Tensor, "backward", lambda *a, **kw: differentiation(backward, *a, **kw)
     )
-    arms, snapshots, observer = [], [], []
+    arms, snapshots = [], []
+    observer: list[dict[str, Any]] = []
     native_arm, diagnose = pilot.shared._train_arm, pilot.diagnose_bp_updates
 
     def arm(*args, **kwargs):
