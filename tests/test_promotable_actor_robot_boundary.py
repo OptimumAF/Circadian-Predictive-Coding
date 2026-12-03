@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import pickle
 import sys
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -25,7 +26,7 @@ from src.core.continuous_episode_clock import EpisodeClock
 from src.core.experience import Experience, ExperiencePermissions, LabelArrival, LogicalClock
 from src.core.observation_standardization import ObservationStandardization
 from src.core.promotion_guard import GuardBatch, PromotionPolicy
-from src.core.serving_ports import CachedPrediction, ServingConfiguration
+from src.core.serving_ports import CachedPrediction, PromotionReceipt, ServingConfiguration
 from src.infra import maniskill_continuous as port
 
 
@@ -209,12 +210,10 @@ def test_should_serve_actual_public_promotable_actor_with_owned_nested_bundle_an
     boundary, monkeypatch
 ):
     current, creations, output = boundary
-    metadata = {
-        "nested": [None, True, 7, 0.5, "text", b"bytes", (1, 2)],
-        "array": np.asarray([[1.0, 2.0]]),
-    }
+    nested = [None, True, 7, 0.5, "text", b"bytes", (1, 2)]
+    metadata = {"nested": nested, "array": np.asarray([[1.0, 2.0]])}
     supplied = actor_for(metadata=metadata)
-    metadata["nested"][2] = 99
+    nested[2] = 99
     supplied.serve(np.asarray([[0.2, -0.3, 0.4]]), now=1)
     before = supplied.serving_snapshot()
     assert before.cache and before.metadata["nested"][2] == 7
@@ -392,7 +391,8 @@ def test_should_recheck_actor_after_recipe_callback_immediately_before_control(
     _, actor, runtime, _, _, _, controller, _, _ = fixture
     apply_delayed(fixture)
     ticket = prepare(fixture)
-    predicted, committed = [], []
+    predicted: list[bool] = []
+    committed: list[PromotionReceipt] = []
     original_predict, original_recipe = actor.predict, smoke._check_visual_recipe
 
     def predict(features):
@@ -500,8 +500,9 @@ def test_should_refuse_unsupported_or_unbounded_auxiliary_state_before_scene(bou
     elif bad == "object_array":
         value = np.asarray([object()], dtype=object)
     elif bad == "cycle":
-        value = []
-        value.append(value)
+        cycle: list[object] = []
+        cycle.append(cycle)
+        value = cycle
     elif bad == "nodes":
         value = [None] * 4096
     else:
@@ -516,11 +517,12 @@ def test_should_refuse_unsupported_or_unbounded_auxiliary_state_before_scene(bou
 @pytest.mark.parametrize("bad", ["key", "entry", "expiry", "dtype", "shape", "nonfinite", "bounds"])
 def test_should_validate_full_cache_entries_before_any_scene(boundary, bad):
     actor = actor_for()
-    key, entry = "a" * 64, CachedPrediction(3, np.zeros((1, 4), dtype=np.float64))
+    key = "a" * 64
+    entry: CachedPrediction[Any] = CachedPrediction(3, np.zeros((1, 4), dtype=np.float64))
     if bad == "key":
         key = "not-a-sha256"
     elif bad == "entry":
-        entry = dict(expires_at=3, prediction=np.zeros((1, 4)))
+        entry = cast(CachedPrediction[Any], dict(expires_at=3, prediction=np.zeros((1, 4))))
     elif bad == "expiry":
         entry = CachedPrediction(True, entry.prediction)
     elif bad == "dtype":
@@ -794,6 +796,8 @@ def test_should_bound_cache_aggregate_payload_before_finite_scanning(boundary):
 def test_should_refuse_auxiliary_expansion_and_payload_before_comparison(kind):
     from src.adapters.promotable_robot_binding import _owned_values_equal
 
+    left: object
+    right: object
     if kind == "wide_alias":
         child = [None] * 3000
         left = right = [child] * 3000
