@@ -4,6 +4,7 @@ from dataclasses import asdict, replace
 import json
 import sys
 from types import ModuleType, SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -166,10 +167,13 @@ def test_should_refuse_non_boolean_visual_option_before_factory(monkeypatch, bad
 
 def test_should_preserve_default_state_factory_call_and_refuse_final_visual_role(monkeypatch):
     environment = TeacherEnvironment()
-    calls = []
-    monkeypatch.setattr(
-        port, "_make_environment", lambda **kwargs: calls.append(kwargs) or environment
-    )
+    calls: list[dict[str, Any]] = []
+
+    def make_environment(**kwargs):
+        calls.append(kwargs)
+        return environment
+
+    monkeypatch.setattr(port, "_make_environment", make_environment)
     session = port.ManiSkillPickCubeEpisode("state", "pick-cube")
     assert calls == [{}] and session.spec.observation_dim == 3
     assert session.observation_recipe is None and session.visual_work is None
@@ -286,6 +290,7 @@ def test_should_collect_visual_teacher_without_exposing_geometry_in_learner_feat
     assert result.geometry_attempts == result.geometry_returns == result.teacher_actions == 2
     assert calls == [dict(visual_observation=True)]
     assert result.observation_recipe == pick_cube_rgb_recipe()
+    assert result.visual_work is not None
     assert result.visual_work.observation_attempts == result.visual_work.observation_returns == 3
 
 
@@ -296,6 +301,7 @@ def test_should_preserve_failed_visual_teacher_encoding_and_partial_costs(visual
     result = teacher.collect_task_teacher(visual_observation=True)
     assert not result.qualified and result.candidate_episode is None and result.error
     assert result.teacher_actions == 1 and result.work == port.ManiSkillWork(1, 1, 5, 0)
+    assert result.visual_work is not None
     assert (
         result.visual_work.observation_attempts == 2 and result.visual_work.observation_returns == 1
     )
@@ -379,6 +385,7 @@ def test_should_integrate_visual_frames_with_existing_smoke_and_actual_actor_clo
         result["optimizer_updates"] == 0 and result["work"]["completed_control_physics_steps"] == 10
     )
     if model is not None:
+        assert before is not None
         assert result["frozen_state_exact"] is result["original_owner_exact"] is True
         after = model.snapshot_state()
         assert before.policy == after.policy and before.completed_updates == after.completed_updates
@@ -398,8 +405,8 @@ def test_should_refuse_late_visual_recipe_drift_and_clear_stale_exact_flag(
     visual_environment, monkeypatch, tmp_path, phase
 ):
     environment, _ = visual_environment
-    original_recipe = port.ManiSkillPickCubeEpisode.observation_recipe
-    drift = []
+    original_recipe = vars(port.ManiSkillPickCubeEpisode)["observation_recipe"]
+    drift: list[bool] = []
 
     def observed(session):
         value = original_recipe.fget(session)
@@ -438,10 +445,13 @@ def test_should_write_visual_teacher_cli_metadata_and_forward_only_selected_flag
     visual_environment, monkeypatch, tmp_path
 ):
     result = teacher.collect_task_teacher(visual_observation=True)
-    calls = []
-    monkeypatch.setattr(
-        teacher_cli, "collect_task_teacher", lambda **kwargs: calls.append(kwargs) or result
-    )
+    calls: list[dict[str, Any]] = []
+
+    def collect(**kwargs):
+        calls.append(kwargs)
+        return result
+
+    monkeypatch.setattr(teacher_cli, "collect_task_teacher", collect)
     monkeypatch.setattr(teacher_cli, "version", lambda _: "test-version")
     monkeypatch.setattr(teacher_cli.faulthandler, "enable", lambda: None)
     output = tmp_path / "teacher.json"
@@ -470,7 +480,7 @@ def test_should_refuse_non_boolean_smoke_visual_flag_and_existing_output_before_
     )
     output = tmp_path / "failed.json"
     monkeypatch.setattr(sys, "argv", ["smoke", "--output", str(output)])
-    assert smoke.main(visual_observation=1) == 1
+    assert smoke.main(visual_observation=cast(Any, 1)) == 1
     result = json.loads(output.read_text(encoding="utf8"))
     assert result["creation_attempts"] == 0 and result["visual_work"] is None
     assert calls == [] and environment.reset_calls == []
@@ -504,7 +514,7 @@ def test_should_select_frozen_camera_and_cpu_renderer_only_for_visual_factory(mo
     class RegisteredTask:
         pass
 
-    modules["mani_skill.envs.tasks.tabletop.pick_cube"].PickCubeEnv = RegisteredTask
+    setattr(modules["mani_skill.envs.tasks.tabletop.pick_cube"], "PickCubeEnv", RegisteredTask)
     created, poses, wrappers = [], [], []
     environment = RGBEnvironment()
 
@@ -520,13 +530,18 @@ def test_should_select_frozen_camera_and_cpu_renderer_only_for_visual_factory(mo
         poses.append((eye, target))
         return "frozen-fake-pose"
 
-    modules["mani_skill.utils.registration"].REGISTERED_ENVS = {
-        port.TASK_ID: SimpleNamespace(
-            cls=RegisteredTask, asset_download_ids=(), max_episode_steps=50, make=make
-        ),
-    }
-    modules["mani_skill.utils.registration"].TimeLimitWrapper = wrap
-    modules["mani_skill.utils.sapien_utils"].look_at = look_at
+    registration = modules["mani_skill.utils.registration"]
+    setattr(
+        registration,
+        "REGISTERED_ENVS",
+        {
+            port.TASK_ID: SimpleNamespace(
+                cls=RegisteredTask, asset_download_ids=(), max_episode_steps=50, make=make
+            )
+        },
+    )
+    setattr(registration, "TimeLimitWrapper", wrap)
+    setattr(modules["mani_skill.utils.sapien_utils"], "look_at", look_at)
     monkeypatch.setattr(port, "_require_cpu_kinematics", lambda: None)
     monkeypatch.setattr(
         port, "version", lambda name: {"mani_skill": "3.0.1", "sapien": "3.0.3"}[name]
@@ -561,7 +576,7 @@ def test_should_refuse_visual_teacher_cleanup_recipe_corruption_without_erasing_
     visual_environment, monkeypatch
 ):
     environment, _ = visual_environment
-    original = port.ManiSkillPickCubeEpisode.observation_recipe
+    original = vars(port.ManiSkillPickCubeEpisode)["observation_recipe"]
 
     def changed_after_close(session):
         recipe = original.fget(session)
@@ -573,4 +588,5 @@ def test_should_refuse_visual_teacher_cleanup_recipe_corruption_without_erasing_
     result = teacher.collect_task_teacher(visual_observation=True)
     assert result.candidate_episode is not None and result.final_success
     assert not result.qualified and result.error and "visual metadata" in result.error
+    assert result.visual_work is not None
     assert result.visual_work.observation_returns == 3 and environment.close_calls == 1
