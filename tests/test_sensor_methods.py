@@ -73,6 +73,40 @@ def test_should_run_each_existing_method_on_real_prearrival_stream(
 
 
 @pytest.mark.parametrize("method", NEW_METHODS)
+def test_should_use_identical_three_context_train_packets_and_causal_native_work(
+    method, fake_coupled_math, capsys
+):
+    assert main(["--describe", "--three-context", "--method", method]) == 0
+    protocol = json.loads(capsys.readouterr().out)
+    assert protocol["protocol"] == f"sensor_three_context_prearrival_{method}_v1"
+    assert (
+        protocol["training_latent_steps"] == protocol["training_latent_initialization_rows"] == 64
+    )
+    assert protocol["training_latent_initializations"] == 16
+    assert protocol["training_forward_backward_evaluations"] == 96
+    assert protocol["training_evaluated_rows"] == 384
+    report = sensor_drift_demo.run_demo(method=method, three_context=True)
+    assert report["status"] == "complete", report["reason"]
+    assert report["source_unchanged"] is report["actor_unchanged"] is True
+    assert report["protocol"] == protocol
+    assert report["stream"]["completed_updates"] == 16
+    assert report["stream"]["training_examples"] == 64
+    assert report["stream"]["score_forward_calls"] == 0
+    observed = [event for event in fake_coupled_math if event[0] == "predict"]
+    applied = [event for event in fake_coupled_math if event[0] == "train"]
+    for tick, (prediction, update, row, batch) in enumerate(
+        zip(observed, applied, report["rows"], make_sensor_stream(three_context=True), strict=True)
+    ):
+        assert prediction[1] == row["prediction_state_updates"] == max(0, tick - 2)
+        assert row["feature_tick"] == tick and row["label_tick"] == tick + 2
+        assert row["phase"] == protocol["phases"][tick // 4]
+        np.testing.assert_array_equal(prediction[2], batch.features)
+        np.testing.assert_array_equal(update[1], batch.features)
+        np.testing.assert_array_equal(update[2], batch.targets)
+        assert update[3:] == (0.1, 4, 0.2)
+
+
+@pytest.mark.parametrize("method", NEW_METHODS)
 def test_should_preserve_paid_forecasts_and_charges_when_native_update_fails(
     method, fake_coupled_math, monkeypatch
 ):

@@ -87,15 +87,14 @@ def main(argv: list[str] | None = None) -> int:
     ):
         parser.error("--low-data-inversion requires ordinary TRAIN-only BP")
     if args.three_context and (
-        args.method != "bp"
-        or args.monitoring
+        args.monitoring
         or args.scheduled
         or args.replay
         or args.learnability
         or args.heldout
         or args.incident_replay
     ):
-        parser.error("--three-context requires ordinary TRAIN-only BP")
+        parser.error("--three-context requires an ordinary TRAIN-only method")
     if args.method != "bp" and (args.scheduled or args.replay):
         parser.error("--scheduled and --replay require --method bp")
     if args.learnability and (args.scheduled or args.replay):

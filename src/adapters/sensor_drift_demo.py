@@ -86,15 +86,9 @@ def _validate_modes(
     ):
         raise ValueError("low-data inversion requires ordinary TRAIN-only BP")
     if three_context and (
-        method != "bp"
-        or monitoring
-        or scheduled
-        or replay
-        or learnability
-        or heldout
-        or incident_replay
+        monitoring or scheduled or replay or learnability or heldout or incident_replay
     ):
-        raise ValueError("three-context requires ordinary TRAIN-only BP")
+        raise ValueError("three-context requires an ordinary TRAIN-only method")
     if stationary and not monitoring:
         raise ValueError("stationary sensor control requires monitoring")
     if stationary and (learnability or heldout):
@@ -317,18 +311,26 @@ def describe_protocol(
     if three_context:
         from src.core.sensor_stream import THREE_CONTEXT_SENSOR_PHASES
 
+        updates, rows = 16, 64
+        evaluations = 2 if method == "bp" else result["inference_steps"] + 2
         result.update(
-            protocol="sensor_three_context_prearrival_bp_v1",
+            protocol=f"sensor_three_context_prearrival_{method}_v1",
             phases=list(THREE_CONTEXT_SENSOR_PHASES),
-            training_updates=16,
-            training_rows=64,
-            diagnostic_forward_calls=16,
-            diagnostic_forward_rows=64,
-            training_forward_backward_evaluations=32,
-            training_evaluated_rows=128,
+            training_updates=updates,
+            training_rows=rows,
+            diagnostic_forward_calls=updates,
+            diagnostic_forward_rows=rows,
+            training_forward_backward_evaluations=evaluations * updates,
+            training_evaluated_rows=evaluations * rows,
             fixture="four batches each at clean A, brightness +0.25, contrast inversion and exact A return",
             phase_information="recorded on arrived forecasts. The learner receives public pixels and arrived labels",
         )
+        if method != "bp":
+            result.update(
+                training_latent_initializations=updates,
+                training_latent_initialization_rows=rows,
+                training_latent_steps=updates * result["inference_steps"],
+            )
     if stationary:
         result.update(
             protocol=result["protocol"].replace("sensor_brightness_", "sensor_stationary_"),
