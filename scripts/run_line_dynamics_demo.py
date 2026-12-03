@@ -17,6 +17,9 @@ def main(argv: list[str] | None = None) -> int:
     modes.add_argument(
         "--hidden-actuator", action="store_true", help="compare native adaptation without a cue"
     )
+    modes.add_argument(
+        "--sensorimotor", action="store_true", help="compare fixed delayed-cue circuit references"
+    )
     modes.add_argument("--closed-loop", action="store_true", help="run short model-guided control")
     modes.add_argument(
         "--actuator-replay", action="store_true", help="compare recurring actuator updates"
@@ -32,6 +35,11 @@ def main(argv: list[str] | None = None) -> int:
 
         describe_case = line_hidden_actuator.describe
         run_case = line_hidden_actuator.run_demo
+    if args.sensorimotor:
+        from src.adapters import line_sensorimotor
+
+        describe_case = line_sensorimotor.describe
+        run_case = line_sensorimotor.run_demo
     if args.actuator_replay or args.actuator_cpc:
         from src.adapters import line_actuator_adaptation
 
