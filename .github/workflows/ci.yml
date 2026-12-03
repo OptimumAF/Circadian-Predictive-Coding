@@ -64,6 +64,36 @@ jobs:
           python -c "from importlib.util import find_spec; assert find_spec('torch') is None and find_spec('minigrid') is None"
           python -m pytest -q -ra tests/test_circadian_predictive_coding.py tests/test_taskspace_memory_demo.py tests/test_taskspace_memory_packaging.py
 
+      - name: Run the installed offline demo and describe command
+        shell: bash
+        run: |
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/cpc-wheel" .
+          python -m venv "$RUNNER_TEMP/cpc-install"
+          cd "$RUNNER_TEMP"
+          installed="$RUNNER_TEMP/cpc-install/bin"
+          "$installed/python" -m pip install cpc-wheel/*.whl
+          "$installed/python" -m pip check
+          "$installed/circadian-memory-demo" --output cpc-replay.json
+          "$installed/python" -I -m scripts.run_coupled_attribution --scenario minigrid-action-memory --invariant-fifo-memory --describe > cpc-describe.json
+          "$installed/python" -I - <<'PY'
+          from importlib.util import find_spec
+          import json
+          from pathlib import Path
+          import sys
+
+          import src
+
+          assert Path(src.__file__).is_relative_to(sys.prefix)
+          assert all(find_spec(name) is None for name in ('torch', 'minigrid', 'gymnasium', 'mani_skill'))
+          replay = json.loads(Path('cpc-replay.json').read_text())
+          assert replay['complete'] and [row['rows'] for row in replay['replays']] == [22, 15, 15, 18]
+          assert all(row['native_actions_exact'] for row in replay['replays'])
+          assert replay['work']['query_rows_returned'] == 70 and replay['work']['simulator_controls'] == 0
+          recipe = json.loads(Path('cpc-describe.json').read_text())
+          assert recipe['protocol_id'] == 'minigrid_bounded_invariant_fifo36_history_action_memory_v1'
+          print('Installed wheel matched all 70 recorded actions without optional runtimes.')
+          PY
+
   torch-cpu:
     runs-on: ubuntu-latest
 
