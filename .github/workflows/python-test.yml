@@ -71,6 +71,11 @@ jobs:
               # and memory, without allocations retained by unrelated test modules.
               case "${file##*/}" in
                 test_contrast_sensor_demo.py|test_published_affine_cli.py|test_stationary_sensor_demo.py|\
+                test_minigrid_controller_validation.py|test_minigrid_correct_ack.py|\
+                test_ordinary_fourth_task.py|test_ordinary_linear_reserved_probe.py|\
+                test_recurrent_readout.py|test_recurrent_readout_probe.py|test_recurrent_readout_sequential.py|\
+                test_recurrent_replay.py|test_recurring_affine_readout.py|test_recurring_affine_stream.py|\
+                test_recurring_current_control.py|\
                 test_temporal_decision_reference.py|test_ticket_bp_qualification.py|\
                 test_ticket_catalog_control.py|test_ticket_ce_rehearsal.py|test_ticket_ce_task_guards.py|\
                 test_ticket_ce_tasks.py|test_ticket_linear_reference.py)

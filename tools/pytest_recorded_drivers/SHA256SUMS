@@ -77,3 +77,4 @@ efa56db05df5151a58ebbd4722ff4faba528df29b5551cfb16c47e9625b1891b  artifacts/runs
 6c4bca184e31acfea92addf8937d91f87e1a5b15322ba1832c1ec3d5334d758b  artifacts/runs/clm-workflow-state-only-native-20261025/fresh_case.py
 bba0624753ed5cd9b60fc0a1aa373cb7233a65d5ba083ad0b09fe97ee98be72c  artifacts/runs/complete-b22-neural-study-20261101/pick-continuation/run.py
 e400465ae537537df7e49ef02f5de7fd9375b968de59062d8715d9321a994e25  artifacts/runs/public-cue-health-20261025/pilot_before.py
+40896e1bc494b4e94d11a16fb0fcc583007416318f6af4b98346507379c057af  artifacts/runs/recurring-current-native-20261101/native_observe.py
