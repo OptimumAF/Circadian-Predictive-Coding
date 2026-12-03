@@ -185,7 +185,9 @@ class FullGaussNewtonTrainingResult:
     work: dict[str, int | bool]
 
 
-def _snapshot(value: ContinuousBCSnapshot, policy: ContinuousBCPolicy) -> ContinuousBCSnapshot:
+def _snapshot_fields(
+    value: ContinuousBCSnapshot, policy: ContinuousBCPolicy, *, copy_arrays: bool
+) -> tuple[ContinuousBCPolicy, Parameters, Parameters, int, int]:
     if type(value) is not ContinuousBCSnapshot or _policy(value.policy) != policy:
         raise ValueError("continuous BC snapshot policy differs from its owner")
     updates = _count(value.completed_updates, "completed_updates", 2**53 - 1)
@@ -195,29 +197,39 @@ def _snapshot(value: ContinuousBCSnapshot, policy: ContinuousBCPolicy) -> Contin
     ):
         raise ValueError("continuous BC snapshot update/row counters are inconsistent")
     parameters, velocity = (
-        core._parameters(value.parameters, policy.spec),
-        core._parameters(value.velocity, policy.spec),
+        core._parameters(value.parameters, policy.spec, copy_arrays=copy_arrays),
+        core._parameters(value.velocity, policy.spec, copy_arrays=copy_arrays),
     )
     if parameters[0].shape[1] != policy.hidden_dim or velocity[0].shape[1] != policy.hidden_dim:
         raise ValueError("continuous BC snapshot hidden shape differs from its policy")
-    return ContinuousBCSnapshot(_policy(policy), parameters, velocity, updates, examples)
+    return _policy(policy), parameters, velocity, updates, examples
+
+
+def _snapshot(value: ContinuousBCSnapshot, policy: ContinuousBCPolicy) -> ContinuousBCSnapshot:
+    return ContinuousBCSnapshot(*_snapshot_fields(value, policy, copy_arrays=True))
 
 
 class NumpyContinuousBCLearner:
-    def __init__(self, policy: ContinuousBCPolicy) -> None:
+    def __init__(
+        self, policy: ContinuousBCPolicy, *, initial_parameters: Parameters | None = None
+    ) -> None:
+        """Start with fresh optimizer state, optionally from copied learned parameters."""
         self._policy = _policy(policy)
-        rng = np.random.default_rng(self._policy.seed)
-        inputs, hidden, actions = (
-            self._policy.spec.observation_dim,
-            self._policy.hidden_dim,
-            len(self._policy.spec.action_units),
-        )
-        parameters = (
-            rng.standard_normal((inputs, hidden)) / math.sqrt(inputs),
-            np.zeros(hidden),
-            rng.standard_normal((hidden, actions)) / math.sqrt(hidden),
-            np.zeros(actions),
-        )
+        if initial_parameters is None:
+            rng = np.random.default_rng(self._policy.seed)
+            inputs, hidden, actions = (
+                self._policy.spec.observation_dim,
+                self._policy.hidden_dim,
+                len(self._policy.spec.action_units),
+            )
+            parameters = (
+                rng.standard_normal((inputs, hidden)) / math.sqrt(inputs),
+                np.zeros(hidden),
+                rng.standard_normal((hidden, actions)) / math.sqrt(hidden),
+                np.zeros(actions),
+            )
+        else:
+            parameters = core._parameters(initial_parameters, self._policy.spec, copy_arrays=False)
         velocity = cast(Parameters, tuple(np.zeros_like(value) for value in parameters))
         self._state = _snapshot(
             ContinuousBCSnapshot(self._policy, parameters, velocity, 0, 0), self._policy
@@ -435,10 +447,12 @@ class NumpyContinuousBCLearner:
                 raise RuntimeError("full-network update source native owner replaced")
 
         require_owners()
-        actual = _snapshot(self._state, _policy(self._policy))
+        # This guard checks live values against an already detached witness.
+        # Reuse snapshot admission without allocating a second set of arrays.
+        policy = _snapshot_fields(self._state, _policy(self._policy), copy_arrays=False)[0]
         require_owners()
         if (
-            actual.policy != before.policy
+            policy != before.policy
             or self._policy != before.policy
             or self._state.policy != before.policy
             or self._state.completed_updates != before.completed_updates

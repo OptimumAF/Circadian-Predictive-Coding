@@ -85,6 +85,22 @@ def validate_phase_updates(value: object) -> int:
     return value
 
 
+def _require_mixed_pc_warm(
+    family, axis, *, a_only_control, action_history_recipe, stage_balanced_packets=False
+):
+    if family == "bp" or axis is None:
+        return
+    if (
+        type(axis) is not int
+        or axis != 3
+        or a_only_control is not True
+        or not action_history.is_taskspace_recipe(action_history_recipe)
+        or action_history_recipe.mode != "executed"
+        or stage_balanced_packets
+    ):
+        raise ValueError("mixed PC/CPC requires axis3 and plain A-only executed taskspace12")
+
+
 @dataclass(frozen=True)
 class ContinuousLearnabilityResult:
     """Owned report and detached mutable learner; incomplete work releases no model."""
@@ -525,7 +541,7 @@ def _apply_packet(runtime, clock, budget, episode, arrays, index, expected_rows,
         or receipt.learner_version != "candidate-0"
         or receipt.diagnostic.definition
         != (
-            CONTINUOUS_PC_ENERGY_ID
+            before.policy.energy_definition
             if isinstance(before.policy, ContinuousPCPolicy)
             else OBJECTIVE
             if before.policy.binary_gripper_axis is None
@@ -853,8 +869,19 @@ def run_continuous_learnability(
         raise ValueError(
             "head Gauss-Newton requires plain BP A/B/A without mixed loss, replay, probes, RGB or balanced packets"
         )
-    if learner_family != "bp" and binary_gripper_axis is not None:
-        raise ValueError("continuous PC/CPC supports only the default continuous likelihood")
+    _require_mixed_pc_warm(
+        learner_family,
+        binary_gripper_axis,
+        a_only_control=a_only_control,
+        action_history_recipe=action_history_recipe,
+        stage_balanced_packets=stage_balanced_packets,
+    )
+    if (
+        learner_family != "bp"
+        and binary_gripper_axis is not None
+        and (replay_plan is not None or probe_plan is not None)
+    ):
+        raise ValueError("mixed PC/CPC A-only warm qualification excludes replay and probes")
     phase_updates = validate_phase_updates(phase_updates)
     total_updates = len(PHASES) * phase_updates
     started = monotonic()
@@ -1077,6 +1104,13 @@ def run_continuous_learnability(
             policy=asdict(source.policy),
             native_updates=native_updates,
         )
+        if binary_gripper_axis is not None:
+            assert isinstance(initial.policy, ContinuousPCPolicy)
+            report.update(
+                protocol_id="continuous_matched_mixed_train_a_only_v1",
+                training_objective=initial.policy.energy_definition,
+                task_objective=bc.MIXED_OBJECTIVE,
+            )
     if head_gauss_newton:
         report.update(
             protocol_id="continuous_head_gauss_newton_train_aba_v1",

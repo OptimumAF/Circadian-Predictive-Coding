@@ -49,7 +49,6 @@ from src.adapters.numpy_continuous_pc import (
     _snapshot as validate_pc_snapshot,
 )
 from src.adapters.continuous_learnability_modes import same_continuous_state
-from src.core.continuous_pc import CONTINUOUS_PC_ENERGY_ID
 from src.adapters.numpy_nearest_continuous_bc import (
     OBJECTIVE as NEAREST_UPDATE,
     FixedInputNearestContinuousBCPolicy,
@@ -74,6 +73,8 @@ from src.core.pick_cube_action_decoding import (
     PickCubeBinaryGripperRecipe,
     validate_gripper_recipe,
 )
+from src.core.pick_cube_goal_bound import DEFINITION as HELD_CUBE_GOAL_BOUND
+from src.core.pick_cube_goal_bound import bound_held_cube_translation
 from src.core.pick_cube_action_history_corrections import action_history_correction_metadata
 from src.core.continuous_demonstration import ContinuousEpisode
 from src.core.nearest_continuous_bc import NearestPrediction
@@ -1133,6 +1134,7 @@ def _rollout(
     probe_test_seed=None,
     probe_train_seed=None,
     frozen_guard=None,
+    goal_bound=None,
 ) -> None:
     history_binding_options = {
         name: seed
@@ -1171,6 +1173,7 @@ def _rollout(
         if (mass_context is not None or lighting_context is not None) and model is not None:
             _check_frozen(learner, model, original, result)
         action: tuple[float, ...] = (0.0,) * 4
+        bound_row = None
         if model is not None:
             if history_encoding is not None or (projection is not None and corrections is not None):
                 # The label must bind the same full raw input whose view the
@@ -1230,6 +1233,17 @@ def _rollout(
                 if frozen_guard is not None:
                     frozen_guard()
                 action = _predict_action(learner, model, original, observation, result)
+            if goal_bound is not None:
+                requested = bound_held_cube_translation(observation, action)
+                bound_row = dict(
+                    step=step,
+                    held=observation[0] == 1.0,
+                    proposed_action=action,
+                    requested_action=requested,
+                    returned_action=None,
+                )
+                goal_bound["controls"].append(bound_row)
+                action = requested
             if action_decoding is not None:
                 try:
                     action = action_decoding.select(step, action, result["action_decoding"])
@@ -1329,7 +1343,13 @@ def _rollout(
         )
         if frozen_guard is not None:
             frozen_guard("attempted")
+        if goal_bound is not None:
+            goal_bound["control_attempts"] += 1
         record = port.step(action)
+        if goal_bound is not None:
+            goal_bound["control_returns"] += 1
+            assert bound_row is not None
+            bound_row["returned_action"] = record.action
         if frozen_guard is not None:
             frozen_guard("returned")
         if action_decoding is not None:
@@ -1737,6 +1757,7 @@ def run_frozen_rollout(
     probe_test_seed: int | None = None,
     probe_train_seed: int | None = None,
     probe_correction_consent: ProbeCorrectionConsent | None = None,
+    held_cube_goal_bound: bool = False,
 ) -> FrozenRolloutResult:
     """Programmatic entry to the same exclusive-output frozen rollout as the CLI."""
     args = argparse.Namespace(
@@ -1752,6 +1773,8 @@ def run_frozen_rollout(
         monitor_joint_positions=monitor_joint_positions,
     )
     readiness_options: dict[str, Any] = {}
+    if held_cube_goal_bound is not False:
+        readiness_options["held_cube_goal_bound"] = held_cube_goal_bound
     if probe_correction_consent is not None:
         readiness_options["probe_correction_consent"] = probe_correction_consent
     if probe_test_seed is not None:
@@ -1818,6 +1841,7 @@ def _execute_frozen_rollout(
     probe_test_seed=None,
     probe_train_seed=None,
     probe_correction_consent=None,
+    held_cube_goal_bound=False,
 ) -> FrozenRolloutResult:
     # Reserve the destination before admitting simulator work. No existing
     # trace can be overwritten, including a failed attempt's receipt.
@@ -2200,6 +2224,23 @@ def _execute_frozen_rollout(
             _check_completion_request(completion_request)
             # Validate the native API value before argparse can coerce string defaults.
             pick_cube_training_context(train_seed)
+            if type(held_cube_goal_bound) is not bool:
+                raise ValueError("held_cube_goal_bound must be an exact bool")
+            if held_cube_goal_bound:
+                if (
+                    type(probe_train_seed) is not int
+                    or probe_train_seed != 23
+                    or type(learner) is not NumpyContinuousBCLearner
+                    or probe_correction_consent is not None
+                ):
+                    raise ValueError("held-cube goal bound requires correction-free Pick23 BP")
+                # Reuse the scoring-only reset and recipe admission below.
+                result["held_cube_goal_bound"] = dict(
+                    definition=HELD_CUBE_GOAL_BOUND,
+                    control_attempts=0,
+                    control_returns=0,
+                    controls=[],
+                )
             if type(learner) is NumpyRetainedNearestBCLearner:
                 if retained_probe_train:
                     _probe_train_reset(probe_train_seed)
@@ -2607,6 +2648,8 @@ def _execute_frozen_rollout(
                 observed_rollout_options["completion_request"] = completion_request
             if action_decoding is not None:
                 observed_rollout_options["action_decoding"] = action_decoding
+            if held_cube_goal_bound:
+                observed_rollout_options["goal_bound"] = result["held_cube_goal_bound"]
             if light is not None:
                 if camera is not None or mass is not None or args.corrective_queries:
                     raise ValueError(
@@ -2782,7 +2825,7 @@ def _execute_frozen_rollout(
                     result["continuous_prediction_math"] = "physical_affine_then_componentwise_clip"
                 if type(original) is ContinuousPCSnapshot:
                     result["policy"] = "frozen_continuous_pc"
-                    result["source_update_definition"] = CONTINUOUS_PC_ENERGY_ID
+                    result["source_update_definition"] = original.policy.energy_definition
                     result["source_wake_updates"] = (
                         None if original.wake_state is None else original.wake_state.wake_updates
                     )
@@ -2825,6 +2868,8 @@ def _execute_frozen_rollout(
             }
             if roll_in is not None:
                 result["policy"] = "mixed_readiness_teacher_and_frozen_student"
+            if held_cube_goal_bound:
+                result["policy"] = "frozen_continuous_bc_with_held_cube_goal_bound"
             if action_decoding is not None:
                 action_decoding.check(result["action_decoding"], ())
                 _check_state_projection_frozen(learner, model, original, result)

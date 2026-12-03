@@ -95,11 +95,22 @@ class RecordedContinuousPC:
     or making model snapshots retain success histories. The actor never trains.
     """
 
-    def __init__(self, learner, reports, limit):
+    def __init__(self, learner, reports, limit, *, batch=None, seal_native=None):
         self._learner, self._reports, self._limit = learner, reports, limit
+        self._batch = batch
+        self._seal_native = seal_native
 
     def fork(self):
-        return RecordedContinuousPC(self._learner.fork(), self._reports, self._limit)
+        if self._batch is None:
+            return RecordedContinuousPC(self._learner.fork(), self._reports, self._limit)
+        self._batch.check_boundary()
+        return RecordedContinuousPC(
+            self._learner.fork(),
+            self._reports,
+            self._limit,
+            batch=self._batch,
+            seal_native=self._seal_native,
+        )
 
     def snapshot_state(self):
         return self._learner.snapshot_state()
@@ -113,10 +124,17 @@ class RecordedContinuousPC:
     def train_batch(self, features, targets):
         if len(self._reports) >= self._limit:
             raise ValueError("continuous PC native report capacity exhausted")
-        result = self._learner.train_batch_with_work(features, targets)
+        train = self._learner.train_batch_with_work
+        if self._batch is None:
+            result, rows = train(features, targets), len(features)
+        else:
+            rows = self._batch.training_rows
+            result = self._batch.first_order_update(train, features, targets)
         # Save before returning to app receipt/resource checks, so a subsequent
         # postcommit error cannot erase already returned native work.
-        self._reports.append(dict(asdict(result), training_rows=len(features)))
+        self._reports.append(dict(asdict(result), training_rows=rows))
+        if self._seal_native is not None:
+            self._seal_native(self._reports, len(self._reports) - 1)
         return result.diagnostic
 
 
@@ -139,7 +157,9 @@ def diagnose_conditioning(learner: ContinuousLearner, episode):
     values = standardize_observations(features, base.observation_standardization, base.spec)
     # Common task-head total BP gradients diagnose saturation/conditioning in
     # every family. They are NOT PC free-state partials and cause no update.
-    result = diagnostics.continuous_bc_conditioning(values, targets, state.parameters, base.spec)
+    result = diagnostics.continuous_bc_conditioning(
+        values, targets, state.parameters, base.spec, binary_gripper_axis=base.binary_gripper_axis
+    )
     return diagnostics.TrainingConditioningDiagnostic(
         result, 1, len(values), values.size, base.observation_standardization is not None
     )
@@ -194,7 +214,7 @@ def pc_work(episodes, policy, report, *, a_only_control):
         + base.hidden_dim * len(base.spec.action_units)
         + len(base.spec.action_units)
     )
-    return dict(
+    work = dict(
         fit_calls=1,
         fit_rows=warm,
         fit_feature_values=warm * base.spec.observation_dim,
@@ -250,3 +270,11 @@ def pc_work(episodes, policy, report, *, a_only_control):
         actor_prediction_bytes=4 * (warm + new) * len(base.spec.action_units) * 8,
         scope="successful fixed run; native event counts and diagnostic dense math are separate; excludes validation gate recomputation, copies, elementwise work, scalar report metadata, temporaries and process overhead",
     )
+    if base.binary_gripper_axis is not None:
+        # Inference can evaluate the task several times per paid A update.
+        work.update(
+            training_rows_by_context=dict(warm=rows, new=0),
+            diagnostic_rows_by_context=dict(warm=4 * warm, new=4 * new),
+            binary_gripper_loss_rows=weights["energy_returns"] + 4 * (warm + new),
+        )
+    return work

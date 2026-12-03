@@ -16,6 +16,7 @@ from src.core.continuous_demonstration import ContinuousActionSpec
 from src.core.coupled_energy import MAX_PRECISION, MIN_PRECISION, CoupledParameters
 
 CONTINUOUS_PC_ENERGY_ID = "numpy_coupled_continuous_energy_v1"
+CONTINUOUS_PC_MIXED_ENERGY_ID = "numpy_coupled_continuous_mixed_gripper_energy_v1"
 
 
 @dataclass(frozen=True)
@@ -124,7 +125,9 @@ def feedforward_continuous_latents(
 
 
 def _output(parameters: CoupledParameters, latent: Array, spec: ContinuousActionSpec):
-    normalized = _tanh_linear(latent, parameters.output_weight, parameters.output_bias)
+    logits = latent @ parameters.output_weight + parameters.output_bias
+    _finite((logits,))
+    normalized = np.tanh(logits)
     lower, upper, center, half, active = bc._geometry(spec)
     # Same convex blend and constant-axis behavior as the matched BC head.
     predictions = lower * ((1 - normalized) * 0.5) + upper * ((1 + normalized) * 0.5)
@@ -132,7 +135,7 @@ def _output(parameters: CoupledParameters, latent: Array, spec: ContinuousAction
     _finite((normalized, predictions))
     if np.any(predictions < lower) or np.any(predictions > upper):
         raise FloatingPointError("continuous PC prediction is outside declared bounds")
-    return normalized, predictions, center, half, active
+    return normalized, predictions, center, half, active, logits
 
 
 def predict_continuous_pc(
@@ -145,17 +148,17 @@ def predict_continuous_pc(
         return _output(owned, latents[-1], owned_spec)[1]
 
 
-def _task(parameters, latent, targets, spec):
-    normalized, predictions, center, half, active = _output(parameters, latent, spec)
-    error = np.zeros_like(normalized)
-    error[:, active] = normalized[:, active] - (targets[:, active] - center[active]) / half[active]
-    denominator = len(targets) * int(np.count_nonzero(active))
-    loss = 0.0 if denominator == 0 else float(0.5 * np.sum(error * error) / denominator)
-    delta = np.zeros_like(error) if denominator == 0 else error * (1 - normalized**2) / denominator
+def _task(parameters, latent, targets, spec, binary_gripper_axis):
+    normalized, predictions, center, half, active, logits = _output(parameters, latent, spec)
+    loss, delta = bc._task_loss_and_delta(
+        normalized, logits, targets, center, half, active, binary_gripper_axis=binary_gripper_axis
+    )
     return loss, delta, predictions
 
 
-def _evaluate(parameters, features, targets, latents, precisions, spec) -> ContinuousPCEvaluation:
+def _evaluate(
+    parameters, features, targets, latents, precisions, spec, binary_gripper_axis
+) -> ContinuousPCEvaluation:
     rows = len(features)
     previous = (features, *latents[:-1])
     hidden_predictions = tuple(
@@ -171,7 +174,9 @@ def _evaluate(parameters, features, targets, latents, precisions, spec) -> Conti
         float(beta * np.sum(residual * residual) / (2 * rows))
         for beta, residual in zip(precisions, residuals, strict=True)
     )
-    loss, output_delta, predictions = _task(parameters, latents[-1], targets, spec)
+    loss, output_delta, predictions = _task(
+        parameters, latents[-1], targets, spec, binary_gripper_axis
+    )
     deltas = tuple(
         -beta * residual * (1 - prediction**2) / rows
         for beta, residual, prediction in zip(
@@ -204,7 +209,19 @@ def _evaluate(parameters, features, targets, latents, precisions, spec) -> Conti
     if not all(np.isfinite(value) for value in (energy, loss, *penalties)):
         raise FloatingPointError("continuous PC energy is nonfinite")
     return ContinuousPCEvaluation(
-        energy, loss, penalties, predictions, tuple(latent_gradients), gradients, precisions
+        energy,
+        loss,
+        penalties,
+        predictions,
+        tuple(latent_gradients),
+        gradients,
+        precisions,
+        energy_definition=(
+            CONTINUOUS_PC_ENERGY_ID
+            if binary_gripper_axis is None
+            else CONTINUOUS_PC_MIXED_ENERGY_ID
+        ),
+        task_definition=bc.OBJECTIVE if binary_gripper_axis is None else bc.MIXED_OBJECTIVE,
     )
 
 
@@ -222,9 +239,34 @@ def evaluate_continuous_pc(
     In particular, feedforward initialization does not make hidden-weight partials
     equal total BP gradients. No inferred state or parameter update is performed.
     """
+    return _evaluate_inputs(parameters, features, targets, latents, precisions, spec, None)
+
+
+def evaluate_continuous_pc_mixed(
+    parameters: CoupledParameters,
+    features: Array,
+    targets: Array,
+    latents: tuple[Array, ...],
+    precisions: tuple[float, ...],
+    spec: ContinuousActionSpec,
+    *,
+    binary_gripper_axis: int,
+) -> ContinuousPCEvaluation:
+    """Use the existing BC mixed gripper task loss with PC free-latent penalties."""
+    if type(binary_gripper_axis) is not int:
+        raise ValueError("mixed continuous PC requires an exact binary gripper axis")
+    return _evaluate_inputs(
+        parameters, features, targets, latents, precisions, spec, binary_gripper_axis
+    )
+
+
+def _evaluate_inputs(
+    parameters, features, targets, latents, precisions, spec, binary_gripper_axis
+) -> ContinuousPCEvaluation:
     owned, values, owned_spec = _inputs(parameters, features, spec)
     actions = bc._targets(targets, len(values), owned_spec)
+    bc._binary_gripper_targets(actions, owned_spec, binary_gripper_axis)
     hidden = _own_latents(owned, latents, len(values))
     beta = _own_precisions(precisions, len(hidden))
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-        return _evaluate(owned, values, actions, hidden, beta, owned_spec)
+        return _evaluate(owned, values, actions, hidden, beta, owned_spec, binary_gripper_axis)

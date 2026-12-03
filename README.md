@@ -1753,6 +1753,18 @@ qualified at TRAIN17 in15controls, but its demonstration exactly matches v1.
 There is no new training coverage; useful learned control remains open.
 [Usage](docs/observed-grasp-teacher.md) · [Evidence](artifacts/runs/goal-consistent-observed-teacher-20261020/RESULTS.md).
 
+## Opt-in held-cube translation bound for Pick23 (2026-11-09)
+
+The frozen Pick runner offers a separately reported assisted arm for the fixed
+Pick23 BP readout with executed TS12 features. Once the current observation
+reports a grasp, it limits each requested translation axis to the interval
+from zero to the current goal offset. It preserves the gripper and records
+the actual returned command for the next observation. The default remains
+the unassisted readout. One fixed assisted native case reduced final
+goal distance from 63.1 to 33.2 mm, and both arms missed.
+[Usage and verification](docs/reports/pick23-goal-bound-20261109.md) ·
+[Native outcome](docs/reports/pick23-goal-bound-native-20261109.md)
+
 ## Fixed conventional fit-depth result (2026-10-20)
 
 One frozen384-update BP trial is independently accepted as negative: it grasped

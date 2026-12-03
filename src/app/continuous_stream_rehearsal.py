@@ -46,12 +46,8 @@ class ContinuousReplayPlan:
                 )
 
 
-def prepare_replay_bank(plan, episodes):
-    """Own a finite complete TRAIN bank before an outer fit or model allocation.
-
-    Numeric bytes count both observations, action and reward on every transition;
-    Python containers, validation copies, native arrays and process RSS add cost.
-    """
+def _own_replay_bank(plan, episodes):
+    """Own complete TRAIN sources within the retained row and byte limits."""
     if type(plan) is not ContinuousReplayPlan:
         raise ValueError("continuous rehearsal requires an exact ContinuousReplayPlan")
     owned_plan = replace(plan)
@@ -72,6 +68,16 @@ def prepare_replay_bank(plan, episodes):
     )
     if rows > owned_plan.max_retained_rows or numeric_bytes > owned_plan.max_retained_bytes:
         raise ValueError("whole continuous replay bank exceeds its retained row/byte capacity")
+    return owned_plan, owned, rows, numeric_bytes
+
+
+def prepare_replay_bank(plan, episodes):
+    """Own complete TRAIN episodes and require the whole bank to fit one replay.
+
+    Numeric bytes count both observations, action and reward on every transition;
+    Python containers, validation copies, native arrays and process RSS add cost.
+    """
+    owned_plan, owned, rows, numeric_bytes = _own_replay_bank(plan, episodes)
     if rows > owned_plan.max_replay_examples:
         raise ValueError("whole continuous replay bank must fit one replay exposure allowance")
     return owned_plan, owned, rows, numeric_bytes

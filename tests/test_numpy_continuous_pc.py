@@ -296,21 +296,13 @@ def test_should_refuse_invalid_pc_settings_before_delegated_rng(monkeypatch, cha
         adapter.NumpyContinuousPCLearner(policy(**changes))
 
 
-def test_should_refuse_mixed_binary_mode_and_corrupted_nested_policy_before_rng(monkeypatch):
-    declared = ContinuousActionSpec(
-        2,
-        ("normalized_dx", "normalized_dy", "normalized_dz", "normalized_gripper"),
-        (-1.0,) * 4,
-        (1.0,) * 4,
-    )
-    mixed = bc.ContinuousBCPolicy(declared, hidden_dim=2, binary_gripper_axis=3)
+@pytest.mark.parametrize("field", ["hidden_dim", "binary_gripper_axis"])
+def test_should_refuse_corrupted_nested_policy_before_rng(monkeypatch, field):
     monkeypatch.setattr(
-        bc, "NumpyContinuousBCLearner", lambda *_: pytest.fail("mixed mode reached RNG")
+        bc, "NumpyContinuousBCLearner", lambda *_: pytest.fail("invalid PC policy reached RNG")
     )
-    with pytest.raises(ValueError):
-        adapter.NumpyContinuousPCLearner(policy(base=mixed))
     value = policy()
-    object.__setattr__(value.base, "hidden_dim", True)
+    object.__setattr__(value.base, field, True)
     with pytest.raises(ValueError):
         adapter.NumpyContinuousPCLearner(value)
 

@@ -1,17 +1,18 @@
-"""Bounded TRAIN-only conditioning and physical residual readouts.
+"""Bounded TRAIN-only feature support, conditioning and physical residual readouts.
 
 Own fixed four-group, corrective five-group or explicit aggregated six-group TRAIN
 inputs through the
-existing detached phase boundary. This helper
-neither trains nor initializes a learner, selects examples, fits statistics or runs
-physics. Objective losses are native objective-specific; physical residuals are
-reported separately so a mixed loss is never presented as MSE.
+existing detached phase boundary. The opt-in Push17 comparison applies one
+update to each of two disposable TRAIN forks. No helper initializes a learner,
+fits statistics or runs physics. Objective losses are native objective-specific.
+Physical residuals are reported separately so a mixed loss is never presented as MSE.
 """
 
 from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import asdict
 import json
+import math
 from typing import Any
 
 import numpy as np
@@ -22,6 +23,7 @@ from src.adapters.continuous_learnability_modes import (
     same_continuous_state,
 )
 from src.adapters.continuous_phase_readouts import PhaseReadouts
+from src.adapters.joint_readiness_support import FEATURE_NAMES, _summary as _feature_summary
 from src.adapters.numpy_continuous_bc import (
     NumpyContinuousBCLearner,
     _snapshot,
@@ -32,13 +34,303 @@ from src.app.probe_return_phase import paid_report_guard
 from scripts.push_cube_correction_weights import COMPLETE_B22_GROUPS, _own_complete_b22_groups
 from src.core.continuous_demonstration import (
     ContinuousEpisode,
+    ContinuousTransition,
     copy_continuous_episode,
 )
+from src.core.learner_ports import TrainingUpdateFailed
 
 GROUPS = ("push", "a", "b", "train20")
 CORRECTIVE_GROUPS = ("corrections", "push", "a", "b", "train20")
 AGGREGATED_GROUPS = ("current_corrections", "corrections", "push", "a", "b", "train20")
 DEFINITION = "continuous_per_group_training_readouts_v1"
+_REHEARSAL_GROUPS = ("a", "b", "train20")
+_CLOSING_VALUES = tuple(count / 6 for count in range(7))
+
+
+def _same_grasp_support(
+    rows: list[tuple[float, ...]], candidates: list[tuple[float, ...]]
+) -> dict[str, Any]:
+    distances = []
+    comparisons = 0
+    exact_checks = 0
+    exact_matches = 0
+    for row in rows:
+        nearest = None
+        exact = False
+        for candidate in candidates:
+            if row[0] != candidate[0]:
+                continue
+            distance = sum((a - b) * (a - b) for a, b in zip(row, candidate, strict=True))
+            if not math.isfinite(distance):
+                raise ValueError("TRAIN feature distances must be finite")
+            comparisons += 1
+            if distance == 0.0 and not exact:
+                exact_checks += 1
+                exact = row == candidate
+            if nearest is None or distance < nearest:
+                nearest = distance
+        if nearest is not None:
+            distances.append(nearest)
+        exact_matches += int(exact)
+    return dict(
+        query_rows=len(rows),
+        unmatched_rows=len(rows) - len(distances),
+        exact_matches=exact_matches,
+        nearest_squared_distance=dict(
+            min=min(distances),
+            mean=math.fsum(value / len(distances) for value in distances),
+            max=max(distances),
+        )
+        if distances
+        else None,
+        candidate_visits=len(rows) * len(candidates),
+        distance_evaluations=comparisons,
+        distance_coordinates=comparisons * len(FEATURE_NAMES),
+        exact_match_checks=exact_checks,
+    )
+
+
+def summarize_complete_b22_feature_support(
+    groups: tuple[tuple[str, ContinuousEpisode], ...],
+) -> dict[str, Any]:
+    """Compare stored TRAIN observations under fixed full and rehearsal rosters.
+
+    Corrections can carry targets different from the original executed commands.
+    Use their stored history coordinates without treating targets as executions.
+    """
+    episodes = _own_complete_b22_groups(groups)
+    features = {
+        name: [row.observation for row in episode.transitions]
+        for name, episode in zip(COMPLETE_B22_GROUPS, episodes, strict=True)
+    }
+    full = [row for rows in features.values() for row in rows]
+    if any(
+        row[0] not in (0.0, 1.0)
+        or row[11] not in _CLOSING_VALUES
+        or any(not -1.0 <= action <= 1.0 for action in row[7:11])
+        for row in full
+    ):
+        raise ValueError("TRAIN support requires stored executed TS12 feature coordinates")
+    replay = [row for name in _REHEARSAL_GROUPS for row in features[name]]
+    by_group = {}
+    for name, rows in features.items():
+        by_group[name] = dict(
+            marginal=_feature_summary(rows),
+            full=_same_grasp_support(
+                rows, [row for other, pool in features.items() if other != name for row in pool]
+            ),
+            rehearsal=_same_grasp_support(
+                rows,
+                [row for other in _REHEARSAL_GROUPS if other != name for row in features[other]],
+            ),
+        )
+    comparisons = [row[bank] for row in by_group.values() for bank in ("full", "rehearsal")]
+    return dict(
+        protocol="complete_b22_train_feature_support_v1",
+        feature_names=list(FEATURE_NAMES),
+        rehearsal_groups=list(_REHEARSAL_GROUPS),
+        full=_feature_summary(full),
+        rehearsal=_feature_summary(replay),
+        by_group=by_group,
+        work=dict(
+            rows_admitted=len(full),
+            query_rows=sum(item["query_rows"] for item in comparisons),
+            candidate_visits=sum(item["candidate_visits"] for item in comparisons),
+            distance_evaluations=sum(item["distance_evaluations"] for item in comparisons),
+            distance_coordinates=sum(item["distance_coordinates"] for item in comparisons),
+            exact_match_checks=sum(item["exact_match_checks"] for item in comparisons),
+        ),
+        interpretation="stored TS12 TRAIN geometry; nearest unweighted squared distance "
+        "within the same grasp flag, excluding the query episode; no causal history "
+        "reconstruction, rollout alignment or training/selection authority",
+    )
+
+
+_PUSH_UPDATE_STEPS = (2, 3, 5, 6, 7, 8, 9)
+_OLD_READOUT_GROUPS = ("a", "b", "train20", "b22")
+
+
+def _push_continuation_rows(groups):
+    episodes = dict(zip(COMPLETE_B22_GROUPS, _own_complete_b22_groups(groups), strict=True))
+    push = episodes["push"]
+    if (push.episode_id, push.context) != ("push-cube-teacher-17", "push-cube-train-17"):
+        raise ValueError("continuation requires original Push17 TRAIN identity")
+    focused = tuple(("push", i) for i in _PUSH_UPDATE_STEPS)
+    ordinary = tuple((group, 1) for group in COMPLETE_B22_GROUPS)
+    updates = {"push_window": focused, "ordinary_b22": ordinary}
+    new_update_rows = set(focused + ordinary)
+    panels = {"push": tuple(("push", i) for i in range(18) if ("push", i) not in new_update_rows)}
+    for group in _OLD_READOUT_GROUPS:
+        count = len(episodes[group].transitions)
+        panels[group] = ((group, 0), (group, count // 2), (group, count - 1))
+    if any(key in new_update_rows for keys in panels.values() for key in keys):
+        raise RuntimeError("continuation update and readout rows overlap")
+    rows = {
+        (group, row.step): row for group, episode in episodes.items() for row in episode.transitions
+    }
+    return push.spec, updates, panels, rows
+
+
+def _push_command_arrays(rows: list[ContinuousTransition]):
+    return (
+        np.asarray([row.observation for row in rows], dtype=np.float64),
+        np.asarray([row.action for row in rows], dtype=np.float64),
+    )
+
+
+def _push_continuation_scores(prediction, targets, panels, spec, axis, work):
+    if type(prediction) is not np.ndarray or prediction.shape != targets.shape:
+        raise ValueError("continuation requires one command for each fixed readout row")
+    scores = {}
+    offset = 0
+    for group, keys in panels.items():
+        stop = offset + len(keys)
+        scores[group] = commands.continuous_command_fidelity(
+            prediction[offset:stop],
+            targets[offset:stop],
+            spec,
+            (group,) * len(keys),
+            binary_gripper_axis=axis,
+            work=work,
+        )
+        offset = stop
+    fixed = panels["push"].index(("push", 4))
+    y, teacher = commands._native(
+        np.asarray([prediction[fixed, 1], targets[fixed, 1]], dtype=np.float64), work
+    )
+    return dict(
+        panels=scores,
+        push_row4=dict(
+            y=float(y),
+            teacher_y=float(teacher),
+            absolute_error=float(abs(y - teacher)),
+            direction_matches=bool(commands._sign(y) == commands._sign(teacher)),
+        ),
+    )
+
+
+def run_push17_private_continuation(
+    learner, groups, *, ordinary_only: bool = False
+) -> dict[str, Any]:
+    """Score fixed private BP updates, optionally completing just the ordinary endpoint."""
+    if type(ordinary_only) is not bool:
+        raise ValueError("ordinary_only must be an exact bool")
+    spec, updates, panels, rows = _push_continuation_rows(groups)
+    # Use the same panels, including the exclusions for both update sets.
+    if ordinary_only:
+        updates = {"ordinary_b22": updates["ordinary_b22"]}
+    if type(learner) is not NumpyContinuousBCLearner:
+        raise ValueError("continuation requires an exact continuous BP source")
+    initial, owners = learner.snapshot_state(), learner._full_source_owners()
+    policy = initial.policy
+    if policy.training_role != "train" or policy.spec != spec or policy.hidden_dim > 64:
+        raise ValueError("continuation requires a bounded matching TRAIN source")
+    features, targets = _push_command_arrays(
+        [rows[key] for keys in panels.values() for key in keys]
+    )
+    work = commands.CommandFidelityWork()
+    report: dict[str, Any] = dict(
+        complete=False,
+        source_exact=False,
+        error=None,
+        update_rows=updates,
+        readout_rows=panels,
+        source_updates=initial.completed_updates,
+        source_training_rows=initial.training_examples,
+        source_fit_overlap="readout rows excluded from new updates only",
+        arms={
+            name: dict(
+                fork_attempts=0,
+                fork_returns=0,
+                update_attempts=0,
+                update_returns=0,
+                attempted_rows=0,
+                returned_rows=0,
+            )
+            for name in updates
+        },
+        prediction_attempts=0,
+        prediction_returns=0,
+        prediction_rows_attempted=0,
+        prediction_rows_returned=0,
+        scores={},
+    )
+
+    def require_source():
+        learner._require_full_source(initial, owners)
+
+    def score(name, owner, witness, birth):
+        report["prediction_attempts"] += 1
+        report["prediction_rows_attempted"] += len(features)
+        try:
+            # Each call gets its own observation array. Labels never enter predict.
+            prediction = owner.predict(features.copy())
+            report["prediction_returns"] += 1
+            if type(prediction) is np.ndarray and prediction.ndim == 2:
+                report["prediction_rows_returned"] += len(prediction)
+        finally:
+            require_source()
+            owner._require_full_source(witness, birth)
+        report["scores"][name] = _push_continuation_scores(
+            prediction, targets, panels, spec, policy.binary_gripper_axis, work
+        )
+
+    # Keep earlier child arrays live until both forks are checked for aliasing.
+    prior = [learner]
+    try:
+        require_source()
+        if not ordinary_only:
+            score("before", learner, initial, owners)
+        for name, keys in updates.items():
+            paid = report["arms"][name]
+            paid["fork_attempts"] += 1
+            try:
+                child = learner.fork()
+                paid["fork_returns"] += 1
+            finally:
+                require_source()
+            if type(child) is not NumpyContinuousBCLearner or any(child is p for p in prior):
+                raise RuntimeError("continuation fork did not create a new BP owner")
+            child._require_full_source(initial, child._full_source_owners())
+            child_arrays = child._state.parameters + child._state.velocity
+            if any(
+                np.shares_memory(a, b)
+                for p in prior
+                for a in child_arrays
+                for b in p._state.parameters + p._state.velocity
+            ):
+                raise RuntimeError("continuation fork shares optimizer arrays")
+            prior.append(child)
+            batch, labels = _push_command_arrays([rows[key] for key in keys])
+            paid.update(update_attempts=1, attempted_rows=len(keys))
+            try:
+                diagnostic = child.train_batch(batch, labels)
+                paid.update(update_returns=1, returned_rows=len(keys))
+            except TrainingUpdateFailed as error:
+                paid["native_failure_work"] = dict(error.work)
+                raise
+            finally:
+                require_source()
+            state, birth = child.snapshot_state(), child._full_source_owners()
+            if (
+                state.completed_updates != initial.completed_updates + 1
+                or state.training_examples != initial.training_examples + len(keys)
+                or state.policy != policy
+            ):
+                raise RuntimeError("continuation child policy or paid counter differs")
+            paid.update(objective=diagnostic.definition, before_update_loss=diagnostic.value)
+            score(name, child, state, birth)
+        require_source()
+        report["complete"] = True
+    except Exception as error:
+        report["error"] = f"{type(error).__name__}: {error}"
+    try:
+        require_source()
+        report["source_exact"] = True
+    except (RuntimeError, ValueError) as error:
+        report.update(complete=False, source_error=str(error))
+    report["command_work"] = asdict(work)
+    return report
 
 
 def _json(value: Any) -> str:

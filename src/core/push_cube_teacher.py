@@ -1,18 +1,25 @@
-"""Fixed, bounded closed-fist PushCube geometry supervision.
+"""Closed-fist PushCube supervision and a causal physical phase observation.
 
 Inputs are observed world positions/grasp and actual executed command history.
-Output is one stage and normalized action. This module does not query a simulator,
-advance history, fit a learner, infer contact, inspect reward or certify success.
+The teacher returns a stage and normalized action. The optional observation adds
+phase indicators to TS12. Neither path queries a simulator, advances executed
+history, fits a learner, inspects reward or certifies success.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 
-from src.core.continuous_demonstration import _vector
-from src.core.cube_taskspace_state import CubeTaskSpaceState, copy_cube_taskspace_state
+from src.core.continuous_demonstration import ContinuousActionSpec, _vector
+from src.core.cube_taskspace_state import (
+    CubeTaskSpaceState,
+    copy_cube_taskspace_state,
+    cube_taskspace_observation,
+    cube_taskspace_spec,
+)
 from src.core.pick_cube_action_history import ActionHistoryState, validate_action_history_state
 
 DEFINITION = "push_cube_closed_fist_xy_v1"
+PHASE_OBSERVATION_DEFINITION = "push_cube_ts12_causal_phase_onehot5_v1"
 STAGES = ("align", "close", "descend", "push", "hold")
 
 
@@ -101,6 +108,58 @@ def _next_phase(
     return "align" if _recover_push(state, direction, contact) else "push"
 
 
+def _phase_target(
+    state: CubeTaskSpaceState, history: ActionHistoryState, previous: str
+) -> tuple[str, tuple[float, ...] | None]:
+    dx, dy = _difference(state.goal_position[:2], state.object_position[:2])
+    rho = _finite((math.hypot(dx, dy),))[0]
+    if rho <= 0.08:
+        # The horizontal hold margin is separate from the SDK success predicate.
+        return "hold", None
+
+    direction = _finite((dx / rho, dy / rho))
+    behind = _finite(
+        (
+            state.object_position[0] - 0.06 * direction[0],
+            state.object_position[1] - 0.06 * direction[1],
+        )
+    )
+    hover = _finite((*behind, state.object_position[2] + 0.10))
+    contact = _finite((*behind, state.object_position[2] + 0.015))
+    phase = _next_phase(state, history, previous, direction, hover, contact)
+    if phase == "close":
+        return phase, None
+    if phase == "align":
+        return phase, hover
+    if phase == "descend":
+        return phase, contact
+    return phase, (*state.goal_position[:2], contact[2])
+
+
+def push_cube_phase_observation(
+    state: CubeTaskSpaceState, *, history: ActionHistoryState, previous_phase: str
+) -> tuple[str, tuple[float, ...]]:
+    """Return current phase and TS12 followed by align/close/descend/push/hold.
+
+    Start each trajectory with previous_phase="align" and carry the returned
+    phase to its next observation, after advancing history from the actual
+    executed command. Phase is derived from this prefix without teacher commands.
+    """
+    if type(previous_phase) is not str or previous_phase not in STAGES:
+        raise ValueError("previous Push phase must be an exact known stage")
+    owned = copy_cube_taskspace_state(state)
+    prior = validate_action_history_state(history)
+    phase, _ = _phase_target(owned, prior, previous_phase)
+    base = cube_taskspace_observation(owned, prior)
+    return phase, (*base, *(float(stage == phase) for stage in STAGES))
+
+
+def push_cube_phase_spec() -> ContinuousActionSpec:
+    """Use a distinct input width with the existing physical action contract."""
+    base = cube_taskspace_spec()
+    return replace(base, observation_dim=base.observation_dim + len(STAGES))
+
+
 class PushCubeTeacher:
     """At most 50 validated decisions, with only a step count and current phase."""
 
@@ -128,35 +187,12 @@ class PushCubeTeacher:
             )
         owned = copy_cube_taskspace_state(state)
         prior = validate_action_history_state(history)
-        dx, dy = _difference(owned.goal_position[:2], owned.object_position[:2])
-        rho = _finite((math.hypot(dx, dy),))[0]
-        action: tuple[float, ...]
-        if rho <= 0.08:
-            # A horizontal hold margin is not the SDK success predicate: an
-            # elevated cube can still receive hold while native success is false.
-            stage, action = "hold", (0.0, 0.0, 0.0, -1.0)
-        else:
-            direction = _finite((dx / rho, dy / rho))
-            behind = _finite(
-                (
-                    owned.object_position[0] - 0.06 * direction[0],
-                    owned.object_position[1] - 0.06 * direction[1],
-                )
-            )
-            hover = _finite((*behind, owned.object_position[2] + 0.10))
-            contact = _finite((*behind, owned.object_position[2] + 0.015))
-            stage = _next_phase(owned, prior, self._phase, direction, hover, contact)
-            if stage == "close":
-                action = (0.0, 0.0, 0.0, -1.0)
-            else:
-                target = (
-                    hover
-                    if stage == "align"
-                    else contact
-                    if stage == "descend"
-                    else (owned.goal_position[0], owned.goal_position[1], contact[2])
-                )
-                action = (*_translation(target, owned.tcp_position), -1.0)
+        stage, target = _phase_target(owned, prior, self._phase)
+        action = (
+            (0.0, 0.0, 0.0, -1.0)
+            if target is None
+            else (*_translation(target, owned.tcp_position), -1.0)
+        )
         decision = PushCubeDecision(stage, action)
         # Compute/revalidate everything before committing: invalid state or
         # arithmetic consumes neither a decision nor a phase transition.

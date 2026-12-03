@@ -3,7 +3,7 @@
 Inputs are owned reserved-role episodes and a released native checkpoint. Outputs
 are bounded physical scores, receipts and costs, never an adapted learner. No source fit,
 data selection, final evaluation, promotion or classification coercion. Explicit
-old-TRAIN joint rehearsal is confined to the opt-in private full-network route.
+old-TRAIN joint rehearsal and current-only repeats use explicit private batches.
 """
 
 from dataclasses import asdict, dataclass, replace
@@ -25,9 +25,17 @@ from src.adapters.continuous_probe_control import (
     _observe_state as _observe_neural_state,
     run_zero_velocity_pair,
 )
-from src.adapters.numpy_continuous_bc import NumpyContinuousBCLearner
+from src.adapters.numpy_continuous_bc import (
+    ContinuousBCSnapshot,
+    NumpyContinuousBCLearner,
+    _snapshot_fields,
+)
 from src.adapters.continuous_probe_fit import _FullProbeBinding
-from src.adapters.continuous_probe_rehearsal import _ProbeRehearsalBinding
+from src.adapters.continuous_probe_rehearsal import (
+    _ProbeRehearsalBinding,
+    _ProbeRepeatBinding,
+    _first_order_batch_options,
+)
 from src.adapters.numpy_continuous_pc import NumpyContinuousPCLearner
 from src.adapters import continuous_nearest_probe as nearest_probe
 from src.adapters import continuous_retained_training as retained_training
@@ -48,7 +56,6 @@ from src.app.probe_endpoint_observer import _BudgetWitness
 from src.app.probe_return_phase import budget_binding, paid_report_guard
 from src.core import continuous_bc_diagnostics as diagnostics
 from src.core import continuous_bc as task
-from src.core.continuous_pc import CONTINUOUS_PC_ENERGY_ID
 from src.core.continuous_step_diagnostics import _StepDirectionWork, diagnose_step_direction
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.pick_cube_probe_corrections import (
@@ -76,6 +83,20 @@ def _native_state(owner, kind, expected=None):
     if kind in (NumpyNearestContinuousBCLearner, NumpyRetainedNearestBCLearner):
         return nearest_probe.native_state(owner, expected)
     return _native_neural_state(owner, kind, expected)
+
+
+def _require_native_state(owner, kind, expected):
+    if (
+        kind is NumpyContinuousBCLearner
+        and type(owner) is kind
+        and type(expected) is ContinuousBCSnapshot
+    ):
+        # This path has an existing witness and releases no state. Validate
+        # both sides without allocating the detached snapshots used for capture.
+        _snapshot_fields(expected, expected.policy, copy_arrays=False)
+        owner._require_full_source(expected, owner._full_source_owners())
+    else:
+        _native_state(owner, kind, expected)
 
 
 def _observe_state(owner, kind, expected=None):
@@ -188,7 +209,9 @@ def run_nearest_training_probe(source, training, *, check_boundary=None, endpoin
         raise ValueError("training-only probe requires exact fixed-input nearest")
     if endpoint_observer is not None and not callable(endpoint_observer):
         raise ValueError("endpoint_observer must be callable or None")
-    options = {} if endpoint_observer is None else dict(endpoint_observer=endpoint_observer)
+    options: dict[str, Any] = (
+        {} if endpoint_observer is None else dict(endpoint_observer=endpoint_observer)
+    )
     return _run_single_probe(source, plan, check_boundary=check_boundary, **options)
 
 
@@ -268,6 +291,8 @@ class _RetainedReturnPlan:
     diagnostics: bool = False
     zero_velocity_control: bool = False
     optimizer: str = "sgd"
+    row_weights: tuple[float, ...] | None = None
+    first_order: bool = False
 
     def __post_init__(self):
         fresh = ContinuousProbePlan(self.fresh_training, self.evaluation)
@@ -283,8 +308,21 @@ class _RetainedReturnPlan:
             or self.diagnostics is not False
             or self.zero_velocity_control is not False
             or self.optimizer != "sgd"
+            or type(self.first_order) is not bool
+            or (self.first_order and self.row_weights is not None)
         ):
             raise ValueError("retained return requires one original old TRAIN packet")
+        if self.row_weights is not None:
+            if (
+                type(self.row_weights) is not tuple
+                or len(self.row_weights) != len(self.training.transitions)
+                or any(
+                    type(value) is not float or not math.isfinite(value) or value <= 0.0
+                    for value in self.row_weights
+                )
+            ):
+                raise ValueError("TRAIN return weights require one positive finite float per row")
+            task._row_masses(np.asarray(self.row_weights, dtype=np.float64))
         object.__setattr__(self, "training", copy_continuous_episode(self.training))
         object.__setattr__(self, "evaluation", fresh.evaluation)
         object.__setattr__(self, "fresh_training", fresh.training)
@@ -302,16 +340,22 @@ def _score_view(episode):
 class _RecordedProbeBP:
     """Keep actual native BP returns before the app's later receipt checks."""
 
-    def __init__(self, learner, reports, limit, fit=None, *, protect=False):
+    def __init__(
+        self, learner, reports, limit, fit=None, *, protect=False, return_weights=None, batch=None
+    ):
         self.learner, self.reports, self.limit = learner, reports, limit
         self.fit, self.failed = fit, False
-        self.protected = fit is not None or protect
+        self._batch = batch
+        self.protected = fit is not None or batch is not None or protect
         self._full_reports, self._full_guards = reports, []
+        self._return_weights = self._admitted_return_weights = return_weights
 
     def require_fit_work(self, *, writer=False, force=False):
         if not (self.protected or force):
             return
         failure: Exception | None = None
+        if self._return_weights is not self._admitted_return_weights:
+            failure = RuntimeError("probe replaced admitted TRAIN return weights")
         if self.reports is not self._full_reports or (
             writer and len(self.reports) != len(self._full_guards)
         ):
@@ -337,8 +381,15 @@ class _RecordedProbeBP:
         if self.protected and self.failed:
             raise RuntimeError("full-network probe port permanently failed")
         self.require_fit_work()
+        batch_options = {} if self._batch is None else dict(batch=self._batch)
         return _RecordedProbeBP(
-            self.learner.fork(), self.reports, self.limit, self.fit, protect=self.protected
+            self.learner.fork(),
+            self.reports,
+            self.limit,
+            self.fit,
+            protect=self.protected,
+            return_weights=self._return_weights,
+            **batch_options,
         )
 
     def snapshot_state(self):
@@ -375,9 +426,22 @@ class _RecordedProbeBP:
                         momentum_reset=True,
                     )
                 else:
-                    diagnostic = self.learner.train_batch(features, targets)
+                    training_rows = len(features)
+                    if self._batch is not None:
+                        training_rows = self._batch.training_rows
+                        diagnostic = self._batch.first_order_update(
+                            self.learner.train_batch, features, targets
+                        )
+                    elif self._return_weights is None:
+                        diagnostic = self.learner.train_batch(features, targets)
+                    else:
+                        weights = np.asarray(self._return_weights, dtype=np.float64)
+                        weights.flags.writeable = False
+                        diagnostic = self.learner.train_batch(
+                            features, targets, row_weights=weights
+                        )
                     row = dict(
-                        diagnostic=asdict(diagnostic), training_rows=len(features), work=None
+                        diagnostic=asdict(diagnostic), training_rows=training_rows, work=None
                     )
                 self.reports.append(row)
                 row = self.reports[-1]
@@ -531,19 +595,72 @@ def run_continuous_probe(
     replay_plan=None,
     replay_episodes=(),
     replay_budget=None,
+    replay_row_indices: tuple[tuple[int, ...], ...] | None = None,
+    return_training=None,
+    return_row_weights: tuple[float, ...] | None = None,
+    first_order_return=False,
+    warm_family: str | None = None,
+    current_repeat_indices: tuple[int, ...] | None = None,
 ):
-    """Disposable updates with default SGD or an explicit BP fitting control."""
+    """Disposable updates, with one optional old-TRAIN return wake.
+
+    replay_row_indices optionally selects a fixed ordered subset per TRAIN
+    source. The default rehearses every row in each supplied source.
+    return_row_weights applies only to the optional BP return, in its original
+    TRAIN row order. Positive float weights leave row and update charges intact.
+    first_order_return pairs a private probe with one original TRAIN wake
+    using the same learner family's existing native update for both stages.
+    Replay or current_repeat_indices may expand only the first-order probe
+    batch. Use the same physical row count for a matched control.
+    warm_family opts that path into a shared learned TRAIN BP parameter prior
+    with fresh local momentum, counters and wake state.
+    """
     if endpoint_observer is not None and not callable(endpoint_observer):
         raise ValueError("endpoint_observer must be callable or None")
-    rehearsal = replay_plan is not None or replay_budget is not None or replay_episodes != ()
-    if rehearsal and (
-        type(source) is not NumpyContinuousBCLearner
-        or type(plan) is not ContinuousProbePlan
-        or plan.optimizer != "full-gauss-newton"
-        or plan.diagnostics
-        or plan.zero_velocity_control
-        or correction_batch is not None
-        or correction_release_tick is not None
+    rehearsal = (
+        replay_plan is not None
+        or replay_budget is not None
+        or replay_episodes != ()
+        or replay_row_indices is not None
+    )
+    if type(first_order_return) is not bool or (
+        first_order_return
+        and (
+            return_training is None
+            or return_row_weights is not None
+            or correction_batch is not None
+            or correction_release_tick is not None
+            or type(plan) is not ContinuousProbePlan
+            or plan.optimizer != "sgd"
+            or plan.diagnostics
+            or plan.zero_velocity_control
+        )
+    ):
+        raise ValueError("first-order return requires a plain probe and one old TRAIN packet")
+    if first_order_return:
+        _first_order_batch_options(
+            replay_plan, replay_episodes, replay_budget, replay_row_indices, current_repeat_indices
+        )
+    elif current_repeat_indices is not None:
+        raise ValueError("current repeats require first-order return")
+    if warm_family is not None and not first_order_return:
+        raise ValueError("shared warm start requires first-order return")
+    if return_training is not None and not (rehearsal or first_order_return):
+        raise ValueError("BP return requires explicit joint rehearsal")
+    if return_row_weights is not None and return_training is None:
+        raise ValueError("TRAIN return weights require an explicit BP return")
+    if (
+        rehearsal
+        and not first_order_return
+        and (
+            type(source) is not NumpyContinuousBCLearner
+            or type(plan) is not ContinuousProbePlan
+            or plan.optimizer != "full-gauss-newton"
+            or plan.diagnostics
+            or plan.zero_velocity_control
+            or correction_batch is not None
+            or correction_release_tick is not None
+        )
     ):
         raise ValueError("joint rehearsal requires exact BP and a plain full-network probe")
     if correction_batch is not None or correction_release_tick is not None:
@@ -591,6 +708,26 @@ def run_continuous_probe(
         options.update(
             replay_plan=replay_plan, replay_episodes=replay_episodes, replay_budget=replay_budget
         )
+        if replay_row_indices is not None:
+            options["replay_row_indices"] = replay_row_indices
+    if return_training is not None:
+        from src.adapters.continuous_nearest_return import run_return_probe
+
+        if first_order_return:
+            options["first_order_return"] = True
+        if warm_family is not None:
+            options["warm_family"] = warm_family
+        if current_repeat_indices is not None:
+            options["current_repeat_indices"] = current_repeat_indices
+        return run_return_probe(
+            source,
+            plan,
+            return_training,
+            training_readouts=training_readouts,
+            check_boundary=check_boundary,
+            return_row_weights=return_row_weights,
+            **options,
+        )
     return _run_single_probe(
         source, plan, training_readouts=training_readouts, check_boundary=check_boundary, **options
     )
@@ -610,6 +747,9 @@ def _run_single_probe(
     replay_plan=None,
     replay_episodes=(),
     replay_budget=None,
+    replay_row_indices=None,
+    first_order_batch=False,
+    current_repeat_indices=None,
 ):
     """Use one fresh, prospectively authorized disposable probe scope.
 
@@ -624,8 +764,16 @@ def _run_single_probe(
         raise ValueError("retained nearest requires the explicit isolated probe route")
     nearest = type(source) is NumpyNearestContinuousBCLearner or retained_nearest
     return_stage = type(plan) is _RetainedReturnPlan
-    if return_stage != (return_scope is not None) or return_stage and not retained_nearest:
+    bp_return = return_stage and type(source) is NumpyContinuousBCLearner
+    first_order_return = return_stage and plan.first_order
+    pc_return = first_order_return and type(source) is NumpyContinuousPCLearner
+    if return_stage != (return_scope is not None) or (
+        return_stage
+        and not (bp_return or pc_return or (retained_nearest and not first_order_return))
+    ):
         raise ValueError("old TRAIN return requires its separate admitted scope")
+    if return_stage and plan.row_weights is not None and not bp_return:
+        raise ValueError("TRAIN return weights require exact BP")
     if return_stage and (
         type(return_scope) is not tuple
         or len(return_scope) != 3
@@ -634,11 +782,41 @@ def _run_single_probe(
         or type(return_scope[2]) is not _BudgetWitness
         or return_scope[2].budget is not return_scope[0]
     ):
-        raise ValueError("retained return requires original budget and logical-clock owners")
+        raise ValueError("old TRAIN return requires original budget and logical-clock owners")
     if return_stage:
         return_scope[2].check()
-    guarded_work = nearest or correction_batch is not None
+    replay_requested = (
+        replay_plan is not None
+        or replay_budget is not None
+        or replay_episodes != ()
+        or replay_row_indices is not None
+    )
+    if type(first_order_batch) is not bool or (
+        not first_order_batch and current_repeat_indices is not None
+    ):
+        raise ValueError("current repeats require an explicit first-order batch")
+    if first_order_batch and (
+        type(plan) is not ContinuousProbePlan
+        or plan.optimizer != "sgd"
+        or plan.diagnostics
+        or plan.zero_velocity_control
+        or correction_batch is not None
+        or correction_release_tick is not None
+        or type(source) not in (NumpyContinuousBCLearner, NumpyContinuousPCLearner)
+        or not _first_order_batch_options(
+            replay_plan, replay_episodes, replay_budget, replay_row_indices, current_repeat_indices
+        )
+    ):
+        raise ValueError("first-order batches require an exact plain BP or PC probe")
+    guarded_work = nearest or return_stage or correction_batch is not None or first_order_batch
     full_fit = type(plan) is ContinuousProbePlan and plan.optimizer == "full-gauss-newton"
+    protected_bp_fit = (
+        full_fit
+        or bp_return
+        or correction_batch is not None
+        or (first_order_batch and type(source) is NumpyContinuousBCLearner)
+    )
+    protect_paid = nearest or protected_bp_fit or return_stage or first_order_batch
     if full_fit and type(source) is not NumpyContinuousBCLearner:
         raise ValueError("full-network probe optimizer requires exact BP")
     training_only = type(plan) is _NearestTrainingPlan
@@ -647,9 +825,7 @@ def _run_single_probe(
     identity_fn = (
         nearest_probe.training_owner_identity if training_only else nearest_probe.owner_identity
     )
-    protect_owners = (
-        endpoint_observer is not None or nearest or full_fit or correction_batch is not None
-    )
+    protect_owners = endpoint_observer is not None or protect_paid
     if not retained_nearest and type(source) not in (
         NumpyContinuousBCLearner,
         NumpyContinuousPCLearner,
@@ -669,7 +845,13 @@ def _run_single_probe(
     if any(item.role != "train" for item in readouts):
         raise ValueError("old task readouts require TRAIN episodes")
     owned = (
-        _RetainedReturnPlan(plan.training, plan.evaluation, plan.fresh_training)
+        _RetainedReturnPlan(
+            plan.training,
+            plan.evaluation,
+            plan.fresh_training,
+            row_weights=plan.row_weights,
+            first_order=plan.first_order,
+        )
         if return_stage
         else _NearestTrainingPlan(plan.training, plan.updates, plan.diagnostics, plan.evaluation)
         if training_only
@@ -677,6 +859,7 @@ def _run_single_probe(
     )
     if owned is None:
         raise ValueError("continuous probe requires a plan")
+    return_weights = owned.row_weights if isinstance(owned, _RetainedReturnPlan) else None
     if training_only and retained_nearest:
         if not nearest_probe.stored_rows(native_before):
             raise ValueError("retained training-only probe requires nonempty source")
@@ -711,23 +894,39 @@ def _run_single_probe(
         else None
     )
     rehearsal = None
-    if replay_plan is not None or replay_budget is not None or replay_episodes != ():
-        if not full_fit or retained_nearest or return_stage or correction_batch is not None:
+    batch: _ProbeRehearsalBinding | _ProbeRepeatBinding | None = None
+    if replay_requested:
+        if not first_order_batch and (
+            not full_fit or retained_nearest or return_stage or correction_batch is not None
+        ):
             raise ValueError("joint rehearsal requires a plain full-network BP probe")
         rehearsal = _ProbeRehearsalBinding(
-            owned.training, owned.evaluation, replay_plan, replay_episodes, replay_budget, readouts
+            owned.training,
+            owned.evaluation,
+            replay_plan,
+            replay_episodes,
+            replay_budget,
+            readouts,
+            row_indices=replay_row_indices,
         )
-        fit = rehearsal
+        if first_order_batch:
+            batch = rehearsal
+        else:
+            fit = rehearsal
+    elif first_order_batch:
+        batch = _ProbeRepeatBinding(owned.training, current_repeat_indices)
     if check_boundary is not None and not callable(check_boundary):
         raise ValueError("check_boundary must be callable or None")
     before = source.snapshot_state()
     if protect_owners:
-        _native_state(source, type(source), native_before)
+        _require_native_state(source, type(source), native_before)
         if not same_continuous_state(before, native_before):
             raise RuntimeError("probe source observation differs from original native state")
     base = before.policy.base if isinstance(source, NumpyContinuousPCLearner) else before.policy
     if base.spec != owned.training.spec:
         raise ValueError("continuous probe spec differs from checkpoint")
+    if first_order_batch and base.training_role != "train":
+        raise ValueError("first-order batches require a TRAIN-policy source")
     features, targets = (
         np.asarray(value, dtype=np.float64)
         for value in (
@@ -738,12 +937,19 @@ def _run_single_probe(
             )
         )
     )
-    physical_rows = len(features) if rehearsal is None else rehearsal.training_rows
+    expanded = batch if batch is not None else rehearsal
+    physical_rows = len(features) if expanded is None else expanded.training_rows
     if nearest:
         if not retained_nearest and before.training_examples + len(features) > base.max_prototypes:
             raise ValueError("nearest probe append exceeds original prototype capacity")
     else:
         task._binary_gripper_targets(targets, base.spec, base.binary_gripper_axis)
+        if first_order_batch and rehearsal is not None:
+            task._binary_gripper_targets(
+                np.asarray(rehearsal._joint.targets, dtype=np.float64),
+                base.spec,
+                base.binary_gripper_axis,
+            )
     clock = LogicalClock() if return_scope is None else return_scope[1]
     budget = (
         ToyBudgetSession(ToyExecutionBudget(max_training_updates=owned.updates), monotonic)
@@ -813,15 +1019,34 @@ def _run_single_probe(
     if full_fit:
         report["plan"]["optimizer"] = "full-gauss-newton"
         report["work"]["probe_binding_numeric_values"] = features.size + targets.size
-    if rehearsal is not None:
+    if rehearsal is not None and not first_order_batch:
         for key in ("score_rows_attempted_by_role", "score_rows_returned_by_role"):
             report["work"][key]["probe_train"] = 0
 
-    def seal_paid(key, index):
-        holder: list[Any] = report[key]
+    native_seal_holder: list[Any] | None = (
+        report["native_updates"]
+        if first_order_batch and isinstance(source, NumpyContinuousPCLearner)
+        else None
+    )
+    native_seal_count = 0
+
+    def seal_paid(key, index, holder: list[Any] | None = None):
+        if holder is None:
+            holder = report[key]
         original = holder[index]
         guard, trusted = paid_report_guard(original)
         paid_records.append((key, holder, index, original, guard, trusted))
+
+    def seal_native(holder: list[Any], index: int) -> None:
+        nonlocal native_seal_count
+        if (
+            holder is not native_seal_holder
+            or index != native_seal_count
+            or len(holder) != native_seal_count + 1
+        ):
+            raise RuntimeError("preceding paid native work holder or length changed")
+        seal_paid("native_updates", index, holder)
+        native_seal_count += 1
 
     if nearest:
         report["definition"] = "continuous_disposable_nearest_probe_v1"
@@ -833,10 +1058,20 @@ def _run_single_probe(
         for key in ("score_rows_attempted_by_role", "score_rows_returned_by_role"):
             report["work"][key]["probe_train"] = 0
     if isinstance(owned, _RetainedReturnPlan):
-        report["definition"] = "continuous_retained_old_train_return_v1"
+        report["definition"] = (
+            "continuous_first_order_old_train_return_v1"
+            if first_order_return
+            else "continuous_bp_old_train_return_v1"
+            if bp_return
+            else "continuous_retained_old_train_return_v1"
+        )
         report["plan"].update(
             training_role="train", fresh_training_id=owned.fresh_training.episode_id
         )
+        if return_weights is not None:
+            report["plan"]["row_weights"] = list(return_weights)
+        for key in ("score_rows_attempted_by_role", "score_rows_returned_by_role"):
+            report["work"][key]["probe_train"] = 0
     if training_only:
         report["definition"] = (
             "continuous_retained_nearest_training_probe_v1"
@@ -889,9 +1124,11 @@ def _run_single_probe(
     def check_originals():
         if rehearsal is not None:
             rehearsal.check_boundary()
+        elif batch is not None:
+            batch.check_boundary()
         if correction_batch is not None:
             correction_batch._require_original()
-        _native_state(source, type(source), native_before)
+        _require_native_state(source, type(source), native_before)
         if (
             any(
                 actual is not original
@@ -908,8 +1145,8 @@ def _run_single_probe(
             ):
                 raise RuntimeError("probe replaced original runtime ownership")
             actor_native, candidate_native = ports[-2:]
-            _native_state(actor_native, type(source), native_before)
-            _native_state(candidate_native, type(source), expected)
+            _require_native_state(actor_native, type(source), native_before)
+            _require_native_state(candidate_native, type(source), expected)
             if any(
                 a is not b
                 for a, b in zip(identity_fn(actor_native), runtime_actor_state, strict=True)
@@ -924,6 +1161,7 @@ def _run_single_probe(
                 raise RuntimeError("probe replaced an unobserved native runtime state")
 
     def require_paid():
+        failure = None
         for key, paid_holder, index, original, guard, trusted in paid_records:
             try:
                 if (
@@ -934,14 +1172,25 @@ def _run_single_probe(
                 ):
                     raise RuntimeError("nearest probe preceding paid evidence changed")
                 guard()
-            except Exception:
+            except Exception as error:
                 original.clear()
                 original.update(deepcopy(trusted))
                 report[key] = paid_holder
                 while len(paid_holder) <= index:
                     paid_holder.append(None)
                 paid_holder[index] = original
-                raise
+                if not first_order_batch:
+                    raise
+                failure = error
+        if native_seal_holder is not None and (
+            report["native_updates"] is not native_seal_holder
+            or len(native_seal_holder) != native_seal_count
+        ):
+            del native_seal_holder[native_seal_count:]
+            report["native_updates"] = native_seal_holder
+            failure = RuntimeError("preceding paid native work holder or length changed")
+        if failure is not None:
+            raise failure
 
     def boundary():
         nonlocal last_clock
@@ -949,7 +1198,7 @@ def _run_single_probe(
             check_boundary()
         if guarded_work:
             require_work()
-        if nearest or full_fit or correction_batch is not None:
+        if protect_paid:
             require_paid()
         if not same_continuous_state(before, source.snapshot_state()):
             raise RuntimeError("continuous probe changed checkpoint source")
@@ -993,7 +1242,7 @@ def _run_single_probe(
 
         if guarded_work:
             require_work()
-        if nearest or full_fit or correction_batch is not None:
+        if protect_paid:
             require_paid()
 
     try:
@@ -1002,15 +1251,20 @@ def _run_single_probe(
             nearest_probe.record_training_consistency(
                 before, owned.training, report, private_work, boundary, publish_work, seal_paid
             )
+        batch_options: dict[str, Any] = {} if batch is None else dict(batch=batch)
+        if native_seal_holder is not None:
+            batch_options["seal_native"] = seal_native
         native_source = (
-            RecordedContinuousPC(source, report["native_updates"], owned.updates)
+            RecordedContinuousPC(source, report["native_updates"], owned.updates, **batch_options)
             if isinstance(source, NumpyContinuousPCLearner)
             else _RecordedProbeBP(
                 source,
                 report["native_updates"],
                 owned.updates,
                 fit,
-                protect=correction_batch is not None,
+                protect=bp_return or correction_batch is not None,
+                return_weights=return_weights,
+                **batch_options,
             )
         )
         if return_stage:
@@ -1028,7 +1282,7 @@ def _run_single_probe(
             max_consolidations=0,
             training_role="train" if return_stage else "probe_train",
         )
-        if full_fit or correction_batch is not None:
+        if protected_bp_fit:
             full_candidate = runtime._candidate
         if protect_owners:
             runtime_owners = _probe_runtime_owners(runtime, type(source))
@@ -1048,9 +1302,10 @@ def _run_single_probe(
                 **{f"old_{index}": item for index, item in enumerate(readouts)},
             )
         )
-        if owned.diagnostics or rehearsal is not None:
+        if owned.diagnostics or (rehearsal is not None and not first_order_batch):
             episodes["fresh_training"] = owned.training
-        if retained_nearest and not training_only:
+        # Both first-order stages use the same old TRAIN and fresh test roster.
+        if (return_stage and not first_order_return) or (retained_nearest and not training_only):
             episodes["fresh_training"] = (
                 owned.fresh_training if isinstance(owned, _RetainedReturnPlan) else owned.training
             )
@@ -1064,7 +1319,7 @@ def _run_single_probe(
             else:
                 score_options["_source_rows"] = before.training_examples
         _score(report, readout, expected, episodes, boundary, **score_options)
-        if nearest or full_fit or correction_batch is not None:
+        if protect_paid:
             seal_paid("checkpoints", 0)
         if endpoint_observer is not None:
             _observe_probe_endpoint(
@@ -1161,12 +1416,18 @@ def _run_single_probe(
                 if retained_nearest
                 else NEAREST_OBJECTIVE
                 if nearest
-                else CONTINUOUS_PC_ENERGY_ID
+                else before.policy.energy_definition
                 if isinstance(source, NumpyContinuousPCLearner)
                 else task.OBJECTIVE
                 if base.binary_gripper_axis is None
                 else task.MIXED_OBJECTIVE
             )
+            if return_weights is not None:
+                objective = (
+                    task.WEIGHTED_OBJECTIVE
+                    if base.binary_gripper_axis is None
+                    else task.WEIGHTED_MIXED_OBJECTIVE
+                )
             if (
                 type(diagnostic) is not TrainingDiagnostic
                 or diagnostic.definition != objective
@@ -1188,18 +1449,19 @@ def _run_single_probe(
                 raise RuntimeError("retained probe update differs from declared content selection")
             expected = state
             if protect_owners:
-                _native_state(runtime_owners[-1], type(source), expected)
+                _require_native_state(runtime_owners[-1], type(source), expected)
                 runtime_candidate_state = identity_fn(runtime_owners[-1])
             boundary()
             event["success_validated"] = True
-            if nearest or full_fit or correction_batch is not None:
-                seal_paid("native_updates", index)
+            if protect_paid:
+                if native_seal_holder is None:
+                    seal_paid("native_updates", index)
                 seal_paid("events", index)
             if owned.diagnostics:
                 _diagnose_update(report, paid, features, targets, before_update, state, base)
                 boundary()
         _score(report, readout, expected, episodes, boundary, **score_options)
-        if nearest or full_fit or correction_batch is not None:
+        if protect_paid:
             seal_paid("checkpoints", 1)
         if runtime.train_ready(max_updates=1) != ():
             raise RuntimeError("continuous probe has unexpected remaining work")
@@ -1226,7 +1488,13 @@ def _run_single_probe(
                 for name in first
                 if name.startswith("old_")
             }
-        if owned.diagnostics or retained_nearest and not training_only or rehearsal is not None:
+        if (
+            owned.diagnostics
+            or retained_nearest
+            and not training_only
+            or (rehearsal is not None and not first_order_batch)
+            or (bp_return and not first_order_return)
+        ):
             report["metrics"]["fresh_training_gain"] = score(first, "fresh_training") - score(
                 final, "fresh_training"
             )
@@ -1291,6 +1559,12 @@ def _run_single_probe(
             report.update(complete=False, error=f"{type(error).__name__}: {error}")
     native_count = lambda value: value if type(value) is int and 0 <= value <= 2**53 - 1 else None
     if protect_owners:
+        if first_order_batch:
+            try:
+                require_paid()
+            except Exception as error:
+                report.update(complete=False, paid_history_error=f"{type(error).__name__}: {error}")
+                report.pop("metrics", None)
         if guarded_work:
             try:
                 require_work()
@@ -1299,16 +1573,31 @@ def _run_single_probe(
                 report.pop("metrics", None)
             report["work"] = deepcopy(private_work)
         _summarize_work(report, source, base, before, owned, readouts)
-        if rehearsal is not None:
-            report["rehearsal"] = rehearsal.report()
-            report["work"]["probe_training_rows_completed"] = report["work"][
-                "training_rows_completed"
-            ]
+        if expanded is not None:
+            if rehearsal is not None:
+                report["rehearsal"] = rehearsal.report()
+                if first_order_batch:
+                    report["rehearsal"].update(
+                        optimizer="sgd", replay_rows_per_update=rehearsal.rows
+                    )
+            else:
+                report["current_repetition"] = expanded.report()
+            fresh_rows = report["work"]["training_rows_completed"]
             report["work"]["training_rows_completed"] = (
                 len(report["applied_updates"]) * physical_rows
                 if report["receipt_observation_complete"]
                 else None
             )
+            report["work"]["probe_training_rows_completed"] = (
+                fresh_rows if rehearsal is not None else report["work"]["training_rows_completed"]
+            )
+            if first_order_batch:
+                total_rows = report["work"]["training_rows_completed"]
+                added_rows = None if total_rows is None else total_rows - fresh_rows
+                report["work"]["replay_rows_completed"] = added_rows if rehearsal is not None else 0
+                report["work"]["repeated_current_rows_completed"] = (
+                    added_rows if rehearsal is None else 0
+                )
         if isinstance(owned, _RetainedReturnPlan):
             columns = base.spec.observation_dim + len(base.spec.action_units)
             report["work"]["reserved_numeric_bytes"] = (
@@ -1319,6 +1608,8 @@ def _run_single_probe(
             report["work"]["return_input_numeric_bytes"] = (
                 len(owned.training.transitions) * columns * 8
             )
+            if return_weights is not None:
+                report["work"]["return_weight_numeric_bytes"] = len(return_weights) * 8
         final_guard, trusted = paid_report_guard(report)
         readout_owners: Any = None if readout is None else identity_fn(readout)
         observed_tick = elapsed = None
@@ -1331,7 +1622,7 @@ def _run_single_probe(
             final_guard()
             check_originals()
             if readout is not None:
-                _native_state(readout, type(source), expected)
+                _require_native_state(readout, type(source), expected)
                 if any(
                     actual is not original
                     for actual, original in zip(identity_fn(readout), readout_owners, strict=True)
@@ -1400,8 +1691,8 @@ def _observe_probe_endpoint(
         _observe_state(readout, kind, state)
         # Why: public state and parent callbacks are opaque. Finish from original
         # native fields after their last invocation, then prove paid evidence.
-        _native_state(source, kind, source_state)
-        _native_state(readout, kind, state)
+        _require_native_state(source, kind, source_state)
+        _require_native_state(readout, kind, state)
         check_originals()
         if any(
             actual is not original
@@ -1441,8 +1732,13 @@ def _observe_probe_endpoint(
             raise ValueError("endpoint observer must retain its readings and return None")
         guard()
     except Exception:
-        report.clear()
-        report.update(trusted)
+        # An ordinary readout error leaves the paid containers intact. Keep
+        # their identities so the final work guard preserves the actual error.
+        try:
+            evidence()
+        except Exception:
+            report.clear()
+            report.update(trusted)
         raise
     report["endpoint_observations"][-1]["completed"] = True
 
@@ -1475,7 +1771,16 @@ def _probe_runtime_owners(runtime, kind):
         owner
         for port in wrappers
         if common and port.protected
-        for owner in (port.protected, port.limit)
+        for owner in (port.protected, port.limit, port._return_weights)
+    )
+    batch_owners = tuple(
+        owner
+        for port in wrappers
+        if port._batch is not None
+        for owner in (port._batch, port.limit if common else port._limit)
+    )
+    native_seals = tuple(
+        port._seal_native for port in wrappers if not common and port._batch is not None
     )
     return (
         runtime,
@@ -1485,6 +1790,8 @@ def _probe_runtime_owners(runtime, kind):
         *reports,
         *fit_owners,
         *protected_owners,
+        *batch_owners,
+        *native_seals,
         *(owner._retention for owner in native if kind is NumpyRetainedNearestBCLearner),
         *(owner._policy for owner in native),
         *native,
