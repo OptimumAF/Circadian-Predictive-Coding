@@ -14,6 +14,7 @@ from pathlib import Path
 import pickle
 import random
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -312,7 +313,7 @@ def test_should_execute_public_bp128_train_fit_then_two_target_free_games(
     )
     before = source_path.read_bytes()
     rng = (random.getstate(), pickle.dumps(np.random.get_state()), torch.get_rng_state().clone())
-    captured = {}
+    captured: dict[str, Any] = {}
     original = fit.AttributionStream
 
     def stream(source, training, heldout, **options):

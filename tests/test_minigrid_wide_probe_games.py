@@ -14,6 +14,7 @@ from pathlib import Path
 import pickle
 import random
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -205,7 +206,7 @@ def paid_report():
 
 @pytest.fixture
 def fake_games(monkeypatch):
-    work = dict(calls=[], callback=None)
+    work: dict[str, Any] = dict(calls=[], callback=None)
     monkeypatch.setattr(live, "monotonic", lambda: 1.0)
 
     def evaluate(learner, state, **options):
@@ -305,7 +306,7 @@ def test_should_preserve_paid_prefix_or_unknown_work_after_failed_wide_games(fak
         observer.observe(declared_state("bp", 0, 16), "after_probe", lambda: None)
     record = observer.records[0]
     assert record["status"] == "failed" and record["evaluator_admitted"] is True
-    work = dict(
+    work: dict[str, Any] = dict(
         total_score_forwards_completed=94,
         total_score_rows_completed=846,
         source_environment_steps_returned=0,

@@ -5,6 +5,7 @@ existing probability port is scripted, and the two-step environment is a fake:
 there are no native predictions, native updates, or actual game trajectories.
 """
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
@@ -144,7 +145,7 @@ def test_should_refuse_parent_corruption_from_every_qualified_native_port_before
 ):
     current = case()
     boundary = enclosure(current)
-    fired = []
+    fired: list[bool] = []
 
     def corrupt():
         if fired:
@@ -233,7 +234,8 @@ def test_should_refuse_native_mutation_from_original_clock_after_the_pre_predict
 ):
     current = case()
     boundary = enclosure(current)
-    ready, snapshot_seen, fired = [], [], []
+    ready, snapshot_seen = [], []
+    fired: list[bool] = []
     original_encode = evaluation.PublicInitialFrameHistory.encode
     original_snapshot = InvariantTorchFeatureLearner.snapshot_state
 
@@ -340,9 +342,15 @@ def test_should_compose_both_wide_observer_parent_forms_around_the_native_read(m
         observer = live.ProbeRollouts(0, wide_method="bp")
         learner = declared_state("bp", 0, 16)
 
-        def boundary(read_ports=None):
+        def boundary(
+            read_ports: Callable[[], None] | None = None,
+            *,
+            after_clocks: Callable[[], None] | None = None,
+        ) -> None:
             if read_ports is not None:
                 read_ports()
+            if after_clocks is not None:
+                after_clocks()
 
         if qualified:
             observer.observe_qualified(learner, "after_probe", boundary)
