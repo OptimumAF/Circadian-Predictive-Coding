@@ -68,20 +68,23 @@ def _reference() -> dict[str, Any]:
 def test_should_reject_changed_manifest_and_reference_before_source_access(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    reference = _reference()
+    manifest = fixed_combined_manifest()
+    serialized = preflight.json_value(manifest)
+    reference = dict(
+        protocol_id=serialized["protocol_id"], manifest=serialized, outer_selection_scored=True
+    )
 
     def no_source(*args: object, **kwargs: object) -> None:
         raise AssertionError("source opened before frozen contract validation")
 
     monkeypatch.setattr(arrived, "_build_phase_a_roles", no_source)
-    manifest = fixed_combined_manifest()
     with pytest.raises(ValueError, match="frozen manifest"):
         development.run_combined_factor_development(replace(manifest, seeds=(263,)), reference)
-    reference["outer_selection_scored"] = True
     with pytest.raises(ValueError, match="evaluation seal differs"):
         development.run_combined_factor_development(manifest, reference)
 
 
+@pytest.mark.prospective_native
 def test_should_fail_valid_shaped_late_fact_mismatch_before_any_outer_access(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -107,6 +110,7 @@ def test_should_fail_valid_shaped_late_fact_mismatch_before_any_outer_access(
         development.run_combined_factor_development(fixed_combined_manifest(), reference)
 
 
+@pytest.mark.prospective_native
 def test_should_reject_late_replay_fact_mismatch_before_first_scorer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -128,6 +132,7 @@ def test_should_reject_late_replay_fact_mismatch_before_first_scorer(
 
 
 @pytest.mark.parametrize("corruption", ["parameters", "rng"])
+@pytest.mark.prospective_native
 def test_should_reject_late_checkpoint_mismatch_before_first_scorer(
     monkeypatch: pytest.MonkeyPatch, corruption: str
 ) -> None:
@@ -153,6 +158,7 @@ def test_should_reject_late_checkpoint_mismatch_before_first_scorer(
         development.run_combined_factor_development(fixed_combined_manifest(), _reference())
 
 
+@pytest.mark.prospective_native
 def test_should_score_every_cell_after_global_gate_with_arrival_and_final_seals(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -71,6 +71,7 @@ def test_should_preflight_frozen_sleep_factor_before_source_access(
         run_sleep_factor_preflight(replace(manifest, planned_width=16))
 
 
+@pytest.mark.prospective_native
 def test_should_run_train_only_factors_with_outer_and_final_sentinels(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -156,6 +157,7 @@ def test_should_run_train_only_factors_with_outer_and_final_sentinels(
         assert 0.0 < reset.chemical_proposed_mean < reset.chemical_before_mean
 
 
+@pytest.mark.prospective_native
 def test_should_roll_back_rejected_structural_proposal_without_losing_proposal_facts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

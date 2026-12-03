@@ -73,21 +73,28 @@ def _block_outer(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_should_reject_changed_contract_before_any_source(
-    monkeypatch: pytest.MonkeyPatch, reference: dict[str, Any]
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def no_source(*args: object, **kwargs: object) -> None:
         raise AssertionError("source opened before contract validation")
 
     monkeypatch.setattr(arrived, "_build_phase_a_roles", no_source)
     manifest = fixed_parent_manifest()
+    serialized = preflight.json_value(manifest)
+    reference = dict(
+        protocol_id=serialized["protocol_id"],
+        manifest=serialized,
+        seed_results=[],
+        outer_selection_scored=True,
+        final_released=False,
+    )
     with pytest.raises(ValueError, match="frozen manifest"):
         development.run_parent_factor_development(replace(manifest, seeds=(347,)), reference)
-    broken = deepcopy(reference)
-    broken["outer_selection_scored"] = True
     with pytest.raises(ValueError, match="evaluation seal"):
-        development.run_parent_factor_development(manifest, broken)
+        development.run_parent_factor_development(manifest, reference)
 
 
+@pytest.mark.prospective_native
 def test_should_reject_valid_shaped_late_reference_before_any_outer_value(
     monkeypatch: pytest.MonkeyPatch, reference: dict[str, Any]
 ) -> None:
@@ -104,6 +111,7 @@ def test_should_reject_valid_shaped_late_reference_before_any_outer_value(
         development.run_parent_factor_development(fixed_parent_manifest(), broken)
 
 
+@pytest.mark.prospective_native
 def test_should_reject_late_supply_fact_before_first_scorer(
     monkeypatch: pytest.MonkeyPatch, reference: dict[str, Any]
 ) -> None:
@@ -126,6 +134,7 @@ def test_should_reject_late_supply_fact_before_first_scorer(
 
 @pytest.mark.parametrize("checkpoint", ["a", "b"])
 @pytest.mark.parametrize("corruption", ["parameters", "noise_rng", "selector_rng", "cursor"])
+@pytest.mark.prospective_native
 def test_should_reject_late_complete_checkpoint_before_first_scorer(
     monkeypatch: pytest.MonkeyPatch,
     reference: dict[str, Any],
@@ -160,6 +169,7 @@ def test_should_reject_late_complete_checkpoint_before_first_scorer(
         development.run_parent_factor_development(fixed_parent_manifest(), reference)
 
 
+@pytest.mark.prospective_native
 def test_should_score_every_cell_after_global_gate_with_arrival_and_final_seals(
     monkeypatch: pytest.MonkeyPatch, reference: dict[str, Any]
 ) -> None:

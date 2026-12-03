@@ -8,6 +8,10 @@ from typing import Any
 
 import numpy as np
 import pytest
+from factor_cli_value_fixtures import retained_factor_result
+
+from scripts import run_p63_combined_factor_development as scored_adapter
+from scripts import run_p63_combined_factor_preflight as adapter
 
 from src.app import continual_arrived_benchmark as arrived
 from src.app import continual_combined_factor_preflight as study
@@ -94,6 +98,7 @@ def test_should_freeze_component_removals_and_budget_before_data_access(
             study.run_combined_preflight(changed)
 
 
+@pytest.mark.prospective_native
 def test_should_repeat_all_cells_with_outer_final_and_arrival_sentinels(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -163,6 +168,7 @@ def test_should_repeat_all_cells_with_outer_final_and_arrival_sentinels(
                 )
 
 
+@pytest.mark.prospective_native
 def test_should_observe_all_rejected_replay_executions_and_restore_complete_state(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -207,7 +213,9 @@ def test_should_observe_all_rejected_replay_executions_and_restore_complete_stat
 
 def test_should_reject_forged_work_role_replay_or_capacity_facts() -> None:
     manifest = fixed_combined_manifest()
-    payload = study.json_value(study.run_combined_preflight(manifest))
+    payload = retained_factor_result(
+        adapter, scored_adapter.REFERENCE_DIR, scored_adapter.REFERENCE_SHA256
+    )
     fixed = study.json_value(manifest)
     verify_combined_payload(payload, fixed)
     broken = deepcopy(payload)

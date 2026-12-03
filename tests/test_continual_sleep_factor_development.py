@@ -70,8 +70,7 @@ def _reference() -> dict[str, Any]:
 def test_should_reject_changed_reference_before_source_access(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    reference = _reference()
-    reference["protocol_id"] = "changed"
+    reference = {"protocol_id": "changed"}
 
     def no_source(*args: object, **kwargs: object) -> None:
         raise AssertionError("source opened before reference validation")
@@ -81,6 +80,7 @@ def test_should_reject_changed_reference_before_source_access(
         run_sleep_factor_development(fixed_sleep_factor_manifest(), reference)
 
 
+@pytest.mark.prospective_native
 def test_should_fail_global_train_fact_mismatch_before_any_outer_access(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -104,6 +104,7 @@ def test_should_fail_global_train_fact_mismatch_before_any_outer_access(
         run_sleep_factor_development(fixed_sleep_factor_manifest(), reference)
 
 
+@pytest.mark.prospective_native
 def test_should_score_every_prespecified_cell_after_global_gate_with_final_sealed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
