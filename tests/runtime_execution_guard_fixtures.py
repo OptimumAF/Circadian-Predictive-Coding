@@ -445,6 +445,9 @@ def main(out):
             design, bundle.spec, reader, owner, observer, actual.ENTRYPOINTS
         ) as observed:
             assert observed.runtime_process_observed and not observed.execution_authorized
+            write(
+                out, "entry-capture-timings.json", payload.canonical(observer.runtime.phase_timings)
+            )
             catalog_record = save_catalog(out, catalog)
             held_before = [code_record(out, name, "before", code) for name, code in codes.items()]
             for name, operation, guard in guards:
@@ -514,6 +517,9 @@ def main(out):
             assert not actual.CALLS
         assert (
             len(observer.rows) == 3 and not observer.runtime._active and not observer.lease._active
+        )
+        write(
+            out, "complete-capture-timings.json", payload.canonical(observer.runtime.phase_timings)
         )
         with claim_prospective_generation_bundle(design, bundle.spec, reader, owner):
             pass
