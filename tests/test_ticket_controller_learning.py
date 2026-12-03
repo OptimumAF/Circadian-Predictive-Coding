@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from retained_artifact import retained_artifact
 from scripts import run_bp_ticket_serving as demo
 from scripts import ticket_controller_learning as learning
 from src.core.contextual_controller import ContextualChoice, ContextualEstimate, FittedController
@@ -34,6 +35,7 @@ def completed():
     return result
 
 
+@pytest.mark.prospective_native
 def test_native_fit_uses_four_disposable_source_bound_trials_and_closes_before_application(
     completed,
 ):
@@ -73,6 +75,7 @@ def test_native_fit_uses_four_disposable_source_bound_trials_and_closes_before_a
         assert trial["measures"]["work_complete"] and trial["measures"]["execution_seconds"] > 0
 
 
+@pytest.mark.prospective_native
 def test_frozen_applications_follow_empirical_choices_and_use_original_causal_admission(completed):
     r = completed
     p = r["fitted_policy"]
@@ -99,6 +102,7 @@ def test_frozen_applications_follow_empirical_choices_and_use_original_causal_ad
     assert sum(t["result"]["training_work"]["attempted_updates"] for t in r["trials"]) == 4
 
 
+@pytest.mark.prospective_native
 def test_wrong_native_fitted_source_digest_is_refused_before_any_update(completed):
     p = completed["fitted_policy"]
     fitted = FittedController(
@@ -125,7 +129,10 @@ def test_unknown_native_trial_stops_before_fit_or_more_trial_sources(monkeypatch
         return dict(complete=False, training_work=dict(unreturned_work_unknown=True))
 
     monkeypatch.setattr(demo, "run_case", failed)
-    r = learning.run_study(Path("artifacts/runs/bp-ticket-fit-qualification-20261023/actual.json"))
+    source = retained_artifact(
+        Path("artifacts/runs/bp-ticket-fit-qualification-20261023/actual.json")
+    )
+    r = learning.run_study(source)
     assert not r["complete"] and calls == [True]
     assert r["training_state"]["attempts"] == 1 and r["training_state"]["stopped"]
     assert "fitted_policy" not in r and r["applications"] == {}

@@ -293,6 +293,7 @@ def test_cli_preserves_existing_output_and_records_failures(tmp_path, monkeypatc
     assert json.loads(path.read_bytes())["error"] == "paid failure"
 
 
+@pytest.mark.prospective_native
 def test_tiny_full_recipe_keeps_failed_utility_without_publishing_or_retry(monkeypatch):
     monkeypatch.setattr(demo.context, "BATCHES_PER_PHASE", 1)
     result = demo.run_case(Path("artifacts/runs/bp-ticket-fit-qualification-20261023/actual.json"))

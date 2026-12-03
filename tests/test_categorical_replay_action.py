@@ -582,6 +582,7 @@ def test_replay_rejects_wake_effects_when_the_action_requests_no_wake(multiplier
     assert gate.snapshot().admitted_updates == 0
 
 
+@pytest.mark.prospective_native
 def test_native_wake_replay_wake_example_preserves_full_original_state(tmp_path):
     from scripts.bounded_replay_action_example import run_example
 
