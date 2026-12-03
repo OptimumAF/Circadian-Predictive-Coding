@@ -32,6 +32,58 @@ def saved() -> dict[str, Any]:
     return {name: json.loads(artifact(name).read_text(encoding="utf-8")) for name, _, _ in CASES}
 
 
+def literal_illegal_episode(
+    method: str, updates: int = 0, context: str = "A", cue: int = 1
+) -> dict[str, Any]:
+    # At the bottom of the unrotated board, only the upward move is legal.
+    observation = [0, -1, -1, -1, 0, 0, cue, 0]
+    return dict(
+        checkpoint_updates=updates,
+        context=context,
+        cue=cue,
+        layout_partition="known_layout",
+        source_role="train",
+        status="complete",
+        reason=None,
+        state_unchanged=True,
+        layout=dict(layout_id=context, rotation=0, branch_row=2, swap_keys=False, appearance=0),
+        identity=dict(
+            method=method,
+            seed=17,
+            actor_version="synthetic-fixture",
+            task_sequence=["A", "B", "C", "A"],
+            checkpoint_updates=updates,
+            replay_enabled=False,
+        ),
+        execution_origin="live_environment",
+        checkpoint_origin="owned_native_checkpoint",
+        phase="evaluation",
+        learning_active=False,
+        num_classes=5,
+        observation_dim=8,
+        max_steps=12,
+        transitions=[
+            dict(
+                observation=observation,
+                next_observation=observation.copy(),
+                legal_actions=[0],
+                action=4,
+                probabilities=[0.25, 0, 0, 0, 0.75],
+                applied=False,
+                reward=0,
+                terminal=False,
+            )
+        ],
+        steps_executed=0,
+        prediction_calls_attempted=1,
+        prediction_calls_returned=1,
+        outcome="illegal_action",
+        terminal=False,
+        success=False,
+        **{"return": 0},
+    )
+
+
 @pytest.fixture
 def literal_memory_report() -> dict[str, Any]:
     """A valid partial report with independently constructed memory receipts."""
@@ -78,6 +130,8 @@ def literal_memory_report() -> dict[str, Any]:
                 work=dict(score_forwards_completed=1),
                 observations=observations,
                 training_points=[dict(updates=0, scores={"A-red": dict(accuracy=0.5)})],
+                live_episodes=[literal_illegal_episode("observation_memory")],
+                live_work=dict(callback_attempts=1, callback_returns=1, applied_steps=0),
             )
         ],
     )
@@ -192,8 +246,8 @@ def test_should_preserve_probe_origins_charges_and_nulls_without_inventing_live_
     assert dto["source"]["pc_neutral_exact"] is None
 
 
-def test_should_require_the_explicit_public_history_selector_for_raw_train(saved):
-    raw = deepcopy(saved["matched-history-live"]["runs"][0]["live_episodes"][0])
+def test_should_require_the_explicit_public_history_selector_for_raw_train():
+    raw = literal_illegal_episode("bp")
     with pytest.raises(ValueError, match="TRAIN"):
         _episode(raw, "/raw")
     with pytest.raises(ValueError):
@@ -217,18 +271,24 @@ def test_should_preserve_partial_rows_and_missing_or_recorded_nulls_without_fabr
     assert ("observations" not in dto["source"]["runs"][0]) is missing
 
 
-def test_should_preserve_failed_and_unreached_episode_slots_and_paid_work(saved):
-    report = deepcopy(saved["bounded-action-memory"])
+def test_should_preserve_failed_and_unreached_episode_slots_and_paid_work(literal_memory_report):
+    report = literal_memory_report
     report["status"] = "incomplete"
     row = report["runs"][0]
     row.update(status="failed", reason="recorded prediction failure", live_outcomes=None)
     failed = deepcopy(row["live_episodes"][0])
     failed.update(status="failed", reason="recorded failure", state_unchanged=None)
-    not_run = {
-        key: deepcopy(row["live_episodes"][1][key])
-        for key in ("checkpoint_updates", "context", "cue", "layout_partition", "source_role")
-    }
-    not_run.update(status="not_run", reason=None, state_unchanged=None, layout=None)
+    not_run = dict(
+        checkpoint_updates=0,
+        context="A",
+        cue=-1,
+        layout_partition="known_layout",
+        source_role="train",
+        status="not_run",
+        reason=None,
+        state_unchanged=None,
+        layout=None,
+    )
     row["live_episodes"] = [failed, not_run]
     dto = project_public_history_report(report, source_label="paid-partial.json")
     assert dto["source"]["runs"][0]["live_work"] == row["live_work"]
@@ -263,14 +323,9 @@ def test_should_preserve_failed_and_unreached_episode_slots_and_paid_work(saved)
     ],
 )
 def test_should_refuse_malformed_known_fields_in_saved_memory_evidence(
-    request, literal_memory_report, pointer, value
+    literal_memory_report, pointer, value
 ):
-    if pointer.startswith("/runs/0/live_episodes/"):
-        if not artifact("bounded-action-memory").exists():
-            pytest.skip("recorded live evidence unavailable for this boundary")
-        report = deepcopy(request.getfixturevalue("saved")["bounded-action-memory"])
-    else:
-        report = literal_memory_report
+    report = literal_memory_report
     project_public_history_report(report, source_label="before-corruption.json")
     replace(report, pointer, value)
     with pytest.raises(ValueError):
@@ -314,8 +369,11 @@ def test_should_refuse_probe_work_or_checkpoint_contradictions_in_complete_repor
 @pytest.mark.parametrize(
     "field,maximum", [("live_episodes", 30), ("observations", 5), ("training_points", 5)]
 )
-def test_should_refuse_excess_recorded_arrays_without_truncating_evidence(saved, field, maximum):
-    report = deepcopy(saved["bounded-action-memory"])
+def test_should_refuse_excess_recorded_arrays_without_truncating_evidence(
+    literal_memory_report, field, maximum
+):
+    report = literal_memory_report
+    project_public_history_report(report, source_label="before-expansion.json")
     row = report["runs"][0]
     row[field] = [deepcopy(row[field][0]) for _ in range(maximum + 1)]
     with pytest.raises(ValueError):
@@ -355,14 +413,18 @@ def test_should_escape_source_labels_and_recorded_reasons_as_inert_json(literal_
     assert "<" not in embedded and ">" not in embedded and "&" not in embedded
 
 
-def test_should_refuse_unverified_separate_resources_and_preserve_existing_files(saved, tmp_path):
-    source = artifact("bounded-action-memory")
+def test_should_refuse_unverified_separate_resources_and_preserve_existing_files(
+    literal_memory_report, tmp_path
+):
+    source = tmp_path / "literal-memory.json"
+    source.write_text(json.dumps(literal_memory_report), encoding="utf-8")
     resources = source.with_name("native-resources.json")
+    resources.write_text("{}", encoding="utf-8")
     output = tmp_path / "uncreated" / "inspector.html"
     with pytest.raises(ValueError):
         project_public_history_report(
-            saved["bounded-action-memory"],
-            source_label="native.json",
+            literal_memory_report,
+            source_label=source.name,
             resources={},
             resource_label="other.json",
         )
