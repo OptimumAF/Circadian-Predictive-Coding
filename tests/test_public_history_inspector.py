@@ -32,6 +32,57 @@ def saved() -> dict[str, Any]:
     return {name: json.loads(artifact(name).read_text(encoding="utf-8")) for name, _, _ in CASES}
 
 
+@pytest.fixture
+def literal_memory_report() -> dict[str, Any]:
+    """A valid partial report with independently constructed memory receipts."""
+    policy = dict(
+        method="observation_memory",
+        feature_dim=16,
+        num_classes=5,
+        max_entries=64,
+        max_payload_bytes=10752,
+    )
+    observations = []
+    for updates in (0, 2, 4, 6, 8):
+        entries = [{"features": [0] * 16, "counts": [8 * updates, 0, 0, 0, 0]}] if updates else []
+        observations.append(
+            dict(
+                wake_updates=updates,
+                native_updates=updates,
+                native_training_examples=8 * updates,
+                entries=len(entries),
+                logical_payload_bytes=168 * len(entries),
+                conflicting_keys=0,
+                snapshot=dict(
+                    policy=dict(policy),
+                    entries=entries,
+                    completed_updates=updates,
+                    training_examples=8 * updates,
+                ),
+            )
+        )
+    return dict(
+        status="incomplete",
+        protocol=dict(
+            protocol_id="local_key_door_bounded_action_memory_v1",
+            methods=["observation_memory"],
+            policy=dict(policy),
+        ),
+        total_seconds=1.0,
+        observed_process_rss=dict(peak_bytes=1024),
+        runs=[
+            dict(
+                status="incomplete",
+                method="observation_memory",
+                wake_updates=8,
+                work=dict(score_forwards_completed=1),
+                observations=observations,
+                training_points=[dict(updates=0, scores={"A-red": dict(accuracy=0.5)})],
+            )
+        ],
+    )
+
+
 def at(document: Any, pointer: str) -> Any:
     value = document
     for token in pointer.split("/")[1:]:
@@ -153,9 +204,9 @@ def test_should_require_the_explicit_public_history_selector_for_raw_train(saved
 @pytest.mark.parametrize("status", ["incomplete", "failed", "not_run"])
 @pytest.mark.parametrize("missing", [False, True])
 def test_should_preserve_partial_rows_and_missing_or_recorded_nulls_without_fabrication(
-    saved, status, missing
+    literal_memory_report, status, missing
 ):
-    report = deepcopy(saved["bounded-action-memory"])
+    report = literal_memory_report
     report["status"] = status
     report["runs"] = [{"method": "observation_memory", "status": status, "reason": "not observed"}]
     if not missing:
@@ -211,8 +262,16 @@ def test_should_preserve_failed_and_unreached_episode_slots_and_paid_work(saved)
         ("/runs/0/live_episodes/0/transitions/0/probabilities/0", float("inf")),
     ],
 )
-def test_should_refuse_malformed_known_fields_in_saved_memory_evidence(saved, pointer, value):
-    report = deepcopy(saved["bounded-action-memory"])
+def test_should_refuse_malformed_known_fields_in_saved_memory_evidence(
+    request, literal_memory_report, pointer, value
+):
+    if pointer.startswith("/runs/0/live_episodes/"):
+        if not artifact("bounded-action-memory").exists():
+            pytest.skip("recorded live evidence unavailable for this boundary")
+        report = deepcopy(request.getfixturevalue("saved")["bounded-action-memory"])
+    else:
+        report = literal_memory_report
+    project_public_history_report(report, source_label="before-corruption.json")
     replace(report, pointer, value)
     with pytest.raises(ValueError):
         project_public_history_report(report, source_label="corrupt.json")
@@ -284,9 +343,9 @@ def test_should_build_actual_saved_report_offline_without_modifying_its_source(
     assert source.read_bytes() == before
 
 
-def test_should_escape_source_labels_and_recorded_reasons_as_inert_json(saved, tmp_path):
+def test_should_escape_source_labels_and_recorded_reasons_as_inert_json(literal_memory_report):
     danger = '</script><img id="injected" src="x" onerror="alert(1)"> & < >'
-    report = deepcopy(saved["bounded-action-memory"])
+    report = literal_memory_report
     report["runs"][0]["reason"] = danger
     dto = project_public_history_report(report, source_label=danger)
     page = Page(files.render_key_door_inspector(dto).decode("utf-8"))
@@ -364,8 +423,8 @@ def test_should_route_the_existing_builder_cli_to_the_new_saved_report_projectio
     assert payload["runs"][0]["episodes"] == []
 
 
-def test_should_refuse_partial_snapshot_from_a_different_observed_checkpoint(saved):
-    report = deepcopy(saved["bounded-action-memory"])
+def test_should_refuse_partial_snapshot_from_a_different_observed_checkpoint(literal_memory_report):
+    report = literal_memory_report
     report["status"] = "incomplete"
     row = report["runs"][0]
     row["status"] = "failed"
