@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from retained_artifact import retained_artifact
 from src.app.key_door_inspector import project_key_door_report
 from src.app.ticket_workflow_inspector_projection import project_ticket_workflow_report
 from src.infra.key_door_inspector_files import render_key_door_inspector, write_key_door_inspector
@@ -26,6 +27,7 @@ def minimal():
 
 @pytest.mark.parametrize("path", SOURCES, ids=("bp", "pc", "neutral", "active"))
 def test_saved_full_tasks_route_and_resolve_every_observation_without_recomputation(path):
+    path = retained_artifact(path)
     raw = path.read_bytes()
     report = json.loads(raw)
     original = deepcopy(report)
@@ -169,7 +171,7 @@ def test_exclusive_file_export_inert_labels_and_all_controls_visible(tmp_path):
 
 
 def test_stale_revision_observation_effect_and_result_stay_distinct():
-    report = json.loads(SOURCES[0].read_bytes())
+    report = json.loads(retained_artifact(SOURCES[0]).read_bytes())
     view = project_key_door_report(report, source_label="bp.json")
     for i, wrapper in enumerate(report["episodes"]):
         if wrapper["episode"]["scenario"] != "stale_once":

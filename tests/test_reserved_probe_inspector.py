@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from retained_artifact import retained_artifact
 
 from src.app.key_door_inspector import project_key_door_report
 from src.app.reserved_probe_inspector_projection import (
@@ -148,7 +149,7 @@ def test_dispatches_all_explicit_families_without_hiding_controls_or_recomputing
 
 
 def test_actual_saved_observation_and_adverse_return_are_read_only():
-    raw = ACTUAL.read_bytes()
+    raw = retained_artifact(ACTUAL).read_bytes()
     source = json.loads(raw)
     view = project_key_door_report(source, source_label="actual328")
     totals = section(view, "task-totals")["rows"]

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from retained_artifact import retained_artifact
 from src.app.key_door_inspector import project_key_door_report
 from src.infra.key_door_inspector_files import (
     MAX_INPUT_BYTES,
@@ -24,7 +25,7 @@ METHODS = ("bp", "pc", "neutral-cpc", "gated-cpc")
 @pytest.fixture(scope="module")
 def saved():
     return {
-        name: json.loads((STAGE / f"native-{name}.txt").read_text(encoding="utf8"))
+        name: json.loads(retained_artifact(STAGE / f"native-{name}.txt").read_text(encoding="utf8"))
         for name in METHODS
     }
 
@@ -149,7 +150,7 @@ def test_should_refuse_relabelled_or_corrupted_evidence_before_publication(saved
 def test_should_publish_existing_saved_report_exclusively_without_mutating_source(
     saved, tmp_path, method
 ):
-    source = STAGE / f"native-{method}.txt"
+    source = retained_artifact(STAGE / f"native-{method}.txt")
     before = source.read_bytes()
     destination = tmp_path / "view.html"
     write_key_door_inspector(source, destination)
