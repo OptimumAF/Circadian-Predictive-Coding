@@ -231,6 +231,18 @@ TRAIN updates, and the report includes the noise seed and original work
 accounting. It supports no replay, held-out scoring, or alternative learning
 method under this recipe. [Protocol and verification](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/519).
 
+The fixed CPU run completed 12 BP updates over 48 TRAIN rows and 12 prearrival
+forwards over 48 rows. It predicted all 48 labels correctly and recorded no
+alarms or incident onsets across eight monitored batches in each channel.
+The noisy mean prearrival BCE was 0.514604. The last-batch BCE was 0.434246,
+compared with 0.434262 for the previously completed clean BP control. The
+clean evidence table reports the last batch. The frozen local noise protocol
+had mislabeled this baseline number as a mean; a separate readback correction
+records the last-batch comparison. The run took 0.455 seconds of host time
+and 0.354 seconds of app time, with 43,921,408 bytes of sampled peak process RSS.
+The eight overlapping monitoring windows provide no statistical false-positive
+estimate. [Fixed observation and correction](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/519#issuecomment-7391958400).
+
 ## Original recurring recipe
 
 This small NumPy qualification exercises the existing delayed stream with matched
