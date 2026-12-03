@@ -27,6 +27,9 @@ from test_context_catalog_control import source as source_fixture
 from test_post_publication_learning import LiteralLearner, LiteralLive, batches
 
 
+source = source_fixture
+
+
 def digest(state):
     return sha256(json.dumps(state).encode()).hexdigest()
 
@@ -277,9 +280,8 @@ def test_should_validate_boundary_optin_before_source_io(monkeypatch, value):
 
 @pytest.mark.parametrize("index", [0, 1])
 def test_should_deploy_paired_learning_and_keep_causal_return_on_one_native_budget(
-    monkeypatch, index
+    monkeypatch, index, source
 ):
-    source = source_fixture.__wrapped__(monkeypatch)
     rng = deepcopy(np.random.get_state())
     result = live.run_case(
         "literal-source",
@@ -320,8 +322,7 @@ def test_should_deploy_paired_learning_and_keep_causal_return_on_one_native_budg
     assert result["probe_updates"] == result["replay_examples"] == result["final_examples"] == 0
 
 
-def test_should_keep_early_publication_and_permanent_failed_return_charge(monkeypatch):
-    source_fixture.__wrapped__(monkeypatch)
+def test_should_keep_early_publication_and_permanent_failed_return_charge(monkeypatch, source):
     original = live.ContextPerceptronLearner.train_batch
     entered = 0
 

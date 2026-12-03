@@ -145,6 +145,7 @@ def plan(**options):
 
 
 def source(*, capacity=8, fitted=False):
+    policy: nearest.FixedInputNearestContinuousBCPolicy | nearest.NearestContinuousBCPolicy
     policy = nearest.FixedInputNearestContinuousBCPolicy(old().spec, max_prototypes=capacity)
     if fitted:
         policy = nearest.NearestContinuousBCPolicy(
@@ -227,7 +228,7 @@ def test_should_keep_score_only_and_final_labels_out_of_update_admission(role):
 
 def test_should_refuse_four_old_readouts_and_context_overlap():
     learner = source()
-    with pytest.raises(ValueError, match="three TRAIN"):
+    with pytest.raises(ValueError, match="at most 3 TRAIN readouts"):
         probe.run_continuous_probe(learner, plan(), training_readouts=(old(),) * 4)
     with pytest.raises(ValueError, match="distinct"):
         probe.run_continuous_probe(
@@ -487,6 +488,7 @@ def test_should_refuse_equal_readout_array_replacement(monkeypatch):
 @pytest.mark.parametrize("family", ["bp", "pc", "neutral-cpc", "active-cpc"])
 def test_should_keep_existing_four_neural_families_on_original_shared_path(family):
     base = bp.ContinuousBCPolicy(old().spec, hidden_dim=2)
+    learner: bp.NumpyContinuousBCLearner | pc.NumpyContinuousPCLearner
     if family == "bp":
         learner = bp.NumpyContinuousBCLearner(base)
     else:

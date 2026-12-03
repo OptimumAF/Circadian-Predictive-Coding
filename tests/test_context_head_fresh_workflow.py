@@ -12,9 +12,7 @@ from scripts import recurring_ticket_workflow_example as workflow
 from test_context_head_transfer import literal_source as source_fixture
 
 
-@pytest.fixture
-def literal_source(monkeypatch):
-    return source_fixture.__wrapped__(monkeypatch)
+literal_source = source_fixture
 
 
 @pytest.mark.parametrize(
