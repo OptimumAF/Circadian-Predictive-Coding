@@ -10,6 +10,7 @@ import sys
 from typing import Any
 
 import pytest
+from confirmation_source_fixture import materialize_confirmation_sources
 
 from scripts import inspect_p67_scoring_training_references as adapter
 from scripts.run_p67_confirmation_training import read_completed_bundle
@@ -137,8 +138,8 @@ def test_should_expose_the_read_only_cli_without_reading_training_or_final_value
     assert result.returncode == 0 and "--result-file" in result.stdout
 
 
-def test_should_extend_the_entire_available_static_local_closure() -> None:
-    root = adapter.REPO_ROOT
+def test_should_extend_the_entire_frozen_static_local_closure(tmp_path: Path) -> None:
+    root = materialize_confirmation_sources(tmp_path / "frozen-scoring-sources")
     pending = [
         "scripts/inspect_p67_scoring_training_references.py",
         "src/app/continual_confirmation_scoring_validation.py",

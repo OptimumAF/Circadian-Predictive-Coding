@@ -200,6 +200,10 @@ def test_should_pass_explicit_cli_mode_and_keep_default_unchanged(tmp_path, monk
     assert seen == ["coverage"]
 
 
-def test_should_refuse_unknown_replay_mode_before_model_work():
-    with pytest.raises(ValueError, match="explicit"):
+def test_should_refuse_unknown_replay_mode_before_model_work(monkeypatch):
+    def unexpected_training(*args, **kwargs):
+        pytest.fail("unsupported replay entered training preparation")
+
+    monkeypatch.setattr(study, "prepare_training", unexpected_training)
+    with pytest.raises(ValueError, match="^replay must be none, recent or coverage$"):
         study.run_example(replay=True)
