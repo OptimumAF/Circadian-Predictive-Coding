@@ -4,15 +4,20 @@ from copy import deepcopy
 from dataclasses import asdict, replace
 import importlib
 import json
+from pathlib import Path
 import sys
+from typing import Any, TypedDict, cast
 
 import pytest
 
 from src.adapters.continuous_learnability_demo import ContinuousLearnabilityResult
 from src.adapters.numpy_continuous_bc import NumpyContinuousBCLearner
-from src.core.continuous_bc import OBJECTIVE
+from src.core.continuous_bc import OBJECTIVE, Parameters
 from src.core.pick_cube_corrections import PROVENANCE, PickCubeCorrectionBatch
-from src.core.pick_cube_public_vectors import public_vector_projection
+from src.core.pick_cube_public_vectors import (
+    PickCubePublicVectorProjection,
+    public_vector_projection,
+)
 from src.core.pick_cube_rgb_features import pick_cube_rgb_recipe
 from test_maniskill_bc_smoke import assert_same_state
 from test_pick_cube_corrections import labels_for
@@ -155,7 +160,7 @@ def update_report(batch, initial):
 def test_should_reconstruct_owned_raw_labels_without_changing_student_trace(data, evidence):
     raw, initial = deepcopy(evidence["collection"]), evidence["initial"]
     original = deepcopy(raw)
-    audit = {}
+    audit: dict[str, Any] = {}
     batch = case.validate_collection(raw, data["episodes"]["new"], initial, audit)
     assert asdict(batch) == asdict(evidence["batch"])
     assert batch is not evidence["batch"] and batch.episode.spec.observation_dim == 789
@@ -220,7 +225,8 @@ def test_should_refuse_changed_native_trace_label_pairing_clocks_or_query_work(
 
 def test_should_validate_exact_eight_projected_exposures_without_fitting_or_gradients(evidence):
     report = update_report(evidence["batch"], evidence["initial"])
-    before, audit = deepcopy(report), {}
+    before = deepcopy(report)
+    audit: dict[str, Any] = {}
     case.validate_update(report, evidence["batch"], evidence["initial"], audit)
     assert report == before
     assert report["work"]["training_rows"] == 24
@@ -295,6 +301,13 @@ def test_should_refuse_changed_update_receipts_source_or_projection_costs(eviden
         case.validate_update(report, evidence["batch"], evidence["initial"], {})
 
 
+class ControlObservations(TypedDict):
+    native: list[tuple[str, int, NumpyContinuousBCLearner]]
+    updates: list[tuple[NumpyContinuousBCLearner, PickCubeCorrectionBatch, int, dict[str, Any]]]
+    options: list[tuple[NumpyContinuousBCLearner, Path, bool, PickCubePublicVectorProjection]]
+    failure: str | None
+
+
 @pytest.fixture
 def scenario(data, evidence, tmp_path, monkeypatch):
     """One constructor/two restores per case; fork allocates without either call."""
@@ -310,14 +323,19 @@ def scenario(data, evidence, tmp_path, monkeypatch):
     parameters = tuple(value.copy() for value in state.parameters)
     parameters[3][:] += 0.1
     candidate.restore_state(
-        replace(state, parameters=parameters, completed_updates=104, training_examples=2840)
+        replace(
+            state,
+            parameters=cast(Parameters, parameters),
+            completed_updates=104,
+            training_examples=2840,
+        )
     )
     candidate_initial = candidate.snapshot_state()
     for name, context in (("a-rollout.json", "warm"), ("b-rollout.json", "new")):
         raw = model_rollout(data["raw"][context], evidence["initial"], success=context == "new")
         raw.update(source_updates=96, source_training_rows=2816)
         write_new(baseline / name, raw)
-    observed = dict(native=[], updates=[], options=[], failure=None)
+    observed = ControlObservations(native=[], updates=[], options=[], failure=None)
 
     def load(audit):
         audit.update(source_updates=96, source_training_rows=2816)
@@ -372,7 +390,7 @@ def scenario(data, evidence, tmp_path, monkeypatch):
 
     original_pipeline = case.smoke.run_corrective_adaptation
     original_summary = case.smoke._rollout_summary
-    summary_calls = {}
+    summary_calls: dict[int, int] = {}
 
     def summary(result, seed):
         value = original_summary(result, seed)
@@ -391,7 +409,7 @@ def scenario(data, evidence, tmp_path, monkeypatch):
         return value
 
     snapshot = candidate.snapshot_state
-    replaced_update = []
+    replaced_update: list[Path] = []
 
     def candidate_snapshot():
         value = snapshot()
@@ -439,7 +457,7 @@ def scenario(data, evidence, tmp_path, monkeypatch):
 def test_should_use_existing_pipeline_and_keep_all_six_signed_outcomes_without_baseline_rerun(
     data, evidence, scenario
 ):
-    audit = dict(complete=False, optimizer_updates=0, new_label_rows=0)
+    audit: dict[str, Any] = dict(complete=False, optimizer_updates=0, new_label_rows=0)
     case.run_case(audit)
     assert audit["complete"] is audit["final_full_source_exact"] is True
     assert [(name, seed) for name, seed, _ in scenario["observed"]["native"]] == [
@@ -485,7 +503,7 @@ def test_should_refuse_invalid_uncorrected_saved_trace_before_any_native_or_upda
     else:
         raw["sparse_return"] = False
     path.write_text(json.dumps(raw), encoding="utf8")
-    audit = dict(complete=False)
+    audit: dict[str, Any] = dict(complete=False)
     with pytest.raises((AssertionError, ValueError)):
         case.run_case(audit)
     assert scenario["observed"]["native"] == scenario["observed"]["updates"] == []
@@ -502,7 +520,7 @@ def test_should_preserve_paid_collection_and_restore_callables_before_admitting_
     scenario, failure
 ):
     scenario["observed"]["failure"] = failure
-    audit = dict(complete=False, optimizer_updates=0, new_label_rows=0)
+    audit: dict[str, Any] = dict(complete=False, optimizer_updates=0, new_label_rows=0)
     with pytest.raises((AssertionError, ValueError, RuntimeError)):
         case.run_case(audit)
     assert [(name, seed) for name, seed, _ in scenario["observed"]["native"]] == [
@@ -524,7 +542,7 @@ def test_should_retain_failed_paid_update_report_or_unknown_charge_without_candi
     scenario, failure, paid
 ):
     scenario["observed"]["failure"] = failure
-    audit = dict(complete=False, optimizer_updates=0, new_label_rows=0)
+    audit: dict[str, Any] = dict(complete=False, optimizer_updates=0, new_label_rows=0)
     with pytest.raises((AssertionError, ValueError)):
         case.run_case(audit)
     assert len(scenario["observed"]["native"]) == 1 and len(scenario["observed"]["updates"]) == 1
@@ -547,7 +565,7 @@ def test_should_revalidate_paid_update_previous_trace_and_full_candidate_before_
     scenario, failure, native_calls
 ):
     scenario["observed"]["failure"] = failure
-    audit = dict(complete=False, optimizer_updates=0, new_label_rows=0)
+    audit: dict[str, Any] = dict(complete=False, optimizer_updates=0, new_label_rows=0)
     with pytest.raises((AssertionError, ValueError)):
         case.run_case(audit)
     assert len(scenario["observed"]["native"]) == native_calls
