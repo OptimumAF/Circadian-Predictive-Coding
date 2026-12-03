@@ -107,3 +107,30 @@ An observation cache reuses each exact scene and state within this run.
 An incomplete report preserves attempted work. This is a synthetic
 latent prediction check using fixed teacher trajectories. No learned
 controller, imagined policy, encoder update or final evaluation is involved.
+
+### Observed visual dynamics comparison
+
+| Predictor | Mean one-step L2 | Mean recursive L2 | Horizon 1 | Horizon 2 | Horizon 3 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Action-conditioned | 0.142018 | 0.217825 | 0.187211 | 0.228923 | 0.237341 |
+| Action-blind | 0.144489 | 0.215423 | 0.180875 | 0.222719 | 0.242675 |
+
+The common-start left and right actions produced distinct observed vectors
+with L2 separation 0.126829. The conditioned prediction separated by
+0.057796 and aligned with the observed change at cosine 0.660049. The
+blind prediction had zero separation. The conditioned predictor slightly
+reduced one-step error but increased mean recursive error. The joint
+improvement criterion therefore did not pass on these two development
+trajectories. No control success or transfer was measured.
+
+One load and 18 forwards (72 frames) returned. The run used 16 real
+LineNavigation owners, 20 steps, two fits on the same 12 TRAIN rows,
+28 forecasts and 24 exact observation cache hits. Asset verification
+and model loading took 2.402 and 3.643 seconds. Host wall time was
+58.372 seconds and sampled peak process RSS was 1,625,366,528 bytes.
+There were no gradient updates, network retrievals or final-evaluation
+observations.
+
+The 620,181-byte report has SHA-256
+`c3addb08c23ab1962b2d863f7f1334e2e9d87bc93c181eb44f9d40a008753d68`.
+[Fixed protocol and measured limits](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/530#issuecomment-7393395109).
