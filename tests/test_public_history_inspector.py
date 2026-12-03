@@ -27,9 +27,11 @@ def artifact(name: str) -> Path:
     return ROOT / "artifacts" / "runs" / (name + "-20261017") / "native.json"
 
 
-@pytest.fixture(scope="module")
-def saved() -> dict[str, Any]:
-    return {name: json.loads(artifact(name).read_text(encoding="utf-8")) for name, _, _ in CASES}
+def recorded_report(name: str) -> dict[str, Any]:
+    source = artifact(name)
+    if not source.is_file():
+        pytest.skip(f"historical report unavailable: {source.name} in {source.parent.name}")
+    return json.loads(source.read_text(encoding="utf-8"))
 
 
 def literal_illegal_episode(
@@ -84,16 +86,20 @@ def literal_illegal_episode(
     )
 
 
-@pytest.fixture
-def literal_memory_report() -> dict[str, Any]:
-    """A valid partial report with independently constructed memory receipts."""
-    policy = dict(
+def memory_policy() -> dict[str, Any]:
+    return dict(
         method="observation_memory",
         feature_dim=16,
         num_classes=5,
         max_entries=64,
         max_payload_bytes=10752,
     )
+
+
+@pytest.fixture
+def literal_memory_report() -> dict[str, Any]:
+    """A valid partial report with independently constructed memory receipts."""
+    policy = memory_policy()
     observations = []
     for updates in (0, 2, 4, 6, 8):
         entries = [{"features": [0] * 16, "counts": [8 * updates, 0, 0, 0, 0]}] if updates else []
@@ -137,6 +143,186 @@ def literal_memory_report() -> dict[str, Any]:
     )
 
 
+def scored_points(points: tuple[int, ...], contexts: tuple[str, ...]) -> list[dict[str, Any]]:
+    return [
+        dict(
+            updates=point,
+            mean_ce=1.0,
+            mean_accuracy=0.25,
+            exact_sequence_accuracy=0.0,
+            scores={context: dict(ce=1.0, accuracy=0.25) for context in contexts},
+        )
+        for point in points
+    ]
+
+
+def probe_slots() -> list[dict[str, Any]]:
+    return [
+        dict(
+            checkpoint_updates=origin,
+            status="complete",
+            native_updates_before=origin,
+            native_training_examples_before=8 * origin,
+            charged_updates=16,
+            source_unchanged=True,
+            state_unchanged=True,
+            budget_binding_preserved=True,
+            report=dict(
+                status="complete",
+                attempted_updates=16,
+                completed_updates=16,
+                attempted_training_examples=128,
+                completed_training_examples=128,
+                score_forward_calls_attempted=8,
+                score_forward_calls_completed=8,
+                checkpoints=scored_points((0, 4, 8, 16), ("E-red", "E-blue")),
+            ),
+        )
+        for origin in (0, 8)
+    ]
+
+
+def complete_literal_report(name: str) -> dict[str, Any]:
+    """Construct schema fixtures from fixed literals, without running a study."""
+    mode, methods = next((mode, methods) for case, mode, methods in CASES if case == name)
+    protocol_ids = {
+        "memory_live": "local_key_door_bounded_action_memory_v1",
+        "memory_probe": "local_key_door_bounded_action_memory_probe_v1",
+        "matched_live": "local_key_door_matched_public_history_live_v1",
+    }
+    points = (0, 2, 4, 6, 8)
+    contexts = tuple(f"{context}-{color}" for context in "ABC" for color in ("red", "blue"))
+    stream: dict[str, Any] = dict(training_only=True, heldout=[], label_delay=1)
+    stream["updates_per_method" if mode == "matched_live" else "updates"] = 8
+    protocol: dict[str, Any] = dict(
+        protocol_id=protocol_ids[mode],
+        methods=list(methods),
+        checkpoint_updates=list(points),
+        task_sequence=["A", "B", "C", "A"],
+        seed=17,
+        stream=stream,
+    )
+    if mode == "matched_live":
+        protocol.update(feature_dim=16, hidden_dim=8, num_classes=5)
+    else:
+        protocol["policy"] = memory_policy()
+
+    rows = []
+    for method in methods:
+        observations: list[dict[str, Any]] = []
+        for point in points:
+            exposures = 8 * point
+            observation: dict[str, Any] = dict(
+                wake_updates=point,
+                native_updates=point,
+                native_training_examples=exposures,
+            )
+            if mode != "matched_live":
+                entries = min(exposures, 48)
+                snapshot_entries = [
+                    dict(
+                        features=[(index >> bit) & 1 for bit in range(16)],
+                        counts=[1 + (exposures - entries if index == 0 else 0), 0, 0, 0, 0],
+                    )
+                    for index in range(entries)
+                ]
+                observation.update(
+                    entries=entries,
+                    logical_payload_bytes=168 * entries,
+                    conflicting_keys=0,
+                    snapshot=dict(
+                        policy=memory_policy(),
+                        entries=snapshot_entries,
+                        completed_updates=point,
+                        training_examples=exposures,
+                    ),
+                )
+            observations.append(observation)
+        row: dict[str, Any] = dict(
+            method=method,
+            status="complete",
+            observations=observations,
+            training_points=scored_points(points, contexts),
+            stream_result=dict(
+                completed_updates=8,
+                training_examples=64,
+                score_forward_calls=0,
+                applied_updates=[dict(update_number=index) for index in range(1, 9)],
+                evaluation_scope="training_only",
+                checkpoints=[],
+            ),
+            wake_updates=8,
+            native_score_returns=30,
+            work=dict(
+                score_forwards_attempted=30,
+                score_forwards_completed=30,
+                score_rows_attempted=240,
+                score_rows_completed=240,
+            ),
+            source_unchanged=True,
+            actor_unchanged=True,
+            outcomes=dict(new_B_gain=0.0, new_C_gain=-0.125, retention_loss=0.0, return_gain=0.0),
+        )
+        if mode == "memory_probe":
+            row["probes"] = probe_slots()
+        else:
+            episodes = [
+                literal_illegal_episode(method, point, context, cue)
+                for point in points
+                for context in "ABC"
+                for cue in (1, -1)
+            ]
+            for episode in episodes:
+                episode["history_session_work"] = dict(
+                    session_construction_attempts=1,
+                    sessions_started=1,
+                    attempted_steps=1,
+                    encoded_frames=1,
+                    native_prediction_returns=1,
+                    completed_history_steps=1,
+                )
+            row.update(
+                live_episodes=episodes,
+                live_outcomes=[
+                    dict(updates=point, success_rate=0.0, mean_return=0.0) for point in points
+                ],
+                live_sessions_started=30,
+                live_work=dict(
+                    sessions_started=30,
+                    session_construction_attempts=30,
+                    attempted_steps=30,
+                    encoded_frames=30,
+                    native_prediction_returns=30,
+                    completed_history_steps=30,
+                    callback_attempts=30,
+                    callback_returns=30,
+                    applied_steps=0,
+                ),
+            )
+        rows.append(row)
+    return dict(
+        status="complete",
+        protocol=protocol,
+        runs=rows,
+        collected_episodes=8,
+        global_errors=[],
+        pc_neutral_exact=None,
+        final_data_constructed=False,
+        scientific_advantage_verified=False,
+        full_R42_complete=False,
+        full_R43_complete=False,
+    )
+
+
+@pytest.fixture(params=("literal", "recorded"))
+def report_origin(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+def report_for(name: str, origin: str) -> dict[str, Any]:
+    return recorded_report(name) if origin == "recorded" else complete_literal_report(name)
+
+
 def at(document: Any, pointer: str) -> Any:
     value = document
     for token in pointer.split("/")[1:]:
@@ -156,9 +342,10 @@ def replace(document: Any, pointer: str, value: Any) -> None:
 
 @pytest.mark.parametrize("name,mode,methods", CASES)
 def test_should_project_every_saved_method_episode_and_exact_source_pointer(
-    saved: dict[str, Any], name: str, mode: str, methods: tuple[str, ...]
+    report_origin: str, name: str, mode: str, methods: tuple[str, ...]
 ) -> None:
-    original = deepcopy(saved[name])
+    source = report_for(name, report_origin)
+    original = deepcopy(source)
     dto = project_public_history_report(original, source_label=name + ".json")
     assert dto["schema_id"] == "public_history_inspector_v1"
     assert dto["mode"] == mode and dto["origin"] == "recorded_artifact"
@@ -179,15 +366,16 @@ def test_should_project_every_saved_method_episode_and_exact_source_pointer(
             assert at(original, episode["pointer"]) == episode["record"]
             assert episode["record"]["source_role"] == "train"
             assert len(episode["frames"]) == len(episode["record"]["transitions"]) + 1
-    assert original == saved[name]
+    assert original == source
     assert project_key_door_report(original, source_label=name + ".json") == dto
 
 
 @pytest.mark.parametrize("name,mode,methods", CASES)
 def test_should_detach_the_full_original_and_projected_episode_values(
-    saved: dict[str, Any], name: str, mode: str, methods: tuple[str, ...]
+    report_origin: str, name: str, mode: str, methods: tuple[str, ...]
 ) -> None:
-    original = deepcopy(saved[name])
+    source = report_for(name, report_origin)
+    original = deepcopy(source)
     before = deepcopy(original)
     dto = project_public_history_report(original, source_label="owned.json")
     original["runs"][0]["observations"][-1]["native_updates"] = 999
@@ -199,11 +387,11 @@ def test_should_detach_the_full_original_and_projected_episode_values(
         record["transitions"][0]["probabilities"][0] = 7
         assert original["runs"][0]["live_episodes"][0] == before["runs"][0]["live_episodes"][0]
         assert dto["source"]["runs"][0]["live_episodes"][0] == before["runs"][0]["live_episodes"][0]
-    assert saved[name] == before
+    assert source == before
 
 
-def test_should_preserve_actual_neural_negatives_and_raw_illegal_action_probabilities(saved):
-    report = saved["matched-history-live"]
+def test_should_preserve_neural_negatives_and_raw_illegal_action_probabilities(report_origin):
+    report = report_for("matched-history-live", report_origin)
     dto = project_public_history_report(report, source_label="negative.json")
     assert len(dto["runs"]) == 4
     assert any(row["outcomes"]["new_C_gain"] < 0 for row in report["runs"])
@@ -228,8 +416,10 @@ def test_should_preserve_actual_neural_negatives_and_raw_illegal_action_probabil
     assert dto["source"]["runs"][-1]["observations"][-1] == report["runs"][-1]["observations"][-1]
 
 
-def test_should_preserve_probe_origins_charges_and_nulls_without_inventing_live_playback(saved):
-    report = saved["action-memory-probes"]
+def test_should_preserve_probe_origins_charges_and_nulls_without_inventing_live_playback(
+    report_origin,
+):
+    report = report_for("action-memory-probes", report_origin)
     dto = project_public_history_report(report, source_label="assay.json")
     row = dto["source"]["runs"][0]
     assert dto["runs"][0]["episodes"] == [] and "live_episodes" not in row
@@ -333,8 +523,9 @@ def test_should_refuse_malformed_known_fields_in_saved_memory_evidence(
 
 
 @pytest.mark.parametrize("kind", ["duplicate", "unknown", "reordered", "missing"])
-def test_should_refuse_complete_matched_reports_with_wrong_method_identity_or_slots(saved, kind):
-    report = deepcopy(saved["matched-history-live"])
+def test_should_refuse_complete_matched_reports_with_wrong_method_identity_or_slots(kind):
+    report = complete_literal_report("matched-history-live")
+    project_public_history_report(report, source_label="before-corruption.json")
     if kind == "duplicate":
         report["runs"][1]["method"] = "bp"
     elif kind == "unknown":
@@ -357,10 +548,9 @@ def test_should_refuse_complete_matched_reports_with_wrong_method_identity_or_sl
         ("/runs/0/probes/1/checkpoint_updates", 0),
     ],
 )
-def test_should_refuse_probe_work_or_checkpoint_contradictions_in_complete_reports(
-    saved, pointer, value
-):
-    report = deepcopy(saved["action-memory-probes"])
+def test_should_refuse_probe_work_or_checkpoint_contradictions_in_complete_reports(pointer, value):
+    report = complete_literal_report("action-memory-probes")
+    project_public_history_report(report, source_label="before-corruption.json")
     replace(report, pointer, value)
     with pytest.raises(ValueError):
         project_public_history_report(report, source_label="corrupt-probe.json")
@@ -381,16 +571,21 @@ def test_should_refuse_excess_recorded_arrays_without_truncating_evidence(
 
 
 @pytest.mark.parametrize("name,mode,methods", CASES)
-def test_should_build_actual_saved_report_offline_without_modifying_its_source(
-    saved, tmp_path, name, mode, methods
+def test_should_build_saved_report_offline_without_modifying_its_source(
+    report_origin, tmp_path, name, mode, methods
 ):
-    source = artifact(name)
+    report = report_for(name, report_origin)
+    if report_origin == "recorded":
+        source = artifact(name)
+    else:
+        source = tmp_path / "native.json"
+        source.write_text(json.dumps(report), encoding="utf-8")
     before = source.read_bytes()
     output = tmp_path / (name + ".html")
     files.write_key_door_inspector(source, output)
     page = Page(output.read_text(encoding="utf-8"))
     payload = page.payload()
-    assert payload == project_public_history_report(saved[name], source_label="native.json")
+    assert payload == project_public_history_report(report, source_label=source.name)
     assert source.read_bytes() == before
     for _, attributes in page.tags:
         for key in ("src", "href"):
