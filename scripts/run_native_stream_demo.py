@@ -1113,9 +1113,10 @@ def main() -> None:
     except (ValueError, OSError) as error:
         parser.error(str(error))
     print(json.dumps(report, allow_nan=False, indent=2))
-    if (continuous or args.scenario == "finite-wake-publication") and report.get(
-        "complete"
-    ) is False:
+    if continuous and report.get("complete") is False:
+        raise SystemExit(1)
+
+    if args.scenario == "finite-wake-publication" and report.get("complete") is False:
         raise SystemExit(1)
 
 
