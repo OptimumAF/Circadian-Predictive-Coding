@@ -61,6 +61,13 @@ encoding are outside it. An incomplete measurement prints the observed
 prefix and exits with status 1. This mode measures one loaded checkpoint on
 the current host.
 
+The fixed local qualification used a newly adapted active-CPC checkpoint with
+a 3→6→3→1 network. Two warmups preceded 32 requests of four rows each. The
+measured interval was 786,100 ns for 128 returned rows, with p50 22,400 ns
+and p95 26,600 ns per request. The two direct and file-based parity audits
+matched exactly. The fixture used eight synthetic training exposures before
+serving. [Protocol and execution evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/521#issuecomment-7392210086).
+
 ## Structure and API
 
 ```text
