@@ -136,6 +136,7 @@ def completed():
     return results
 
 
+@pytest.mark.prospective_native
 @pytest.mark.parametrize(
     "mode,updates", [("no_learning", 0), ("periodic", 1), ("drift", 2), ("budget_aware", 0)]
 )
@@ -171,6 +172,7 @@ def test_reference_schedule_accounts_all_opportunities_without_forced_draining(
     assert r["final_examples"] == r["reserved_probe_updates"] == r["replay_examples"] == 0
 
 
+@pytest.mark.prospective_native
 def test_reference_feedback_and_overhead_are_common_causal_and_separate_from_task_outcomes(
     completed,
 ):
@@ -207,6 +209,7 @@ def test_reference_feedback_and_overhead_are_common_causal_and_separate_from_tas
         assert r["reference_outcomes"]["new_gain"] == r["reference_outcomes"]["new_after"] - 1
 
 
+@pytest.mark.prospective_native
 def test_reference_selection_failure_keeps_observed_prefix_and_paid_work(monkeypatch):
     original = demo.choose_reference
     calls = []
@@ -234,6 +237,7 @@ def test_reference_selection_failure_keeps_observed_prefix_and_paid_work(monkeyp
     assert r["training_work"]["attempted_updates"] == 0
 
 
+@pytest.mark.prospective_native
 def test_reference_lost_native_return_preserves_attempt_and_unknown_charge(monkeypatch):
     from src.adapters.torch_feature_learner import TorchFeatureLearner
 

@@ -208,6 +208,7 @@ def native_result():
     return result
 
 
+@pytest.mark.prospective_native
 def test_native_recipe_uses_causal_twelve_row_feedback_and_original_truth_guards(native_result):
     r = native_result
     assert r["training_work"] == dict(
@@ -235,6 +236,7 @@ def test_native_recipe_uses_causal_twelve_row_feedback_and_original_truth_guards
     assert all(g["role"] != "live_service" for g in r["guards"])
 
 
+@pytest.mark.prospective_native
 def test_mutated_original_live_recipe_stops_before_more_native_or_serving_work(monkeypatch):
     recipe = mixed()
     original = demo.choose_reference

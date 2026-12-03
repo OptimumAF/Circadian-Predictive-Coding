@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from retained_artifact import retained_artifact
 from scripts import run_bp_ticket_serving as demo
 from scripts import ticket_controller_comparison as comparison
 
@@ -72,6 +73,7 @@ def completed():
     return r
 
 
+@pytest.mark.prospective_native
 def test_all_candidates_finish_before_sealed_final_reads_and_keep_original_owners(completed):
     r = completed
     assert r["protocol"]["declared_at"] == 0 and r["models_frozen_at"] == 1
@@ -98,6 +100,7 @@ def test_all_candidates_finish_before_sealed_final_reads_and_keep_original_owner
     assert r["historical_fit_costs"]["all_in_utility"] is None
 
 
+@pytest.mark.prospective_native
 def test_delayed_receipts_have_fair_opportunities_and_no_unarrived_ready_work(completed):
     for recipe in completed["protocol"]["recipes"]:
         cases = [c["result"] for c in completed["cases"] if c["recipe_id"] == recipe["recipe_id"]]
@@ -129,6 +132,7 @@ def test_delayed_receipts_have_fair_opportunities_and_no_unarrived_ready_work(co
             )
 
 
+@pytest.mark.prospective_native
 def test_final_readouts_are_readonly_and_incremental_utility_never_imputes_all_in_cost(completed):
     r = completed
     assert r["clock"] == 21
@@ -165,22 +169,23 @@ def test_failed_preceding_work_stops_other_candidates_and_never_opens_final(monk
     monkeypatch.setattr(
         demo, "_sealed_readout", lambda *a: pytest.fail("read final after failed work")
     )
-    r = comparison.run_comparison(SOURCE, FITTED)
+    r = comparison.run_comparison(retained_artifact(SOURCE), retained_artifact(FITTED))
     assert not r["complete"] and len(calls) == len(r["cases"]) == 1
     assert r["models_frozen_at"] is None and r["final_readouts"] == []
     assert r["cases"][0]["result"]["training_work"]["unreturned_work_unknown"]
 
 
 def test_replaced_fit_is_refused_before_any_native_candidate(monkeypatch, tmp_path):
-    _, policy, _ = comparison._frozen_fit(FITTED)
-    bad = json.loads(FITTED.read_bytes())
+    fitted = retained_artifact(FITTED)
+    _, policy, _ = comparison._frozen_fit(fitted)
+    bad = json.loads(fitted.read_bytes())
     bad["fitted_policy"]["choices"]["clean"] = "wake1"
     path = tmp_path / "replaced.json"
     path.write_text(json.dumps(bad), encoding="utf8")
     monkeypatch.setattr(
         demo, "run_case", lambda *a, **kw: pytest.fail("native work before valid fit")
     )
-    r = comparison.run_comparison(SOURCE, path)
+    r = comparison.run_comparison(retained_artifact(SOURCE), path)
     assert not r["complete"] and r["cases"] == r["final_readouts"] == []
     assert policy.choices.clean == "wait"
 
