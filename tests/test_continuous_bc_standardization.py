@@ -5,6 +5,7 @@ from dataclasses import asdict
 import json
 import math
 import sys
+from typing import cast
 
 import numpy as np
 import pytest
@@ -172,7 +173,7 @@ def test_should_accept_maximum_fitting_shape_and_retain_native_immutable_metadat
     assert type(fitted.means) is tuple and type(fitted.scales) is tuple
     assert len(fitted.means) == len(fitted.scales) == 1024 and fitted.fitted_rows == 256
     assert all(type(value) is float for value in (*fitted.means, *fitted.scales))
-    assert fitted.__dataclass_params__.frozen
+    assert vars(type(fitted))["__dataclass_params__"].frozen
 
 
 @pytest.mark.parametrize(
@@ -293,7 +294,7 @@ def test_should_revalidate_transform_and_raw_inputs_at_application(case):
     elif case == "corrupt":
         object.__setattr__(transform, "scales", (0.0, 1.0))
     else:
-        transform = object()
+        transform = cast(normalization.ObservationStandardization, object())
     with pytest.raises(ValueError):
         normalization.standardize_observations(values, transform, spec())
 
@@ -307,6 +308,7 @@ def test_should_fit_only_training_observations_without_mutating_episode():
     data = episode()
     before = repr(data)
     fitted = adapter.fit_training_standardization(data)
+    assert fitted is not None
     assert fitted.means == pytest.approx((12.0, 100.0))
     assert fitted.scales == pytest.approx((math.sqrt(8 / 3), 1.0))
     assert fitted.fitted_rows == 3 and repr(data) == before

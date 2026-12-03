@@ -4,6 +4,7 @@ from dataclasses import replace
 import json
 import sys
 from types import SimpleNamespace
+from typing import cast
 
 import numpy as np
 import pytest
@@ -11,6 +12,7 @@ import pytest
 from scripts import maniskill_continuous_smoke as smoke
 from src.adapters.numpy_continuous_bc import ContinuousBCPolicy, NumpyContinuousBCLearner
 from src.core import continuous_episode_clock as clock
+from src.core.continuous_bc import Parameters
 from src.core.continuous_demonstration import (
     ContinuousActionSpec,
     ContinuousEpisode,
@@ -91,7 +93,7 @@ def test_should_copy_and_revalidate_clock_and_spec():
     with pytest.raises(ValueError):
         clock.clock_spec(spec, original)
     with pytest.raises(ValueError):
-        clock._clock(object())
+        clock._clock(cast(clock.EpisodeClock, object()))
 
 
 def test_should_refuse_spec_whose_clock_would_exceed_dimension_bound():
@@ -224,8 +226,10 @@ def model(dimension=4, role="train"):
     owner.restore_state(
         replace(
             state,
-            parameters=parameters,
-            velocity=tuple(np.full_like(value, 0.125) for value in state.velocity),
+            parameters=cast(Parameters, parameters),
+            velocity=cast(
+                Parameters, tuple(np.full_like(value, 0.125) for value in state.velocity)
+            ),
             completed_updates=2,
             training_examples=4,
         )
@@ -300,7 +304,7 @@ def test_should_refuse_invalid_clock_rollout_configuration_before_scene(boundary
     elif bad == "horizon":
         configuration = clock.EpisodeClock(49, True)
     elif bad == "foreign":
-        configuration = object()
+        configuration = cast(clock.EpisodeClock, object())
     else:
         object.__setattr__(configuration, "elapsed", 1)
     assert smoke.main(learner=owner, observation_clock=configuration) == 1

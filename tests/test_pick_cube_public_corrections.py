@@ -5,6 +5,7 @@ Corruptions reuse one two-transition fixture shape. The suite has at most
 """
 
 from dataclasses import FrozenInstanceError, asdict, replace
+from typing import cast
 
 import pytest
 
@@ -16,8 +17,11 @@ from src.core.continuous_demonstration import (
 from src.core.pick_cube_camera_context import camera_context_recipe, pick_cube_camera_context
 from src.core.pick_cube_corrections import PickCubeCorrectionBatch, PickCubeCorrectionLabel
 from src.core import pick_cube_public_corrections as public
-from src.core.pick_cube_public_vectors import public_vector_projection
-from src.core.pick_cube_rgb_features import pick_cube_rgb_recipe
+from src.core.pick_cube_public_vectors import (
+    PickCubePublicVectorProjection,
+    public_vector_projection,
+)
+from src.core.pick_cube_rgb_features import PickCubeRGBRecipe, pick_cube_rgb_recipe
 
 ACTION_UNITS = (
     "normalized_root_dx",
@@ -217,6 +221,7 @@ def test_should_refuse_non_train_before_projecting_any_evidence(monkeypatch, rol
 )
 def test_should_refuse_changed_source_qualification_or_projection_metadata(damage):
     batch, projection, recipe = raw_batch(), public_vector_projection(), pick_cube_rgb_recipe()
+    value: object
     if damage in ("context", "camera_context", "identity"):
         field, value = {
             "context": ("context", "pick-cube-train-19"),
@@ -236,9 +241,9 @@ def test_should_refuse_changed_source_qualification_or_projection_metadata(damag
     elif damage == "projection_dimension":
         object.__setattr__(projection, "feature_dim", 20)
     elif damage == "projection_type":
-        projection = asdict(projection)
+        projection = cast(PickCubePublicVectorProjection, asdict(projection))
     elif damage == "recipe_type":
-        recipe = asdict(recipe)
+        recipe = cast(PickCubeRGBRecipe, asdict(recipe))
     elif damage == "recipe_camera":
         recipe = camera_context_recipe(pick_cube_camera_context())
     else:

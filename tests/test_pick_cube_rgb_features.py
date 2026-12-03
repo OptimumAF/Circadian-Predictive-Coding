@@ -2,6 +2,7 @@
 
 from dataclasses import FrozenInstanceError, asdict
 import math
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -87,7 +88,7 @@ def test_should_keep_public_vector_values_in_physical_units_without_image_scalin
     "bad", ["list", "float32", "float64", "int32", "batch", "gray", "rgba", "height", "subclass"]
 )
 def test_should_refuse_ambiguous_frame_type_dtype_layout_or_dimensions(bad):
-    frame = np.zeros((128, 128, 3), dtype=np.uint8)
+    frame: Any = np.zeros((128, 128, 3), dtype=np.uint8)
     if bad == "list":
         frame = frame.tolist()
     elif bad in ("float32", "float64", "int32"):
@@ -148,7 +149,7 @@ def test_should_publish_one_fresh_immutable_explicit_recipe_without_rng(monkeypa
     assert first.camera_fov == math.pi / 2 and first.camera_near == 0.01 and first.camera_far == 100
     assert first.render_backend == "sapien_cpu" and first.pixel_layout == "HWC_RGB_uint8"
     with pytest.raises(FrozenInstanceError):
-        first.feature_dim = 1
+        setattr(first, "feature_dim", 1)
     assert asdict(second)["feature_dim"] == 789
     assert (
         len(rgb.encode_pick_cube_rgb(np.zeros((128, 128, 3), dtype=np.uint8), *vectors()).features)
@@ -179,4 +180,6 @@ def test_should_revalidate_recipe_values_and_types_including_equal_numeric_value
 
 def test_should_refuse_foreign_recipe_instead_of_accepting_matching_attributes():
     with pytest.raises(ValueError):
-        rgb.validate_pick_cube_rgb_recipe(asdict(rgb.pick_cube_rgb_recipe()))
+        rgb.validate_pick_cube_rgb_recipe(
+            cast(rgb.PickCubeRGBRecipe, asdict(rgb.pick_cube_rgb_recipe()))
+        )
