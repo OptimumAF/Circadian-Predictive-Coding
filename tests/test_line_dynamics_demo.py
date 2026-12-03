@@ -121,3 +121,63 @@ def test_should_describe_without_constructing_environments_or_models(monkeypatch
     monkeypatch.setattr(line_dynamics, "fit_line_dynamics", unexpected)
     assert main(["--describe"]) == 0
     assert json.loads(capsys.readouterr().out)["final_evaluation"] is False
+
+
+def test_should_apply_only_the_first_imagined_action_then_replan(monkeypatch, tmp_path):
+    fits = install_scripted(monkeypatch)
+    path = tmp_path / "control.json"
+    assert main(["--closed-loop", "--output", str(path)]) == 0
+    report = json.loads(path.read_bytes())
+    assert report["status"] == "complete"
+    assert fits[0][0] is fits[1][0] and len(fits[0][0]) == 12
+    assert report["protocol"]["imagined_horizon"] == 2
+    assert report["control_summary"]["action_conditioned"]["successes"] == 4
+    assert report["control_summary"]["action_conditioned"]["mean_selected_one_step_error"] == 0
+    assert report["control_summary"]["action_blind"]["successes"] < 4
+    for method, trials in report["control_trials"].items():
+        n = len(trials)
+        assert n == report["control_summary"][method]["completed_episodes"] == 4
+        assert {trial["goal"] for trial in trials} == {-1, 1}
+        for trial in trials:
+            steps = trial["steps"]
+            assert len(steps) <= 6
+            for past, following in zip(steps, steps[1:]):
+                assert past["observed"] == following["before"]
+            for step in steps:
+                assert step["imagined_actions"][0] == step["action"]
+                assert len(step["imagined_actions"]) <= 2
+    totals = [r["imagined_attempts"] for r in report["control_summary"].values()]
+    assert sum(totals) == report["work"]["forecasts_attempted"]
+    assert report["work"]["forecasts_returned"] > report["work"]["development_steps_returned"]
+
+
+def test_should_record_physical_failure_when_the_model_predicts_an_impossible_goal(monkeypatch):
+    class Optimistic:
+        def predict(self, before, action):
+            return (before[1], before[1])
+
+    monkeypatch.setattr(line_dynamics, "fit_line_dynamics", lambda *a, **k: Optimistic())
+    report = demo.run_demo(closed_loop=True)
+    assert report["status"] == "complete"
+    trial = report["control_trials"]["action_conditioned"][2]
+    assert trial["start"] == -1 and trial["goal"] == 1
+    first = trial["steps"][0]
+    assert first["imagined_states"][1] == (0.5, 0.5)
+    assert first["observed"] == (-1.0, 0.5)
+    assert first["false_imagined_goal"] and first["false_imagined_progress"]
+    assert first["one_step_error"] == 1.5
+    assert not trial["success"] and trial["termination"] == "real_step_limit"
+
+
+def test_should_account_for_all_pruned_invalid_predictions(monkeypatch):
+    class Invalid:
+        def predict(self, before, action):
+            return (2.0, before[1])
+
+    monkeypatch.setattr(line_dynamics, "fit_line_dynamics", lambda *a, **k: Invalid())
+    report = demo.run_demo(closed_loop=True)
+    assert report["status"] == "complete"
+    assert report["work"]["forecasts_returned"] == report["work"]["imagined_nodes_refused"] == 12
+    assert report["work"]["development_steps_attempted"] == 0
+    for trials in report["control_trials"].values():
+        assert all(not t["success"] and t["termination"] == "no_valid_plan" for t in trials)

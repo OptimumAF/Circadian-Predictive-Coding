@@ -12,13 +12,14 @@ def main(argv: list[str] | None = None) -> int:
     selected = parser.add_mutually_exclusive_group(required=True)
     selected.add_argument("--describe", action="store_true", help="print the fixed protocol")
     selected.add_argument("--output", type=Path, help="write one new comparison report")
+    parser.add_argument("--closed-loop", action="store_true", help="run short model-guided control")
     args = parser.parse_args(argv)
     if args.describe:
-        print(json.dumps(describe(), indent=2, allow_nan=False))
+        print(json.dumps(describe(closed_loop=args.closed_loop), indent=2, allow_nan=False))
         return 0
     try:
         with args.output.open("x", encoding="utf-8", newline="\n") as output:
-            report = run_demo()
+            report = run_demo(closed_loop=args.closed_loop)
             json.dump(report, output, indent=2, allow_nan=False)
             output.write("\n")
     except OSError as error:
