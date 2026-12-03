@@ -1,0 +1,31 @@
+"""Describe or execute the fixed LineNavigation dynamics comparison."""
+
+import argparse
+import json
+from pathlib import Path
+
+from src.adapters.line_dynamics_demo import describe, run_demo
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    selected = parser.add_mutually_exclusive_group(required=True)
+    selected.add_argument("--describe", action="store_true", help="print the fixed protocol")
+    selected.add_argument("--output", type=Path, help="write one new comparison report")
+    args = parser.parse_args(argv)
+    if args.describe:
+        print(json.dumps(describe(), indent=2, allow_nan=False))
+        return 0
+    try:
+        with args.output.open("x", encoding="utf-8", newline="\n") as output:
+            report = run_demo()
+            json.dump(report, output, indent=2, allow_nan=False)
+            output.write("\n")
+    except OSError as error:
+        parser.error(str(error))
+    print(json.dumps(dict(status=report["status"], output=str(args.output))))
+    return 0 if report["status"] == "complete" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
