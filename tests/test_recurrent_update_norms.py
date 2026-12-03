@@ -3,6 +3,7 @@
 from copy import deepcopy
 from dataclasses import replace
 import json
+from typing import cast
 
 import numpy as np
 import pytest
@@ -84,7 +85,8 @@ def test_should_expose_inconsistent_sgd_delta_without_claiming_provenance():
 def test_should_reject_invalid_rows_before_snapshot_validation(rows, monkeypatch):
     monkeypatch.setattr(native, "_snapshot", lambda _: pytest.fail("snapshot called"))
     with pytest.raises(ValueError, match="rows"):
-        diagnostics.summarize_recurrent_update(None, None, rows=rows)
+        malformed = cast(native.TorchRecurrentSnapshot, None)
+        diagnostics.summarize_recurrent_update(malformed, malformed, rows=rows)
     with pytest.raises(ValueError, match="rows"):
         diagnostics.summarize_public_cue_update(None, None, rows=rows)
 
@@ -124,7 +126,7 @@ def public_pair(index=0):
     before = public.PublicCueRecurrentSnapshot(policy, (cold, deepcopy(cold)))
     heads = deepcopy(list(before.heads))
     heads[index] = trained
-    return before, public.PublicCueRecurrentSnapshot(policy, tuple(heads))
+    return before, public.PublicCueRecurrentSnapshot(policy, (heads[0], heads[1]))
 
 
 @pytest.mark.parametrize("index", [0, 1])
@@ -176,7 +178,8 @@ def test_should_observe_existing_delayed_stream_without_changing_source_or_actor
     for i in range(4):
         item = replace(episode(("blue", "red")[i % 2]), episode_id=f"literal-{i}")
         packets.append(_batch(item))
-    previous, records = [], []
+    previous: list[public.PublicCueRecurrentSnapshot] = []
+    records = []
 
     def observe(updates, state, batch):
         if updates:
