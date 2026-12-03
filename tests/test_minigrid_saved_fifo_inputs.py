@@ -3,45 +3,46 @@
 from copy import deepcopy
 from dataclasses import FrozenInstanceError
 import json
-from pathlib import Path
 
 import pytest
 
 from src.adapters.minigrid_saved_fifo_inputs import decode_saved_fifo_inputs
+from src.core.fifo_action_memory import FifoActionMemorySnapshot
+from saved_fifo_fixture import fifo_payload as _fifo_payload
 
-SOURCE = (
-    Path(__file__).resolve().parents[1]
-    / "artifacts"
-    / "runs"
-    / "minigrid-recurring-fifo-20261017"
-    / "native.json"
-)
+
+fifo_payload = _fifo_payload
 
 
 @pytest.fixture(scope="module")
-def original():
-    return json.loads(SOURCE.read_text(encoding="utf-8"))
+def original(fifo_payload):
+    return fifo_payload
 
 
 def test_should_reuse_complete_saved_cells_and_preserve_paid_censoring(original):
     value = decode_saved_fifo_inputs(original)
     assert tuple(state.completed_updates for state in value.snapshots) == (0, 32, 64, 96, 128)
     assert tuple(state.training_examples for state in value.snapshots) == (0, 288, 576, 864, 1152)
-    assert tuple(len(state.native_state.entries) for state in value.snapshots) == (
+    native_states = []
+    for snapshot in value.snapshots:
+        state = snapshot.native_state
+        assert type(state) is FifoActionMemorySnapshot
+        native_states.append(state)
+    assert tuple(len(state.entries) for state in native_states) == (
         0,
         18,
         36,
         36,
         36,
     )
-    assert tuple(state.native_state.retired_examples for state in value.snapshots) == (
+    assert tuple(state.retired_examples for state in native_states) == (
         0,
         0,
         0,
         288,
         576,
     )
-    assert tuple(state.native_state.evictions for state in value.snapshots) == (0, 0, 0, 18, 36)
+    assert tuple(state.evictions for state in native_states) == (0, 0, 0, 18, 36)
     pairs = tuple((context, cue) for context in ("A", "B", "C_train") for cue in ("blue", "red"))
     assert value.score_slots == tuple((point, *pair) for point in (96, 128) for pair in pairs)
     assert value.game_slots == tuple((64, *pair) for pair in pairs[2:]) + tuple(
@@ -74,7 +75,7 @@ def test_should_own_full_snapshot_entries_and_sources_without_reconstructing(ori
     assert result.snapshots[4].native_state.entries[0].counts[0] == count
     assert result.episodes[0].transitions[0].observation[0] == observation
     with pytest.raises(FrozenInstanceError):
-        result.origin_status = "complete"
+        setattr(result, "origin_status", "complete")
 
 
 @pytest.mark.parametrize(

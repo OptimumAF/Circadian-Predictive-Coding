@@ -1,17 +1,16 @@
 """Saved FIFO36 F16/A16 orchestration with scripted native ports.
 
-The decoded snapshots are genuine saved inputs, while collected F packets,
-updates and probabilities are deliberately scripted. No teacher, physics,
+Decoded inputs use literal records or the available historical report. The F
+packets, updates and probabilities are deliberately scripted. No teacher, physics,
 native count update or native prediction supplies these behavior checks.
 """
 
 import builtins
 from copy import deepcopy
 from dataclasses import asdict, replace
-import json
-from pathlib import Path
 import pickle
 import random
+from typing import Any
 
 import numpy as np
 import pytest
@@ -23,12 +22,10 @@ from src.app import toy_execution_budget as budget_module
 from src.core.action_memory import ActionMemoryEntry
 from src.core.learner_ports import TrainingDiagnostic
 from src.shared.process_memory import ProcessRssSegment
+from saved_fifo_fixture import fifo_payload as _fifo_payload
 
 
-SOURCE = (
-    Path(__file__).resolve().parents[1]
-    / "artifacts/runs/minigrid-recurring-fifo-20261017/native.json"
-)
+fifo_payload = _fifo_payload
 
 
 def forbidden(*args, **kwargs):
@@ -36,10 +33,10 @@ def forbidden(*args, **kwargs):
 
 
 @pytest.fixture
-def assay(monkeypatch):
+def assay(monkeypatch, fifo_payload):
     python_rng, numpy_rng = random.getstate(), np.random.get_state()
-    inputs = decode_saved_fifo_inputs(json.loads(SOURCE.read_text(encoding="utf-8")))
-    work = dict(
+    inputs = decode_saved_fifo_inputs(fifo_payload)
+    work: dict[str, Any] = dict(
         inputs=inputs,
         helpers=[],
         children=[],
