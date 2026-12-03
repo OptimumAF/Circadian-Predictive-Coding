@@ -4,6 +4,7 @@ from copy import deepcopy
 from dataclasses import replace
 from types import SimpleNamespace
 import sys
+from typing import Any
 
 import pytest
 
@@ -231,7 +232,7 @@ def test_actual_stream_uses_eight_fits_and_one_shared_readout_birth_without_futu
     ],
 )
 def test_corrupted_prior_evidence_or_birth_stops_further_learning(app, monkeypatch, fault):
-    report_ref = []
+    report_ref: list[dict[str, Any]] = []
 
     def games(reader, state, **options):
         report = enclosing_report(options["check_boundary"])
@@ -271,7 +272,7 @@ def test_corrupted_prior_evidence_or_birth_stops_further_learning(app, monkeypat
 
 
 def test_prior_evidence_changed_during_third_fit_refuses_fourth_admission(app, monkeypatch):
-    parent = []
+    parent: list[dict[str, Any]] = []
 
     def games(reader, state, **options):
         parent[:] = [enclosing_report(options["check_boundary"])]
@@ -292,7 +293,7 @@ def test_prior_evidence_changed_during_third_fit_refuses_fourth_admission(app, m
 
 
 def test_late_callback_cannot_corrupt_just_returned_game_and_attest_success(app, monkeypatch):
-    pending = []
+    pending: list[dict[str, Any]] = []
     torch = example.require_torch()
     monkeypatch.setattr(example, "require_torch", lambda: torch)
 

@@ -163,7 +163,8 @@ def test_should_describe_five_fixed_policy_checkpoints_without_resources_or_chan
 def test_should_refuse_four_phase_policy_mixed_modes_before_resources(monkeypatch, flag):
     monkeypatch.setattr(pilot, "ProcessRssSampler", forbidden)
     with pytest.raises(ValueError, match="four"):
-        pilot._run_pilot(four_phase_policy=True, **{flag: True})
+        options: dict[str, Any] = {flag: True}
+        pilot._run_pilot(four_phase_policy=True, **options)
 
 
 def test_should_finish256_train_commits_before_disjoint_final_data_and_all_five_owned_policy_states(

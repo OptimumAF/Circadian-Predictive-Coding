@@ -4,6 +4,7 @@ All learners, evaluator receipts and clocks are scripted engineering ports. No
 native learner updates, predictions or environment steps run in this file.
 """
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import replace
 from typing import Any
@@ -276,7 +277,11 @@ def test_should_qualify_each_local_helper_read_once_and_preserve_legacy_receipts
         monkeypatch.setattr(session_budget, "before_final", read)
         return session_budget, binding
 
-    def qualified(read_ports=None):
+    def qualified(
+        read_ports: Callable[[], None] | None = None,
+        *,
+        after_clocks: Callable[[], None] | None = None,
+    ) -> None:
         assert callable(read_ports)
         enclosures.append(read_ports)
         assert not inside[0]
@@ -285,6 +290,8 @@ def test_should_qualify_each_local_helper_read_once_and_preserve_legacy_receipts
             read_ports()
         finally:
             inside[0] = False
+        if after_clocks is not None:
+            after_clocks()
 
     monkeypatch.setattr(live, "_live_budget", budget)
     observer = live.ProbeRollouts(0)

@@ -270,13 +270,14 @@ def completed(owned_source):
             current = gathered[name] = []
             live_source = source.fork()
             live_before = live_source.snapshot_state()
+            options: dict[str, Any] = {} if sampling is None else {"sampling": sampling}
             actual[name] = runtime.run_joint_readiness_corrections(
                 live_source,
                 values[0],
                 values[2],
                 curated,
                 now=now,
-                **({} if sampling is None else dict(sampling=sampling)),
+                **options,
             )
             assert actual[name].report["complete"] is True, actual[name].report.get("error")
             assert actual[name].candidate is not live_source
