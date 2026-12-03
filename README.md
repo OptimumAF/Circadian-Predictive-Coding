@@ -1,5 +1,8 @@
 # Circadian Predictive Coding
 
+The [model card](docs/model-card.md#claims-supported-by-current-evidence) summarizes
+verified capabilities, measured outcomes and open research claims.
+
 Recorded sequential recurrent-readout results can be viewed with the existing
 offline inspector. See [the usage guide](docs/recurrent-readout-inspector.md).
 The viewer retains learning, forgetting and return outcomes separately, including

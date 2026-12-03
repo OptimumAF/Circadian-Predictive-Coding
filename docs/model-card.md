@@ -14,9 +14,21 @@ uses supervised error relative to a moving baseline. These labels describe
 programmed rules for supervised learning. See the
 [implemented learning equations](learning-mathematics.md).
 
-Documentation scope: the current checkout at `28e71ee` plus its retained local
-changes, reviewed on 2026-10-06. Saved results keep their original source and
-environment scope in the [publication register](published-experiment-register.md).
+The evidence table was checked against repository commit `f45ce8e` on
+2026-12-03. The [backend capability matrix](backend-capability-matrix.md)
+records its earlier technical baseline. Saved results retain their individual
+source and environment scopes in the [publication register](published-experiment-register.md).
+
+## Claims supported by current evidence
+
+| Capability | Status and measured result | Scope |
+|---|---|---|
+| Serve a stable actor while its shadow learner adapts | Implemented. One 24-tick ticket trace completed eight updates over 48 labeled rows and served 78 typed requests. | A fixed typed-workflow fixture with guarded publication and measured overlap. A deployment SLO remains unqualified. [Live serving evidence](live-ticket-serving.md) |
+| Retain known tasks after learning a fresh task | Measured advantage for conventional joint rehearsal on one fixed MiniGrid comparison. Joint rehearsal solved 8/8 games and fresh-task-only fitting solved 2/8. Both solved 2/2 fresh-task games. | Old-game retention used known TRAIN contexts. Both private arms used the same exposure count. Computational equivalence and generalization remain unestablished. [MiniGrid native comparison](reports/minigrid-matched-all-old-native-20261031.md) |
+| Acquire a previously failed task in robot simulation | The bounded nearest-memory control completed one known TRAIN19 reset in 22 controls after a delayed 22-row append. The initial A-only memory exhausted its 50-control horizon. | The case uses demonstrated training inputs and simulator dynamics. A separate reserved reset failed before and after a private append. [Memory control outcomes](taskspace-memory-control.md) |
+| Translate a lower training error into robot success | Counterexample observed. The fixed 220-row neural control lowered error across seven TRAIN groups and failed all four declared closed-loop endpoints. | The original resource enforcement had a documented protocol deviation. The measured failures cover this specific configuration. [Training observations](reports/complete-b22-neural-study-20261101.md), [native endpoints](reports/complete-b22-pick-continuation-20261101.md) |
+| Outperform conventional baselines through circadian mechanisms | Research hypothesis. All 105 available primary simultaneous intervals include zero. Eleven primary intervals were ineligible because observed differences had zero variance. | The original primary evidence leaves H1–H4 unresolved. Superiority, equivalence and a broad efficiency advantage remain unestablished. [Primary confirmation findings](p612-confirmation-findings.md) |
+| Generalize across devices, tasks and deployment conditions | Unsupported as a general product claim. The repository contains bounded task, dataset, controller and runtime demonstrations. | Broader reliability, external deployment and release qualification require their own evidence. [Evaluation protocols](evaluation-protocols.md), [current acceptance tracker](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/18) |
 
 ## Intended Use
 
