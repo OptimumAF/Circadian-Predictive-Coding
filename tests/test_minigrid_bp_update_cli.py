@@ -6,8 +6,15 @@ import sys
 from types import SimpleNamespace
 
 import pytest
+from retained_artifact import retained_artifact
 
 from scripts import diagnose_minigrid_bp_cycle as cli
+from src.infra.minigrid_affine_example import example_affine_training
+
+
+RETAINED = (
+    Path(__file__).resolve().parents[1] / "artifacts/runs/joint-catalogue-study-20261018/bp.txt"
+)
 
 
 def forbidden(*args, **kwargs):
@@ -26,10 +33,8 @@ def test_should_describe_fixed_diagnostic_without_loading_sources_or_torch(monke
 
 
 def test_should_read_only_saved_train_sources_as_complete_histories():
-    path = (
-        Path(__file__).resolve().parents[1] / "artifacts/runs/joint-catalogue-study-20261018/bp.txt"
-    )
-    sources = cli._training_sources(path)
+    with example_affine_training() as path:
+        sources = cli._training_sources(path)
     assert len(sources) == 6
     assert all(
         episode.role == "train" and len(episode.transitions) == 9 for episode in sources.values()
@@ -39,6 +44,12 @@ def test_should_read_only_saved_train_sources_as_complete_histories():
         for episode in sources.values()
         for row in episode.transitions
     )
+
+
+def test_retained_input_has_the_same_train_payload_as_package():
+    prior = json.loads(retained_artifact(RETAINED).read_bytes())
+    with example_affine_training() as path:
+        assert json.loads(path.read_bytes())["training_sources"] == prior["training_sources"]
 
 
 @pytest.mark.parametrize("argument", [None, "missing.json"])
@@ -55,9 +66,6 @@ def test_should_refuse_missing_sources_before_native_resources(monkeypatch, argu
 @pytest.mark.parametrize("fault", ["diagnostic", "warmup"])
 def test_should_preserve_paid_prefix_on_public_runtime_failure(monkeypatch, capsys, fault):
     # Fake learner makes the public accounting failure path resource-free.
-    path = (
-        Path(__file__).resolve().parents[1] / "artifacts/runs/joint-catalogue-study-20261018/bp.txt"
-    )
     monkeypatch.setattr(
         cli,
         "require_torch",
@@ -82,9 +90,10 @@ def test_should_preserve_paid_prefix_on_public_runtime_failure(monkeypatch, caps
 
     monkeypatch.setattr(cli, "InvariantTorchFeatureLearner", Fake)
     monkeypatch.setattr(cli, "diagnose_bp_updates", fail)
-    monkeypatch.setattr(sys, "argv", ["diagnose", "--train-report", str(path)])
-    with pytest.raises(SystemExit) as error:
-        cli.main()
+    with example_affine_training() as path:
+        monkeypatch.setattr(sys, "argv", ["diagnose", "--train-report", str(path)])
+        with pytest.raises(SystemExit) as error:
+            cli.main()
     assert error.value.code == 2
     report = json.loads(capsys.readouterr().out)
     prefix = report["warmup_work"]

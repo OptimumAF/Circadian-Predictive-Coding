@@ -7,7 +7,6 @@ Synthetic collection only; no teacher, physics, final data or scientific claim.
 from copy import deepcopy
 import json
 from inspect import getclosurevars
-from pathlib import Path
 import sys
 from typing import Any, cast
 
@@ -250,6 +249,7 @@ def test_should_run_native_public_cli_with_owned_checkpoint128_and_exact_costs(
     monkeypatch,
     capsys,
     record_property,
+    tmp_path,
 ):
     torch = require_torch()
     torch.set_num_threads(1)
@@ -336,8 +336,7 @@ def test_should_run_native_public_cli_with_owned_checkpoint128_and_exact_costs(
     try:
         cli.main()
         report = json.loads(capsys.readouterr().out)
-        stage = Path("artifacts/runs/minigrid-bp-update-route-20261018")
-        (stage / "native-public-report.json").write_text(
+        (tmp_path / "native-public-report.json").write_text(
             json.dumps(report, indent=2), encoding="utf8"
         )
         assert report["status"] == "complete", report["reason"]
