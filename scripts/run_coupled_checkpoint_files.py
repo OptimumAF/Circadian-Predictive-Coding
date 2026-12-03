@@ -3,8 +3,10 @@
 import argparse
 from dataclasses import asdict, replace
 import json
+from math import isfinite
 import os
 from pathlib import Path
+from time import perf_counter_ns
 from typing import Any
 from unittest.mock import patch
 
@@ -24,8 +26,14 @@ from scripts.run_coupled_checkpoint_codec import (
     _train,
 )
 from src.adapters.coupled_checkpoint_codec import CoupledCheckpointCodec
+from src.core.checkpoint_codec import CodecBinding, CodecLimits
+from src.core.coupled_energy import Array, predict_coupled
 from src.core.coupled_predictive_coding import CoupledSnapshot
 from src.infra.checkpoint_files import BoundedCheckpointFileStore
+
+
+PREDICTION_ROWS = 128
+FEATURE_FILE_BYTES = 64 * 1024
 
 
 def describe_example() -> dict[str, Any]:
@@ -174,14 +182,107 @@ def run_example(directory: Path) -> dict[str, Any]:
     )
 
 
+def _read_features(path: Path) -> Array:
+    if not path.is_file():
+        raise ValueError("feature input must be a regular JSON file")
+    with path.open("rb") as stream:
+        raw = stream.read(FEATURE_FILE_BYTES + 1)
+    if len(raw) > FEATURE_FILE_BYTES:
+        raise ValueError("feature JSON exceeds the byte limit")
+    rows = json.loads(raw)
+    if type(rows) is not list or not 1 <= len(rows) <= PREDICTION_ROWS:
+        raise ValueError("expected a JSON list of 1 to 128 feature rows")
+    first = rows[0]
+    if type(first) is not list or not 1 <= len(first) <= LIMITS.max_dimension:
+        raise ValueError("feature row width must fit the checkpoint codec limit")
+    width = len(first)
+    if any(type(row) is not list or len(row) != width for row in rows):
+        raise ValueError("feature rows must form a rectangular JSON array")
+    try:
+        valid = all(
+            type(value) in (int, float) and isfinite(value) for row in rows for value in row
+        )
+    except OverflowError:
+        valid = False
+    if not valid:
+        raise ValueError("features must be finite native float64 numbers")
+    return np.array(rows, dtype=np.float64)
+
+
+def predict_checkpoint(
+    checkpoint: Path,
+    features: Array,
+    *,
+    binding: CodecBinding,
+    expected_sha256: str,
+    limits: CodecLimits = LIMITS,
+) -> dict[str, Any]:
+    """Decode owned checkpoint bytes and run a target-free parameter forward."""
+    if (
+        type(limits) is not CodecLimits
+        or type(limits.max_dimension) is not int
+        or limits.max_dimension <= 0
+    ):
+        raise ValueError("prediction requires a positive checkpoint feature bound")
+    if (
+        type(features) is not np.ndarray
+        or features.dtype != np.float64
+        or features.ndim != 2
+        or not 1 <= len(features) <= PREDICTION_ROWS
+        or not 1 <= features.shape[1] <= limits.max_dimension
+        or not np.isfinite(features).all()
+    ):
+        raise ValueError("prediction requires a bounded finite float64 feature batch")
+    store = BoundedCheckpointFileStore(checkpoint, CoupledCheckpointCodec())
+    state = store.load(binding=binding, expected_sha256=expected_sha256, limits=limits)
+    if features.shape[1] != state.parameters.hidden_weights[0].shape[0]:
+        raise ValueError("feature width differs from the decoded checkpoint")
+    started = perf_counter_ns()
+    probabilities = predict_coupled(state.parameters, features)
+    return dict(
+        protocol_id="coupled_checkpoint_target_free_prediction_v1",
+        checkpoint_sha256=expected_sha256,
+        rows=len(features),
+        probabilities=probabilities,
+        forward_calls=1,
+        forward_nanoseconds=perf_counter_ns() - started,
+        timing_scope="one parameter forward including native input checks",
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--describe", action="store_true", help="Preview without IO or model work")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--describe", action="store_true", help="Preview without IO or model work")
+    mode.add_argument(
+        "--predict", type=Path, metavar="CHECKPOINT", help="Predict from an adapted file"
+    )
     parser.add_argument("--directory", type=Path, help="New dedicated directory for actual files")
+    parser.add_argument("--features", type=Path, help="Rectangular JSON feature rows for --predict")
+    parser.add_argument("--checkpoint-sha256", help="Independently recorded checkpoint digest")
+    parser.add_argument("--source-sha256", help="Independently recorded codec source binding")
+    parser.add_argument("--policy-sha256", help="Independently recorded codec policy binding")
     args = parser.parse_args()
-    if not args.describe and args.directory is None:
-        parser.error("--directory is required unless --describe is selected")
-    report = describe_example() if args.describe else run_example(args.directory)
+    inputs = (args.features, args.checkpoint_sha256, args.source_sha256, args.policy_sha256)
+    if args.predict is not None:
+        if args.directory is not None or any(value is None for value in inputs):
+            parser.error("--predict requires a feature file and all three SHA-256 arguments")
+        try:
+            binding = CodecBinding(args.source_sha256, args.policy_sha256)
+            report = predict_checkpoint(
+                args.predict,
+                _read_features(args.features),
+                binding=binding,
+                expected_sha256=args.checkpoint_sha256,
+            )
+        except (OSError, ValueError, FloatingPointError, RecursionError) as error:
+            parser.error(str(error))
+    else:
+        if any(value is not None for value in inputs):
+            parser.error("feature input and checkpoint bindings require --predict")
+        if not args.describe and args.directory is None:
+            parser.error("--directory is required unless --describe or --predict is selected")
+        report = describe_example() if args.describe else run_example(args.directory)
     encoded = json.dumps(report, default=_json_default, allow_nan=False, sort_keys=True, indent=2)
     if len((encoded + "\n").replace("\n", os.linesep).encode("utf-8")) > 2 * 1024**2:
         raise RuntimeError("checkpoint file example exceeds2MiB")

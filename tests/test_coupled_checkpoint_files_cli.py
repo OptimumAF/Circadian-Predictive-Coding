@@ -6,9 +6,12 @@ from pathlib import Path
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 
 from scripts import run_coupled_checkpoint_files as demo
+from src.core.coupled_energy import predict_coupled
+from test_coupled_checkpoint_codec import BINDING, snapshot
 
 
 def test_should_describe_without_io_or_native_models(monkeypatch, capsys):
@@ -36,6 +39,73 @@ def test_should_preserve_existing_directory_before_constructing_models(monkeypat
         demo.run_example(tmp_path)
     assert marker.read_bytes() == b"preserve user file"
     assert list(tmp_path.iterdir()) == [marker]
+
+
+@pytest.fixture
+def prediction_input(tmp_path):
+    def prepare(kind="active", values=None):
+        model = snapshot(kind)
+        raw = demo.CoupledCheckpointCodec().encode(model, binding=BINDING, limits=demo.LIMITS)
+        checkpoint = tmp_path / "checkpoint.json"
+        checkpoint.write_bytes(raw)
+        features = tmp_path / "features.json"
+        features.write_text(
+            json.dumps([[0.2, -0.3, 0.1], [-0.4, 0.6, -0.2]] if values is None else values),
+            encoding="utf8",
+        )
+        digest = sha256(raw).hexdigest()
+        arguments = [
+            "checkpoint-files",
+            "--predict",
+            str(checkpoint),
+            "--features",
+            str(features),
+            "--checkpoint-sha256",
+            digest,
+            "--source-sha256",
+            BINDING.source_sha256,
+            "--policy-sha256",
+            BINDING.policy_sha256,
+        ]
+        return model, raw, checkpoint, features, arguments
+
+    return prepare
+
+
+@pytest.mark.parametrize("kind", ["pc", "active"])
+def test_predicts_bound_checkpoint_without_constructing_training_owner(
+    prediction_input, monkeypatch, capsys, kind
+):
+    model, raw, checkpoint, features, arguments = prediction_input(kind)
+    expected = predict_coupled(model.parameters, np.array(json.loads(features.read_bytes())))
+    monkeypatch.setattr(demo, "_model", lambda *a: pytest.fail("training owner constructed"))
+    monkeypatch.setattr(demo, "_train", lambda *a: pytest.fail("unexpected training"))
+    monkeypatch.setattr(sys, "argv", arguments)
+    demo.main()
+    result = json.loads(capsys.readouterr().out)
+    assert result["checkpoint_sha256"] == sha256(raw).hexdigest()
+    assert result["rows"] == 2 and result["forward_calls"] == 1
+    assert result["forward_nanoseconds"] >= 0
+    np.testing.assert_array_equal(result["probabilities"], expected)
+    assert checkpoint.read_bytes() == raw
+
+
+@pytest.mark.parametrize("fault", ["digest", "policy", "width", "ragged", "bool", "oversize"])
+def test_refuses_bad_prediction_input_before_forward(prediction_input, monkeypatch, capsys, fault):
+    _, raw, checkpoint, features, arguments = prediction_input()
+    if fault in ("digest", "policy"):
+        flag = "--checkpoint-sha256" if fault == "digest" else "--policy-sha256"
+        arguments[arguments.index(flag) + 1] = "0" * 64
+    elif fault == "oversize":
+        features.write_bytes(b" " * (demo.FEATURE_FILE_BYTES + 1))
+    else:
+        values = {"width": [[1, 2]], "ragged": [[1, 2, 3], [1, 2]], "bool": [[True, 2, 3]]}
+        features.write_text(json.dumps(values[fault]), encoding="utf8")
+    monkeypatch.setattr(demo, "predict_coupled", lambda *a: pytest.fail("invalid input predicted"))
+    monkeypatch.setattr(sys, "argv", arguments)
+    with pytest.raises(SystemExit, match="2"):
+        demo.main()
+    assert not capsys.readouterr().out and checkpoint.read_bytes() == raw
 
 
 def test_should_write_complete_files_and_recover_old_snapshot_after_failed_replacement(tmp_path):

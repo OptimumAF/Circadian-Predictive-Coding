@@ -18,6 +18,23 @@ replace it with B. Stale digest, wrong binding and excessive encoded size refuse
 The fixed path costs 12 training calls and 48 native energy evaluations, CPU1;
 JSON output is capped at 2 MiB including platform/final line endings.
 
+## Target-free prediction from an adapted checkpoint
+
+```powershell
+python -m scripts.run_coupled_checkpoint_files --predict adapted.json `
+  --features feature-rows.json --checkpoint-sha256 $checkpointDigest `
+  --source-sha256 $sourceBinding --policy-sha256 $policyBinding
+```
+
+Use independently recorded digests and a JSON array of numeric rows such as
+`[[0.2,-0.3],[-0.4,0.6]]`. The row width must match the loaded checkpoint.
+The CLI uses the file demo's 64 KiB checkpoint ceiling and width limit of 16,
+with at most 128 feature rows and a 64 KiB feature file. It prints one binary
+probability per input row and the elapsed nanoseconds for one parameter
+forward, including its input checks. Loading and formatting are outside that
+timing. This route uses the decoded parameters directly and leaves the
+checkpoint file untouched. It accepts no labels and creates no training owner.
+
 ## Structure and API
 
 ```text
