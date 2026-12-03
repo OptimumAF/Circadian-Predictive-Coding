@@ -38,3 +38,23 @@ loading took 2.76 seconds. Sampled peak process RSS was 1,615,159,296 bytes.
 The one-time 1,303,947,864-byte download took 71.90 seconds and was outside the
 15.76-second host inference qualification. All inputs were generated RGB
 clips. [Frozen protocol and run evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/526#issuecomment-7393003803).
+
+## Scene-disjoint motion probe
+
+Use the same pinned encoder and the existing wide categorical least-squares
+classifier on the fixed synthetic motion fixture. One arm receives L2-normalized
+pooled encoder features. The conventional arm receives the signed displacement
+of a visible red marker in the same RGB inputs. This baseline uses an explicit
+prior about which visual entity moves.
+
+```powershell
+python -m scripts.run_vjepa2_motion_probe --describe
+python -m scripts.run_vjepa2_motion_probe --model-dir path-to-pinned-files --output motion-probe.json
+```
+
+Both arms fit eight clips from four complete TRAIN scenes. Two new development
+scenes supply four clips. Each scene appears once in each direction using the
+same frames in reverse order. The development encoder begins after both
+classifiers fit. The output records exact clips and features, both train-fit
+costs, and per-row development labels and probabilities. Downstream reliability
+on natural video, sequential adaptation and final evaluation remain separate.
