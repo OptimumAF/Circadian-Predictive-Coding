@@ -6,6 +6,7 @@ native learners, predictions, physics, or experiment artifacts.
 """
 
 from copy import deepcopy
+from typing import Any
 
 import pytest
 
@@ -29,7 +30,7 @@ def test_should_preserve_callback_trace_for_late_values_with_custom_metaclass_eq
                 trace.append("value equality")
                 return True
 
-        report = dict(value=1)
+        report: dict[str, Any] = dict(value=1)
         guard, expected = seal(report)
         if side in ("actual", "both"):
             report["value"] = Value()
@@ -74,7 +75,7 @@ def test_should_preserve_legacy_outcomes_when_report_and_returned_reference_drif
     results = []
     for factory in (original_guard, paid_report_guard):
         shared = [dict(calls=1)]
-        report = dict(first=shared, second=shared, scalar=1, nested=dict(child=[]))
+        report: dict[str, Any] = dict(first=shared, second=shared, scalar=1, nested=dict(child=[]))
         guard, expected = factory(report)
         observed = [outcome(guard)]
         if change in ("bool", "float", "none", "string", "new_container", "nan"):
@@ -98,9 +99,9 @@ def test_should_preserve_legacy_outcomes_when_report_and_returned_reference_drif
             report["first"] = tuple(report["first"])
             expected["first"] = tuple(expected["first"])
         elif change == "reorder":
-            for value in (report, expected):
-                first = value.pop("first")
-                value["first"] = first
+            for tree in (report, expected):
+                first = tree.pop("first")
+                tree["first"] = first
         elif change == "expected_alias_split":
             expected["second"] = deepcopy(expected["second"])
         elif change == "current_alias_split":
@@ -136,7 +137,7 @@ def test_should_preserve_late_opaque_comparison_callbacks_and_error_precedence(t
     observations = []
     for factory in (original_guard, paid_report_guard):
         events = []
-        report = dict(first=[1], scalar=1, opaque=None, last=[2])
+        report: dict[str, Any] = dict(first=[1], scalar=1, opaque=None, last=[2])
         guard, expected = factory(report)
 
         def callback():
@@ -179,10 +180,11 @@ def test_should_add_no_hash_or_equality_callbacks_when_a_custom_key_appears_afte
                 events.append("equal")
                 return self is other
 
-        report = dict(first=[1], nested=dict(value=1))
+        nested: dict[object, Any] = {"value": 1}
+        report = dict(first=[1], nested=nested)
         guard, expected = factory(report)
         key = Key()
-        report["nested"][key] = dict(calls=2)
+        nested[key] = dict(calls=2)
         expected["nested"][key] = dict(calls=2)
         events.clear()
         first = outcome(guard)
