@@ -40,6 +40,7 @@ def _validate_modes(
     stationary: bool = False,
     contrast_inversion: bool = False,
     gradual_brightness: bool = False,
+    low_data_inversion: bool = False,
 ) -> None:
     from src.adapters.sensor_learners import validate_sensor_method
 
@@ -56,10 +57,11 @@ def _validate_modes(
             stationary,
             contrast_inversion,
             gradual_brightness,
+            low_data_inversion,
         )
     ):
         raise ValueError(
-            "sensor monitoring, scheduled, replay, learnability, heldout, incident_replay, stationary, contrast_inversion and gradual_brightness flags must be exact bools"
+            "sensor monitoring, scheduled, replay, learnability, heldout, incident_replay, stationary, contrast_inversion, gradual_brightness and low_data_inversion flags must be exact bools"
         )
     if stationary and contrast_inversion:
         raise ValueError("stationary and contrast inversion are separate sensor conditions")
@@ -67,6 +69,18 @@ def _validate_modes(
         raise ValueError("gradual brightness requires its own sensor condition")
     if gradual_brightness and replay:
         raise ValueError("gradual brightness replay has no fixed exposure contract")
+    if low_data_inversion and (stationary or contrast_inversion or gradual_brightness):
+        raise ValueError("low-data inversion requires its own sensor condition")
+    if low_data_inversion and (
+        method != "bp"
+        or monitoring
+        or scheduled
+        or replay
+        or learnability
+        or heldout
+        or incident_replay
+    ):
+        raise ValueError("low-data inversion requires ordinary TRAIN-only BP")
     if stationary and not monitoring:
         raise ValueError("stationary sensor control requires monitoring")
     if stationary and (learnability or heldout):
@@ -97,6 +111,7 @@ def describe_protocol(
     stationary: bool = False,
     contrast_inversion: bool = False,
     gradual_brightness: bool = False,
+    low_data_inversion: bool = False,
 ) -> dict[str, Any]:
     _validate_modes(
         monitoring,
@@ -109,6 +124,7 @@ def describe_protocol(
         stationary,
         contrast_inversion,
         gradual_brightness,
+        low_data_inversion,
     )
     result: dict[str, Any] = dict(
         protocol="sensor_brightness_prearrival_bp_v1",
@@ -266,6 +282,22 @@ def describe_protocol(
             brightness_offsets=list(GRADUAL_BRIGHTNESS_OFFSETS),
             phase_information="logged by the stream; the learner receives public pixels and arrived labels",
         )
+    if low_data_inversion:
+        from src.core.sensor_stream import LOW_DATA_INVERSION_BATCH_ROWS, LOW_DATA_INVERSION_LABELS
+
+        total_rows = sum(LOW_DATA_INVERSION_BATCH_ROWS)
+        result.pop("rows_per_batch")
+        result.update(
+            protocol="sensor_low_data_inversion_prearrival_bp_v1",
+            phases=["A", "low_data_inversion", "A_return"],
+            batch_rows=list(LOW_DATA_INVERSION_BATCH_ROWS),
+            shifted_labels=list(LOW_DATA_INVERSION_LABELS),
+            training_rows=total_rows,
+            diagnostic_forward_rows=total_rows,
+            training_evaluated_rows=2 * total_rows,
+            fixture="one original camera-negative frame per shifted batch and exact baseline-A return",
+            phase_information="logged by the stream; the learner receives public pixels and arrived labels",
+        )
     if stationary:
         result.update(
             protocol=result["protocol"].replace("sensor_brightness_", "sensor_stationary_"),
@@ -300,6 +332,7 @@ def run_demo(
     stationary: bool = False,
     contrast_inversion: bool = False,
     gradual_brightness: bool = False,
+    low_data_inversion: bool = False,
 ) -> dict[str, Any]:
     """Run one fixed small qualification; failures retain attempted diagnostic work."""
     _validate_modes(
@@ -313,6 +346,7 @@ def run_demo(
         stationary,
         contrast_inversion,
         gradual_brightness,
+        low_data_inversion,
     )
     started = monotonic()
     from src.adapters.sensor_learners import build_sensor_learner
@@ -346,6 +380,7 @@ def run_demo(
         **({"stationary": True} if stationary else {}),
         **({"contrast_inversion": True} if contrast_inversion else {}),
         **({"gradual_brightness": True} if gradual_brightness else {}),
+        **({"low_data_inversion": True} if low_data_inversion else {}),
     )
     pending: dict[tuple[str, ...], dict[str, Any]] = {}
     rows: list[dict[str, Any]] = []
@@ -389,12 +424,19 @@ def run_demo(
                 fixture_options["contrast_inversion"] = True
             if gradual_brightness:
                 fixture_options["gradual_brightness"] = True
+            if low_data_inversion:
+                fixture_options["low_data_inversion"] = True
             fixture = make_sensor_stream(**fixture_options)
+            if (
+                low_data_inversion
+                and [len(batch.features) for batch in fixture] != protocol["batch_rows"]
+            ):
+                raise ValueError("low-data sensor batch roster differs from its protocol")
             training = tuple(
                 AttributionBatch(
                     "train",
                     "A" if stationary else ("A", "B", "A")[tick // 4],
-                    tuple(f"sensor-{tick}-{row}" for row in range(4)),
+                    tuple(f"sensor-{tick}-{row}" for row in range(len(batch.features))),
                     batch.features,
                     batch.targets,
                 )
@@ -494,6 +536,11 @@ def run_demo(
                     raise ValueError("sensor CPC snapshot wake count differs from wake receipts")
                 if work["prediction_calls_attempted"] >= 12:
                     raise ValueError("sensor diagnostic forward allowance exhausted")
+                if (
+                    work["prediction_rows_attempted"] + len(observation.features)
+                    > protocol["diagnostic_forward_rows"]
+                ):
+                    raise ValueError("sensor diagnostic row allowance exhausted")
                 work["prediction_calls_attempted"] += 1
                 work["prediction_rows_attempted"] += len(observation.features)
                 probabilities = predict_coupled(native.parameters, observation.features)
@@ -627,6 +674,11 @@ def run_demo(
                     raise ValueError("scheduled stream did not complete its fixed optimizer work")
             if pending or len(rows) != 12:
                 raise ValueError("sensor stream has unscored predictions or missing arrived labels")
+            if (
+                low_data_inversion
+                and [len(row["row_ids"]) for row in rows] != protocol["batch_rows"]
+            ):
+                raise ValueError("low-data sensor joins differ from the declared batch roster")
             report["source_unchanged"] = _same_value(source_before, learner.snapshot_state())
             report["actor_unchanged"] = _same_value(
                 actor_before, stream._runtime.actor.snapshot_state()

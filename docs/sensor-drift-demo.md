@@ -1,5 +1,24 @@
 # Recurring sensor demo
 
+## Low-data inversion condition
+
+```powershell
+python -m scripts.run_sensor_drift_demo --describe --low-data-inversion
+```
+
+`--low-data-inversion` keeps sixteen original A rows and sixteen return A
+rows. Each of the four B batches contains one original camera-negative frame,
+with labels 0, 1, 0, 1. The learner receives public pixels and labels released
+two ticks later. The report lists every batch size and the 36 TRAIN rows.
+The serving actor stays frozen. The original full-dose inversion is available
+through `--contrast-inversion`.
+
+Use a fresh `--output` path in place of `--describe` for the ordinary BP
+qualification. This recipe uses only matched BP and TRAIN, with no monitoring,
+schedule, replay, held-out scoring, or probes. Each B batch score describes
+one frame. This dose changes the examples within an update and the total rows
+relative to the full-dose condition.
+
 ## Gradual brightness condition
 
 ```powershell
