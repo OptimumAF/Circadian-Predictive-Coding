@@ -33,7 +33,10 @@ def _digest(value: object) -> str:
 
 
 def _controller(
-    actor: PromotableActor[Array, Array, Array, BackpropSnapshot], source: BackpropLearner
+    actor: PromotableActor[Array, Array, Array, BackpropSnapshot],
+    source: BackpropLearner,
+    *,
+    policy_override: PromotionPolicy | None = None,
 ) -> ServingPromotionController[Array, Array, Array, BackpropSnapshot]:
     def build(_state: BackpropSnapshot) -> BackpropLearner:
         return source.fork()
@@ -57,7 +60,7 @@ def _controller(
     )
     # Why: zero bytes is an explicit fault injection, fixed before any run. Other
     # bounds allow all valid binary probabilities; no threshold is fitted to data.
-    policy = PromotionPolicy(
+    policy = policy_override or PromotionPolicy(
         "binary_one_minus_brier_v1",
         "trusted_local_pickle_bytes_v1",
         0.0,

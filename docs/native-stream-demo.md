@@ -138,3 +138,24 @@ python -m mypy --follow-imports=silent --no-incremental src/adapters/native_stre
 
 These checks demonstrate software behavior and affected integration boundaries.
 They do not establish repository-wide release readiness or a circadian advantage.
+
+## Finite wakes across two live publications
+
+Run the fixed native BP ownership example.
+
+```powershell
+python -m scripts.run_native_stream_demo --scenario finite-wake-publication --seed 23
+```
+
+Both generations use the same lifetime clock, serving gate, and wait/wake
+envelope. An active serving lease defers the first wake on each arrived packet.
+The next wake trains that packet once. Each candidate publishes through the
+standard guards. Handoff preserves the paid decisions, and the retired owner
+rejects an old-version observation.
+
+The fixed run completed six decisions, two lease deferrals, eight TRAIN rows
+in two native updates, and six real serving requests across three generations.
+Both guards measured improved utility on the held-back rows. A further wake
+after the quota was spent was refused and generation two continued to serve.
+This example checks ownership and service availability with a shared sign
+rule. Continual retention and concurrent throughput require separate evidence.
