@@ -48,9 +48,14 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ strategy.job-total }}
+          # Keep tiny numerical fixtures and timed child processes from oversubscribing
+          # the host through native libraries that default to several threads each.
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+          MKL_NUM_THREADS: '1'
         run: |
           # Match the earlier fresh-interpreter groups of 64 sorted test files.
-          # Assign whole groups to runners, then isolate tests with absolute RSS caps.
+          # Isolate modules with absolute process limits and timed child-process checks.
           find tests -type f -name 'test_*.py' -print0 | sort -z > "$RUNNER_TEMP/test-files"
           mapfile -d '' files < "$RUNNER_TEMP/test-files"
           batch_size=64
@@ -73,7 +78,7 @@ jobs:
                 test_candidate_training_feedback.py|test_catalog_candidate_probe.py|test_catalog_live_recipes.py|\
                 test_catalog_live_serving.py|test_catalog_ticket_comparison.py|test_catalog_ticket_stream.py|\
                 test_catalog_window_publication.py|test_catalogue_capacity.py|test_contrast_sensor_demo.py|\
-                test_fresh_bp_ticket_demo.py|test_fresh_paired_serving.py|test_incident_rehearsal.py|\
+                test_context_minimum_change_paired_train.py|test_fresh_bp_ticket_demo.py|test_fresh_paired_serving.py|test_incident_rehearsal.py|\
                 test_minigrid_bp_update_route.py|test_minigrid_controller_validation.py|\
                 test_minigrid_correct_ack.py|test_minigrid_minimum_change_stream.py|\
                 test_minigrid_nuisance_validation.py|test_minigrid_pc_update_native.py|\
@@ -83,7 +88,8 @@ jobs:
                 test_minigrid_wide_learnability.py|test_minigrid_wide_neural_fit.py|\
                 test_minigrid_wide_probe_games.py|test_minigrid_wide_train_rollout.py|test_ordinary_fourth_task.py|\
                 test_ordinary_linear_reserved_probe.py|test_phase_matched_controllers.py|\
-                test_probe_input_diagnostics.py|test_published_affine_cli.py|test_recurrent_readout.py|\
+                test_probe_input_diagnostics.py|test_provider_deferred_construction.py|\
+                test_provider_mixed_construction.py|test_published_affine_cli.py|test_recurrent_readout.py|\
                 test_recurrent_readout_probe.py|test_recurrent_readout_sequential.py|test_recurrent_replay.py|\
                 test_recurring_affine_readout.py|test_recurring_affine_stream.py|test_recurring_current_control.py|\
                 test_retained_a4_rehearsal.py|test_retained_adaptation_workflow.py|\

@@ -195,6 +195,11 @@ def test_should_execute_paired_train_with_guarded_publication_and_rollback(
     assert result["source_unchanged"] and result["actor_unchanged"]
     assert result["numpy_rng_unchanged"] and result["python_rng_unchanged"]
     assert child["source_unchanged"] and child["owned_source_verified"]
+    boundary_guard = child.get("learning_boundary_guard", {})
+    assert boundary_guard.get("decision", {}).get("accepted") is True, (
+        f"learning boundary guard: {boundary_guard.get('decision')}; "
+        f"evidence: {boundary_guard.get('evidence')}"
+    )
     assert child["rollback_equal_source"] and child["rollback_generation"] == 2
     assert child["final_actor"]["generation"] == 2
     assert child["final_actor"]["model_state"] == child["rollback"]["model_state"]
