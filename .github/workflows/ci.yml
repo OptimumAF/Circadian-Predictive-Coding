@@ -41,8 +41,12 @@ jobs:
         run: mypy src tests scripts
 
       - name: Test
-        # These marked cases have a separate documented prospective execution allowance.
-        run: pytest -q -m 'not prospective_native'
+        shell: bash
+        run: |
+          # Use fresh interpreters so unrelated imports do not consume a case's
+          # process-memory budget. Keep every discovered test file in the matrix.
+          find tests -type f -name 'test_*.py' -print0 | sort -z |
+            xargs -0 -r -n 64 python -m pytest -q --tb=line -m 'not prospective_native'
 
   numpy-only:
     runs-on: ubuntu-latest
