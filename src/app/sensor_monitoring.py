@@ -12,6 +12,7 @@ from typing import Any
 from src.core.binary_probability_scores import probability_scores
 from src.core.coupled_energy import Array
 from src.core.sensor_recovery import summarize_phase_recovery
+from src.core.sensor_stream import THREE_CONTEXT_SENSOR_PHASES
 from src.core.shift_calibration import CalibratedShiftDetector, ShiftCalibration
 from src.core.shift_incidents import ShiftIncidentTracker
 from src.core.shift_signals import ShiftPolicy, summarize_shift_batch
@@ -19,9 +20,19 @@ from src.core.shift_signals import ShiftPolicy, summarize_shift_batch
 CHANNELS = ("uncertainty", "feature", "residual")
 
 
-def monitoring_configuration(*, stationary: bool = False) -> dict[str, Any]:
+def _validate_modes(stationary: bool, three_context: bool) -> None:
     if type(stationary) is not bool:
         raise ValueError("stationary must be an exact boolean")
+    if type(three_context) is not bool:
+        raise ValueError("three_context must be an exact boolean")
+    if stationary and three_context:
+        raise ValueError("stationary and three-context monitoring are separate modes")
+
+
+def monitoring_configuration(
+    *, stationary: bool = False, three_context: bool = False
+) -> dict[str, Any]:
+    _validate_modes(stationary, three_context)
     result = dict(
         policy=asdict(ShiftPolicy(reference_batches=2, window_batches=2, persistence_batches=2)),
         calibration=asdict(ShiftCalibration(prefix_batches=4)),
@@ -44,16 +55,24 @@ def monitoring_configuration(*, stationary: bool = False) -> dict[str, Any]:
             phase_schedule=["A"] * 12,
             false_alarm_scope="exclude calibration; stationary A feature ticks4..11 only",
         )
+    if three_context:
+        result.pop("recovery")
+        result.update(
+            phase_schedule=[phase for phase in THREE_CONTEXT_SENSOR_PHASES for _ in range(4)],
+            false_alarm_scope="no post-calibration stationary control; return A may carry prior alarms",
+            phase_scope="fixed feature-tick windows used only to summarize already computed detector decisions",
+        )
     return result
 
 
 class SensorMonitoring:
     """Bounded observer for this demo; schedule truth scores diagnostics only."""
 
-    def __init__(self, *, stationary: bool = False) -> None:
-        if type(stationary) is not bool:
-            raise ValueError("stationary must be an exact boolean")
+    def __init__(self, *, stationary: bool = False, three_context: bool = False) -> None:
+        _validate_modes(stationary, three_context)
         self._stationary = stationary
+        self._three_context = three_context
+        self._batches = 4 * len(THREE_CONTEXT_SENSOR_PHASES) if three_context else 12
         self._detector = CalibratedShiftDetector(
             ShiftPolicy(reference_batches=2, window_batches=2, persistence_batches=2),
             ShiftCalibration(prefix_batches=4),
@@ -67,8 +86,14 @@ class SensorMonitoring:
     ) -> dict[str, Any]:
         if self._failed:
             raise ValueError("sensor monitoring is stopped after an uncertain observation")
-        if type(feature_tick) is not int or feature_tick != len(self._rows) or feature_tick >= 12:
-            raise ValueError("sensor monitoring requires consecutive feature ticks0..11")
+        if (
+            type(feature_tick) is not int
+            or feature_tick != len(self._rows)
+            or feature_tick >= self._batches
+        ):
+            raise ValueError(
+                f"sensor monitoring requires consecutive feature ticks0..{self._batches - 1}"
+            )
         # Validate all arrays and scores before any stateful detector call.
         metrics = summarize_shift_batch(features, probabilities, targets)
         if features.shape != (4, 16):
@@ -143,8 +168,49 @@ class SensorMonitoring:
             horizon_complete=len(accuracies) == 4,
         )
 
+    def _phase_windows(self) -> dict[str, Any]:
+        windows = {}
+        for index, name in enumerate(THREE_CONTEXT_SENSOR_PHASES):
+            start = 4 * index
+            rows = self._rows[start : start + 4]
+            monitoring = [row for row in rows if row["decision"]["phase"] == "monitor"]
+            channels = {
+                channel_name: {
+                    state: [
+                        row["feature_tick"]
+                        for row in monitoring
+                        if row["incident"]["states"][channel] == state
+                    ]
+                    for state in ("onset", "continued", "cleared")
+                }
+                for channel, channel_name in enumerate(CHANNELS)
+            }
+            windows[name] = dict(
+                feature_ticks=[start, start + 3],
+                planned_batches=4,
+                observed_batches=len(rows),
+                monitoring_batches=len(monitoring),
+                channels=channels,
+            )
+        return windows
+
     def report(self) -> dict[str, Any]:
         result = self._detector.calibration_result
+        if self._three_context:
+            return deepcopy(
+                dict(
+                    configuration=monitoring_configuration(three_context=True),
+                    complete=len(self._rows) == self._batches and not self._failed,
+                    stopped=self._failed,
+                    calibration=None if result is None else asdict(result),
+                    rows=self._rows,
+                    phase_windows=self._phase_windows(),
+                    false_alarms=dict(stationary_A=self._false_alarms(0, 0)),
+                    metrics_batches_completed=len(self._rows),
+                    native_forward_calls=0,
+                    diagnostic_scope="descriptive change signals on delayed TRAIN; no stationary or return-recovery qualification",
+                )
+            )
         if self._stationary:
             configuration = monitoring_configuration(stationary=True)
             false_alarms = dict(

@@ -661,3 +661,48 @@ external descendant preemption remain untested; see [RESOURCE_NOTE](../artifacts
 All native allowance SPENT; these examples do not renew it. Future native study
 requires its own prospective protocol and actual trainer supervision. Fullsuite/
 cleanclone/CI/Linuxruntime/GPU/statisticalFPR/recovery/scientific benefit remain open.
+
+### Monitoring the three-context stream
+
+```powershell
+python -m scripts.run_sensor_drift_demo --describe --three-context --monitoring
+python -m scripts.run_sensor_drift_demo --three-context --monitoring --output observed-three-context.json
+```
+
+The detector retains the existing four-batch calibration prefix and fixed
+uncertainty, feature and residual policies. Each update joins the copied
+prior prediction and pixels with its own arrived labels. The detector makes
+its decision before the report groups it by the known fixture phase. These
+diagnostics add zero native forecasts and send no feedback to the learner.
+
+The four `phase_windows` separate new onsets, continued alarms and clears for
+each channel. Ticks are feature ticks. The corresponding label and decision
+arrive two ticks later. A partial report shows the observed batch count beside
+the four scheduled batches, including windows that have yet to begin.
+The return-A window can carry over alarms from contrast inversion. The
+stationary false-alarm denominator in this protocol is zero, with rates
+unavailable. Use the separate stationary-noise control for that observation.
+
+#### Observed delayed signals
+
+The retained baseline and monitored run matched on all 16 prearrival
+forecasts, all 64 arrived labels and the original stream and actor proofs.
+Monitoring added no model forwards. It retained up to 1,536 bytes of
+pending copied pixels.
+
+| Phase | Feature channel | Residual channel | Uncertainty channel |
+| --- | --- | --- | --- |
+| Brightness starts at 4 | Onset at 5 | No alarm | No alarm |
+| Contrast starts at 8 | Continues through 11 | Onset at 9 | No alarm |
+| A returns at 12 | Continues at 12, clears at 13 | Continues at 12, clears at 13 | No alarm |
+
+The feature and residual decisions became available at ticks 7 and 11
+respectively after the original two-tick label delay. Neither channel
+reported a new onset at return. The contrast phase still scored 0/16
+correct, and the original A scored 16/16 on return. These signals did
+not change the learner and measure no adaptation benefit.
+
+The run took 0.509 seconds host time with 44,511,232 bytes sampled peak
+process RSS. Its 48,826-byte report had SHA-256
+`99aae47d87f6db47fb475723bb0e60f67a6067f22454109767f75c8ab209c4f4`.
+[Fixed native protocol and comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/534#issuecomment-7393676166).

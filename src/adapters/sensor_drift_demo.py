@@ -93,9 +93,7 @@ def _validate_modes(
         or incident_replay
     ):
         raise ValueError("low-data inversion requires ordinary TRAIN-only BP")
-    if three_context and (
-        monitoring or scheduled or replay or learnability or heldout or incident_replay
-    ):
+    if three_context and (scheduled or replay or learnability or heldout or incident_replay):
         raise ValueError("three-context requires an ordinary TRAIN-only method")
     if method == SENSOR_MEMORY_METHOD and not three_context:
         raise ValueError(
@@ -180,7 +178,7 @@ def describe_protocol(
         final_evaluation=False,
         comparison=False,
     )
-    if monitoring:
+    if monitoring and not three_context:
         from src.app.sensor_monitoring import monitoring_configuration
 
         result.update(
@@ -347,6 +345,11 @@ def describe_protocol(
             fixture="four batches each at clean A, brightness +0.25, contrast inversion and exact A return",
             phase_information="recorded on arrived forecasts. The learner receives public pixels and arrived labels",
         )
+        if monitoring:
+            from src.app.sensor_monitoring import monitoring_configuration
+
+            result["protocol"] = f"sensor_three_context_prearrival_monitoring_{method}_v1"
+            result["monitoring"] = monitoring_configuration(three_context=True)
         if method == SENSOR_MEMORY_METHOD:
             from src.core.fifo_action_memory import FIFO_RETIREMENT_METADATA_BYTES
 
@@ -521,7 +524,10 @@ def run_demo(
             if monitoring:
                 from src.app.sensor_monitoring import SensorMonitoring
 
-                monitor = SensorMonitoring(stationary=True) if stationary else SensorMonitoring()
+                monitor = SensorMonitoring(
+                    **({"stationary": True} if stationary else {}),
+                    **({"three_context": True} if three_context else {}),
+                )
                 work["pending_feature_peak_bytes"] = 0
             fixture_options = {"stationary": True} if stationary else {}
             if contrast_inversion:

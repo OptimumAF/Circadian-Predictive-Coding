@@ -133,9 +133,7 @@ def test_should_describe_three_context_schedule_with_original_delay_and_no_final
     assert describe_protocol()["training_updates"] == 12
 
 
-@pytest.mark.parametrize(
-    "flag", ["--scheduled", "--monitoring", "--replay", "--heldout", "--learnability"]
-)
+@pytest.mark.parametrize("flag", ["--scheduled", "--replay", "--heldout", "--learnability"])
 def test_should_refuse_options_without_a_three_context_protocol(flag, tmp_path):
     output = tmp_path / "never-created.json"
     with pytest.raises(SystemExit):
@@ -151,8 +149,20 @@ def test_should_pass_three_context_intent_to_the_existing_runner(monkeypatch, ca
         return dict(status="complete")
 
     with pytest.raises(ValueError, match="ordinary TRAIN-only method"):
-        sensor_drift_demo.run_demo(three_context=True, method="pc", monitoring=True)
+        sensor_drift_demo.run_demo(three_context=True, method="pc", monitoring=True, heldout=True)
     monkeypatch.setattr(sensor_drift_demo, "run_demo", run_demo)
     assert main(["--three-context"]) == 0
     assert calls == [{"three_context": True}]
     assert json.loads(capsys.readouterr().out) == {"status": "complete"}
+
+
+def test_should_describe_three_context_monitoring_without_changing_the_learning_protocol(capsys):
+    assert main(["--describe", "--three-context", "--monitoring"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    monitor = report.pop("monitoring")
+    assert report.pop("protocol") == "sensor_three_context_prearrival_monitoring_bp_v1"
+    baseline = describe_protocol(three_context=True)
+    baseline.pop("protocol")
+    assert report == baseline
+    assert monitor["phase_schedule"] == [phase for phase in report["phases"] for _ in range(4)]
+    assert monitor["feedback"] is False
