@@ -622,23 +622,19 @@ class ResourceSharedRuntime(Generic[Features, Targets, Prediction, State]):
             )
             try:
                 replay = getattr(self, "_action_replay", None)
+                wake_requested = action.wake_updates > 0 and action.sleep_updates == 0
+                rate_wake = wake_requested and action.learning_rate_multiplier != 1
+                gate_wake = wake_requested and action.gate_setting != "unchanged"
                 replay_step = (
                     action.replay_examples > 0
-                    and action.learning_rate_multiplier == 1.0
-                    and action.gate_setting == "unchanged"
                     and action.sleep_updates == 0
-                )
-                rate_wake = (
-                    action.wake_updates > 0
-                    and action.replay_examples == 0
-                    and action.learning_rate_multiplier != 1
-                    and action.sleep_updates == 0
-                )
-                gate_wake = (
-                    action.wake_updates > 0
-                    and action.replay_examples == 0
-                    and action.gate_setting != "unchanged"
-                    and action.sleep_updates == 0
+                    and (
+                        wake_requested
+                        or (
+                            action.learning_rate_multiplier == 1.0
+                            and action.gate_setting == "unchanged"
+                        )
+                    )
                 )
                 sleep_only = (
                     action.sleep_updates == 1
@@ -647,9 +643,12 @@ class ResourceSharedRuntime(Generic[Features, Targets, Prediction, State]):
                     and action.learning_rate_multiplier == 1
                     and action.gate_setting == "unchanged"
                 )
-                if action.needs_extended_executor and not (
-                    (replay_step and replay is not None) or rate_wake or gate_wake or sleep_only
-                ):
+                supported = (
+                    replay_step and replay is not None
+                    if action.replay_examples > 0
+                    else rate_wake or gate_wake or sleep_only
+                )
+                if action.needs_extended_executor and not supported:
                     raise ValueError("replay/rate/gate/sleep adaptation executor is unsupported")
                 if getattr(self, "_action_sleep_stopped", False) and (
                     action.wake_updates or replay_step or sleep_only

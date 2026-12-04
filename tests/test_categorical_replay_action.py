@@ -19,7 +19,7 @@ from src.core.adaptation_action import AdaptationAction, AdaptationEnvelope
 from src.core.circadian_predictive_coding import ReplayRetentionBudget
 from src.core.demonstration_episode import DemonstrationEpisode, DemonstrationTransition
 from src.core.experience import Experience, ExperiencePermissions, LabelArrival, LogicalClock
-from src.core.learner_ports import TrainingDiagnostic
+from src.core.learner_ports import TrainingDiagnostic, validate_gate_setting
 from src.core.resource_sharing import SharingLimits
 from src.core.serving_ports import ServingConfiguration
 
@@ -423,7 +423,9 @@ def test_replay_refuses_aliased_fork_before_native_or_exposure(alias, monkeypatc
     assert r.candidate_snapshot().state.completed_updates == 0 and replay.stopped
 
 
-def test_combined_wake_replay_rate_remains_unsupported_before_resource_or_payload(monkeypatch):
+def test_combined_replay_refuses_an_unavailable_wake_rate_port_before_resource_or_payload(
+    monkeypatch,
+):
     w, r, replay, source, c, wake, b, g, _ = setup(
         extra_actions=(AdaptationAction("combined", 1, 3, learning_rate_multiplier=0.5),)
     )
@@ -431,9 +433,153 @@ def test_combined_wake_replay_rate_remains_unsupported_before_resource_or_payloa
         g, "_resource", lambda: pytest.fail("resource probe for unsupported choice")
     )
     monkeypatch.setattr(source, "fork", lambda: pytest.fail("fork for unsupported choice"))
-    with pytest.raises(ValueError, match="unsupported"):
+    with pytest.raises(ValueError, match="native learning-rate executor is unsupported"):
         w.train_action("combined")
     assert source.calls == [] and b.replay_examples_completed == g.snapshot().admitted_updates == 0
+
+
+def replay_wake_setup(*, multiplier=0.5, setting="neutral", wakes=1, available=None):
+    return setup(
+        available=available,
+        action_envelope=AdaptationEnvelope(
+            actions=(
+                AdaptationAction(
+                    "replay-wake",
+                    wake_updates=wakes,
+                    replay_examples=3,
+                    learning_rate_multiplier=multiplier,
+                    gate_setting=setting,
+                ),
+                AdaptationAction("wake", 1),
+            ),
+            max_decisions=4,
+            max_wake_updates=2,
+            max_replay_examples=3,
+            gate_settings=("unchanged", "neutral"),
+        ),
+    )
+
+
+def bind_wake_effects(monkeypatch, runtime):
+    learner = runtime._candidate
+    observed = []
+
+    def train(features, targets, multiplier, setting):
+        observed.append((len(features), multiplier, setting))
+        return learner.train_batch(features, targets)
+
+    def train_rate(features, targets, multiplier):
+        return train(features, targets, multiplier, "unchanged")
+
+    def train_gate(features, targets, setting):
+        return train(features, targets, 1.0, setting)
+
+    monkeypatch.setattr(learner, "validate_gate_setting", validate_gate_setting, raising=False)
+    monkeypatch.setattr(learner, "train_batch_with_rate_multiplier", train_rate, raising=False)
+    monkeypatch.setattr(learner, "train_batch_with_gate_setting", train_gate, raising=False)
+    monkeypatch.setattr(learner, "train_batch_with_rate_and_gate", train, raising=False)
+    return observed
+
+
+@pytest.mark.parametrize(
+    "multiplier,setting",
+    [(0.5, "unchanged"), (1.0, "neutral"), (0.5, "neutral")],
+)
+def test_replay_uses_default_effects_and_the_fresh_wake_uses_the_declared_port(
+    monkeypatch, multiplier, setting
+):
+    runtime, shadow, _, source, clock, wake_budget, replay_budget, gate, _ = replay_wake_setup(
+        multiplier=multiplier, setting=setting
+    )
+    effects = bind_wake_effects(monkeypatch, shadow)
+    ready(shadow, clock)
+    outcome = runtime.train_action("replay-wake")
+    assert outcome.replay_receipt == shadow.applied_consolidations[0]
+    assert outcome.training.updates == shadow.applied_updates
+    assert len(outcome.training.updates) == 1
+    assert source.calls == [3, 2]
+    assert effects == [(2, multiplier, setting)]
+    assert outcome.progress.decisions_attempted == outcome.progress.decisions_returned == 1
+    assert outcome.progress.replay_admissions == outcome.progress.wake_admissions == 1
+    assert outcome.progress.replay_commits == 1
+    assert replay_budget.replay_examples_completed == 3 and wake_budget.updates_completed == 1
+    assert gate.snapshot().admitted_updates == 2
+    assert shadow.candidate_snapshot().state.training_examples == 5
+    assert source.snapshot_state() == shadow.actor.snapshot_state().state == State()
+
+
+def test_replay_receipt_survives_an_independently_deferred_wake(monkeypatch):
+    resource = iter((True, False, True))
+    runtime, shadow, _, source, clock, wake_budget, replay_budget, gate, _ = replay_wake_setup(
+        available=lambda: next(resource)
+    )
+    effects = bind_wake_effects(monkeypatch, shadow)
+    ready(shadow, clock)
+    outcome = runtime.train_action("replay-wake")
+    assert outcome.replay_receipt == shadow.applied_consolidations[0]
+    assert outcome.training.deferred_reason == "resource_unavailable"
+    assert outcome.training.updates == () and effects == []
+    assert wake_budget.updates_completed == 0 and replay_budget.replay_examples_completed == 3
+    assert gate.snapshot().admitted_updates == 1
+    assert len(runtime.train_action("wake").training.updates) == 1
+    assert effects == [] and source.calls == [3, 2]
+    assert len(shadow.applied_consolidations) == 1
+
+
+def test_replay_does_not_advance_effectful_learning_before_label_arrival(monkeypatch):
+    runtime, shadow, _, source, clock, wake_budget, replay_budget, _, _ = replay_wake_setup()
+    effects = bind_wake_effects(monkeypatch, shadow)
+    shadow.record_experience(
+        Experience(
+            "future",
+            "train",
+            0,
+            "a0",
+            np.ones((2, 7)),
+            "train",
+            ExperiencePermissions(training=True),
+        )
+    )
+    shadow.record_label(LabelArrival("future-label", "future", "train", 1, "a0", np.zeros((2, 1))))
+    outcome = runtime.train_action("replay-wake")
+    assert outcome.replay_receipt == shadow.applied_consolidations[0]
+    assert outcome.training.updates == () and source.calls == [3] and effects == []
+    assert wake_budget.updates_completed == 0 and replay_budget.replay_examples_completed == 3
+    clock.advance_to(1)
+    with pytest.raises(ValueError, match="cumulative replay envelope exhausted"):
+        runtime.train_action("replay-wake")
+    assert source.calls == [3] and effects == []
+    assert runtime.train_action("wake").training.updates[0].sample_id == "future"
+    assert source.calls == [3, 2] and effects == []
+
+
+def test_native_replay_failure_blocks_the_effectful_wake_and_keeps_paid_work(monkeypatch):
+    runtime, shadow, _, source, clock, wake_budget, replay_budget, gate, _ = replay_wake_setup()
+    effects = bind_wake_effects(monkeypatch, shadow)
+    source.faults["raise_replay"] = True
+    ready(shadow, clock)
+    with pytest.raises(RuntimeError, match="lost native replay return"):
+        runtime.train_action("replay-wake")
+    assert effects == [] and source.calls == [3]
+    assert wake_budget.updates_completed == 0 and replay_budget.replay_examples_completed == 3
+    assert gate.snapshot().admitted_updates == 1
+    assert shadow.applied_updates == shadow.applied_consolidations == ()
+    assert runtime.adaptation_snapshot().progress.unreturned_work_unknown
+
+
+@pytest.mark.parametrize("multiplier,setting", [(0.5, "unchanged"), (1.0, "neutral")])
+def test_replay_rejects_wake_effects_when_the_action_requests_no_wake(multiplier, setting):
+    runtime, _, _, source, _, wake_budget, replay_budget, gate, _ = replay_wake_setup(
+        multiplier=multiplier,
+        setting=setting,
+        wakes=0,
+        available=lambda: pytest.fail("resource probe for unsupported choice"),
+    )
+    with pytest.raises(ValueError, match="unsupported"):
+        runtime.train_action("replay-wake")
+    assert source.calls == []
+    assert wake_budget.updates_completed == replay_budget.replay_examples_completed == 0
+    assert gate.snapshot().admitted_updates == 0
 
 
 @pytest.mark.prospective_native
