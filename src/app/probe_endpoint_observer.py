@@ -16,7 +16,7 @@ from typing import Any, Callable, Protocol, cast
 
 from src.app.coupled_attribution import _same_value
 from src.app.probe_return_phase import budget_binding, paid_report_guard
-from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionProgress
+from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionProgress, ToyExecutionStopped
 
 
 class EndpointBoundary(Protocol):
@@ -46,6 +46,7 @@ class _BudgetWitness:
         self.session_work = deepcopy(self._session_work())
         self.segment = deepcopy(budget.process_rss_segment)
         self.segment_owner = budget.process_rss_segment
+        self._stop: ToyExecutionStopped | None = None
         self.check()
 
     def _session_work(self):
@@ -97,6 +98,8 @@ class _BudgetWitness:
 
     def check(self) -> None:
         self._check_paid_work()
+        if self._stop is not None:
+            raise self._stop
         if (
             self.budget.last_clock != self.last_clock
             or not _same_value(self.budget.progress, self.progress)
@@ -107,7 +110,13 @@ class _BudgetWitness:
 
     def observe(self) -> None:
         self.check()
-        self.budget.before_final()
+        try:
+            self.budget.before_final()
+        except ToyExecutionStopped as error:
+            # A real refusal may have updated the clock or the RSS receipt.
+            # Keep its cause without admitting another read past the boundary.
+            self._stop = error
+            raise
         self._check_paid_work()
         if self.budget.last_clock < self.last_clock:
             raise ValueError("endpoint observer budget clock moved backwards")

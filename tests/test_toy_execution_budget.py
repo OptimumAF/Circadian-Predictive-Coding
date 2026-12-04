@@ -11,7 +11,9 @@ import pytest
 
 from src.app import experiment_runner
 from src.app.experiment_runner import ExperimentConfig, run_experiment
-from src.app.toy_execution_budget import ToyExecutionBudget, ToyExecutionStopped
+from src.app.probe_endpoint_observer import _BudgetWitness
+from src.app.probe_return_phase import budget_binding
+from src.app.toy_execution_budget import ToyExecutionBudget, ToyExecutionStopped, ToyBudgetSession
 from src.infra.circadian_checkpoint_files import TrustedLocalToyCheckpointStore
 
 
@@ -36,6 +38,22 @@ def assert_same_scores_and_work(actual: Any, expected: Any) -> None:
         assert left.loss_history == right.loss_history
         assert left.validation_accuracy == right.validation_accuracy
         assert left.test_accuracy == right.test_accuracy
+
+
+def test_followup_observation_preserves_the_original_wall_refusal() -> None:
+    clock = iter((0.0, 0.25, 1.25))
+    limits = ToyExecutionBudget(max_wall_seconds=1.0)
+    session = ToyBudgetSession(limits, lambda: next(clock))
+    witness = _BudgetWitness(session, budget_binding(session), limits, 0)
+    witness.observe()
+    with pytest.raises(ToyExecutionStopped) as first:
+        witness.observe()
+    assert first.value.stop.reason == "max_wall_seconds"
+    assert first.value.stop.elapsed_seconds == 1.25
+    with pytest.raises(ToyExecutionStopped) as subsequent:
+        witness.observe()
+    assert subsequent.value is first.value
+    assert session.updates_completed == 0
 
 
 @pytest.mark.parametrize("reversed_order", [False, True])
