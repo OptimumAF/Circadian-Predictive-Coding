@@ -16,19 +16,39 @@ if TYPE_CHECKING:
     from src.core.coupled_energy import Array, CoupledParameters
 
 METHODS = ("bp", "pc", "neutral_cpc", "gated_cpc")
+SENSOR_MEMORY_METHOD = "observation_memory_fifo"
+SENSOR_MEMORY_ENTRIES = 8
+SENSOR_MEMORY_TABLE_BYTES = SENSOR_MEMORY_ENTRIES * (16 + 2) * 8
 
 
 def validate_sensor_method(method: str) -> None:
     """Validate selection without importing numerical models or arrays."""
-    if type(method) is not str or method not in METHODS:
-        raise ValueError("method must be an exact string in bp, pc, neutral_cpc, gated_cpc")
+    if type(method) is not str or method not in (*METHODS, SENSOR_MEMORY_METHOD):
+        raise ValueError("method must select an exact supported sensor learner")
 
 
 def build_sensor_learner(
-    method: str, initial: CoupledParameters
+    method: str, initial: CoupledParameters | None
 ) -> ForkableLearner[Array, Array, Array, Any]:
-    """Own the supplied initial law and retain fixed policy on every fork."""
+    """Own the supplied initial law or start with an empty exact-observation table."""
     validate_sensor_method(method)
+    if method == SENSOR_MEMORY_METHOD:
+        from src.adapters.fifo_action_memory_learner import FifoActionMemoryLearner
+        from src.core.fifo_action_memory import FifoActionMemoryPolicy
+
+        if initial is not None:
+            raise ValueError("sensor FIFO memory starts empty and cannot accept neural parameters")
+        return FifoActionMemoryLearner(
+            FifoActionMemoryPolicy(
+                feature_dim=16,
+                num_classes=2,
+                max_entries=SENSOR_MEMORY_ENTRIES,
+                max_payload_bytes=SENSOR_MEMORY_TABLE_BYTES,
+            )
+        )
+    if initial is None:
+        raise ValueError("neural sensor learners require initial parameters")
+
     from src.adapters.coupled_learners import CoupledLearner
     from src.adapters.matched_backprop_learner import MatchedBackpropLearner
     from src.core.coupled_circadian_predictive_coding import (

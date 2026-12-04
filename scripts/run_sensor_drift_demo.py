@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from src.adapters.sensor_learners import METHODS, SENSOR_MEMORY_METHOD
+
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -36,7 +38,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="visit brightness and contrast shifts before returning to the original A",
     )
-    parser.add_argument("--method", choices=("bp", "pc", "neutral_cpc", "gated_cpc"), default="bp")
+    parser.add_argument("--method", choices=(*METHODS, SENSOR_MEMORY_METHOD), default="bp")
     parser.add_argument(
         "--heldout",
         action="store_true",
@@ -95,6 +97,8 @@ def main(argv: list[str] | None = None) -> int:
         or args.incident_replay
     ):
         parser.error("--three-context requires an ordinary TRAIN-only method")
+    if args.method == SENSOR_MEMORY_METHOD and not args.three_context:
+        parser.error(f"--method {SENSOR_MEMORY_METHOD} requires --three-context")
     if args.method != "bp" and (args.scheduled or args.replay):
         parser.error("--scheduled and --replay require --method bp")
     if args.learnability and (args.scheduled or args.replay):

@@ -42,6 +42,42 @@ comparison is descriptive for one initialization and the shared repeated
 TRAIN frames.
 [Protocol, run hashes and costs](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/511).
 
+### Exact-observation memory control
+
+```powershell
+python -m scripts.run_sensor_drift_demo --three-context --method observation_memory_fifo --describe
+python -m scripts.run_sensor_drift_demo --three-context --method observation_memory_fifo --output sensor-fifo.json
+```
+
+The FIFO learner starts empty and stores empirical label counts for up to eight
+exact public 16-pixel vectors. A miss yields probability 0.5. A hit uses only
+labels released by earlier ticks. Forecasts run before that tick's labels
+arrive. The learner has no phase identity, neural parameters or optimizer. The
+report records occupied entries and retired counts, with 1,152 logical bytes
+for the table plus 16 bytes for retirement counters. Python objects and process
+RSS are accounted for separately.
+
+The control reuses the fixed TRAIN stream and scorer. It measures recognition
+and retention of exact repeated frames. The recipe has no held-out score, probe,
+replay, schedule, monitoring or serving promotion. [Protocol and verification](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/517).
+
+The fixed CPU run returned probability 0.5 on the first three batches of
+each newly seen phase. The fourth batch was completely correct after the
+first label arrived. Both known clean-A frames were recognized in the first
+return batch, before any return labels arrived. Accuracy was 62.5% in each
+first-visit phase and 100% on return. The 0.5 score ties classify as positive,
+so the first three balanced batches each contribute 50% accuracy. Mean BCE
+was 0.519860 in the three first-visit phases and approximately zero on return.
+The original BP, PC and CPC arms missed every inverted label at the fixed
+dose. They used different computations and require separate generalization
+evidence.
+
+The FIFO run recorded 16 count updates and 64 TRAIN rows, 16 prearrival
+forecasts, six retained entries using 864 logical table bytes, zero evictions,
+and zero final or gradient work. It used 42,205,184 bytes of sampled peak RSS
+in 0.388 seconds of app time and 0.506 seconds of host time.
+[Fixed observation and readback](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/517).
+
 ## Low-data inversion condition
 
 ```powershell

@@ -12,6 +12,12 @@ from dataclasses import asdict
 from time import monotonic
 from typing import Any
 
+from src.adapters.sensor_learners import (
+    SENSOR_MEMORY_ENTRIES,
+    SENSOR_MEMORY_METHOD,
+    SENSOR_MEMORY_TABLE_BYTES,
+)
+
 
 def _scheduled_report(stream: Any) -> dict[str, Any]:
     from src.adapters.scheduled_backprop_learner import ScheduledBackpropLearner
@@ -89,6 +95,10 @@ def _validate_modes(
         monitoring or scheduled or replay or learnability or heldout or incident_replay
     ):
         raise ValueError("three-context requires an ordinary TRAIN-only method")
+    if method == SENSOR_MEMORY_METHOD and not three_context:
+        raise ValueError(
+            "sensor FIFO memory requires the ordinary TRAIN-only three-context condition"
+        )
     if stationary and not monitoring:
         raise ValueError("stationary sensor control requires monitoring")
     if stationary and (learnability or heldout):
@@ -223,7 +233,7 @@ def describe_protocol(
         result["monitoring"]["feedback_scope"] = (
             "arrived feature incident to future replay boundary only"
         )
-    if method != "bp":
+    if method not in ("bp", SENSOR_MEMORY_METHOD):
         from src.core.coupled_energy import COUPLED_ENERGY_ID
 
         result.update(
@@ -312,7 +322,11 @@ def describe_protocol(
         from src.core.sensor_stream import THREE_CONTEXT_SENSOR_PHASES
 
         updates, rows = 16, 64
-        evaluations = 2 if method == "bp" else result["inference_steps"] + 2
+        evaluations = 0
+        if method == "bp":
+            evaluations = 2
+        elif method != SENSOR_MEMORY_METHOD:
+            evaluations = result["inference_steps"] + 2
         result.update(
             protocol=f"sensor_three_context_prearrival_{method}_v1",
             phases=list(THREE_CONTEXT_SENSOR_PHASES),
@@ -325,7 +339,25 @@ def describe_protocol(
             fixture="four batches each at clean A, brightness +0.25, contrast inversion and exact A return",
             phase_information="recorded on arrived forecasts. The learner receives public pixels and arrived labels",
         )
-        if method != "bp":
+        if method == SENSOR_MEMORY_METHOD:
+            from src.core.fifo_action_memory import FIFO_RETIREMENT_METADATA_BYTES
+
+            result.pop("seed")
+            result.pop("learning_rate")
+            result.update(
+                method=SENSOR_MEMORY_METHOD,
+                dimensions=[16, 2],
+                training_evaluation_reason="arrived labels increment exact-observation counts",
+                memory=dict(
+                    max_entries=SENSOR_MEMORY_ENTRIES,
+                    max_table_payload_bytes=SENSOR_MEMORY_TABLE_BYTES,
+                    retirement_metadata_bytes=FIFO_RETIREMENT_METADATA_BYTES,
+                    key="exact public float64 pixels in order",
+                    unseen_positive_probability=0.5,
+                    update="empirical binary counts from arrived labels in FIFO insertion order",
+                ),
+            )
+        elif method != "bp":
             result.update(
                 training_latent_initializations=updates,
                 training_latent_initialization_rows=rows,
@@ -400,6 +432,7 @@ def run_demo(
         CoupledSnapshot,
         CoupledWakeState,
     )
+    from src.core.fifo_action_memory import FifoActionMemorySnapshot, predict_fifo_action_memory
     from src.core.matched_backprop import MatchedBackpropNetwork, MatchedBackpropSnapshot
     from src.core.sensor_stream import THREE_CONTEXT_SENSOR_PHASES, make_sensor_stream
     from src.shared.process_memory import ProcessRssSampler
@@ -438,6 +471,8 @@ def run_demo(
         diagnostics=work,
         stream=None,
     )
+    if method == SENSOR_MEMORY_METHOD:
+        report["memory"] = None
     stream = None
     monitor = None
     rehearsal = None
@@ -509,17 +544,23 @@ def run_demo(
                     )
                     for context, batch in zip(("A", "B"), heldout_fixture, strict=True)
                 )
-            parameters = CoupledPredictiveCodingNetwork(16, (8,), seed=17).snapshot_parameters()
+            parameters = (
+                None
+                if method == SENSOR_MEMORY_METHOD
+                else CoupledPredictiveCodingNetwork(16, (8,), seed=17).snapshot_parameters()
+            )
             learner: Any
             if scheduled:
                 from src.adapters.scheduled_backprop_learner import ScheduledBackpropLearner
 
+                assert parameters is not None
                 learner = ScheduledBackpropLearner(
                     MatchedBackpropNetwork(parameters), learning_rate=0.1
                 )
             else:
                 learner = build_sensor_learner(method, parameters)
             source_before = learner.snapshot_state()
+            memory_policy = source_before.policy if method == SENSOR_MEMORY_METHOD else None
             if learnability:
                 from src.adapters.sensor_learnability import SensorLearnability
 
@@ -569,7 +610,17 @@ def run_demo(
                             "scheduled snapshot arrival count differs from wake receipts"
                         )
                     native = native.native
-                if method == "bp":
+                if method == SENSOR_MEMORY_METHOD:
+                    if (
+                        type(native) is not FifoActionMemorySnapshot
+                        or native.policy != memory_policy
+                        or native.completed_updates != candidate.wake_updates
+                        or native.training_examples != candidate.wake_updates * 4
+                    ):
+                        raise ValueError(
+                            "sensor FIFO snapshot differs from delivered wake receipts"
+                        )
+                elif method == "bp":
                     if type(native) is not MatchedBackpropSnapshot:
                         raise ValueError("sensor demo requires the native matched BP snapshot")
                 elif type(native) is not CoupledSnapshot:
@@ -591,7 +642,10 @@ def run_demo(
                     raise ValueError("sensor diagnostic row allowance exhausted")
                 work["prediction_calls_attempted"] += 1
                 work["prediction_rows_attempted"] += len(observation.features)
-                probabilities = predict_coupled(native.parameters, observation.features)
+                if method == SENSOR_MEMORY_METHOD:
+                    probabilities = predict_fifo_action_memory(native, observation.features)[:, 1:2]
+                else:
+                    probabilities = predict_coupled(native.parameters, observation.features)
                 work["prediction_calls_completed"] += 1
                 work["prediction_rows_completed"] += len(observation.features)
                 if observation.row_ids in pending:
@@ -603,6 +657,8 @@ def run_demo(
                     learner_version=candidate.learner_version,
                     probabilities=probabilities.copy(),
                 )
+                if method == SENSOR_MEMORY_METHOD:
+                    pending[observation.row_ids]["prediction_memory_entries"] = len(native.entries)
                 if scheduled:
                     pending[observation.row_ids]["prediction_optimizer_steps"] = (
                         candidate.state.optimizer_steps_completed
@@ -619,6 +675,23 @@ def run_demo(
                     )
 
             def score(updates: int, state: Any, arrived: AttributionBatch | None) -> None:
+                if method == SENSOR_MEMORY_METHOD:
+                    if (
+                        type(state) is not FifoActionMemorySnapshot
+                        or state.policy != memory_policy
+                        or state.completed_updates != updates
+                        or state.training_examples != updates * 4
+                    ):
+                        raise ValueError("sensor FIFO counts differ from the fixed arrived rows")
+                    report["memory"] = dict(
+                        retained_entries=len(state.entries),
+                        retained_table_payload_bytes=len(state.entries)
+                        * state.policy.entry_payload_bytes,
+                        completed_updates=state.completed_updates,
+                        training_examples=state.training_examples,
+                        evictions=state.evictions,
+                        retired_examples=state.retired_examples,
+                    )
                 if updates == 0:
                     if arrived is not None:
                         raise ValueError("initial sensor callback cannot carry labels")
@@ -735,7 +808,7 @@ def run_demo(
             if not report["source_unchanged"] or not report["actor_unchanged"]:
                 raise ValueError("sensor demo source or serving actor changed")
             report["input_array_bytes"] = sum(b.features.nbytes + b.targets.nbytes for b in fixture)
-            report["parameter_count"] = 145
+            report["parameter_count"] = 0 if method == SENSOR_MEMORY_METHOD else 145
             budget.before_final()
             report["status"] = "complete"
         except Exception as error:
