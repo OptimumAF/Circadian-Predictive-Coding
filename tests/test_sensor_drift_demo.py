@@ -120,3 +120,39 @@ def test_should_dispatch_only_the_ordinary_bp_qualification(monkeypatch, capsys)
     assert main(["--low-data-inversion"]) == 0
     assert calls == [{"low_data_inversion": True}]
     assert json.loads(capsys.readouterr().out) == {"status": "complete"}
+
+
+def test_should_describe_three_context_schedule_with_original_delay_and_no_final(capsys):
+    assert main(["--describe", "--three-context"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["phases"] == ["A", "brightness_plus_0.25", "contrast_inversion", "A_return"]
+    assert report["label_delay"] == 2
+    assert report["training_updates"] == report["diagnostic_forward_calls"] == 16
+    assert report["training_rows"] == report["diagnostic_forward_rows"] == 64
+    assert report["final_evaluation"] is report["comparison"] is False
+    assert describe_protocol()["training_updates"] == 12
+
+
+@pytest.mark.parametrize(
+    "flag", ["--scheduled", "--monitoring", "--replay", "--heldout", "--learnability"]
+)
+def test_should_refuse_options_without_a_three_context_protocol(flag, tmp_path):
+    output = tmp_path / "never-created.json"
+    with pytest.raises(SystemExit):
+        main(["--three-context", flag, "--output", str(output)])
+    assert not output.exists()
+
+
+def test_should_pass_three_context_intent_to_the_existing_runner(monkeypatch, capsys):
+    calls: list[dict[str, Any]] = []
+
+    def run_demo(**options):
+        calls.append(options)
+        return dict(status="complete")
+
+    with pytest.raises(ValueError, match="ordinary TRAIN-only BP"):
+        sensor_drift_demo.run_demo(three_context=True, method="pc")
+    monkeypatch.setattr(sensor_drift_demo, "run_demo", run_demo)
+    assert main(["--three-context"]) == 0
+    assert calls == [{"three_context": True}]
+    assert json.loads(capsys.readouterr().out) == {"status": "complete"}

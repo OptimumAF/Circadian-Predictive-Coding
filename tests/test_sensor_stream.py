@@ -131,3 +131,25 @@ def test_should_use_one_original_inverted_frame_per_shifted_batch():
 def test_should_keep_low_data_inversion_distinct_from_other_conditions(condition):
     with pytest.raises(ValueError, match="own sensor condition"):
         make_sensor_stream(low_data_inversion=True, **{condition: True})
+
+
+def test_should_visit_both_fixed_shifts_then_return_with_owned_rows():
+    original = make_sensor_stream()
+    negative = make_sensor_stream(contrast_inversion=True)
+    longer = make_sensor_stream(three_context=True)
+    expected = original[:8] + negative[4:8] + original[8:]
+    assert len(longer) == 16
+    for actual, prior in zip(longer, expected, strict=True):
+        np.testing.assert_array_equal(actual.features, prior.features)
+        np.testing.assert_array_equal(actual.targets, prior.targets)
+    assert len({id(row.features) for row in longer}) == 16
+    assert len({id(row.targets) for row in longer}) == 16
+    longer[0].features[0, 0] = -1.0
+    longer[0].targets[0, 0] = -1.0
+    np.testing.assert_array_equal(longer[12].features, original[0].features)
+    np.testing.assert_array_equal(longer[12].targets, original[0].targets)
+
+
+def test_should_refuse_three_context_fixture_with_a_conflicting_condition():
+    with pytest.raises(ValueError, match="its own sensor condition"):
+        make_sensor_stream(three_context=True, low_data_inversion=True)
