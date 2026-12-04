@@ -1,6 +1,7 @@
 """Resource-free recipe/CLI checks; the one native qualification is recorded separately."""
 
 import json
+from typing import Any
 
 import pytest
 
@@ -71,3 +72,51 @@ def test_should_refuse_gradual_replay_without_an_exposure_contract():
         describe_protocol(gradual_brightness=True, replay=True)
     with pytest.raises(SystemExit):
         main(["--describe", "--gradual-brightness", "--replay"])
+
+
+def test_should_describe_the_fixed_low_data_dose_without_changing_full_inversion(capsys):
+    assert main(["--describe", "--low-data-inversion"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["protocol"] == "sensor_low_data_inversion_prearrival_bp_v1"
+    assert report["batch_rows"] == [4] * 4 + [1] * 4 + [4] * 4
+    assert report["shifted_labels"] == [0, 1, 0, 1]
+    assert "rows_per_batch" not in report
+    assert report["training_rows"] == report["diagnostic_forward_rows"] == 36
+    assert report["training_evaluated_rows"] == 72
+    assert report["training_forward_backward_evaluations"] == 24
+    assert report["final_evaluation"] is report["comparison"] is False
+    full = describe_protocol(contrast_inversion=True)
+    assert full["rows_per_batch"] == 4 and full["training_rows"] == 48
+    for key in ("label_delay", "seed", "learning_rate", "training_updates", "process_rss_bytes"):
+        assert report[key] == full[key]
+    assert "public pixels and arrived labels" in report["phase_information"]
+
+
+@pytest.mark.parametrize(
+    "control", ["monitoring", "scheduled", "replay", "learnability", "heldout"]
+)
+def test_should_refuse_unqualified_assays_on_low_data_inversion(control):
+    options: dict[str, Any] = {control: True}
+    with pytest.raises(ValueError, match="ordinary TRAIN-only BP"):
+        sensor_drift_demo.run_demo(low_data_inversion=True, **options)
+    with pytest.raises(SystemExit):
+        main(["--describe", "--low-data-inversion", f"--{control}"])
+
+
+def test_should_dispatch_only_the_ordinary_bp_qualification(monkeypatch, capsys):
+    with pytest.raises(ValueError, match="ordinary TRAIN-only BP"):
+        sensor_drift_demo.run_demo(low_data_inversion=True, method="pc")
+    with pytest.raises(SystemExit):
+        main(["--describe", "--low-data-inversion", "--method", "pc"])
+    calls = []
+
+    def run_demo(**options):
+        calls.append(options)
+        return {"status": "complete"}
+
+    monkeypatch.setattr(sensor_drift_demo, "run_demo", run_demo)
+    for name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+        monkeypatch.setenv(name, "1")
+    assert main(["--low-data-inversion"]) == 0
+    assert calls == [{"low_data_inversion": True}]
+    assert json.loads(capsys.readouterr().out) == {"status": "complete"}

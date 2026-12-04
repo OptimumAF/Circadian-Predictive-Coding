@@ -105,3 +105,29 @@ def test_should_refuse_mixing_the_gradual_fixture_with_another_condition(conditi
 def test_should_require_an_exact_gradual_brightness_flag():
     with pytest.raises(ValueError, match="exact boolean"):
         make_sensor_stream(gradual_brightness=1)  # type: ignore[arg-type]
+
+
+def test_should_use_one_original_inverted_frame_per_shifted_batch():
+    full = make_sensor_stream(contrast_inversion=True)
+    low = make_sensor_stream(low_data_inversion=True)
+    assert [len(batch.features) for batch in low] == [4] * 4 + [1] * 4 + [4] * 4
+    for tick, batch in enumerate(low):
+        source = full[tick]
+        selection = slice(None)
+        if 4 <= tick < 8:
+            row = (0, 1, 0, 1)[tick - 4]
+            selection = slice(row, row + 1)
+            assert batch.targets.tolist() == [[float(row)]]
+        np.testing.assert_array_equal(batch.features, source.features[selection])
+        np.testing.assert_array_equal(batch.targets, source.targets[selection])
+        assert batch.features.flags.owndata and batch.targets.flags.owndata
+    for index, batch in enumerate(low):
+        for later in low[index + 1 :]:
+            assert not np.shares_memory(batch.features, later.features)
+            assert not np.shares_memory(batch.targets, later.targets)
+
+
+@pytest.mark.parametrize("condition", ["stationary", "contrast_inversion", "gradual_brightness"])
+def test_should_keep_low_data_inversion_distinct_from_other_conditions(condition):
+    with pytest.raises(ValueError, match="own sensor condition"):
+        make_sensor_stream(low_data_inversion=True, **{condition: True})

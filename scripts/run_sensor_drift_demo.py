@@ -26,6 +26,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="reach the same B brightness in four increments, then return to the original A",
     )
+    condition.add_argument(
+        "--low-data-inversion",
+        action="store_true",
+        help="use one original camera-negative frame per B batch with ordinary TRAIN-only BP",
+    )
     parser.add_argument("--method", choices=("bp", "pc", "neutral_cpc", "gated_cpc"), default="bp")
     parser.add_argument(
         "--heldout",
@@ -66,6 +71,16 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--incident-replay requires --replay --monitoring")
     if args.gradual_brightness and args.replay:
         parser.error("--gradual-brightness replay has no fixed exposure contract")
+    if args.low_data_inversion and (
+        args.method != "bp"
+        or args.monitoring
+        or args.scheduled
+        or args.replay
+        or args.learnability
+        or args.heldout
+        or args.incident_replay
+    ):
+        parser.error("--low-data-inversion requires ordinary TRAIN-only BP")
     if args.method != "bp" and (args.scheduled or args.replay):
         parser.error("--scheduled and --replay require --method bp")
     if args.learnability and (args.scheduled or args.replay):
@@ -87,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
         options["stationary"] = True
     if args.gradual_brightness:
         options["gradual_brightness"] = True
+    if args.low_data_inversion:
+        options["low_data_inversion"] = True
     if args.monitoring:
         options["monitoring"] = True
     if args.scheduled:
