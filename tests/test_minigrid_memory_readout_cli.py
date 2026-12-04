@@ -200,7 +200,7 @@ def test_should_run_owned_saved_endpoints_without_updates_and_stop_at_first_paid
     assert report["training_updates"] == 0
     assert report["source_experiment_status"] == "incomplete"
     assert [asdict(item["state"]) for item in inputs] == before
-    assert report["status"] == ("failed" if fail_prediction else "complete")
+    assert report["status"] == ("failed" if fail_prediction else "complete"), report["reason"]
     assert len(report["readouts"]) == 8
     if fail_prediction:
         assert report["readouts"][0]["work"]["live_prediction_calls_attempted"] == 1
