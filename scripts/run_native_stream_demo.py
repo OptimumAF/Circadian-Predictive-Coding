@@ -16,6 +16,7 @@ from src.adapters.continuous_learnability_demo import (
 )
 from src.adapters.continuous_learnability_modes import FAMILIES
 from src.adapters.continuous_probe import ContinuousProbePlan, copy_probe_plan
+from src.adapters.native_wake_publication import run_wake_publications
 from src.infra.continuous_probe_json import MAX_PROBE_FILE_BYTES, read_continuous_probe_episode
 from src.core.continuous_demonstration import (
     ContinuousActionSpec,
@@ -871,6 +872,7 @@ def main() -> None:
         "promotion-rejection-soak": run_rejection_soak,
         "coupled-neutral": run_coupled_demo,
         "matched-baselines": run_matched_demo,
+        "finite-wake-publication": run_wake_publications,
     }
     parser = argparse.ArgumentParser(description="Local delayed-label native adapter stream")
     parser.add_argument("--seed", type=int)
@@ -1115,6 +1117,9 @@ def main() -> None:
     if (continuous or args.scenario == "promotion-rejection-soak") and report.get(
         "complete"
     ) is False:
+        raise SystemExit(1)
+
+    if args.scenario == "finite-wake-publication" and report.get("complete") is False:
         raise SystemExit(1)
 
 
