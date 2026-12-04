@@ -213,6 +213,42 @@ periodic6replay charges and incident0/three skips. Allcold/prearrival accuracies
 are1.0; no deficit/recovery or statisticalFPR/circadian benefit is established.
 [Exact commands, full costs, results and limitations](../artifacts/runs/r46-stationary-sensor-20261017/RESULTS.md).
 
+### Stationary pixel noise
+
+Add the explicit noise option to the ordinary stationary BP report.
+
+```powershell
+python -m scripts.run_sensor_drift_demo --stationary --monitoring --stationary-noise --describe
+python -m scripts.run_sensor_drift_demo --stationary --monitoring --stationary-noise --output sensor-stationary-noise.json
+```
+
+A fixed local generator adds independent uniform pixel changes from −0.025 to
+0.025 across 48 public A frames. The balanced brightness labels arrive two ticks
+later. The same detector calibrates on the first four arrived batches and
+records alarms from the eight remaining batches. Its rolling windows overlap,
+and its output is descriptive for this stream. The command uses ordinary BP
+TRAIN updates, and the report includes the noise seed and original work
+accounting. It supports no replay, held-out scoring, or alternative learning
+method under this recipe. [Protocol and verification](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/519).
+
+The fixed CPU run completed 12 BP updates over 48 TRAIN rows and 12 prearrival
+forwards over 48 rows. It predicted all 48 labels correctly and recorded no
+alarms or incident onsets across eight monitored batches in each channel.
+The noisy mean prearrival BCE was 0.514604. The last-batch BCE was 0.434246,
+compared with 0.434262 for the previously completed clean BP control. The
+clean evidence table reports the last batch. The frozen local noise protocol
+had mislabeled this baseline number as a mean; a separate readback correction
+records the last-batch comparison. The run took 0.455 seconds of host time
+and 0.354 seconds of app time, with 43,921,408 bytes of sampled peak process RSS.
+The eight overlapping monitoring windows provide no statistical false-positive
+estimate. [Fixed observation and correction](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/519#issuecomment-7391958400).
+
+Use the shared offline inspector to open the saved alarm and work records.
+
+```powershell
+python -m scripts.build_key_door_inspector --source-artifact sensor-stationary-noise.json --output sensor-stationary-noise.html
+```
+
 ## Original recurring recipe
 
 This small NumPy qualification exercises the existing delayed stream with matched
