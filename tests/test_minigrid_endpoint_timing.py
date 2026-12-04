@@ -4,6 +4,7 @@ from copy import deepcopy
 from decimal import Decimal
 import json
 from types import SimpleNamespace
+from typing import Any, TypedDict, cast
 
 import numpy as np
 import pytest
@@ -246,8 +247,12 @@ class ScriptedLearner:
         return np.tile(np.array([[1.0, 0, 0, 0, 0, 0, 0]]), (len(features), 1))
 
 
+class CheckpointTimingOptions(TypedDict, total=False):
+    timings: MiniGridEndpointTiming | None
+
+
 def scripted_readout(monkeypatch, *, profiled, fault=None, broken_clock=False):
-    work = dict(predict_attempts=0, predict_returned=0)
+    work: dict[str, Any] = dict(predict_attempts=0, predict_returned=0)
     if fault is not None:
         work[fault] = True
     monkeypatch.setattr(Environment, "work", work)
@@ -271,7 +276,7 @@ def scripted_readout(monkeypatch, *, profiled, fault=None, broken_clock=False):
 
     clock_values = [RuntimeError("diagnostic failed")] if broken_clock else range(10000)
     recorder = MiniGridEndpointTiming(Clock(clock_values)) if profiled else None
-    options = dict(timings=recorder) if profiled else {}
+    options: CheckpointTimingOptions = {"timings": recorder} if profiled else {}
     try:
         report = evaluation._run_checkpoint(
             source,
@@ -397,8 +402,13 @@ def test_should_ignore_a_replaced_callback_field_in_the_production_clock():
 
 
 def test_should_refuse_injected_clock_at_public_h32_entry_before_any_work():
-    called = []
-    recorder = MiniGridEndpointTiming(lambda: called.append(True))
+    called: list[bool] = []
+
+    def injected_clock() -> float:
+        called.append(True)
+        return 0.0
+
+    recorder = MiniGridEndpointTiming(injected_clock)
     with pytest.raises(ValueError, match="exact NativeMiniGridEndpointTiming"):
         evaluation.evaluate_wide_neural_probe_checkpoint(
             object(),
@@ -406,9 +416,9 @@ def test_should_refuse_injected_clock_at_public_h32_entry_before_any_work():
             source_updates=0,
             phase="after_probe",
             method="bp",
-            budget=object(),
+            budget=cast(ToyBudgetSession, object()),
             check_boundary=lambda: None,
-            timings=recorder,
+            timings=cast(NativeMiniGridEndpointTiming, recorder),
         )
     assert called == []
 
@@ -426,7 +436,7 @@ def test_should_refuse_native_clock_subclasses_before_any_work():
             source_updates=0,
             phase="after_probe",
             method="bp",
-            budget=object(),
+            budget=cast(ToyBudgetSession, object()),
             check_boundary=lambda: None,
             timings=NativeTimingSubclass(),
         )

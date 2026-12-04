@@ -187,7 +187,12 @@ def test_should_retain_failed_geometry_read_cost_without_admitting_an_action(
     assert result.geometry_attempts == 2 and result.geometry_returns == 1
     assert result.teacher_actions == 1 and result.stages == ("align",)
     assert result.work == port_module.ManiSkillWork(1, 1, 5, 0)
-    assert "geometry unavailable" in result.error and "RuntimeError" in result.traceback
+    assert (
+        result.error is not None
+        and "geometry unavailable" in result.error
+        and result.traceback is not None
+        and "RuntimeError" in result.traceback
+    )
     assert not result.qualified and result.candidate_episode is None
     assert environment.close_calls == 1
 
@@ -200,7 +205,7 @@ def test_should_count_returned_but_invalid_geometry_without_consuming_teacher_ac
     assert result.geometry_attempts == result.geometry_returns == 1
     assert result.teacher_actions == 0 and result.stages == ()
     assert result.work == port_module.ManiSkillWork(0, 0, 0, 0)
-    assert "PickCubeGeometry" in result.error and not result.qualified
+    assert result.error is not None and "PickCubeGeometry" in result.error and not result.qualified
     assert environment.commands == [] and environment.close_calls == 1
 
 
@@ -216,7 +221,7 @@ def test_should_refuse_nonfinite_actual_pose_read_before_command_admission(envir
     assert result.geometry_attempts == 1 and result.geometry_returns == 0
     assert result.teacher_actions == 0 and result.stages == ()
     assert result.work == port_module.ManiSkillWork(0, 0, 0, 0)
-    assert "finite" in result.error and not result.qualified
+    assert result.error is not None and "finite" in result.error and not result.qualified
     assert environment.commands == [] and environment.close_calls == 1
 
 
@@ -227,14 +232,14 @@ def test_should_keep_teacher_action_and_possible_physics_cost_when_step_raises(e
     assert result.stages == ("align", "align")
     assert result.work == port_module.ManiSkillWork(2, 1, 5, 5)
     assert len(environment.commands) == 2 and environment.close_calls == 1
-    assert "physics failed" in result.error and not result.qualified
+    assert result.error is not None and "physics failed" in result.error and not result.qualified
     assert result.candidate_episode is None
 
 
 def test_should_refuse_non_sparse_reward_without_erasing_completed_work(environment):
     environment.default_reward = 0.5
     result = collector.collect_task_teacher()
-    assert "sparse0/1" in result.error
+    assert result.error is not None and "sparse0/1" in result.error
     assert result.work == port_module.ManiSkillWork(1, 1, 5, 0)
     assert result.teacher_actions == 1 and result.candidate_episode is None
     assert not result.qualified and environment.close_calls == 1
@@ -243,7 +248,7 @@ def test_should_refuse_non_sparse_reward_without_erasing_completed_work(environm
 def test_should_refuse_missing_time_limit_flag_and_stop_at_fifty(environment):
     environment.done_at = 51
     result = collector.collect_task_teacher()
-    assert "time-limit flag" in result.error
+    assert result.error is not None and "time-limit flag" in result.error
     assert result.teacher_actions == 50 and len(environment.commands) == 50
     assert result.work == port_module.ManiSkillWork(50, 50, 250, 0)
     assert result.candidate_episode is None and not result.qualified
@@ -254,7 +259,7 @@ def test_should_refuse_cleanup_failure_without_erasing_successful_candidate(envi
     environment.close_error = RuntimeError("close failed")
     result = collector.collect_task_teacher()
     assert result.candidate_episode is not None and result.final_success
-    assert "cleanup RuntimeError: close failed" in result.error
+    assert result.error is not None and "cleanup RuntimeError: close failed" in result.error
     assert result.work == port_module.ManiSkillWork(50, 50, 250, 0)
     assert not result.qualified and environment.close_calls == 1
     with pytest.raises(ValueError, match="not qualified"):
@@ -266,7 +271,7 @@ def test_should_preserve_primary_failure_when_cleanup_also_fails(environment):
     environment.close_error = RuntimeError("close failed")
     result = collector.collect_task_teacher()
     assert result.error == "RuntimeError: physics failed"
-    assert "physics failed" in result.traceback
+    assert result.traceback is not None and "physics failed" in result.traceback
     assert result.work == port_module.ManiSkillWork(1, 0, 0, 5)
     assert environment.close_calls == 1 and not result.qualified
 
@@ -277,13 +282,16 @@ def test_should_refuse_constructor_failure_and_preserve_unknown_controller_work(
     assert result.creation_attempts == 1 and result.work is None
     assert result.geometry_attempts == result.geometry_returns == result.teacher_actions == 0
     assert result.stages == () and result.candidate_episode is None
-    assert "reset failed" in result.error and environment.close_calls == 1
+    assert (
+        result.error is not None and "reset failed" in result.error and environment.close_calls == 1
+    )
     assert not result.qualified
 
 
 def test_should_revalidate_candidate_when_training_episode_is_extracted(environment):
     result = collector.collect_task_teacher()
     candidate = result.candidate_episode
+    assert candidate is not None
     object.__setattr__(candidate.transitions[-1], "action", (9.0,) * 4)
     with pytest.raises(ValueError):
         result.training_episode()
@@ -295,8 +303,13 @@ def test_should_write_complete_cli_receipt_and_refuse_overwrite_before_collectio
     from scripts import maniskill_task_teacher_smoke as cli
 
     result = collector.collect_task_teacher()
-    calls = []
-    monkeypatch.setattr(cli, "collect_task_teacher", lambda: calls.append(True) or result)
+    calls: list[bool] = []
+
+    def collect():
+        calls.append(True)
+        return result
+
+    monkeypatch.setattr(cli, "collect_task_teacher", collect)
     monkeypatch.setattr(cli, "version", lambda name: "test-version")
     monkeypatch.setattr(cli.faulthandler, "enable", lambda: None)
     output = tmp_path / "teacher.json"

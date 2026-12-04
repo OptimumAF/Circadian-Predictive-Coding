@@ -9,10 +9,7 @@ import pytest
 from scripts import run_bp_ticket_serving as demo
 from src.core.contextual_controller import choose_contextual
 from src.core.reference_controller import ReferenceObservation
-from test_withheld_context_orders import FIT
-import json
-from scripts.context_stream_comparison import restore_scalar_policy
-
+from test_context_controller_learning import fitted as fitted_controller
 from test_post_publication_learning import LiteralLearner, LiteralActor, LiteralLive, batches
 
 
@@ -34,7 +31,7 @@ def state():
 
 def test_should_retire_chooser_without_weakening_its_stale_version_refusal():
     actor, report, observation = state()
-    fitted = restore_scalar_policy(json.loads(FIT.read_bytes()))
+    fitted = fitted_controller()
     with pytest.raises(ValueError, match="stale learner version"):
         choose_contextual(fitted, observation)
     decision = demo._retired_contextual_wait(
@@ -132,7 +129,7 @@ def test_should_finish_scripted_service_tail_or_refuse_changed_publication(
     batch = batches()[0]
     # Predicts class0; literal class1 target causes the original fitted wake arm.
     batch = replace(batch, targets=batch.targets + 1)
-    fitted = replace(restore_scalar_policy(json.loads(FIT.read_bytes())), learner_version="old")
+    fitted = replace(fitted_controller(), learner_version="old")
     report: dict[str, Any] = {}
     choices, owners = [], []
     choose, runtime_factory = demo.choose_contextual, demo.ActorShadowRuntime

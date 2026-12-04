@@ -6,6 +6,7 @@ import importlib
 import json
 import math
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -141,7 +142,7 @@ def completed():
     """Exactly ONE24-SGD21D run per pytest process, shared by all model assertions."""
     raw_a, raw_b = episode(), episode(19)
     warm, new, projection = cli._project_public_inputs(raw_a, raw_b)
-    observed = dict(fits=[], trains=[], runtimes=[], restores=[])
+    observed: dict[str, Any] = dict(fits=[], trains=[], runtimes=[], restores=[])
     fit, train, runtime_factory = (
         demo.fit_training_standardization,
         NumpyContinuousBCLearner.train_batch,
@@ -580,7 +581,7 @@ def test_should_compose_existing_result_and_describe_new_fit_difference_without_
 
     monkeypatch.setattr(case, "load_inputs", load)
     monkeypatch.setattr(case, "run_continuous_learnability", sequence)
-    report = dict(complete=False)
+    report: dict[str, Any] = dict(complete=False)
     case.run_case(report)
     assert report["complete"] is True and calls == [((warm, new), {})]
     assert report["sequence"] is result.report and report["baseline"] is baseline
@@ -710,7 +711,7 @@ def test_should_refuse_bad_accepted_baseline_before_projection_or_new_recipe(
         case, "run_continuous_learnability", lambda *_a, **_k: pytest.fail("bad baseline trained")
     )
     if damage is None:
-        report = {}
+        report: dict[str, Any] = {}
         projected_a, projected_b, accepted_baseline = case.load_inputs(report)
         assert projected_a.spec.observation_dim == projected_b.spec.observation_dim == 21
         assert len(projected_a.transitions) == 29 and len(projected_b.transitions) == 30

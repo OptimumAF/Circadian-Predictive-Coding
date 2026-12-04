@@ -480,9 +480,10 @@ def test_should_omit_retained_keyword_and_metadata_for_both_default_call_shapes(
 
     monkeypatch.setattr(runtime, "prepare_joint_readiness_data", capture)
     monkeypatch.setattr(runtime, "_JointSession", stop_before_private_work)
+    test_options: tuple[dict[str, Any], ...] = ({}, {"retained_reference": None})
     results = [
         runtime.run_joint_readiness_corrections(owner, *inputs(), now=103, **options)
-        for options in ({}, {"retained_reference": None})
+        for options in test_options
     ]
     assert len(calls) == 2 and calls[0] == calls[1]
     assert all("retained_reference" not in call for call in calls)

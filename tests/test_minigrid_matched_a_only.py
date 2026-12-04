@@ -7,12 +7,13 @@ native ports. Historical BP descriptors are reused directly as immutable inputs.
 
 from copy import deepcopy
 import json
-from pathlib import Path
+from hashlib import sha256
 import pickle
 from typing import Any
 
 import numpy as np
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 from src.adapters import minigrid_learnability as pilot
 from src.adapters import minigrid_learning_pilot as shared
@@ -25,7 +26,6 @@ from test_torch_feature_rehearsal_pilot import forbidden
 
 BASE: dict[str, Any] = dict(public_history=True, invariant_history=True, acquisition_only=True)
 RETURN: dict[str, Any] = dict(**BASE, distinct_probe=True, old_task_readouts=True, return_to_a=True)
-ROOT = Path(__file__).resolve().parents[1]
 
 
 def matched_environment(monkeypatch, evaluator, method):
@@ -87,24 +87,38 @@ def test_should_offer_the_same_fixed_a_curriculum_with_each_original_native_conf
 
 
 @pytest.mark.parametrize(
-    "stage,extra",
+    "stage,digest,extra",
     [
-        ("minigrid-bp-a-only-20261017", {}),
-        ("minigrid-distinct-probe-20261017", {"distinct_probe": True}),
-        ("minigrid-probe-old-fit-20261017", {"distinct_probe": True, "old_task_readouts": True}),
+        (
+            "minigrid-bp-a-only-20261017",
+            "b28f7919a29299274398b297e13521fb8c288399fbb9c63dce10a474b048e64a",
+            {},
+        ),
+        (
+            "minigrid-distinct-probe-20261017",
+            "0d0542ab5dbb9ae89dab310054a7f301a5f7ee798d7b8d658a735398ab76da17",
+            {"distinct_probe": True},
+        ),
+        (
+            "minigrid-probe-old-fit-20261017",
+            "a0f299ca4bb59e062ef688c6f0e136cc73cd97ea409dbc6606cd64b215079bfd",
+            {"distinct_probe": True, "old_task_readouts": True},
+        ),
         (
             "minigrid-a-return-20261017",
+            "0cb3d75266ad1b311e5ea1ca62d9b4a90b3c21738156009c6a539c52a9126fe8",
             {"distinct_probe": True, "old_task_readouts": True, "return_to_a": True},
         ),
     ],
 )
 def test_should_keep_each_accepted_bp_descriptor_exactly_equal_to_its_saved_record(
-    monkeypatch, stage, extra
+    monkeypatch, stage, digest, extra
 ):
     for name in ("require_torch", "ProcessRssSampler", "_history_learner", "MiniGridKeyDoor"):
         monkeypatch.setattr(pilot, name, forbidden)
-    path = ROOT / "artifacts" / "runs" / stage / "protocol.json"
+    path = RUN_DRIVERS / stage / "protocol.json"
     original = path.read_bytes()
+    assert sha256(original).hexdigest() == digest
     expected = json.loads(original)
     assert pilot.describe_protocol(**BASE, qualification_method="bp", **extra) == expected
     assert path.read_bytes() == original

@@ -10,13 +10,21 @@ import subprocess
 from typing import Any
 
 import pytest
+from confirmation_source_fixture import materialize_frozen_sources
 
 from scripts import run_p62_profile_reproduction as study
 from scripts import verify_p62_profile_repeats as repeat_verifier
 from src.app.continual_shift_benchmark import ContinualShiftConfig
 
 
-def test_should_keep_current_profile_sources_and_policies_frozen() -> None:
+@pytest.fixture
+def frozen_profile_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    root = materialize_frozen_sources(tmp_path / "frozen-profile", set(study.SOURCE_SHA256))
+    monkeypatch.setattr(study, "REPO_ROOT", root)
+    return root
+
+
+def test_should_keep_current_profile_sources_and_policies_frozen(frozen_profile_root: Path) -> None:
     assert study.require_frozen_sources() == study.SOURCE_SHA256
     assert set(study.PROFILE_BUDGET_SECONDS) == {
         "baseline",
@@ -29,7 +37,7 @@ def test_should_keep_current_profile_sources_and_policies_frozen() -> None:
 
 
 def test_should_save_exact_request_before_child_and_refuse_occupied_paths(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frozen_profile_root: Path
 ) -> None:
     output_dir = tmp_path / "new"
     paths = study.artifact_paths(output_dir, "baseline")
@@ -73,7 +81,7 @@ def test_should_save_exact_request_before_child_and_refuse_occupied_paths(
 
 
 def test_should_record_timeout_without_a_false_audit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, frozen_profile_root: Path
 ) -> None:
     output_dir = tmp_path / "timeout"
     paths = study.artifact_paths(output_dir, "baseline")

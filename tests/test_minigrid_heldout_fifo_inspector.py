@@ -9,6 +9,7 @@ import sys
 
 import pytest
 
+from retained_artifact import retained_artifact
 import scripts.build_key_door_inspector as cli
 from src.app.key_door_inspector import project_key_door_report
 from src.app.minigrid_saved_fifo_inspector import project_minigrid_heldout_fifo_report
@@ -23,7 +24,7 @@ SHA = "7388f72578d25a99d0c27747669e23142ce28843ef102d93d2d9e125d98bcf18"
 
 @pytest.fixture(scope="module")
 def final_record():
-    raw = ARTIFACT.read_bytes()
+    raw = retained_artifact(ARTIFACT).read_bytes()
     assert hashlib.sha256(raw).hexdigest() == SHA
     return json.loads(raw)
 

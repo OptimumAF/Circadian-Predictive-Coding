@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from scripted_process_memory import scripted_rss_sampler
 from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_train_catalogue as catalogue
 from src.adapters.minigrid_context_linear_learner import ContextLinearLearner, DIAGNOSTIC
@@ -42,6 +43,7 @@ def scheduled():
 
 
 def bind_ports(monkeypatch):
+    monkeypatch.setattr(cli, "ProcessRssSampler", scripted_rss_sampler)
     box: dict[str, Any] = dict(fits=[], predictions=[], fail_at=None)
     original_init = ContextLinearLearner.__init__
     original_snapshot = ContextLinearLearner.snapshot_state

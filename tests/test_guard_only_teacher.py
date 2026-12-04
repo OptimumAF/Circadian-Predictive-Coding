@@ -4,6 +4,7 @@ from dataclasses import asdict, replace
 import inspect
 import json
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -307,6 +308,7 @@ def test_should_retain_malformed_visual_step_costs_without_guard_data(native_io)
     assert not result.qualified and result.candidate_episode is None and result.error
     # Native step returned before RGB encoding failed: its physics completed.
     assert result.work == port.ManiSkillWork(1, 1, 5, 0)
+    assert result.visual_work is not None
     assert result.visual_work.observation_attempts == 2
     assert result.visual_work.observation_returns == 1
     assert result.visual_work.current_owned_frame_bytes == 49152
@@ -315,7 +317,7 @@ def test_should_retain_malformed_visual_step_costs_without_guard_data(native_io)
 
 def test_should_refuse_visual_recipe_corruption_after_cleanup(native_io, monkeypatch):
     environment, _ = native_io(visual=True)
-    original_recipe = port.ManiSkillPickCubeEpisode.observation_recipe
+    original_recipe = vars(port.ManiSkillPickCubeEpisode)["observation_recipe"]
     original_close = environment.close
     closed = []
 
@@ -333,6 +335,7 @@ def test_should_refuse_visual_recipe_corruption_after_cleanup(native_io, monkeyp
         guard_seed=37, labels_arrived_at=2, visual_observation=True
     )
     assert result.candidate_episode is not None and not result.qualified and result.error
+    assert result.work is not None and result.visual_work is not None
     assert result.work.completed_steps == 3 and result.visual_work.observation_returns == 4
     with pytest.raises(ValueError):
         result.guard_episode(now=2)
@@ -385,6 +388,7 @@ def test_should_refuse_guard_before_statistics_fit_or_learner_update(
             mlp.fit_training_standardization(episode)
         return
     role = "probe_train" if family.endswith("probe") else "train"
+    owner: mlp.NumpyContinuousBCLearner | NumpyNearestContinuousBCLearner
     if family.startswith("mlp"):
         owner = mlp.NumpyContinuousBCLearner(
             mlp.ContinuousBCPolicy(episode.spec, hidden_dim=2, training_role=role)
@@ -468,10 +472,13 @@ def test_should_emit_guard_only_cli_receipt_without_changing_train_default_calls
     native_io, monkeypatch, tmp_path, seed, visual
 ):
     result, _, _ = collect(native_io, seed=seed, visual=visual)
-    calls = []
-    monkeypatch.setattr(
-        cli, "collect_guard_teacher", lambda **kwargs: calls.append(kwargs) or result
-    )
+    calls: list[dict[str, Any]] = []
+
+    def collect_guard(**kwargs):
+        calls.append(kwargs)
+        return result
+
+    monkeypatch.setattr(cli, "collect_guard_teacher", collect_guard)
     monkeypatch.setattr(
         cli, "collect_task_teacher", lambda **_: pytest.fail("guard CLI called TRAIN collector")
     )
@@ -542,10 +549,13 @@ def test_should_refuse_invalid_guard_cli_combinations_before_output_or_collectio
 def test_should_preserve_train_cli_no_argument_collector_call(native_io, monkeypatch, tmp_path):
     native_io()
     result = teacher.collect_task_teacher()
-    calls = []
-    monkeypatch.setattr(
-        cli, "collect_task_teacher", lambda **kwargs: calls.append(kwargs) or result
-    )
+    calls: list[dict[str, Any]] = []
+
+    def collect_train(**kwargs):
+        calls.append(kwargs)
+        return result
+
+    monkeypatch.setattr(cli, "collect_task_teacher", collect_train)
     monkeypatch.setattr(
         cli, "collect_guard_teacher", lambda **_: pytest.fail("default called guard collector")
     )

@@ -322,7 +322,8 @@ def test_should_refuse_private_readout_mixed_options_before_native_copy(
     ],
 )
 def test_should_refuse_private_probe_mixed_options_before_native_copy(monkeypatch, method, changed):
-    data = tuple(pilot._history_packets(packets) for packets in raw_probe_data())
+    train, evaluation = raw_probe_data()
+    data = (pilot._history_packets(train), pilot._history_packets(evaluation))
     monitors = pilot._history_packets(
         tuple(
             pilot._packet(episode("A", cue, "train", f"minigrid-source-A-{cue}"))

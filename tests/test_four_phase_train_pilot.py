@@ -94,7 +94,8 @@ def test_should_refuse_mixed_four_phase_modes_before_any_resource_work(monkeypat
     monkeypatch.setattr(pilot, "ProcessRssSampler", forbidden)
     monkeypatch.setattr(shared, "_collect", forbidden)
     with pytest.raises(ValueError, match="four"):
-        pilot._run_pilot(four_phase=True, **{incompatible: True})
+        options: dict[str, Any] = {incompatible: True}
+        pilot._run_pilot(four_phase=True, **options)
 
 
 def test_should_train_four_continuous_phases_on_unique_train_copies_and_owned_scoring_forks(

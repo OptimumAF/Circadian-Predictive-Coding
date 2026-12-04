@@ -9,6 +9,10 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from factor_cli_value_fixtures import retained_factor_result
+
+from scripts import run_p63_parent_factor_development as scored_adapter
+from scripts import run_p63_parent_factor_preflight as adapter
 
 from src.app import continual_arrived_benchmark as arrived
 from src.app import continual_parent_factor_preflight as study
@@ -84,6 +88,7 @@ def test_should_freeze_parent_modes_and_work_before_source_access(
             study.run_parent_preflight(changed)
 
 
+@pytest.mark.prospective_native
 def test_should_repeat_every_cell_with_outer_final_and_arrival_sentinels(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -254,7 +259,9 @@ def test_should_restore_full_state_on_guard_or_core_failure(
 
 @pytest.fixture(scope="module")
 def payload() -> dict[str, Any]:
-    return study.json_value(study.run_parent_preflight(fixed_parent_manifest()))
+    return retained_factor_result(
+        adapter, scored_adapter.REFERENCE_DIR, scored_adapter.REFERENCE_SHA256
+    )
 
 
 @pytest.mark.parametrize(

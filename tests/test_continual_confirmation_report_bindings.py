@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 
+from confirmation_source_fixture import materialize_confirmation_sources
 import test_continual_confirmation_report as report_tests
 import test_continual_confirmation_training_references as reference_tests
 from src.app.continual_confirmation_report_costs import canonical_body_identity
@@ -126,27 +127,33 @@ def test_should_reject_last_cost_change_even_when_both_scored_bodies_repeat(
         bindings._collect_inputs(tmp_path, scored, costs)
 
 
-def test_should_preserve_every_original_source_and_add_exactly_six_report_modules() -> None:
-    root = Path(__file__).parents[1]
-    sources = bindings.current_report_sources(root)
+@pytest.fixture
+def report_source_root(tmp_path: Path) -> Path:
+    paths = (
+        tuple(bindings.B1_SOURCE_SHA256) + tuple(bindings.REPORT_APP_SHA256) + bindings.OWN_SOURCES
+    )
+    return materialize_confirmation_sources(tmp_path, paths)
+
+
+def test_should_preserve_every_original_source_and_add_exactly_six_report_modules(
+    report_source_root: Path,
+) -> None:
+    sources = bindings.current_report_sources(report_source_root)
     assert len(sources) == 106
     assert {n: sources[n] for n in bindings.B1_SOURCE_SHA256} == bindings.B1_SOURCE_SHA256
 
 
 @pytest.mark.parametrize("name", list(bindings.REPORT_APP_SHA256) + list(bindings.B1_SOURCE_SHA256))
 def test_should_refuse_current_source_drift_before_inputs(
-    name: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    name: str,
+    report_source_root: Path,
 ) -> None:
-    root = Path(__file__).parents[1]
-    for relative in bindings.current_report_sources(root):
-        path = tmp_path / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes((root / relative).read_bytes())
-    path = tmp_path / name
+    assert name in bindings.current_report_sources(report_source_root)
+    path = report_source_root / name
     with path.open("a", encoding="utf-8") as output:
         output.write("\n# drift fixture\n")
     with pytest.raises(ValueError):
-        bindings.current_report_sources(tmp_path)
+        bindings.current_report_sources(report_source_root)
 
 
 def test_should_reject_missing_inputs_before_any_reader(tmp_path: Path) -> None:

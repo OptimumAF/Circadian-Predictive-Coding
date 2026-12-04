@@ -17,15 +17,17 @@ from src.core.reference_controller import ReferencePolicy
 from test_context_live_serving import make
 from test_ticket_workflow import decision
 
-SOURCE = Path("artifacts/runs/context-head-control-20261023/actual.json")
+from context_head_source_fixture import CONTEXT_HEAD_SOURCE as SOURCE
+from retained_artifact import retained_artifact
+
 PERIODIC = Path("artifacts/runs/context-training-recipes-20261023/actual.json")
 FIT = Path("artifacts/runs/context-controller-learning-20261023/actual.json")
 
 
 @pytest.fixture(scope="module")
 def evidence():
-    return json.loads(PERIODIC.read_bytes()), study.restore_scalar_policy(
-        json.loads(FIT.read_bytes())
+    return json.loads(retained_artifact(PERIODIC).read_bytes()), study.restore_scalar_policy(
+        json.loads(retained_artifact(FIT).read_bytes())
     )
 
 
@@ -306,7 +308,7 @@ def test_should_refuse_changed_inputs_before_admitting_models(tmp_path, monkeypa
     bad = tmp_path / "bad.json"
     bad.write_text("{}")
     monkeypatch.setattr(live, "run_case", lambda *a, **k: pytest.fail("model case entered"))
-    r = study.run_comparison(SOURCE, bad, FIT)
+    r = study.run_comparison(SOURCE, bad, retained_artifact(FIT))
     assert not r["complete"] and r["cases"] == [] and "replaced" in r["error"]
 
 

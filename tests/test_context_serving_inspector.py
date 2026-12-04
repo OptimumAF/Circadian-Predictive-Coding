@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from retained_artifact import retained_artifact
 from scripts import build_key_door_inspector as cli
 from src.app.context_serving_inspector_projection import project_context_serving_report
 from src.app.key_door_inspector import project_key_door_report
@@ -31,6 +32,7 @@ def minimal():
 
 @pytest.mark.parametrize("path", SOURCES, ids=["accepted", "installed"])
 def test_should_route_all_saved_outcomes_steps_reads_guards_and_rollback(path):
+    path = retained_artifact(path)
     raw = path.read_bytes()
     report = json.loads(raw)
     original = deepcopy(report)
@@ -199,10 +201,37 @@ def test_should_refuse_malformed_or_unbounded_saved_data(fault):
         project_context_serving_report(r, source_label="bad.json")
 
 
-def test_should_export_installed_saved_run_through_public_cli_without_recomputing(
-    tmp_path, monkeypatch, capsys
+@pytest.mark.parametrize("recorded", [False, True], ids=["literal", "installed"])
+def test_should_export_saved_run_through_public_cli_without_recomputing(
+    tmp_path, monkeypatch, capsys, recorded
 ):
-    source = SOURCES[1]
+    if recorded:
+        source = retained_artifact(SOURCES[1])
+    else:
+        source = tmp_path / "synthetic-serving.json"
+        report = minimal()
+        report.update(
+            complete=True,
+            cases=[
+                dict(
+                    mode="guarded",
+                    complete=True,
+                    episodes=[
+                        dict(
+                            phase="rollback",
+                            policy_version="v1",
+                            concept="legacy",
+                            reads=[dict(generation=2, actor_version="example-source")],
+                            episode=dict(success=False, steps=[dict(attempt=1)]),
+                        )
+                    ],
+                    guards=[dict(report=dict(decision=dict(accepted=False)))],
+                    publications=[dict(generation=2, actor_version="example-source")],
+                    rollback_state_equal_source=True,
+                )
+            ],
+        )
+        source.write_text(json.dumps(report), encoding="utf-8")
     raw = source.read_bytes()
     output = tmp_path / "context.html"
     monkeypatch.setattr(
@@ -212,6 +241,12 @@ def test_should_export_installed_saved_run_through_public_cli_without_recomputin
     assert json.loads(capsys.readouterr().out)["output"] == str(output.resolve())
     view = Page(output.read_text(encoding="utf8")).payload()
     assert view["source"] == json.loads(raw) and source.read_bytes() == raw
+    assert section(view, "outcomes")["rows"]
+    assert section(view, "guards")["rows"]
+    assert section(view, "steps")["rows"]
+    assert section(view, "reads")["rows"]
+    assert section(view, "publications")["rows"]
+    assert_sources(view)
     before = output.read_bytes()
     with pytest.raises(SystemExit) as error:
         cli.main()

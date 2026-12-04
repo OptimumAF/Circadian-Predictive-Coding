@@ -14,9 +14,7 @@ from scripts import probe_ticket_policy_learning as probe
 from test_context_head_transfer import literal_source as source_fixture
 
 
-@pytest.fixture
-def literal_source(monkeypatch):
-    return source_fixture.__wrapped__(monkeypatch)
+literal_source = source_fixture
 
 
 @pytest.fixture

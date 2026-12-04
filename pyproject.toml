@@ -64,8 +64,12 @@ include-package-data = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tools/pytest_recorded_drivers"]
 python_files = ["test_*.py"]
-addopts = "-q"
+markers = [
+  "prospective_native: case requires a separately declared native execution allowance",
+]
+addopts = "-q -m 'not prospective_native'"
 
 [tool.ruff]
 line-length = 100

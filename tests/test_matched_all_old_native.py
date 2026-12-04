@@ -6,16 +6,14 @@ from functools import wraps
 import gzip
 import importlib.util
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
 from test_isolated_affine_native import fixture as source_fixture
 
-STAGE = (
-    Path(__file__).resolve().parents[1] / "artifacts/runs/minigrid-matched-all-old-native-20261031"
-)
+STAGE = RUN_DRIVERS / "minigrid-matched-all-old-native-20261031"
 spec = importlib.util.spec_from_file_location("matched_game_case", STAGE / "case_checks.py")
 assert spec and spec.loader
 gate = importlib.util.module_from_spec(spec)

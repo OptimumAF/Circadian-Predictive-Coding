@@ -2,7 +2,6 @@
 
 from copy import deepcopy
 from dataclasses import asdict, replace
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -21,7 +20,7 @@ from scripts.run_ticket_workflow import CONTEXT_FEATURES
 from src.core.decision_features import DecisionFeatureSpec
 from src.core.ticket_workflow import ACTION_IDS, CATALOG
 
-SOURCE = Path("artifacts/runs/context-head-control-20261023/actual.json")
+from context_head_source_fixture import CONTEXT_HEAD_SOURCE as SOURCE
 
 
 @pytest.fixture(scope="module")

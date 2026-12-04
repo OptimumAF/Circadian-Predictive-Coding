@@ -10,6 +10,7 @@ from dataclasses import replace
 import json
 import pickle
 import random
+from typing import cast
 
 import numpy as np
 import pytest
@@ -58,7 +59,7 @@ def test_admission_should_refuse_non_train_before_torch(monkeypatch, position, r
     wake, replay = episodes()
     values = [wake, *replay]
     values[position] = replace(values[position], role=role)
-    snapshot = InvariantTorchFeatureSnapshot(policy(), object())
+    snapshot = InvariantTorchFeatureSnapshot(policy(), cast(native.TorchFeatureSnapshot, object()))
     monkeypatch.setattr(diagnostics, "require_torch", forbidden)
     with pytest.raises(ValueError):
         diagnostics.diagnose_bp_updates(snapshot, values[0], tuple(values[1:]), budget=budget())
@@ -85,7 +86,10 @@ def test_admission_should_bind_the_original_complete_cohort_before_torch(monkeyp
     monkeypatch.setattr(diagnostics, "require_torch", forbidden)
     with pytest.raises(ValueError):
         diagnostics.diagnose_bp_updates(
-            InvariantTorchFeatureSnapshot(policy(), object()), wake, replay, budget=budget()
+            InvariantTorchFeatureSnapshot(policy(), cast(native.TorchFeatureSnapshot, object())),
+            wake,
+            replay,
+            budget=budget(),
         )
 
 
@@ -104,7 +108,10 @@ def test_admission_should_require_the_original_fresh_exact_budget_before_torch(m
     wake, replay = episodes()
     with pytest.raises(ValueError):
         diagnostics.diagnose_bp_updates(
-            InvariantTorchFeatureSnapshot(policy(), object()), wake, replay, budget=session
+            InvariantTorchFeatureSnapshot(policy(), cast(native.TorchFeatureSnapshot, object())),
+            wake,
+            replay,
+            budget=session,
         )
 
 

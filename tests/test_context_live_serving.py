@@ -2,10 +2,11 @@
 
 from hashlib import sha256
 import json
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+
+from context_head_source_fixture import CONTEXT_HEAD_SOURCE as SOURCE
 
 from scripts import context_head_live as demo
 from scripts import run_bp_ticket_serving as cli
@@ -149,9 +150,7 @@ def test_should_preserve_context_serving_prefix_on_worker_source_failure():
 
 
 def test_should_bind_actual_context_reader_and_complete_counter_to_worker():
-    state = head_states(
-        json.loads(Path("artifacts/runs/context-head-control-20261023/actual.json").read_bytes())
-    )[0]
+    state = head_states(json.loads(SOURCE.read_bytes()))[0]
     learner = ContextPerceptronLearner(state.policy)
     learner.restore_state(state)
     actor = PromotableActor(

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from retained_artifact import retained_artifact
 from src.app.key_door_inspector import project_key_door_report
 from src.app.minigrid_inspector_projection import project_minigrid_report
 
@@ -19,7 +20,7 @@ METHODS = ("bp", "pc", "neutral_cpc", "gated_cpc", "recurrent_bc")
 
 @pytest.fixture(scope="module")
 def recorded():
-    return json.loads(ARTIFACT.read_text(encoding="utf8"))
+    return json.loads(retained_artifact(ARTIFACT).read_text(encoding="utf8"))
 
 
 def pointer(document, reference):

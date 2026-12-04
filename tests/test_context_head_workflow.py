@@ -10,6 +10,7 @@ from scripts import recurring_ticket_workflow_example as study
 from src.adapters.context_perceptron import (
     ContextPerceptronDecisionPredictor,
 )
+from retained_artifact import retained_artifact
 
 
 @pytest.fixture(scope="module")
@@ -66,9 +67,7 @@ def test_should_execute_original_fixed_data_receipts_and_complete_owned_heads(co
     assert r["costs"]["retained_checkpoint_coefficient_bytes"] == 4 * 2 * 8 * 6 * 8
 
 
-def test_should_keep_same_task_readouts_and_saved_training_protocol_without_selecting_on_outcomes(
-    completed,
-):
+def test_should_keep_same_task_readouts_without_selecting_on_outcomes(completed):
     r = completed
     assert len(r["episodes"]) == 24 and all(x["episode"]["complete"] for x in r["episodes"])
     for p in study.CHECKPOINTS:
@@ -84,7 +83,12 @@ def test_should_keep_same_task_readouts_and_saved_training_protocol_without_sele
         r[k] == 0
         for k in ("replay_examples", "probe_updates", "final_examples", "external_actions")
     )
-    prior = Path("artifacts/runs/context-return-stream-20261023/actual.json")
+    assert len(study._encode_report(r)) <= 512 * 1024
+
+
+def test_should_preserve_training_protocol_from_saved_report(completed):
+    prior = retained_artifact(Path("artifacts/runs/context-return-stream-20261023/actual.json"))
+    r = completed
     assert (
         hashlib.sha256(prior.read_bytes()).hexdigest()
         == "581a68d8badbaed81fb6dbf85b78aab3e08798149de86448feb31936e3d7b4b0"
@@ -95,7 +99,6 @@ def test_should_keep_same_task_readouts_and_saved_training_protocol_without_sele
         r["summary"]["no_learning_success_reused_from_update0"]
         == old["summary"]["no_learning_success_reused_from_update0"]
     )
-    assert len(study._encode_report(r)) <= 512 * 1024
 
 
 @pytest.mark.parametrize(

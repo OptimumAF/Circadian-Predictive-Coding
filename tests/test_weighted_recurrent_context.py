@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 from scripts import run_minigrid_paired_bc_smoke as cli
 from scripts.run_minigrid_linear_fit_control import read_training_sources
@@ -48,10 +49,7 @@ def weighted_readout(point):
 
 
 def test_should_preserve_all_default_protocol_bytes_against_prechange_source():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/weighted-recurrent-context-20261025/pilot_before.py"
-    )
+    path = RUN_DRIVERS / "weighted-recurrent-context-20261025/pilot_before.py"
     spec = importlib.util.spec_from_file_location("old_weighted_pilot_metadata", path)
     assert spec is not None and spec.loader is not None
     old = importlib.util.module_from_spec(spec)

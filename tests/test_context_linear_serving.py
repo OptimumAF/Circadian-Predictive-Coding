@@ -351,6 +351,7 @@ def test_should_forward_real_cli_method_and_protect_existing_output(method, tmp_
     assert len(calls) == 1
 
 
+@pytest.mark.prospective_native
 def test_should_execute_full_existing_cli_owned_linear_live_route():
     destination = (
         Path("artifacts/runs/context-linear-serving-20261029") / f"{sys.platform}-integration.json"

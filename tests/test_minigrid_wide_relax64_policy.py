@@ -10,6 +10,7 @@ from dataclasses import asdict, replace
 import pickle
 import random
 from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -18,6 +19,7 @@ from src.adapters import minigrid_learning_pilot as shared
 from src.adapters import minigrid_relaxation_control as control
 from src.adapters.invariant_torch_feature_learner import InvariantTorchFeaturePolicy
 from src.adapters.torch_feature_learner import TorchFeaturePolicy, _config
+from src.app.coupled_attribution import AttributionBatch
 
 
 @pytest.mark.parametrize("method", control.BOUND_METHODS)
@@ -110,12 +112,12 @@ def test_should_own_validated_wide_control_and_apply_original_54_times_point_law
     for rows in (None, 9, 54.0, True):
         with pytest.raises(ValueError):
             shared._invariant_feature_snapshot(
-                state, 2, method, catalogue_rows=rows, wide_neural=True
+                state, 2, method, catalogue_rows=cast(int | None, rows), wide_neural=True
             )
     for point in (True, 2.0, -1, 129):
         with pytest.raises(ValueError):
             shared._invariant_feature_snapshot(
-                state, point, method, catalogue_rows=54, wide_neural=True
+                state, cast(int, point), method, catalogue_rows=54, wide_neural=True
             )
 
 
@@ -174,14 +176,22 @@ def test_should_admit_wide_control_only_to_original_joint_training_preflight(mon
         raise ReachedPacketValidation
 
     monkeypatch.setattr(shared, "_validate_batch", validate)
-    options = {
-        "learner_factory": lambda name: None,
-        "catalogue_rows": 54,
-        "wide_neural": True,
-    }
-    packets = (object(),) * 128
+    packets = cast(tuple[AttributionBatch, ...], (object(),) * 128)
+
+    def learner_factory(name: str) -> None:
+        return None
+
     with pytest.raises(ReachedPacketValidation):
-        shared._train_arm({"method": method}, packets, None, 0.0, lambda: None, **options)
+        shared._train_arm(
+            {"method": method},
+            packets,
+            None,
+            0.0,
+            lambda: None,
+            learner_factory=learner_factory,
+            catalogue_rows=54,
+            wide_neural=True,
+        )
     for change in (
         {"learner_factory": None},
         {"catalogue_rows": None},
@@ -191,14 +201,26 @@ def test_should_admit_wide_control_only_to_original_joint_training_preflight(mon
         {"invariant_fifo36": True},
         {"wide_neural": 1},
     ):
+        options: dict[str, Any] = dict(
+            learner_factory=learner_factory, catalogue_rows=54, wide_neural=True
+        )
+        options.update(change)
         with pytest.raises(ValueError):
-            shared._train_arm(
-                {"method": method}, packets, None, 0.0, lambda: None, **{**options, **change}
-            )
+            shared._train_arm({"method": method}, packets, None, 0.0, lambda: None, **options)
     with pytest.raises(ValueError):
-        shared._train_arm({"method": method}, packets[:32], None, 0.0, lambda: None, **options)
+        shared._train_arm(
+            {"method": method},
+            packets[:32],
+            None,
+            0.0,
+            lambda: None,
+            learner_factory=learner_factory,
+            catalogue_rows=54,
+            wide_neural=True,
+        )
 
 
+@pytest.mark.prospective_native
 def test_native_should_preserve_h32_fixed64_pc_neutral_parity_in_two_train_updates():
     """Exactly108 TRAIN rows and108 prediction rows, no physics or final data."""
     from src.adapters import minigrid_learnability as pilot

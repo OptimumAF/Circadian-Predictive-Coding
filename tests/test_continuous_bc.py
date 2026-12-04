@@ -195,6 +195,7 @@ def test_should_use_local_seed_without_changing_global_numpy_rng():
     before = np.random.get_state()
     first, second, different = learner(), learner(), learner(seed=18)
     after = np.random.get_state()
+    assert isinstance(before, tuple) and isinstance(after, tuple)
     assert before[0] == after[0] and before[2:] == after[2:]
     np.testing.assert_array_equal(before[1], after[1])
     assert_same_state(first.snapshot_state(), second.snapshot_state())

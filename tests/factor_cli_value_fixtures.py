@@ -10,10 +10,50 @@ import importlib
 from pathlib import Path
 import subprocess
 import sys
-from types import ModuleType
-from typing import Any
+from types import ModuleType, SimpleNamespace
+from typing import Any, Callable
 
 import pytest
+from confirmation_source_fixture import materialize_frozen_sources
+from retained_artifact import retained_artifact
+
+from scripts.run_p63_sleep_factor_preflight import parse_finite_json
+
+
+def patch_factor_worker_run(
+    monkeypatch: pytest.MonkeyPatch, adapter: ModuleType, run: Callable[..., Any]
+) -> None:
+    # Host provenance can use the real subprocess module while locating the CPU.
+    monkeypatch.setattr(
+        adapter, "subprocess", SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired)
+    )
+
+
+def factor_source_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *adapters: ModuleType
+) -> Path:
+    names: set[str] = set()
+    for adapter in adapters:
+        names.update(getattr(adapter, "SOURCE_SHA256", {}))
+        names.update(getattr(adapter, "ADDITIONAL_SOURCE_SHA256", {}))
+    root = materialize_frozen_sources(tmp_path.with_name(f"{tmp_path.name}-frozen-sources"), names)
+    for adapter in adapters:
+        monkeypatch.setattr(adapter, "REPO_ROOT", root)
+    return root
+
+
+def retained_factor_result(
+    adapter: ModuleType, directory: Path, expected_sha256: str
+) -> dict[str, Any]:
+    paths = adapter.artifact_paths(directory)
+    result = retained_artifact(paths["result"]).read_bytes()
+    request = retained_artifact(paths["request"]).read_bytes()
+    audit = parse_finite_json(retained_artifact(paths["audit"]).read_text(encoding="utf-8"))
+    assert not paths["failure"].exists()
+    assert sha256(result).hexdigest() == expected_sha256 == audit["result_sha256"]
+    assert sha256(request).hexdigest() == audit["request_sha256"]
+    return parse_finite_json(result.decode("utf-8"))
+
 
 _BOOTSTRAP = """
 import sys

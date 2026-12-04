@@ -11,6 +11,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from scripted_process_memory import scripted_rss_sampler
 from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_context_linear_learner as native
 from src.adapters.minigrid_context_linear_policy import ContextLinearPolicy
@@ -73,6 +74,7 @@ class Literal:
 
 @pytest.fixture(autouse=True)
 def literal_only(monkeypatch):
+    monkeypatch.setattr(cli, "ProcessRssSampler", scripted_rss_sampler)
     monkeypatch.setattr(native, "ContextLinearLearner", Literal)
     monkeypatch.setattr(Literal, "hook", staticmethod(lambda owner, features: None))
 

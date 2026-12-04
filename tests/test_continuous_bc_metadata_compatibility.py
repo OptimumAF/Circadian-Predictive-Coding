@@ -4,6 +4,7 @@ from dataclasses import asdict
 import importlib
 import json
 import sys
+from typing import Any
 from types import SimpleNamespace
 
 import numpy as np
@@ -26,7 +27,7 @@ def make_source(tmp_path):
     )
     model = NumpyContinuousBCLearner(ContinuousBCPolicy(spec))
     state = model.snapshot_state()
-    arrays = {f"p{i}": value for i, value in enumerate(state.parameters)}
+    arrays: dict[str, Any] = {f"p{i}": value for i, value in enumerate(state.parameters)}
     arrays.update({f"v{i}": value for i, value in enumerate(state.velocity)})
     np.savez(tmp_path / "bc-256-state.npz", **arrays)
     metadata = dict(

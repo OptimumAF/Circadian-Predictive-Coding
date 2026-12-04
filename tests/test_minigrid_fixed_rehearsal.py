@@ -7,6 +7,7 @@ Other cases reject input before constructing or updating a native learner.
 from copy import deepcopy
 from dataclasses import asdict, replace
 import pickle
+from typing import cast
 
 import numpy as np
 import pytest
@@ -20,6 +21,7 @@ from src.adapters.minigrid_learnability import _packet
 from src.adapters.torch_feature_learner import TorchFeatureLearner, TorchFeaturePolicy
 from src.app.coupled_attribution import AttributionStream
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
+from src.core.demonstration_episode import DemonstrationEpisode
 from src.core.minigrid_invariant_encoding import canonicalize_public_history
 from src.core.minigrid_public_history import encode_public_history_episode
 from src.shared.torch_runtime import require_torch
@@ -150,7 +152,9 @@ def test_should_replay_complete_old_a_bank_with_each_original_native_method(nati
     "fault", ["role", "context", "steps", "causal", "next_view", "extra", "duplicate", "list"]
 )
 def test_should_refuse_invalid_public_bank_before_learner_admission(fault):
-    bank = tuple(packet.episode for packet in train_sources()[:2])
+    bank: tuple[DemonstrationEpisode, ...] | list[DemonstrationEpisode] = tuple(
+        packet.episode for packet in train_sources()[:2]
+    )
     if fault == "role":
         bank = (bank[0], replace(bank[1], role="probe_train"))
     elif fault == "context":
@@ -173,7 +177,11 @@ def test_should_refuse_invalid_public_bank_before_learner_admission(fault):
     wake, replay = budgets()
     with pytest.raises(ValueError) as failure:
         adapter.build_minigrid_old_a_rehearsal(
-            object(), wake, bank, replay_budget=replay, total_updates=2
+            cast(InvariantTorchFeatureLearner, object()),
+            wake,
+            cast(tuple[DemonstrationEpisode, ...], bank),
+            replay_budget=replay,
+            total_updates=2,
         )
     assert "learner" not in str(failure.value)
     assert wake.updates_completed == replay.replay_examples_completed == 0

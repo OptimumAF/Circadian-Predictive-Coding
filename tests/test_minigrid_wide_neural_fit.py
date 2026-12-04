@@ -13,12 +13,14 @@ import os
 from pathlib import Path
 import pickle
 import random
+from typing import cast
 
 import numpy as np
 import pytest
 
 from src.adapters import minigrid_constructive_fit as fit
 from src.adapters.invariant_torch_feature_learner import (
+    InvariantTorchFeatureLearner,
     InvariantTorchFeaturePolicy,
     InvariantTorchFeatureSnapshot,
 )
@@ -200,6 +202,7 @@ def test_should_train_two_native_passes_and_score_only_detached_checkpoints(
 def test_should_preserve_complete_owned_fork_and_refuse_forged_wide_checkpoints(method):
     torch = require_torch()
     source = fit._learner(wide_method=method)
+    assert isinstance(source, InvariantTorchFeatureLearner)
     initial = source.snapshot_state()
     fit._counter(initial, 0, wide_method=method)
     child = source.fork()
@@ -232,7 +235,7 @@ def test_should_preserve_complete_owned_fork_and_refuse_forged_wide_checkpoints(
     if method in ("neutral_cpc", "gated_cpc"):
         assert "split_generator_state" in trained.native_state.head_state
         assert "energy_history" in trained.native_state.head_state
-    bad_states = []
+    bad_states: list[object] = []
     for field, value in (("completed_updates", True), ("training_examples", 1)):
         bad = deepcopy(initial)
         object.__setattr__(bad.native_state, field, value)
@@ -245,12 +248,12 @@ def test_should_preserve_complete_owned_fork_and_refuse_forged_wide_checkpoints(
     )
     bad_states.append(InvariantTorchFeatureSnapshot(wrong_policy, deepcopy(initial.native_state)))
     bad_states.append(initial.native_state)
-    for bad in bad_states:
+    for malformed in bad_states:
         with pytest.raises(ValueError):
-            fit._counter(bad, 0, wide_method=method)
+            fit._counter(malformed, 0, wide_method=method)
     for point in (True, 1, -1, 0.0):
         with pytest.raises(ValueError):
-            fit._counter(initial, point, wide_method=method)
+            fit._counter(initial, cast(int, point), wide_method=method)
     with pytest.raises(ValueError):
         fit._counter(initial, 0, wide_method="pc" if method == "bp" else "bp")
     assert_tree(torch, source.snapshot_state(), trained)

@@ -9,6 +9,7 @@ from dataclasses import asdict, replace
 import importlib
 import json
 import sys
+from typing import Any
 from zipfile import ZipFile
 
 import numpy as np
@@ -104,7 +105,7 @@ def synthetic_case(monkeypatch, tmp_path):
     original_train = NumpyNearestContinuousBCLearner.train_batch
     original_runtime = case.ActorShadowRuntime
     original_rollout = case.smoke.run_frozen_rollout
-    active = {}
+    active: dict[str, NumpyNearestContinuousBCLearner] = {}
 
     def load(audit):
         observed["loads"] += 1
@@ -479,7 +480,7 @@ def test_should_refuse_changed_evidence_after_rollout_local_owner_snapshot(
 ):
     observed = synthetic_case
     original = NumpyNearestContinuousBCLearner.snapshot_state
-    mutated = []
+    mutated: list[bool] = []
 
     def snapshot(owner):
         state = original(owner)
@@ -592,7 +593,7 @@ def test_should_bound_two_saved_source_arrays_before_allocation_and_own_payload(
         features = np.asfortranarray(features)
     elif damage == "nonfinite":
         features[0, 0] = float("nan")
-    values = dict(features=features, actions=actions)
+    values: dict[str, Any] = dict(features=features, actions=actions)
     if damage == "extra":
         values["extra"] = np.zeros(1)
     path = tmp_path / "source.npz"
@@ -615,7 +616,7 @@ def test_should_bound_two_saved_source_arrays_before_allocation_and_own_payload(
         return original_load(*args, **kwargs)
 
     monkeypatch.setattr(np, "load", load)
-    audit = {}
+    audit: dict[str, Any] = {}
     if damage is None:
         returned = case.read_arrays(path, audit)
         assert set(returned) == {"features", "actions"}
@@ -647,7 +648,7 @@ def test_should_retain_public_teacher_result_before_qualification_and_other_work
         return result
 
     monkeypatch.setattr(case, "collect_task_teacher", collect)
-    audit = {}
+    audit: dict[str, Any] = {}
     if qualified:
         episode, returned = collect_mass_teacher(audit)
         assert episode == result.training_episode()
@@ -774,7 +775,7 @@ def test_should_bind_saved_source_policy_arrays_and_reference_before_any_model(
         "__init__",
         lambda *_: pytest.fail("source validation constructed learner"),
     )
-    audit = {}
+    audit: dict[str, Any] = {}
     if damage is None:
         returned_warm, state, returned_reference = case.load_sources(audit)
         assert (

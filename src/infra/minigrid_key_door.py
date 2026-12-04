@@ -56,6 +56,8 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
     from minigrid.core.world_object import Ball, Door, Goal, Key, Wall
 
     class NeutralDoor(Door):
+        is_locked: bool
+
         def __init__(self) -> None:
             super().__init__("grey", is_open=False, is_locked=True)
 

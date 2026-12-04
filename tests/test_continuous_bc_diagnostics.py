@@ -2,11 +2,13 @@
 
 from dataclasses import fields, is_dataclass, replace
 import math
+from typing import cast
 
 import numpy as np
 import pytest
 
 from src.adapters.numpy_continuous_bc import ContinuousBCPolicy, NumpyContinuousBCLearner
+from src.core.continuous_bc import Parameters
 from src.core.continuous_bc_diagnostics import continuous_bc_residuals
 from src.core.continuous_demonstration import (
     ContinuousActionSpec,
@@ -249,7 +251,7 @@ def test_should_own_immutable_native_report_without_retaining_input_arrays():
 
     def inspect(value):
         if is_dataclass(value):
-            assert value.__dataclass_params__.frozen
+            assert getattr(value, "__dataclass_params__").frozen
             for field in fields(value):
                 inspect(getattr(value, field.name))
         elif type(value) is tuple:
@@ -293,7 +295,7 @@ def test_should_validate_spec_labels_and_episode_before_prediction(monkeypatch, 
     elif bad == "bounds":
         declared = replace(declared, lower_bounds=(-3.0, 10.0, 4.0))
     data = episode(spec=declared)
-    labels = ("all",) * 3
+    labels: tuple[str, ...] = ("all",) * 3
     if bad == "labels":
         labels = ("all",)
     elif bad == "corrupt_episode":
@@ -315,7 +317,7 @@ def test_should_use_one_forward_and_preserve_all_parameters_momentum_policy_and_
     # Populate momentum and counters without spending an optimizer proposal.
     state = replace(
         initial,
-        velocity=tuple(np.full_like(value, 0.125) for value in initial.velocity),
+        velocity=cast(Parameters, tuple(np.full_like(value, 0.125) for value in initial.velocity)),
         completed_updates=2,
         training_examples=6,
     )

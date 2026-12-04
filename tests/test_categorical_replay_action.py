@@ -436,6 +436,7 @@ def test_combined_wake_replay_rate_remains_unsupported_before_resource_or_payloa
     assert source.calls == [] and b.replay_examples_completed == g.snapshot().admitted_updates == 0
 
 
+@pytest.mark.prospective_native
 def test_native_wake_replay_wake_example_preserves_full_original_state(tmp_path):
     from scripts.bounded_replay_action_example import run_example
 

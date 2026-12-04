@@ -12,9 +12,7 @@ from scripts import recurring_ticket_workflow_example as workflow
 from test_context_head_transfer import literal_source as source_fixture
 
 
-@pytest.fixture
-def literal_source(monkeypatch):
-    return source_fixture.__wrapped__(monkeypatch)
+literal_source = source_fixture
 
 
 @pytest.mark.parametrize(
@@ -80,19 +78,18 @@ def test_should_train_fresh_source_and_adapt_owned_copies_without_historical_io(
 
     monkeypatch.setattr(workflow, "run_example", observed)
     output = tmp_path / "fresh.json"
-    assert (
-        workflow.main(
-            [
-                "--output",
-                str(output),
-                "--context-return",
-                "--separate-context-heads",
-                "--private-adaptation",
-            ]
-        )
-        == 0
+    status = workflow.main(
+        [
+            "--output",
+            str(output),
+            "--context-return",
+            "--separate-context-heads",
+            "--private-adaptation",
+        ]
     )
+    assert len(results) == 1
     r = results[0]
+    assert status == 0, r.get("error")
     assert r["complete"], r.get("error")
     assert json.loads(output.read_text())["private_adaptation"]["complete"]
     assert r["training_work"] == dict(

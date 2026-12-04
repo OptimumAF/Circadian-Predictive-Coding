@@ -8,6 +8,7 @@ from dataclasses import asdict, replace
 import json
 import sys
 from types import SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -25,7 +26,7 @@ from src.core.observation_standardization import (
     fit_observation_standardization,
     standardize_observations,
 )
-from src.core.pick_cube_rgb_features import pick_cube_rgb_recipe
+from src.core.pick_cube_rgb_features import PickCubeRGBRecipe, pick_cube_rgb_recipe
 from src.core import pick_cube_rgb_standardization as rgb
 from src.infra.maniskill_continuous import ACTION_UNITS
 from test_continuous_learnability_demo import same_state
@@ -103,6 +104,7 @@ def test_should_validate_owned_float64_copy_without_clipping_prefix_or_changing_
     validated = rgb.validate_rgb_range_features(values, pick_cube_rgb_recipe())
     rgb.fit_rgb_range_standardization(values, pick_cube_rgb_recipe())
     after = np.random.get_state()
+    assert isinstance(before, tuple) and isinstance(after, tuple)
     assert before[0] == after[0] and before[2:] == after[2:]
     np.testing.assert_array_equal(before[1], after[1])
     np.testing.assert_array_equal(validated, values)
@@ -174,16 +176,17 @@ def test_should_refuse_non_native_or_out_of_contract_features(operation, damage)
 )
 def test_should_require_full_exact_frozen_recipe(damage):
     recipe = pick_cube_rgb_recipe()
+    malformed: object = recipe
     if damage == "none":
-        recipe = None
+        malformed = None
     elif damage == "mapping":
-        recipe = asdict(recipe)
+        malformed = asdict(recipe)
     elif damage == "subclass":
 
-        class Derived(type(recipe)):
+        class Derived(PickCubeRGBRecipe):
             pass
 
-        recipe = Derived()
+        malformed = Derived()
     elif damage == "equal_wrong_type":
         object.__setattr__(recipe, "feature_dim", 789.0)
     elif damage == "changed":
@@ -191,7 +194,7 @@ def test_should_require_full_exact_frozen_recipe(damage):
     else:
         object.__setattr__(recipe, "pooled_shape", (16.0, 16, 3))
     with pytest.raises(ValueError):
-        rgb.fit_rgb_range_standardization(features(), recipe)
+        rgb.fit_rgb_range_standardization(features(), cast(PickCubeRGBRecipe, malformed))
 
 
 @pytest.mark.parametrize("rows", [1, 256])
@@ -258,7 +261,7 @@ def completed():
     """Exactly24 runtime SGD per pytest process; all integration assertions share it."""
     warm, new = episode(), episode("B")
     originals = asdict(warm), asdict(new)
-    observed = dict(fits=[], runtimes=[], trains=[], checkpoints=[])
+    observed: dict[str, Any] = dict(fits=[], runtimes=[], trains=[], checkpoints=[])
     original_fit = demo.fit_training_standardization
     original_runtime = demo.ActorShadowRuntime
     original_train = adapter.NumpyContinuousBCLearner.train_batch
@@ -340,18 +343,12 @@ def test_should_change_only_declared_input_statistics_in_numeric_initialization(
     empirical = adapter.fit_training_standardization(warm)
     policy = replace(initial.policy, observation_standardization=empirical)
     template = adapter.NumpyContinuousBCLearner(policy).snapshot_state()
-    assert (
-        template.policy.observation_standardization.means[:21]
-        == initial.policy.observation_standardization.means[:21]
-    )
-    assert (
-        template.policy.observation_standardization.scales[:21]
-        == initial.policy.observation_standardization.scales[:21]
-    )
-    assert (
-        template.policy.observation_standardization.scales[21:]
-        != initial.policy.observation_standardization.scales[21:]
-    )
+    template_stats = template.policy.observation_standardization
+    initial_stats = initial.policy.observation_standardization
+    assert template_stats is not None and initial_stats is not None
+    assert template_stats.means[:21] == initial_stats.means[:21]
+    assert template_stats.scales[:21] == initial_stats.scales[:21]
+    assert template_stats.scales[21:] != initial_stats.scales[21:]
     assert (
         replace(
             template.policy, observation_standardization=initial.policy.observation_standardization
@@ -514,7 +511,7 @@ def test_should_preserve_default_json_calls_and_forward_only_opted_in_recipe(
     if explicit:
         options["rgb_range_recipe"] = pick_cube_rgb_recipe()
     assert demo.run_continuous_learnability_demo(warm, new, **options) is payload
-    expected = dict(expected_standardization=None)
+    expected: dict[str, Any] = dict(expected_standardization=None)
     if explicit or axis is not None:
         expected["binary_gripper_axis"] = axis
     if explicit:

@@ -1,0 +1,207 @@
+{
+  "protocol_id": "minigrid_invariant_bp_A_only_acquisition_distinct_probe_old_task_readouts_v1",
+  "classification": "exploratory_single_seed_checkpoint_fit_and_fresh_task_diagnostic",
+  "methods": [
+    "public_invariant_bp"
+  ],
+  "feature_dim": 296,
+  "hidden_dim": 8,
+  "num_classes": 7,
+  "seed": 17,
+  "learning_rate": 0.03,
+  "momentum": 0.9,
+  "trainable_parameters": {
+    "public_invariant_bp": 2439
+  },
+  "inference_steps": 2,
+  "inference_learning_rate": 0.04,
+  "cpc_configs": {},
+  "layouts": [
+    {
+      "context": "A",
+      "rotation": 0,
+      "branch_row": 3,
+      "swap_keys": false,
+      "wall_color": "grey"
+    },
+    {
+      "context": "B",
+      "rotation": 1,
+      "branch_row": 4,
+      "swap_keys": true,
+      "wall_color": "blue"
+    },
+    {
+      "context": "C_train",
+      "rotation": 2,
+      "branch_row": 3,
+      "swap_keys": true,
+      "wall_color": "red"
+    }
+  ],
+  "cues": [
+    "blue",
+    "red"
+  ],
+  "task_sequence": [
+    "A",
+    "A",
+    "A",
+    "A"
+  ],
+  "phase_updates": 32,
+  "checkpoint_updates": [
+    0,
+    32,
+    64,
+    96,
+    128
+  ],
+  "training": "six original TRAIN teacher traces collected once; only A blue/red copied into128 unique alternating-cue delayed1 nine-row packets; original continuous BP optimizer",
+  "stream": {
+    "training_only": true,
+    "heldout": [],
+    "label_delay": 1
+  },
+  "evaluation": "one A128 BP stream completes before reserved F collection/readouts; all six original TRAIN traces at0/32/64/96/128: A trained, B/C_train untrained-context fit; no live/final evaluation",
+  "action_rule": "all seven native inputs; raw first argmax; no mask/repair/retry",
+  "metric_direction": "CE lower; accuracy/exact higher; A0-to-A128 gain CE0-CE128 and accuracy/exact128-0; all B/C_train untrained-context fit reported descriptively",
+  "primary_comparisons": [],
+  "acquisition_premise": "A_at32/A_at128 require both original A cue nine-action sequences exact; single-task fit only, no retention/recovery or generalization claim",
+  "limits": {
+    "body_seconds": 180,
+    "parent_seconds": 210,
+    "process_rss_bytes": 805306368,
+    "output_bytes": 33554432,
+    "cpu_threads": 1,
+    "interop_threads": 1,
+    "gpu": 0,
+    "shared_cleanup_seconds": 220
+  },
+  "planned_work": {
+    "benchmark_native_train_calls": 128,
+    "benchmark_training_rows": 1152,
+    "probe_native_train_calls": 32,
+    "probe_training_rows": 288,
+    "native_train_calls": 160,
+    "training_rows": 1440,
+    "known_raw_score_forwards": 30,
+    "known_raw_score_rows": 270,
+    "probe_score_forwards": 16,
+    "probe_score_rows": 144,
+    "score_forwards": 62,
+    "score_rows": 558,
+    "teacher_episodes": 10,
+    "teacher_decisions": 90,
+    "source_environment_steps": 90,
+    "maximum_source_environment_steps": 160,
+    "learner_live_episodes": 0,
+    "final_episodes": 0,
+    "replay_rows": 0,
+    "recurrent_unroll_steps": 0,
+    "training_readout_forwards": 16,
+    "training_readout_rows": 144
+  },
+  "limitations": "single fixed A-only BP curriculum diagnostic; A128 versus old A64/B32/C32 is not matched context exposure; all TRAIN/E previously inspected, no independent generalization, retention/recovery, useful control, isolated plasticity or advantage claim; negative/inconclusive/partial results retained; legacy canonical E aliases TRAIN A; F support is measured before updates, not a novelty/generalization proof; no final-derived task or probe selection",
+  "probe_layouts": [
+    {
+      "context": "F-blue",
+      "rotation": 0,
+      "branch_row": 2,
+      "swap_keys": false,
+      "wall_color": "grey"
+    },
+    {
+      "context": "F-red",
+      "rotation": 0,
+      "branch_row": 2,
+      "swap_keys": false,
+      "wall_color": "grey"
+    }
+  ],
+  "fit_scope": "teacher_forced_train_fit_not_live_success",
+  "probe": {
+    "source_updates": [
+      0,
+      128
+    ],
+    "updates": 16,
+    "checkpoint_updates": [
+      0,
+      4,
+      8,
+      16
+    ],
+    "training": "two fixed F-blue/F-red branch-row2 probe_train episodes copied into16 unique alternating-cue packets",
+    "evaluation": "two separately collected F-blue/F-red probe_test episodes; same deterministic F domain, not generalization",
+    "input_array_bytes": 384912,
+    "decision_diagnostics": true,
+    "isolation": "owned disposable forks, original native optimizer state; probe work never enters benchmark/source/actor/checkpoints",
+    "comparison": "within-method CE0-CE16, accuracy16-accuracy0 and exact16-exact0; post-A128 minus initial probe gain; starting fit/optimizer confounded, not post-return recovery",
+    "storage": "two fixed probe reports/budgets;384912 derived input-array bytes per probe; original193104 plus derived384912 cohorts retained (578016 bytes), excluding model/report/copy allocations; original65536entry cap",
+    "source_stages": [
+      "initial",
+      "post_A128"
+    ],
+    "support_gate": "before probe updates compare actual128 raw TRAIN packets against all18 raw probe episodes via causal raw296 and canonical296 keys; every episode must have9of9 canonical inputs unseen in TRAIN or refuse"
+  },
+  "feature_dim_by_method": {
+    "public_invariant_bp": 296
+  },
+  "public_history": {
+    "encoding": "own episode first public148 observation followed by current public148 observation",
+    "reset": "each complete episode independently; no previous episode, labels, context, reward or future frame in features",
+    "raw_sources": "original six148 TRAIN teacher records retained; only A-derived128 learner packets are raw296 at bound learner boundary; B/C used for untrained-context readouts only",
+    "parameters_by_method": {
+      "public_invariant_bp": 2439
+    },
+    "initial_frame_values": 148,
+    "initial_frame_numeric_bytes": 1184,
+    "initial_frame_scope": "transient encoder; Python object overhead included only in process RSS",
+    "retained_benchmark_array_bytes": 4303008,
+    "retained_array_scope": "pilot input cohorts only; stream/fork copies, DTOs and native state add time/RSS",
+    "retained_probe_array_bytes": 578016,
+    "computation": "one fixed BP objective/dose; projection, native validation and complete-state guards add computation and memory"
+  },
+  "invariant_history": {
+    "encoding_id": "minigrid_public_wall_direction_invariant_history_296_v1",
+    "feature_inputs": "raw296 own first/current public frames; projection inside bound learner only",
+    "projection_accounting": "returned committed training rows and returned score rows times2368; validation/copies/Python/native/failed-attempt allocations additional or unknown"
+  },
+  "probe_support": {
+    "definition": "finite_observed_training_input_and_label_support_v1",
+    "training_packets": 128,
+    "training_rows": 1152,
+    "probe_packets": 18,
+    "probe_rows": 162,
+    "history_rows": 1314,
+    "canonical_projection_rows": 1314,
+    "canonical_projected_array_equivalent_bytes": 3111552,
+    "native_updates": 0,
+    "native_score_forwards": 0,
+    "cost_scope": "transient causal history/key/label maps plus elapsed time; logical key payload excludes Python/copies/next-frame/failed allocations; actual RSS additional"
+  },
+  "old_task_readouts": {
+    "role": "train",
+    "contexts": [
+      "A"
+    ],
+    "cues": [
+      "blue",
+      "red"
+    ],
+    "checkpoint_updates": [
+      0,
+      4,
+      8,
+      16
+    ],
+    "scope": "original two A TRAIN episodes, same disposable F learner after each F score; old TRAIN fit/per-cue drift, not acquired-task retention or generalization",
+    "updates": "F probe_train only; old A inputs/labels used for readouts only",
+    "input_array_bytes_by_method": {
+      "public_invariant_bp": 42768
+    },
+    "computation": "eight additional forwards/72 rows per probe, separately counted; metrics/decision diagnostics reuse those predictions; native projection/validation/copies/RSS additional",
+    "direction": "CE gain=CE0-CE16; accuracy/exact gain=16-0; negative means worse old fit; A17/18 does not satisfy joint acquisition"
+  }
+}

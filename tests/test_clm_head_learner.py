@@ -8,18 +8,17 @@ import ast
 from copy import deepcopy
 from dataclasses import replace
 from math import exp, log
-from pathlib import Path
 
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
 from src.adapters import clm_head_learner as adapter
 from src.core.clm_head import CLMHeadPolicy, CLMTargets, FrozenEmbeddingBatch, FrozenEncoderIdentity
 from src.core.learner_ports import TrainingUpdateFailed
 
 
-ROOT = Path(__file__).resolve().parents[1]
-HEAD_SOURCE = ROOT / "artifacts/runs/native-decision-contracts-20261022/clm/src__clm__heads.py"
-LOSS_SOURCE = ROOT / "artifacts/runs/clm-head-baseline-20261022/upstream-finetune.py"
+HEAD_SOURCE = RUN_DRIVERS / "native-decision-contracts-20261022/clm/src__clm__heads.py.txt"
+LOSS_SOURCE = RUN_DRIVERS / "clm-head-baseline-20261022/upstream-finetune.py.txt"
 
 
 @pytest.fixture(scope="module")

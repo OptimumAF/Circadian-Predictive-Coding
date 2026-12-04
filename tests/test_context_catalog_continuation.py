@@ -1,5 +1,6 @@
 """Real replay/serving/pause/resume with literal TRAIN source, no study payload."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import replace
 
@@ -25,6 +26,8 @@ source = fixture_module.source
 
 
 class DeferredContext(CountedContext):
+    after_replay: Callable[[], object]
+
     def fork(self):
         child = DeferredContext(self.policy)
         child.restore_state(self.snapshot_state())

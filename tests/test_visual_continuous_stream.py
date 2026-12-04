@@ -3,7 +3,9 @@
 from dataclasses import asdict
 import io
 import json
+from pathlib import Path
 import sys
+from typing import cast
 
 import pytest
 
@@ -127,9 +129,9 @@ def test_should_request_only_one_bounded_read_in_the_selected_mode(visual):
             assert mode == "rb"
             return BoundedReader(payload)
 
-    assert cli._read_teacher(ReceiptPath(), 17, visual_observation=visual).spec.observation_dim == (
-        789 if visual else 42
-    )
+    assert cli._read_teacher(
+        cast(Path, ReceiptPath()), 17, visual_observation=visual
+    ).spec.observation_dim == (789 if visual else 42)
     assert sizes == [expected_cap + 1]
 
 
@@ -140,7 +142,7 @@ def test_should_refuse_non_boolean_mode_before_opening_any_source(bad):
             pytest.fail("invalid visual mode reached file IO")
 
     with pytest.raises(ValueError):
-        cli._read_teacher(ForbiddenPath(), 17, visual_observation=bad)
+        cli._read_teacher(cast(Path, ForbiddenPath()), 17, visual_observation=bad)
 
 
 @pytest.mark.parametrize(

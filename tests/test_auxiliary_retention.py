@@ -232,6 +232,7 @@ def test_should_validate_every_initial_graph_without_short_circuiting_at_first_a
     assert owner._lifecycle is None and actor._payload_registry._lifecycle is None
 
 
+@pytest.mark.prospective_native
 @pytest.mark.parametrize("method", ["backprop", "circadian"])
 def test_should_expire_scalar_metadata_before_sample_age_across_native_handoff(method):
     from src.adapters.numpy_learners import ManagedNumpyBuilder, make_managed_data_lifecycle

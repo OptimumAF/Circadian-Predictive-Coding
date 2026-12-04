@@ -18,26 +18,19 @@ from src.app.toy_execution_budget import ToyExecutionBudget
 
 
 FAMILIES = ("bp", "pc", "neutral-cpc", "active-cpc")
+BUNDLED = Path(__file__).resolve().parents[1] / "examples/continuous_comparison/controls.json"
 
 
 @pytest.fixture(scope="module")
 def saved():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/continuous-probe-continuation-20261020/remaining-arms.log"
-    )
-    payload = path.read_bytes()
+    payload = BUNDLED.read_bytes()
     value = json.loads(payload.decode("utf8"))
     assert value["complete"] is True and set(value["reports"]) == set(FAMILIES)
     return value, payload
 
 
 def assert_unchanged_saved_bytes(payload):
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/continuous-probe-continuation-20261020/remaining-arms.log"
-    )
-    assert path.read_bytes() == payload
+    assert BUNDLED.read_bytes() == payload
 
 
 def replay_result(baseline, family):

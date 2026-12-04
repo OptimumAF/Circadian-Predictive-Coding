@@ -12,6 +12,7 @@ import pytest
 
 import scripts.build_key_door_inspector as cli
 import src.infra.key_door_inspector_files as files
+from retained_artifact import retained_artifact
 
 
 class Page(HTMLParser):
@@ -214,7 +215,7 @@ def test_should_leave_no_output_when_projection_rejects_corrupt_records(tmp_path
 
 
 def test_should_build_actual_accepted_paired_report_without_modifying_recorded_evidence(tmp_path):
-    source = (
+    source = retained_artifact(
         Path(__file__).resolve().parents[1]
         / "artifacts/runs/r21-return-fresh-task-probes-20261016/native.json"
     )

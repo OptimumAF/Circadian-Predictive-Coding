@@ -243,7 +243,7 @@ def test_actual_ordinary_stream_finish_and_final_report_complete_with_metadata_p
 
 
 @pytest.fixture
-def direct(metadata, monkeypatch):
+def endpoint(metadata):
     """Explicit initial metadata counters, not executed source updates."""
     policy = TorchFeaturePolicy("bp", 9, 3, 17, num_classes=6)
     source = Learner(lambda features: None, lambda: None, State(policy, 12, 72))
@@ -283,18 +283,6 @@ def direct(metadata, monkeypatch):
             train_readout=row,
         )
         spec = entry.DecisionFeatureSpec(entry.CONTEXT_FEATURES, entry.CATALOG)
-        fits = []
-
-        def fit(*args, **kwargs):
-            value = metadata.fit(*args, **kwargs)
-            fits.append(value)
-            return value
-
-        monkeypatch.setattr(tasks, "fit_categorical_ce_readout", fit)
-        result, guard = tasks.run_train_readout(
-            stream, state, spec, report, budget, check_boundary=lambda: None, memory=memory, row=row
-        )
-        assert result is row and row["complete"]
         yield SimpleNamespace(
             source=source,
             state=state,
@@ -302,12 +290,34 @@ def direct(metadata, monkeypatch):
             row=row,
             report=report,
             budget=budget,
-            aux=metadata.sessions[-1],
-            fit=fits[0],
             spec=spec,
-            guard=guard,
             ledger=ledger,
+            memory=memory,
         )
+
+
+@pytest.fixture
+def direct(endpoint, metadata, monkeypatch):
+    fits = []
+
+    def fit(*args, **kwargs):
+        value = metadata.fit(*args, **kwargs)
+        fits.append(value)
+        return value
+
+    monkeypatch.setattr(tasks, "fit_categorical_ce_readout", fit)
+    row, guard = tasks.run_train_readout(
+        endpoint.stream,
+        endpoint.state,
+        endpoint.spec,
+        endpoint.report,
+        endpoint.budget,
+        check_boundary=lambda: None,
+        memory=endpoint.memory,
+        row=endpoint.row,
+    )
+    assert row is endpoint.row and row["complete"]
+    return SimpleNamespace(**vars(endpoint), aux=metadata.sessions[-1], fit=fits[0], guard=guard)
 
 
 @pytest.mark.parametrize(
@@ -823,7 +833,7 @@ def test_joint_helper_refuses_invalid_or_unobserved_intent_before_boundary(cohor
         )
 
 
-def test_joint_fit_failure_keeps_exact_paid_rows_without_reader(metadata, monkeypatch):
+def test_joint_fit_failure_keeps_exact_paid_rows_without_reader(endpoint, monkeypatch):
     from src.adapters.torch_categorical_ce_readout import CategoricalCEFitFailed
 
     def fail(source, cases, spec, **kwargs):
@@ -834,10 +844,22 @@ def test_joint_fit_failure_keeps_exact_paid_rows_without_reader(metadata, monkey
 
     monkeypatch.setattr(tasks, "fit_categorical_ce_readout", fail)
     monkeypatch.setattr(tasks, "CategoricalCEReadoutPredictor", forbidden)
-    report = entry.run_example(
-        method="bp", context_return=True, train_readout="ce", train_readout_cohort="joint"
-    )
-    assert not report["complete"]
+    report = endpoint.report
+    report["train_readout_cohort_requested"] = "joint"
+    starting_updates = COUNTS["fake_updates"]
+    with pytest.raises(CategoricalCEFitFailed, match="scripted joint failure"):
+        tasks.run_train_readout(
+            endpoint.stream,
+            endpoint.state,
+            endpoint.spec,
+            report,
+            endpoint.budget,
+            check_boundary=lambda: None,
+            memory=endpoint.memory,
+            row=endpoint.row,
+            cohort="joint",
+        )
+    assert COUNTS["fake_updates"] == starting_updates
     paid = report["preserved_train_readout"]
     assert paid["training_case_count"] == 18 and paid["training_cohort"] == "joint"
     assert paid["work"] == dict(fit_attempts=1)

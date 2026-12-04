@@ -5,10 +5,9 @@ These checks establish no native task success or scientific advantage.
 """
 
 from copy import deepcopy
-import json
-from pathlib import Path
 import pickle
 import random
+from typing import Any
 
 import pytest
 
@@ -19,6 +18,7 @@ from src.adapters.minigrid_saved_fifo_inputs import decode_saved_fifo_inputs
 import src.app.toy_execution_budget as budget_module
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.shared.process_memory import ProcessRssSegment
+from saved_fifo_fixture import fifo_payload as _fifo_payload
 from test_minigrid_recurring_fifo_evaluator import (
     fifo_case as _fifo_case_fixture,
     refusal_case as _refusal_case_fixture,
@@ -27,6 +27,7 @@ from test_minigrid_recurring_fifo_evaluator import (
 
 refusal_case = _refusal_case_fixture
 fifo_case = _fifo_case_fixture
+fifo_payload = _fifo_payload
 PAIRS = tuple((context, cue) for context in ("A", "B", "C_train") for cue in ("blue", "red"))
 
 
@@ -202,12 +203,8 @@ class Sampler:
 
 
 @pytest.fixture
-def parent_case(monkeypatch):
-    source = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/minigrid-recurring-fifo-20261017/native.json"
-    )
-    inputs = decode_saved_fifo_inputs(json.loads(source.read_text(encoding="utf-8")))
+def parent_case(monkeypatch, fifo_payload):
+    inputs = decode_saved_fifo_inputs(fifo_payload)
     monkeypatch.setattr(pilot, "ProcessRssSampler", Sampler)
     monkeypatch.setattr(budget_module, "ProcessRssSampler", Sampler)
     monkeypatch.setattr(pilot, "monotonic", lambda: 10.0)
@@ -340,7 +337,7 @@ def test_should_validate_preceding_result_before_admitting_next_group(
 def test_should_refuse_corrupted_preceding_record_and_preserve_private_paid_copy(
     parent_case, monkeypatch
 ):
-    returned = []
+    returned: list[dict[str, Any]] = []
 
     def mutate_old(source, state, **options):
         if returned:
@@ -444,7 +441,7 @@ def test_should_refuse_invalid_wall_budget_before_runtime(parent_case, monkeypat
 def test_should_guard_resource_closing_and_preserve_the_private_paid_prefix(
     parent_case, monkeypatch, fault
 ):
-    returned = []
+    returned: list[dict[str, Any]] = []
     phase = {"exited": False}
 
     def corrupt_input():

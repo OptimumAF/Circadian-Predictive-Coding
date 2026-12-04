@@ -353,6 +353,7 @@ def test_native_malformed_snapshot_and_failed_staged_sleep_leave_source_unchange
     assert pickle.dumps(source.snapshot_state()) == before
 
 
+@pytest.mark.prospective_native
 def test_native_fixed_component_sleep_case():
     output = os.environ.get("COMPONENT_SLEEP_NATIVE_REPORT")
     if not output:

@@ -2,12 +2,12 @@
 
 from dataclasses import FrozenInstanceError, asdict, replace
 import importlib.util
-from pathlib import Path
 import sys
 from typing import Any
 
 import numpy as np
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 from src.core import categorical_linear_fit as old
 from src.core import wide_categorical_linear_fit as wide
@@ -48,10 +48,7 @@ def test_should_keep_incompatible_identical_rows_as_negative_fit_and_first_tie()
 
 
 def test_should_preserve_saved_before_legacy_math_and_distinct_admission():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/clm-linear-fit-control-20261025/categorical_before.py"
-    )
+    path = RUN_DRIVERS / "clm-linear-fit-control-20261025/categorical_before.py"
     spec = importlib.util.spec_from_file_location("before_wide_linear", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

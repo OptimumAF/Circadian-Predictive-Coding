@@ -26,9 +26,7 @@ def packets(spec):
     return serving.prepare_data(spec, head_task_transfer=True)
 
 
-@pytest.fixture
-def source(monkeypatch):
-    return source_fixture.__wrapped__(monkeypatch)
+source = source_fixture
 
 
 def build(recipe, packets):

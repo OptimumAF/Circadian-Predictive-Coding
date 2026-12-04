@@ -10,7 +10,9 @@ import pytest
 from scripts import run_minigrid_memory_readout as cli
 from src.adapters.action_memory_learner import ActionMemoryLearner
 from src.adapters.fifo_action_memory_learner import FifoActionMemoryLearner
+from retained_artifact import retained_artifact
 from test_minigrid_memory_probe_cli import SOURCE, forbidden, replace
+from test_minigrid_memory_return_evaluation import ENDPOINTS, snapshot
 from test_minigrid_memory_return_evaluation import case as case
 
 RETURN_SOURCE = SOURCE.parent.parent / "minigrid-memory-return-20261017/native.json"
@@ -19,8 +21,8 @@ RETURN_SOURCE = SOURCE.parent.parent / "minigrid-memory-return-20261017/native.j
 @pytest.fixture(scope="module")
 def reports():
     return (
-        json.loads(SOURCE.read_text(encoding="utf8")),
-        json.loads(RETURN_SOURCE.read_text(encoding="utf8")),
+        json.loads(retained_artifact(SOURCE).read_text(encoding="utf8")),
+        json.loads(retained_artifact(RETURN_SOURCE).read_text(encoding="utf8")),
     )
 
 
@@ -36,7 +38,7 @@ def test_should_load_each_report_once_and_restore_all_eight_owned_native_endpoin
     for kind in (ActionMemoryLearner, FifoActionMemoryLearner):
         monkeypatch.setattr(kind, "predict", forbidden)
         monkeypatch.setattr(kind, "train_batch", forbidden)
-    before = SOURCE.read_bytes(), RETURN_SOURCE.read_bytes()
+    before = retained_artifact(SOURCE).read_bytes(), retained_artifact(RETURN_SOURCE).read_bytes()
     inputs = cli.load_inputs(SOURCE, RETURN_SOURCE)
     assert calls == [SOURCE, RETURN_SOURCE]
     assert [
@@ -165,13 +167,34 @@ def test_should_compute_a_and_e_contrasts_only_from_complete_saved_endpoint_pair
     assert cli._contrasts([row([True] * 4), row([], "failed")]) == []
 
 
+@pytest.fixture
+def owned_inputs():
+    inputs = []
+    for fifo, point, relative, source_status in sorted(
+        ENDPOINTS, key=lambda row: (row[1], row[0], row[2])
+    ):
+        failed = point == 128 and not fifo
+        inputs.append(
+            dict(
+                source_updates=point,
+                relative_updates=relative,
+                source_status=source_status,
+                method="observation_memory_fifo" if fifo else "observation_memory",
+                state=snapshot(fifo, point + relative),
+                original_cohort_status="failed" if failed else "complete",
+                original_cohort_reason="scripted capacity refusal" if failed else None,
+            )
+        )
+    return inputs
+
+
 @pytest.mark.parametrize("fail_prediction", [False, True])
 def test_should_run_owned_saved_endpoints_without_updates_and_stop_at_first_paid_fault(
-    case, fail_prediction
+    case, fail_prediction, owned_inputs
 ):
     fixture = case()
     fixture.work["prediction_error"] = fail_prediction
-    inputs = cli.load_inputs(SOURCE, RETURN_SOURCE)
+    inputs = owned_inputs
     before = [asdict(item["state"]) for item in inputs]
     report = cli.run_readouts(inputs)
     assert report["training_updates"] == 0
@@ -193,12 +216,12 @@ def test_should_run_owned_saved_endpoints_without_updates_and_stop_at_first_paid
 
 @pytest.mark.parametrize("target", ["prior_report", "future_state", "future_record", "budget"])
 def test_should_refuse_changed_parent_evidence_before_the_second_readout_does_work(
-    case, monkeypatch, target
+    case, monkeypatch, target, owned_inputs
 ):
     from src.adapters import minigrid_policy_evaluation as evaluator
 
     fixture = case()
-    inputs = cli.load_inputs(SOURCE, RETURN_SOURCE)
+    inputs = owned_inputs
     original = evaluator.evaluate_memory_return_checkpoint
     returned: list[dict[str, Any]] = []
     accepted: list[dict[str, Any]] = []
@@ -234,9 +257,11 @@ def test_should_refuse_changed_parent_evidence_before_the_second_readout_does_wo
     assert all(row["status"] == "not_run" for row in report["readouts"][2:])
 
 
-def test_should_recheck_parent_after_the_last_scorer_snapshot_before_prediction(case, monkeypatch):
+def test_should_recheck_parent_after_the_last_scorer_snapshot_before_prediction(
+    case, monkeypatch, owned_inputs
+):
     fixture = case()
-    inputs = cli.load_inputs(SOURCE, RETURN_SOURCE)
+    inputs = owned_inputs
     original = ActionMemoryLearner.snapshot_state
     snapshots = 0
 
@@ -263,13 +288,13 @@ def test_should_recheck_parent_after_the_last_scorer_snapshot_before_prediction(
 
 @pytest.mark.parametrize("port", ["snapshot", "exit", "exit_budget"])
 def test_should_preserve_paid_captures_and_refuse_late_resource_callback_changes(
-    case, monkeypatch, port
+    case, monkeypatch, port, owned_inputs
 ):
     from src.adapters import minigrid_policy_evaluation as evaluator
     from src.shared.process_memory import ProcessRssSampler
 
     fixture = case()
-    inputs = cli.load_inputs(SOURCE, RETURN_SOURCE)
+    inputs = owned_inputs
     original_evaluate = evaluator.evaluate_memory_return_checkpoint
     originals: list[dict[str, Any]] = []
     accepted: list[dict[str, Any]] = []
@@ -316,12 +341,12 @@ def test_should_preserve_paid_captures_and_refuse_late_resource_callback_changes
 
 
 def test_should_keep_an_active_unknown_cost_slot_when_a_paid_delegate_report_is_lost(
-    case, monkeypatch
+    case, monkeypatch, owned_inputs
 ):
     from src.adapters import minigrid_policy_evaluation as evaluator
 
     fixture = case()
-    inputs = cli.load_inputs(SOURCE, RETURN_SOURCE)
+    inputs = owned_inputs
     original = evaluator.evaluate_memory_return_checkpoint
     calls = 0
 

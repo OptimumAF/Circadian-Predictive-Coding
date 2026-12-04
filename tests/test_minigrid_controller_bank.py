@@ -5,6 +5,7 @@ from dataclasses import asdict, replace
 
 import numpy as np
 import pytest
+from scripted_process_memory import scripted_rss_sampler
 
 from scripts import minigrid_controller_learning as app
 from src.adapters import minigrid_context_linear_learner as native
@@ -118,9 +119,8 @@ class BankHarness(old.Harness):
 
     def run(self, episodes=None, boundary=None, *, retain_arrived=True):
         from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-        from src.shared.process_memory import ProcessRssSampler
 
-        with ProcessRssSampler(interval_seconds=0.01) as memory:
+        with scripted_rss_sampler(interval_seconds=0.01) as memory:
             self.budget = ToyBudgetSession(
                 ToyExecutionBudget(
                     max_training_updates=0,

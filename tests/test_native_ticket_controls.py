@@ -4,9 +4,16 @@ import json
 from pathlib import Path
 
 import pytest
+from retained_artifact import retained_artifact
 
 from scripts import run_native_ticket_controls as study
 from src.adapters.torch_feature_learner import TorchFeatureLearner
+
+
+QUALIFIED = (
+    Path(__file__).resolve().parents[1]
+    / "artifacts/runs/bp-ticket-fit-qualification-20261023/actual.json"
+)
 
 
 @pytest.fixture(scope="module")
@@ -58,17 +65,21 @@ def test_pc_neutral_parameters_diagnostics_teacher_and_tasks_match(completed):
     )
     assert pc["training_data"] == neutral["training_data"]
     assert pc["applied_updates"] == neutral["applied_updates"]
-    source = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "artifacts/runs/bp-ticket-fit-qualification-20261023/actual.json"
-        ).read_bytes()
-    )
-    assert pc["initial_parameters"] == study.parameters(source["checkpoints"][0]["state"])
     assert pc["episodes"] == neutral["episodes"] and pc["summary"] == neutral["summary"]
     for a, b in zip(pc["checkpoints"], neutral["checkpoints"], strict=True):
         assert study.parameters(a["state"]) == study.parameters(b["state"])
         assert a["teacher_fit"] == b["teacher_fit"] and a["teacher_logits"] == b["teacher_logits"]
+
+
+def test_retained_source_matches_initial_parameters_and_warm_rows(completed):
+    source = json.loads(retained_artifact(QUALIFIED).read_bytes())
+    assert completed["pc"]["initial_parameters"] == study.parameters(
+        source["checkpoints"][0]["state"]
+    )
+    spec = study.DecisionFeatureSpec(study.FEATURES, study.CATALOG)
+    _, _, _, data = study.training_sequence(spec)
+    assert data["warm"]["features"] == source["training_data"]["features"]
+    assert data["warm"]["targets"] == source["training_data"]["targets"]
 
 
 def test_original_training_contract_and_heldout_refusal(monkeypatch):
@@ -81,14 +92,6 @@ def test_original_training_contract_and_heldout_refusal(monkeypatch):
     assert all(b.features.shape == (6, 7) and b.targets.shape == (6, 1) for b in batches)
     assert data["warm"]["features"] == data["return"]["features"]
     assert data["warm"]["targets"] == data["return"]["targets"]
-    source = json.loads(
-        (
-            Path(__file__).resolve().parents[1]
-            / "artifacts/runs/bp-ticket-fit-qualification-20261023/actual.json"
-        ).read_bytes()
-    )
-    assert data["warm"]["features"] == source["training_data"]["features"]
-    assert data["warm"]["targets"] == source["training_data"]["targets"]
     cases = study.context.training_cases()
     # Simulate corruption after the reference case's own admission validation.
     object.__setattr__(cases[0], "role", "probe_train")

@@ -6,15 +6,13 @@ import gzip
 import hashlib
 import importlib.util
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-STAGE = (
-    Path(__file__).resolve().parents[1]
-    / "artifacts/runs/minigrid-minimum-change-probe-native-20261031"
-)
+from recorded_driver_paths import RUN_DRIVERS
+
+STAGE = RUN_DRIVERS / "minigrid-minimum-change-probe-native-20261031"
 spec = importlib.util.spec_from_file_location("minimum_probe_case_gates", STAGE / "checks.py")
 assert spec and spec.loader
 gate = importlib.util.module_from_spec(spec)

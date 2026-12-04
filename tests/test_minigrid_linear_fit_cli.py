@@ -1,9 +1,9 @@
 """Thin saved-TRAIN CLI and preservation of paid results on late failure."""
 
+from contextlib import nullcontext
 from dataclasses import asdict
 import json
 from pathlib import Path
-from types import SimpleNamespace
 import sys
 
 import pytest
@@ -86,21 +86,27 @@ def test_should_refuse_invalid_source_records_before_fit(tmp_path, monkeypatch, 
         cli.main()
 
 
-def test_should_refuse_large_input_before_reading_it(tmp_path, monkeypatch):
+def test_should_refuse_oversized_input_after_one_bounded_read(tmp_path, monkeypatch):
     source = tmp_path / "source.json"
-    source.write_text("{}")
-    original = Path.stat
+    original = Path.open
+    reads = []
 
-    def large(path, *args, **kwargs):
-        return (
-            SimpleNamespace(st_size=16 * 1024 * 1024 + 1)
-            if path == source
-            else original(path, *args, **kwargs)
-        )
+    class OversizedSource:
+        def read(self, size):
+            reads.append(size)
+            assert size == 16 * 1024**2 + 1
+            return bytes(size)
 
-    monkeypatch.setattr(Path, "stat", large)
+    def open_source(path, mode="r", *args, **kwargs):
+        if path != source:
+            return original(path, mode, *args, **kwargs)
+        assert mode == "rb"
+        return nullcontext(OversizedSource())
+
+    monkeypatch.setattr(Path, "open", open_source)
     with pytest.raises(ValueError, match="16MiB"):
         cli.read_training_sources(source)
+    assert reads == [16 * 1024**2 + 1]
 
 
 def test_should_refuse_output_replacement_before_reading_or_fitting(tmp_path, monkeypatch):

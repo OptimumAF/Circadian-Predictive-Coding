@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from retained_artifact import retained_artifact
 
 import scripts.diagnose_ticket_training as diagnosis
 
@@ -17,7 +18,7 @@ SOURCE = (
 
 
 def saved():
-    return json.loads(SOURCE.read_bytes())
+    return json.loads(retained_artifact(SOURCE).read_bytes())
 
 
 @pytest.fixture(scope="module")

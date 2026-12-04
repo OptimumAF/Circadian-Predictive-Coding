@@ -3,11 +3,11 @@
 from copy import deepcopy
 from dataclasses import replace
 import importlib.util
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 torch = pytest.importorskip("torch")
 
@@ -398,10 +398,7 @@ def test_should_keep_original_temporal_default_reports_and_source_behavior(arriv
     source, _ = owner(torch, maximum=12)
     for packet, targets in benchmark:
         source.train_batch(packet, targets)
-    before = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/clm-workflow-probe-20261025/app_before.py"
-    )
+    before = RUN_DRIVERS / "clm-workflow-probe-20261025/app_before.py"
     spec = importlib.util.spec_from_file_location("original_reserved_app", before)
     assert spec is not None and spec.loader is not None
     old = importlib.util.module_from_spec(spec)
@@ -616,10 +613,7 @@ def test_should_stop_state_only_workflow_on_changed_fixed_evidence_after_one_upd
 def test_should_keep_preceding_workflow_all_parameter_report_exactly(warm):
     source, _ = warm
     training, readouts, original = packets(warm)
-    before = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/clm-workflow-probe-state-only-20261025/app_before.py"
-    )
+    before = RUN_DRIVERS / "clm-workflow-probe-state-only-20261025/app_before.py"
     spec = importlib.util.spec_from_file_location("preceding_workflow_app", before)
     assert spec is not None and spec.loader is not None
     old = importlib.util.module_from_spec(spec)

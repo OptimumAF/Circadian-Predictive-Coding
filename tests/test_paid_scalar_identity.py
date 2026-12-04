@@ -7,6 +7,7 @@ tests exercise public guards, without models, predictions, physics, or mocks.
 """
 
 from copy import deepcopy
+from typing import Any
 
 import pytest
 
@@ -21,7 +22,7 @@ def seal(request):
 
 @pytest.mark.parametrize("place", ["leaf", "nested"])
 def test_should_refuse_a_deepcopy_callback_that_seals_different_builtin_values(seal, place):
-    report = {}
+    report: dict[str, Any] = {}
     events = []
 
     class ChangeDuringCopy:
@@ -60,7 +61,7 @@ def distinct_equal_leaf(kind):
 def test_should_accept_equal_scalar_replacements_then_recheck_values_and_owners(seal, kind, side):
     original_leaf = distinct_equal_leaf(kind)
     child = {"value": original_leaf}
-    report = {"rows": [[child]], "status": "complete"}
+    report: dict[str, Any] = {"rows": [[child]], "status": "complete"}
     guard, expected = seal(report)
     guard()
 

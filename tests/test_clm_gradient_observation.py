@@ -5,13 +5,13 @@ from dataclasses import FrozenInstanceError, asdict, replace
 import importlib.util
 import json
 from math import fsum, sqrt
-from pathlib import Path
 from typing import Any
 
 import pytest
 
 torch = pytest.importorskip("torch")
 
+from recorded_driver_paths import RUN_DRIVERS
 from src.adapters.clm_catalog_learner import CLMCatalogLearner
 from src.adapters.clm_catalog_probe import CLMCatalogProbe
 from src.adapters.clm_head_learner import CLMHeadLearner, _equal
@@ -310,10 +310,7 @@ def test_should_keep_unreturned_native_commit_paid_without_inventing_norm(monkey
 
 
 def test_should_keep_saved_before_default_workflow_report_exact():
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/clm-gradient-observation-20261025/workflow_before.py"
-    )
+    path = RUN_DRIVERS / "clm-gradient-observation-20261025/workflow_before.py"
     spec = importlib.util.spec_from_file_location("before_gradient_workflow", path)
     assert spec is not None and spec.loader is not None
     previous = importlib.util.module_from_spec(spec)

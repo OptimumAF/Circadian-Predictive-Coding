@@ -80,12 +80,7 @@ def _validate_runtime_header(
         raise ValueError("runtime body must be immutable canonical JSON")
 
 
-def validate_runtime_observation(
-    snapshot: GenerationBundleSnapshot,
-    observation: Any,
-    previous: RuntimeCodeObservation | None = None,
-) -> None:
-    _validate_runtime_header(snapshot, observation)
+def _validate_runtime_body(observation: RuntimeCodeObservation) -> None:
     try:
         raw = observation.runtime_json.encode("utf-8")
     except UnicodeError as error:
@@ -102,13 +97,28 @@ def validate_runtime_observation(
     ):
         raise ValueError("runtime observation must retain its whole canonical JSON")
     validate_runtime_payload(body, observation.entrypoints)
+
+
+def _validate_runtime_observation(
+    snapshot: GenerationBundleSnapshot,
+    observation: Any,
+    previous: RuntimeCodeObservation | None = None,
+    *,
+    verified_body: tuple[str, int, str, tuple[str, ...]] | None = None,
+) -> None:
+    _validate_runtime_header(snapshot, observation)
+    if verified_body != (
+        observation.runtime_json,
+        observation.runtime_identity.byte_count,
+        observation.runtime_identity.sha256,
+        observation.entrypoints,
+    ):
+        _validate_runtime_body(observation)
     if previous is None:
         if observation.sequence != 0:
             raise ValueError("runtime initial observation sequence differs")
     else:
-        # Why this: a bad prior header cannot become valid through Python's
-        # bool/int equality. The equal immutable body has just been checked in
-        # full, so reparsing it again would add cost without additional coverage.
+        # A bad prior header cannot become valid through Python's bool/int equality.
         _validate_runtime_header(snapshot, previous)
         for name in (
             "scope",
@@ -126,6 +136,14 @@ def validate_runtime_observation(
             raise ValueError("runtime observation sequence/time moved backward")
 
 
+def validate_runtime_observation(
+    snapshot: GenerationBundleSnapshot,
+    observation: Any,
+    previous: RuntimeCodeObservation | None = None,
+) -> None:
+    _validate_runtime_observation(snapshot, observation, previous)
+
+
 @contextmanager
 def observe_prospective_generation_runtime(
     design: dict[str, Any],
@@ -140,15 +158,23 @@ def observe_prospective_generation_runtime(
         snapshot = ownership.bundle.snapshot
         with runtime.freeze(snapshot, entrypoints) as lease:
             previous: RuntimeCodeObservation | None = None
+            verified_body: tuple[str, int, str, tuple[str, ...]] | None = None
             try:
                 first = lease.observe(snapshot)
                 validate_runtime_observation(snapshot, first)
                 previous = first
                 if first.entrypoints != entrypoints:
                     raise ValueError("runtime port detached requested actual entrypoints")
+                # Keep the validated values independent of caller-visible observation objects.
+                verified_body = (
+                    first.runtime_json,
+                    first.runtime_identity.byte_count,
+                    first.runtime_identity.sha256,
+                    first.entrypoints,
+                )
                 reader.recheck_bundle(snapshot)
                 entry = lease.observe(snapshot)
-                validate_runtime_observation(snapshot, entry, first)
+                _validate_runtime_observation(snapshot, entry, first, verified_body=verified_body)
                 previous = entry
                 yield ObservedGenerationRuntime(
                     ownership, entry, ownership.required_actual_bindings
@@ -158,4 +184,6 @@ def observe_prospective_generation_runtime(
                     reader.recheck_bundle(snapshot)
                 finally:
                     final = lease.observe(snapshot)
-                    validate_runtime_observation(snapshot, final, previous)
+                    _validate_runtime_observation(
+                        snapshot, final, previous, verified_body=verified_body
+                    )

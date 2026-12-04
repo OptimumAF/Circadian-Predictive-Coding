@@ -11,6 +11,7 @@ import json
 import math
 import sys
 from types import SimpleNamespace
+from typing import Any, NotRequired, TypedDict
 
 import numpy as np
 import pytest
@@ -26,6 +27,12 @@ from test_continuous_learnability_demo import completed as completed
 from test_continuous_learnability_demo import episode, same_state
 
 
+class PhaseOptions(TypedDict):
+    phase_updates: int
+    expected_standardization: ObservationStandardization
+    binary_gripper_axis: NotRequired[int]
+
+
 def forbidden(*_args, **_kwargs):
     pytest.fail("invalid settings admitted downstream work")
 
@@ -33,8 +40,8 @@ def forbidden(*_args, **_kwargs):
 @pytest.fixture(scope="module")
 def runs(completed):
     """Exactly33 new SGD; the requested old fixture adds24, shared once."""
-    current = [None]
-    observed = {}
+    current = ""
+    observed: dict[str, dict[str, Any]] = {}
     original_fit, original_train = (
         demo.fit_training_standardization,
         NumpyContinuousBCLearner.train_batch,
@@ -43,16 +50,16 @@ def runs(completed):
     with pytest.MonkeyPatch.context() as patch:
 
         def fit(record, **options):
-            observed[current[0]]["fits"].append((record, options))
+            observed[current]["fits"].append((record, options))
             return original_fit(record, **options)
 
         def train(owner, features, targets):
-            observed[current[0]]["trains"].append((owner, len(features)))
+            observed[current]["trains"].append((owner, len(features)))
             return original_train(owner, features, targets)
 
         def runtime(source, **options):
             owner = original_runtime(source, **options)
-            capture = observed[current[0]]
+            capture = observed[current]
             capture.update(
                 source=source, runtime=owner, options=options, initial=source.snapshot_state()
             )
@@ -80,7 +87,7 @@ def runs(completed):
             return owner
 
         def checkpoint(*args, **kwargs):
-            observed[current[0]]["states"].append(args[2].candidate_snapshot().state)
+            observed[current]["states"].append(args[2].candidate_snapshot().state)
             return original_checkpoint(*args, **kwargs)
 
         patch.setattr(demo, "fit_training_standardization", fit)
@@ -88,14 +95,16 @@ def runs(completed):
         patch.setattr(demo, "ActorShadowRuntime", runtime)
         patch.setattr(demo, "_checkpoint", checkpoint)
         for name, count, binary in (("default", 8, False), ("short", 2, False), ("mixed", 1, True)):
-            current[0] = name
+            current = name
             warm, new = (
                 (binary_episode(), binary_episode("B")) if binary else (episode(), episode("B"))
             )
-            capture = dict(fits=[], trains=[], states=[], polls=[], warm=warm, new=new)
+            capture: dict[str, Any] = dict(
+                fits=[], trains=[], states=[], polls=[], warm=warm, new=new
+            )
             observed[name] = capture
             original_inputs = asdict(warm), asdict(new)
-            options = dict(
+            options: PhaseOptions = dict(
                 phase_updates=count,
                 expected_standardization=ObservationStandardization((1.0, 0.0), (1.0, 1.0), 2),
             )
@@ -347,14 +356,14 @@ def test_should_allocate_bounded_upper_count_and_stop_without_sgd_on_failed_firs
     )
     monkeypatch.setattr(NumpyContinuousBCLearner, "train_batch", forbidden)
     result = demo.run_continuous_learnability(episode(), episode("B"), phase_updates=128)
-    source, runtime, options = captured[0]
+    source, runtime_owner, options = captured[0]
     assert result.candidate is None and result.report["complete"] is False
     assert "initial readout failed" in result.report["error"]
     assert options["budget"].budget.max_training_updates == options["max_experiences"] == 384
     assert options["budget"].updates_completed == 0
     assert result.report["settings"]["phase_updates"] == 128
     assert result.report["applied_updates"] == [] and result.report["events"] == []
-    same_state(source.snapshot_state(), runtime.actor.snapshot_state().state)
+    same_state(source.snapshot_state(), runtime_owner.actor.snapshot_state().state)
 
 
 def test_should_retain_one_permanent_charge_and_original_receipt_when_update_return_fails(
@@ -381,7 +390,7 @@ def test_should_retain_one_permanent_charge_and_original_receipt_when_update_ret
 
     monkeypatch.setattr(demo, "ActorShadowRuntime", runtime)
     result = demo.run_continuous_learnability(episode(), episode("B"), phase_updates=2)
-    source, runtime, options, initial = captured[0]
+    source, runtime_owner, options, initial = captured[0]
     report = result.report
     assert result.candidate is None and report["complete"] is False
     assert "postcommit return failed" in report["error"]
@@ -399,11 +408,11 @@ def test_should_retain_one_permanent_charge_and_original_receipt_when_update_ret
         receipt["diagnostic"]["value"]
     )
     assert (
-        len(runtime.applied_updates) == 1
-        and runtime.candidate_snapshot().state.training_examples == 2
+        len(runtime_owner.applied_updates) == 1
+        and runtime_owner.candidate_snapshot().state.training_examples == 2
     )
     same_state(initial, source.snapshot_state())
-    same_state(initial, runtime.actor.snapshot_state().state)
+    same_state(initial, runtime_owner.actor.snapshot_state().state)
     assert "work" not in report and "metrics" not in report
 
 
@@ -430,7 +439,7 @@ def test_should_revalidate_final_empty_poll_at_the_nondefault_budget(monkeypatch
 
     monkeypatch.setattr(demo, "ActorShadowRuntime", runtime)
     result = demo.run_continuous_learnability(episode(), episode("B"), phase_updates=2)
-    source, runtime, options, initial = captured[0]
+    source, runtime_owner, options, initial = captured[0]
     assert result.candidate is None and result.report["complete"] is False
     assert "final empty poll" in result.report["error"]
     assert result.report["progress"] == dict(
@@ -441,10 +450,10 @@ def test_should_revalidate_final_empty_poll_at_the_nondefault_budget(monkeypatch
     assert len(result.report["checkpoints"]) == 4
     assert (
         options["budget"].updates_completed == 6
-        and runtime.candidate_snapshot().state.training_examples == 14
+        and runtime_owner.candidate_snapshot().state.training_examples == 14
     )
     same_state(initial, source.snapshot_state())
-    same_state(initial, runtime.actor.snapshot_state().state)
+    same_state(initial, runtime_owner.actor.snapshot_state().state)
     assert "work" not in result.report and "metrics" not in result.report
 
 
@@ -482,7 +491,8 @@ def test_should_preserve_default_wrapper_call_shape_and_forward_nondefault_compo
 
     monkeypatch.setattr(demo, "run_continuous_learnability", run)
     warm, new = object(), object()
-    options, expected = {}, dict(expected_standardization=None)
+    options: dict[str, Any] = {}
+    expected: dict[str, object] = dict(expected_standardization=None)
     if count is not None:
         options["phase_updates"] = count
     if count == 2:

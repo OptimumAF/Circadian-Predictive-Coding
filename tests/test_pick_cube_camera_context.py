@@ -8,6 +8,7 @@ from dataclasses import FrozenInstanceError, asdict, replace
 import json
 import sys
 from types import ModuleType, SimpleNamespace
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -70,7 +71,7 @@ def test_should_freeze_exact_known_context_and_change_only_camera_eye_and_recipe
     owned = validate_pick_cube_camera_context(context)
     assert owned == context and owned is not context
     with pytest.raises(FrozenInstanceError):
-        context.seed = 19
+        setattr(context, "seed", 19)
     recipe = camera_context_recipe(context)
     assert recipe.recipe_id == RECIPE
     assert recipe.camera_eye == (0.3, 0.05, 0.6)
@@ -111,22 +112,23 @@ def test_should_refuse_arbitrary_or_untyped_camera_context(changes):
 )
 def test_should_revalidate_exact_context_records(damage):
     context = pick_cube_camera_context()
+    malformed: object = context
     if damage == "none":
-        context = None
+        malformed = None
     elif damage == "mapping":
-        context = asdict(context)
+        malformed = asdict(context)
     elif damage == "subclass":
 
         class Derived(PickCubeCameraContext):
             pass
 
-        context = Derived()
+        malformed = Derived()
     elif damage == "mutated_seed":
         object.__setattr__(context, "seed", 19)
     else:
         object.__setattr__(context, "context", "pick-cube")
     with pytest.raises(ValueError):
-        validate_pick_cube_camera_context(context)
+        validate_pick_cube_camera_context(cast(PickCubeCameraContext, malformed))
 
 
 @pytest.mark.parametrize(
@@ -158,6 +160,7 @@ def test_should_require_explicit_metadata_for_reserved_context_and_preserve_defa
     original = pick_cube_camera_context()
     owned = require_camera_binding(original, **options())
     object.__setattr__(original, "seed", 19)
+    assert owned is not None
     assert owned.seed == 17 and owned.context == CONTEXT
 
 
@@ -217,6 +220,7 @@ def test_should_forward_owned_camera_and_preserve_public_pixels_actual_controls_
     assert first.action[0] != 0.123456789
     assert environment.commands[0].dtype == np.float32
     assert session.episode().context == CONTEXT and session.episode().role == "train"
+    assert session.visual_work is not None
     assert session.visual_work.observation_attempts == session.visual_work.observation_returns == 3
     assert session.work == port.ManiSkillWork(2, 2, 10, 0)
     session.close()
@@ -239,7 +243,7 @@ def test_should_refuse_changed_direct_port_binding_and_keep_paid_work(
         elif damage == "removed_binding":
             session._camera_context = None
         else:
-            malformed = replace(pick_cube_camera_context(), seed=17.0)
+            malformed = replace(pick_cube_camera_context(), seed=cast(Any, 17.0))
             monkeypatch.setattr(
                 port.ManiSkillPickCubeEpisode, "camera_context", property(lambda _: malformed)
             )
@@ -312,21 +316,33 @@ def test_should_pass_exact_frozen_camera_pose_to_existing_sdk_factory(monkeypatc
     class Registered:
         pass
 
-    modules["mani_skill.envs.tasks.tabletop.pick_cube"].PickCubeEnv = Registered
-    calls, poses = [], []
+    def make_environment(**kwargs):
+        calls.append(kwargs)
+        return environment
+
+    def look_at(eye, target):
+        poses.append((eye, target))
+        return "declared-camera-pose"
+
+    calls: list[dict[str, Any]] = []
+    poses: list[tuple[tuple[float, ...], tuple[float, ...]]] = []
     environment = RGBEnvironment()
-    modules["mani_skill.utils.registration"].REGISTERED_ENVS = {
-        port.TASK_ID: SimpleNamespace(
-            cls=Registered,
-            asset_download_ids=(),
-            max_episode_steps=50,
-            make=lambda **kwargs: calls.append(kwargs) or environment,
-        )
-    }
-    modules["mani_skill.utils.registration"].TimeLimitWrapper = lambda value, horizon: value
-    modules["mani_skill.utils.sapien_utils"].look_at = lambda eye, target: (
-        poses.append((eye, target)) or "declared-camera-pose"
+    registration = modules["mani_skill.utils.registration"]
+    setattr(modules["mani_skill.envs.tasks.tabletop.pick_cube"], "PickCubeEnv", Registered)
+    setattr(
+        registration,
+        "REGISTERED_ENVS",
+        {
+            port.TASK_ID: SimpleNamespace(
+                cls=Registered,
+                asset_download_ids=(),
+                max_episode_steps=50,
+                make=make_environment,
+            )
+        },
     )
+    setattr(registration, "TimeLimitWrapper", lambda value, horizon: value)
+    setattr(modules["mani_skill.utils.sapien_utils"], "look_at", look_at)
     monkeypatch.setattr(port, "_require_cpu_kinematics", lambda: None)
     monkeypatch.setattr(
         port, "version", lambda name: {"mani_skill": "3.0.1", "sapien": "3.0.3"}[name]
@@ -393,6 +409,7 @@ def test_should_refuse_relabeling_or_corrupted_camera_teacher_qualification(boun
         visual_observation=True, camera_context=pick_cube_camera_context()
     )
     data = result.candidate_episode
+    assert data is not None
     if damage == "lost_context":
         result = replace(result, camera_context=None)
     elif damage in ("lost_context_relabel_context", "lost_context_relabel_identity"):
@@ -431,9 +448,9 @@ def test_should_refuse_relabeling_or_corrupted_camera_teacher_qualification(boun
     elif damage == "guard_metadata":
         result = replace(result, guard_seed=31)
     elif damage == "observed_type":
-        result = replace(result, observed_success=1)
+        result = replace(result, observed_success=cast(Any, 1))
     else:
-        result = replace(result, final_success=1)
+        result = replace(result, final_success=cast(Any, 1))
     assert not result.qualified
     with pytest.raises(ValueError):
         result.training_episode()
@@ -450,7 +467,9 @@ def test_should_refuse_relabeling_or_corrupted_camera_teacher_qualification(boun
 )
 def test_should_refuse_invalid_teacher_camera_request_before_port(boundary, changes):
     environment, calls, _ = boundary
-    arguments = dict(visual_observation=True, camera_context=pick_cube_camera_context())
+    arguments: dict[str, Any] = dict(
+        visual_observation=True, camera_context=pick_cube_camera_context()
+    )
     arguments.update(changes)
     with pytest.raises(ValueError):
         teacher.collect_task_teacher(**arguments)
@@ -463,7 +482,7 @@ def test_should_stop_teacher_on_late_camera_or_recipe_swap_and_keep_paid_work(
 ):
     environment, _, _ = boundary
     geometry = teacher._geometry
-    recipe_property = port.ManiSkillPickCubeEpisode.observation_recipe
+    recipe_property = vars(port.ManiSkillPickCubeEpisode)["observation_recipe"]
 
     if phase == "after_geometry":
 
@@ -499,6 +518,7 @@ def test_should_stop_teacher_on_late_camera_or_recipe_swap_and_keep_paid_work(
         == result.teacher_actions
         == {"after_geometry": 1, "after_step": 1, "cleanup": 2}[phase]
     )
+    assert result.visual_work is not None
     assert result.visual_work.observation_returns == len(environment.commands) + 1
     with pytest.raises(ValueError):
         result.training_episode()
@@ -519,13 +539,17 @@ def test_should_reject_equal_but_untyped_returned_camera_metadata(
     boundary, monkeypatch, entry, phase
 ):
     environment, _, directory = boundary
-    getter = port.ManiSkillPickCubeEpisode.camera_context
+    getter = vars(port.ManiSkillPickCubeEpisode)["camera_context"]
 
     def observed(session):
         changed = (
             bool(environment.commands) if phase == "after_step" else bool(environment.close_calls)
         )
-        return replace(pick_cube_camera_context(), seed=17.0) if changed else getter.fget(session)
+        return (
+            replace(pick_cube_camera_context(), seed=cast(Any, 17.0))
+            if changed
+            else getter.fget(session)
+        )
 
     monkeypatch.setattr(port.ManiSkillPickCubeEpisode, "camera_context", property(observed))
     if entry == "teacher":
@@ -535,16 +559,17 @@ def test_should_reject_equal_but_untyped_returned_camera_metadata(
         assert not result.qualified and result.error
         with pytest.raises(ValueError):
             result.training_episode()
+        assert result.work is not None
         assert result.work.completed_steps == (1 if phase == "after_step" else 2)
     else:
-        result = smoke.run_frozen_rollout(
+        rollout = smoke.run_frozen_rollout(
             directory / "typed-metadata.json",
             visual_observation=True,
             camera_context=pick_cube_camera_context(),
         )
-        assert result.report["complete"] is False and result.report["visual_recipe_exact"] is None
-        assert result.report["visual_recipe_error"]
-        assert result.report["work"]["completed_steps"] == (1 if phase == "after_step" else 2)
+        assert rollout.report["complete"] is False and rollout.report["visual_recipe_exact"] is None
+        assert rollout.report["visual_recipe_error"]
+        assert rollout.report["work"]["completed_steps"] == (1 if phase == "after_step" else 2)
     assert environment.close_calls == 1
 
 
@@ -624,8 +649,8 @@ def test_should_reject_late_rollout_camera_binding_and_keep_completed_work(
 ):
     environment, _, directory = boundary
     original_step, original_close = environment.step, environment.close
-    recipe_property = port.ManiSkillPickCubeEpisode.observation_recipe
-    context_property = port.ManiSkillPickCubeEpisode.camera_context
+    recipe_property = vars(port.ManiSkillPickCubeEpisode)["observation_recipe"]
+    context_property = vars(port.ManiSkillPickCubeEpisode)["camera_context"]
     changed = []
     if phase in ("after_step", "camera_context"):
 

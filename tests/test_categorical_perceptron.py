@@ -9,6 +9,8 @@ from dataclasses import FrozenInstanceError
 import pickle
 import random
 
+from typing import Any
+
 import numpy as np
 import pytest
 
@@ -188,7 +190,8 @@ def test_should_refuse_invalid_policy(dim, classes):
     ],
 )
 def test_should_refuse_invalid_batch_without_changing_original(fault):
-    features, targets = np.zeros((2, 2)), np.zeros((2, 1))
+    features: Any = np.zeros((2, 2))
+    targets: Any = np.zeros((2, 1))
     if fault == "list":
         features = features.tolist()
     elif fault == "float32":

@@ -315,6 +315,7 @@ def test_native_failed_scaled_step_discards_staged_mutation_and_preserves_comple
     assert_tree(torch, learner.snapshot_state(), saved)
 
 
+@pytest.mark.prospective_native
 def test_native_rate_example_preserves_original_source_actor_and_policy():
     from scripts.bounded_rate_action_example import run_example
 

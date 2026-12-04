@@ -246,7 +246,8 @@ def test_should_refuse_mixed_weighted_h32_cli_before_dispatch(monkeypatch, extra
 def test_should_route_owned_warm_state_and_preserve_scripted_paid_failure(
     monkeypatch, method, mode, point
 ):
-    data = tuple(pilot._history_packets(items) for items in raw_probe_data())
+    train, evaluation = raw_probe_data()
+    data = (pilot._history_packets(train), pilot._history_packets(evaluation))
     monitors = packets()[:2]
     initial = SimpleNamespace(
         policy={"method": method, "hidden_dim": 32},

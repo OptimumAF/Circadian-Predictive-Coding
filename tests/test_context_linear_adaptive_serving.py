@@ -183,6 +183,7 @@ def test_should_refuse_mixed_owned_adaptive_modes_before_source(changes, monkeyp
         live.run_case(None, **args)
 
 
+@pytest.mark.prospective_native
 def test_should_execute_one_full_adaptive_ls_cli_with_real_fit_and_ack_receipts():
     output = (
         Path("artifacts/runs/context-linear-adaptive-serving-20261029")

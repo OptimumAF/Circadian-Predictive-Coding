@@ -5,8 +5,10 @@ explicit H32 recipes. Their history was not executed: these checks establish
 copy ownership and admission behavior, never acquisition or game performance.
 """
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import replace
+from typing import TypedDict
 
 import pytest
 
@@ -35,11 +37,16 @@ def checkpoint(method, *, width=32, rows=54):
     return state
 
 
+class CheckpointOptions(TypedDict, total=False):
+    catalogue_rows: int
+    wide_neural: bool
+
+
 def bind(route, state, method, *, width=32, rows=54):
     operation = (
         shared._invariant_feature_snapshot if route == "shared" else pilot._invariant_snapshot
     )
-    options = {} if rows == 9 else {"catalogue_rows": 54}
+    options: CheckpointOptions = {} if rows == 9 else {"catalogue_rows": 54}
     if width == 32:
         options["wide_neural"] = True
     return operation(state, 128, f"public_invariant_{method}", **options)
@@ -103,13 +110,11 @@ def test_should_revalidate_current_native_weights_instead_of_reusing_a_prior_cop
 @pytest.mark.parametrize("width,rows", ((8, 9), (8, 54), (32, 54)))
 def test_should_preserve_counter_only_none_return_for_existing_callers(method, width, rows):
     state = checkpoint(method, width=width, rows=rows)
-    options = {} if rows == 9 else {"catalogue_rows": 54}
+    options: CheckpointOptions = {} if rows == 9 else {"catalogue_rows": 54}
     if width == 32:
         options["wide_neural"] = True
-    assert (
-        shared._invariant_feature_counter(state, 128, f"public_invariant_{method}", **options)
-        is None
-    )
+    counter: Callable[..., object] = shared._invariant_feature_counter
+    assert counter(state, 128, f"public_invariant_{method}", **options) is None
 
 
 @pytest.mark.parametrize("method", METHODS)

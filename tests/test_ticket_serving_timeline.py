@@ -252,6 +252,7 @@ def native_result():
     return result
 
 
+@pytest.mark.prospective_native
 def test_native_live_episode_versions_original_causal_receipts_and_priorities(native_result):
     r = native_result
     assert r["training_work"] == dict(
@@ -278,6 +279,7 @@ def test_native_live_episode_versions_original_causal_receipts_and_priorities(na
     assert r["final_examples"] == r["reserved_probe_updates"] == r["replay_examples"] == 0
 
 
+@pytest.mark.prospective_native
 def test_native_live_task_records_do_not_become_feedback_or_promotion_guards(native_result):
     r = native_result
     assert r["controller_work"]["feedback_rows"] == 12

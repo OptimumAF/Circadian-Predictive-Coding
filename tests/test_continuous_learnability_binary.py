@@ -9,6 +9,7 @@ import json
 import math
 import sys
 from types import SimpleNamespace
+from typing import Any, TypedDict
 
 import numpy as np
 import pytest
@@ -88,13 +89,17 @@ def initial_objective(record, state, *, binary):
     return total / (2 * len(record.transitions))
 
 
+class ObjectiveOptions(TypedDict, total=False):
+    binary_gripper_axis: int
+
+
 @pytest.fixture(scope="module")
 def paired():
     """Exactly two24-update recipes shared by all complete-arm assertions."""
     warm, new = episode(), episode("B")
     inputs = asdict(warm), asdict(new)
-    current = [None]
-    observed = {
+    current = ""
+    observed: dict[str, dict[str, Any]] = {
         name: dict(fits=[], trains=[], kernels=[], checkpoints={}) for name in ("mse", "mixed")
     }
     original_runtime, original_fit = demo.ActorShadowRuntime, demo.fit_training_standardization
@@ -106,29 +111,27 @@ def paired():
     with pytest.MonkeyPatch.context() as patch:
 
         def fit(record):
-            observed[current[0]]["fits"].append(record)
+            observed[current]["fits"].append(record)
             return original_fit(record)
 
         def runtime(source, **options):
             value = original_runtime(source, **options)
-            observed[current[0]].update(
+            observed[current].update(
                 source=source, runtime=value, options=options, initial=source.snapshot_state()
             )
             return value
 
         def train(owner, features, targets):
-            observed[current[0]]["trains"].append((owner, len(features)))
+            observed[current]["trains"].append((owner, len(features)))
             return original_train(owner, features, targets)
 
         def kernel(features, *args, **kwargs):
-            observed[current[0]]["kernels"].append(
-                (len(features), kwargs.get("binary_gripper_axis"))
-            )
+            observed[current]["kernels"].append((len(features), kwargs.get("binary_gripper_axis")))
             return original_kernel(features, *args, **kwargs)
 
         def checkpoint(*args, **kwargs):
             state = args[2].candidate_snapshot().state
-            observed[current[0]]["checkpoints"][state.completed_updates] = state
+            observed[current]["checkpoints"][state.completed_updates] = state
             return original_checkpoint(*args, **kwargs)
 
         patch.setattr(demo, "fit_training_standardization", fit)
@@ -138,8 +141,8 @@ def paired():
         patch.setattr(demo, "_checkpoint", checkpoint)
         results = {}
         for name, axis in (("mse", None), ("mixed", 1)):
-            current[0] = name
-            options = {} if axis is None else {"binary_gripper_axis": axis}
+            current = name
+            options: ObjectiveOptions = {} if axis is None else {"binary_gripper_axis": axis}
             results[name] = demo.run_continuous_learnability(
                 warm,
                 new,

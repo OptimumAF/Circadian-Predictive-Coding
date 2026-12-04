@@ -8,6 +8,7 @@ import pickle
 import numpy as np
 import pytest
 
+from scripted_process_memory import scripted_rss_sampler
 from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_affine_probe as binding
 from src.adapters import minigrid_context_linear_learner as port
@@ -64,6 +65,7 @@ def scripted_collector(monkeypatch):
         return packets()
 
     monkeypatch.setattr(binding.reserved, "_collect_probe_sources", collect)
+    monkeypatch.setattr(binding, "ProcessRssSampler", scripted_rss_sampler)
     return captured
 
 

@@ -2,16 +2,13 @@
 
 import ast
 import os
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
-SOURCE = (
-    Path(__file__).resolve().parents[1]
-    / "artifacts/runs/continuous-affine-feasibility-20261101/fit_observe.py"
-)
+SOURCE = RUN_DRIVERS / "continuous-affine-feasibility-20261101/fit_observe.py"
 
 
 def helpers(now=0.0, peak=64):

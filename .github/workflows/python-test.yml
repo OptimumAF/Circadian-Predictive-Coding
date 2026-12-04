@@ -1,0 +1,116 @@
+name: Python test shards
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        type: string
+        required: true
+
+jobs:
+  test-shard:
+    name: Shard ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-minigrid.txt
+          python -m pip install -r requirements-resnet.txt --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Verify CPU backend
+        run: |
+          python -c "import torch, torchvision; assert torch.version.cuda is None, 'Expected CPU-only Torch wheel'; print('Torch', torch.__version__, 'torchvision', torchvision.__version__)"
+
+      - name: Lint
+        if: ${{ matrix.shard == 0 }}
+        run: ruff check .
+
+      - name: Type check
+        if: ${{ matrix.shard == 0 }}
+        run: mypy src tests scripts
+
+      - name: Test
+        shell: bash
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+          # Keep tiny numerical fixtures and timed child processes from oversubscribing
+          # the host through native libraries that default to several threads each.
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+          MKL_NUM_THREADS: '1'
+        run: |
+          # Match the earlier fresh-interpreter groups of 64 sorted test files.
+          # Isolate modules with absolute process limits and timed child-process checks.
+          find tests -type f -name 'test_*.py' -print0 | sort -z > "$RUNNER_TEMP/test-files"
+          mapfile -d '' files < "$RUNNER_TEMP/test-files"
+          batch_size=64
+          start=$((batch_size * SHARD))
+          step=$((batch_size * SHARDS))
+          test "$start" -lt "${#files[@]}"
+          status=0
+          run_tests() {
+            local group="$1"
+            shift
+            python -m pytest -q --tb=line -m 'not prospective_native' \
+              --basetemp="$RUNNER_TEMP/pytest-$group" "$@" || status=1
+          }
+          for (( offset=start; offset<${#files[@]}; offset+=step )); do
+            batch=()
+            for file in "${files[@]:offset:batch_size}"; do
+              # Absolute process RSS limits must include the workload's own imports
+              # and memory, without allocations retained by unrelated test modules.
+              case "${file##*/}" in
+                test_candidate_training_feedback.py|test_catalog_candidate_probe.py|test_catalog_live_recipes.py|\
+                test_catalog_live_serving.py|test_catalog_ticket_comparison.py|test_catalog_ticket_stream.py|\
+                test_catalog_window_publication.py|test_catalogue_capacity.py|test_contrast_sensor_demo.py|\
+                test_context_head_fresh_workflow.py|test_context_minimum_change_paired_train.py|\
+                test_fresh_bp_ticket_demo.py|test_fresh_paired_serving.py|test_incident_rehearsal.py|\
+                test_joint_context_perceptron.py|test_joint_context_retention_comparison.py|\
+                test_minigrid_bp_update_route.py|test_minigrid_controller_validation.py|\
+                test_minigrid_correct_ack.py|test_minigrid_minimum_change_stream.py|\
+                test_minigrid_nuisance_validation.py|test_minigrid_paired_probe_native.py|test_minigrid_pc_update_native.py|test_minigrid_perceptron_fit.py|\
+                test_minigrid_readout_sharing.py|test_minigrid_relax64_native.py|test_minigrid_shift_diagnostics.py|\
+                test_minigrid_weighted_catalogue_native.py|test_minigrid_weighted_pc_native.py|\
+                test_minigrid_weighted_pc_update_native.py|test_minigrid_weighted_relax64_native.py|\
+                test_minigrid_wide_learnability.py|test_minigrid_wide_neural_fit.py|\
+                test_minigrid_wide_probe_games.py|test_minigrid_wide_train_rollout.py|test_ordinary_fourth_task.py|\
+                test_ordinary_linear_reserved_probe.py|test_phase_matched_controllers.py|\
+                test_probe_input_diagnostics.py|test_provider_deferred_construction.py|\
+                test_provider_mixed_construction.py|test_published_affine_cli.py|test_recurrent_readout.py|\
+                test_recurrent_readout_probe.py|test_recurrent_readout_sequential.py|test_recurrent_replay.py|\
+                test_recurring_affine_readout.py|test_recurring_affine_stream.py|test_recurring_current_control.py|\
+                test_retained_a4_rehearsal.py|test_retained_adaptation_workflow.py|\
+                test_retained_context_linear_games.py|test_retained_memory_probe.py|test_retained_memory_return.py|\
+                test_retained_memory_workflow.py|test_retained_native_boundary.py|test_retained_nearest_memory.py|\
+                test_retained_probe_preflight.py|test_retained_training_learnability.py|\
+                test_retained_training_native.py|test_scheduled_pause.py|test_scheduled_sensor_demo.py|\
+                test_sensor_heldout.py|test_sensor_methods.py|test_sensor_monitoring_integration.py|\
+                test_sensor_probe_integration.py|test_sensor_replay.py|test_stationary_sensor_demo.py|\
+                test_temporal_decision_reference.py|test_ticket_bp_qualification.py|test_ticket_catalog_control.py|\
+                test_ticket_ce_rehearsal.py|test_ticket_ce_task_guards.py|test_ticket_ce_tasks.py|\
+                test_ticket_linear_reference.py|test_weighted_recurrent_context.py|test_withheld_context_orders.py)
+                  run_tests "${file##*/}" "$file"
+                  ;;
+                *) batch+=("$file") ;;
+              esac
+            done
+            if (( ${#batch[@]} > 0 )); then
+              run_tests "$offset" "${batch[@]}"
+            fi
+          done
+          exit "$status"

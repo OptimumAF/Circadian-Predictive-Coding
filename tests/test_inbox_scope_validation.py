@@ -1,6 +1,7 @@
 """Scope validation must preserve the original metadata and callback contract."""
 
 from dataclasses import replace
+from typing import cast
 
 import pytest
 
@@ -194,7 +195,7 @@ def test_should_keep_original_callback_order_and_snapshot_semantics(effect):
     observed = []
     for check in (original_scope, ExperienceInbox._require_training_scope):
         inbox, source, _ = make_inbox("probe_train")
-        trace = []
+        trace: list[str] = []
         permissions = source.permissions
         callback = PermissionCallback(source, trace, effect)
         object.__setattr__(permissions, "replay", callback)
@@ -203,13 +204,13 @@ def test_should_keep_original_callback_order_and_snapshot_semantics(effect):
             (first, second, tuple(trace), source.sample_id, source.permissions is permissions)
         )
     assert observed[0] == observed[1]
-    first, second, trace, sample_id, same_permissions = observed[1]
+    first, second, observed_trace, sample_id, same_permissions = observed[1]
     if effect == "raise":
         assert first == second == (RuntimeError, "permission callback stopped validation")
-        assert trace == ("permission bool", "permission bool")
+        assert observed_trace == ("permission bool", "permission bool")
         assert sample_id == "sample" and same_permissions
     else:
-        assert trace == ("permission bool",)
+        assert observed_trace == ("permission bool",)
         assert second == (
             ValueError,
             "sample_id must be a nonempty identifier without surrounding whitespace",
@@ -261,7 +262,7 @@ def test_should_preserve_label_and_permission_constructor_errors():
     ):
         LabelArrival(**(vars(label) | {"event_id": "", "arrived_at": -1, "role": "bad"}))
     with pytest.raises(ValueError, match="^experience permissions must be exact boolean flags$"):
-        ExperiencePermissions(training=1)
+        ExperiencePermissions(training=cast(bool, 1))
 
 
 class MetadataString(str):

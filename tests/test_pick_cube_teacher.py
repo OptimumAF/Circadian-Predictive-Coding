@@ -111,7 +111,7 @@ def test_should_normalize_native_coordinates_to_owned_frozen_float_tuples():
         type(item) is float for point in (value.tcp, value.cube, value.goal) for item in point
     )
     with pytest.raises(FrozenInstanceError):
-        value.tcp = (0.0, 0.0, 0.0)
+        setattr(value, "tcp", (0.0, 0.0, 0.0))
 
 
 @pytest.mark.parametrize("steps", [0, 8, 16, 22, 40])

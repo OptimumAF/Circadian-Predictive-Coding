@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from scripted_process_memory import scripted_rss_sampler
 from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_affine_rehearsal as study
 from src.adapters.minigrid_context_linear_learner import ContextLinearLearner
@@ -143,6 +144,7 @@ def test_should_execute_both_real_private_two_fit_recipes_without_source_prefix_
 
 @pytest.mark.parametrize("fault", ["updates", "rows", "head", "failed"])
 def test_should_refuse_wrong_warm_state_before_forks(monkeypatch, fault):
+    monkeypatch.setattr(study, "ProcessRssSampler", scripted_rss_sampler)
     saved = state()
     if fault == "updates":
         saved = replace(saved, completed_updates=5)
@@ -167,6 +169,7 @@ def closed_value(callback, name):
 
 
 def setup_fake(monkeypatch, prepared, fault=None):
+    monkeypatch.setattr(study, "ProcessRssSampler", scripted_rss_sampler)
     old, probes, witness, monitors, spans, training, evaluation = prepared
     monkeypatch.setattr(study.original, "_prepare_monitors", lambda *a: (witness, monitors, spans))
     monkeypatch.setattr(study, "prepare_selected_probe", lambda *a: (training, evaluation))

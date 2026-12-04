@@ -5,14 +5,13 @@ from functools import wraps
 import gzip
 import importlib.util
 import json
-from pathlib import Path
 from typing import Any
 
 import pytest
 
-STAGE = (
-    Path(__file__).resolve().parents[1] / "artifacts/runs/minigrid-isolated-affine-native-20261031"
-)
+from recorded_driver_paths import RUN_DRIVERS
+
+STAGE = RUN_DRIVERS / "minigrid-isolated-affine-native-20261031"
 spec = importlib.util.spec_from_file_location("isolated_game_case", STAGE / "case_checks.py")
 assert spec and spec.loader
 gate = importlib.util.module_from_spec(spec)

@@ -8,6 +8,7 @@ No other tests train. The executable runner owns the aggregate budget.
 from dataclasses import asdict, replace
 import json
 import sys
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -43,7 +44,7 @@ def batch():
 def completed():
     owner, corrections = source(), batch()
     initial, original_batch = owner.snapshot_state(), asdict(corrections)
-    captured = dict(trains=[], runtimes=[], forks=[])
+    captured: dict[str, Any] = dict(trains=[], runtimes=[], forks=[])
     runtime_factory = demo.ActorShadowRuntime
     original_train = NumpyContinuousBCLearner.train_batch
     original_fork = NumpyContinuousBCLearner.fork
@@ -130,6 +131,7 @@ def test_should_preserve_original_label_ticks_unique_exposure_ids_and_all_charge
     json.dumps(report, allow_nan=False)
 
 
+@pytest.mark.prospective_native
 def test_should_match_direct_reference_from_full_pretrained_momentum(completed):
     """Exactly8 additional SGD; executable runner selects this once globally."""
     owner, corrections, initial, result, _ = completed
@@ -218,7 +220,7 @@ def test_should_refuse_unarrived_or_invalid_time_before_fork(monkeypatch, now):
     ],
 )
 def test_should_refuse_invalid_source_or_corrections_before_fork(monkeypatch, damage):
-    options = {}
+    options: dict[str, Any] = {}
     if damage == "source_role":
         options["training_role"] = "probe_train"
     elif damage == "binary":
@@ -290,7 +292,7 @@ def test_should_refuse_replaced_preceding_receipt_before_admitting_another_updat
     initial = owner.snapshot_state()
     captured = []
     factory, check_owners = demo.ActorShadowRuntime, demo._require_owners
-    altered = []
+    altered: list[bool] = []
 
     def runtime(model, **options):
         created = factory(model, **options)
@@ -454,6 +456,7 @@ def test_should_collect_update_and_roll_out_both_train_contexts_without_changing
 
     def update(model, corrections, *, now):
         result = actual_update(model, corrections, now=now)
+        assert result.candidate is not None
         captured.append((corrections, now, result, result.candidate.snapshot_state()))
         return result
 
@@ -500,7 +503,9 @@ def test_should_collect_update_and_roll_out_both_train_contexts_without_changing
     corrections, now, updated, candidate_state = captured[0]
     assert now == 3 and corrections.train_seed == 19
     assert updated.report["progress"]["updates_completed"] == 8
-    assert_same_state(candidate_state, updated.candidate.snapshot_state())
+    candidate = updated.candidate
+    assert candidate is not None
+    assert_same_state(candidate_state, candidate.snapshot_state())
     assert candidate_state.completed_updates == 40 and candidate_state.training_examples == 944
     for index, name in enumerate(("collection.json", "updated-17.json", "updated-19.json")):
         report = reports[name]
@@ -509,7 +514,7 @@ def test_should_collect_update_and_roll_out_both_train_contexts_without_changing
         assert report["source_updates"] == (32 if index == 0 else 40)
         assert report["source_training_rows"] == (928 if index == 0 else 944)
         assert ("corrections" in report) is (index == 0)
-        predictor = owner if index == 0 else updated.candidate
+        predictor = owner if index == 0 else candidate
         for row, command in zip(
             report["episode"]["transitions"], environments[index].commands, strict=True
         ):
@@ -532,7 +537,7 @@ def test_should_stop_pipeline_at_failed_stage_and_preserve_returned_reports(
     environments, directory = boundary
     owner = source()
     initial = owner.snapshot_state()
-    collected = []
+    collected: list[tuple[int, smoke.FrozenRolloutResult]] = []
     real_rollout = smoke.run_frozen_rollout
 
     def rollout(output, **options):
@@ -604,7 +609,7 @@ def test_should_stop_pipeline_at_failed_stage_and_preserve_returned_reports(
 )
 def test_should_refuse_invalid_pipeline_admission_without_creating_scene(boundary, damage):
     environments, directory = boundary
-    options = {}
+    options: dict[str, Any] = {}
     if damage == "role":
         options["training_role"] = "probe_train"
     elif damage == "binary":
@@ -619,7 +624,9 @@ def test_should_refuse_invalid_pipeline_admission_without_creating_scene(boundar
         smoke.run_corrective_adaptation(
             source(**options),
             output_directory=output,
-            visual_observation=1 if damage == "visual_flag" else damage == "visual_dimension",
+            visual_observation=cast(bool, 1)
+            if damage == "visual_flag"
+            else damage == "visual_dimension",
         )
     assert environments == []
     if damage == "existing_directory":

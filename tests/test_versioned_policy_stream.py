@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from retained_artifact import retained_artifact
 
 from scripts import recurring_ticket_workflow_example as study
 from scripts import run_ticket_workflow as teacher
@@ -25,13 +26,15 @@ from src.core.ticket_workflow import (
 from test_ticket_workflow import decision
 
 
-def test_default_v2_teacher_is_exact_saved_accepted_bytes_and_explicit_default():
-    prior = json.loads(
-        Path("artifacts/runs/local-ticket-workflow-20261022/actual.json").read_bytes()
-    )
+def test_default_teacher_uses_explicit_v2():
+    assert teacher.training_cases() == teacher.training_cases(policy_version="v2")
+
+
+def test_default_v2_teacher_matches_saved_training_cases():
+    path = retained_artifact(Path("artifacts/runs/local-ticket-workflow-20261022/actual.json"))
+    prior = json.loads(path.read_bytes())
     actual = json.loads(json.dumps([asdict(c) for c in teacher.training_cases()]))
     assert actual == prior["training_cases"]
-    assert teacher.training_cases() == teacher.training_cases(policy_version="v2")
 
 
 @pytest.mark.parametrize(
@@ -261,6 +264,7 @@ def test_explicit_cli_preserves_default_dispatch_and_occupied_output(tmp_path, m
     assert not (tmp_path / "bad.json").exists()
 
 
+@pytest.mark.prospective_native
 def test_sole_fixed_perceptron_policy_case():
     output = os.environ.get("VERSIONED_POLICY_CASE_REPORT")
     if not output:

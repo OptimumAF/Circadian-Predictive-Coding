@@ -41,6 +41,7 @@ def completed():
     return result
 
 
+@pytest.mark.prospective_native
 def test_native_study_declares_before_work_and_uses_distinct_actual_streams(completed):
     r = completed
     assert r["declared_at"] == 0 and r["protocol"]["policy"]["mode"] == "periodic"
@@ -88,6 +89,7 @@ def test_native_study_declares_before_work_and_uses_distinct_actual_streams(comp
     assert r["chronology"]["attempts"] == 3 and not r["chronology"]["stopped"]
 
 
+@pytest.mark.prospective_native
 def test_sealed_evaluation_is_detached_and_has_zero_training_or_promotion(completed):
     r = completed
     assert r["sealed_training_updates"] == r["sealed_promotions"] == 0
@@ -114,6 +116,7 @@ def test_sealed_evaluation_is_detached_and_has_zero_training_or_promotion(comple
         )
 
 
+@pytest.mark.prospective_native
 def test_applied_violations_are_not_confused_with_refused_actions_or_wrong_task(completed):
     episode = deepcopy(completed["sealed_episodes"][0]["episode"])
     assert demo._violation_count([episode]) == 0

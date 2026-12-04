@@ -8,6 +8,7 @@ Every game evaluator is replaced with an explicit paid-work fixture.
 from copy import deepcopy
 import pickle
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -17,6 +18,7 @@ from src.adapters import minigrid_probe_rollout as live
 from src.adapters.invariant_torch_feature_learner import InvariantTorchFeatureLearner
 from src.adapters.torch_feature_learner import TorchFeatureLearner
 from src.adapters.torch_feature_rehearsal_pilot import _same_state
+from src.app.toy_execution_budget import ToyBudgetSession
 from test_minigrid_deferred_probe_rollout import completed_budget
 from test_minigrid_joint_catalogue_route import METHODS
 from test_minigrid_wide_probe_games import declared_state, paid_report
@@ -50,7 +52,7 @@ def forbid_learning_and_prediction(monkeypatch):
 
 @pytest.fixture
 def wide_games(monkeypatch):
-    work = dict(calls=[], callback=None)
+    work: dict[str, Any] = dict(calls=[], callback=None)
 
     def evaluate(owner, state, **options):
         work["calls"].append((owner, state, options))
@@ -69,7 +71,8 @@ def capture_all(native_states, method="bp", *, extended=False):
     manager = deferred.DeferredProbeRollouts(
         wide_method=method, extended_wide_probe_budget=extended
     )
-    owners, budgets = [], []
+    owners = []
+    budgets: list[ToyBudgetSession] = []
     for index, (origin, phase) in enumerate(deferred.ORDER):
         owner = SimpleNamespace(state=deepcopy(native_states[method][index]))
         owner.snapshot_state = lambda owner=owner: owner.state
@@ -456,7 +459,7 @@ def test_should_refuse_same_clock_but_wrong_full_restore_before_admitting_game(
             restore(state)
             reader._native._head.bias_output.data.add_(0.125)
 
-        reader.restore_state = wrong_restore
+        monkeypatch.setattr(reader, "restore_state", wrong_restore)
         return reader
 
     monkeypatch.setattr(deferred, "InvariantTorchFeatureLearner", wrong_factory)

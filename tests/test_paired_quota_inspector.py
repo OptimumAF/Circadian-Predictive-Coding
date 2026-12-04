@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from retained_artifact import retained_artifact
 from src.app.key_door_inspector import project_key_door_report
 from src.app.paired_quota_inspector import project_paired_quota_report
 
@@ -31,7 +32,8 @@ PATHS = {
 @pytest.fixture(scope="module")
 def saved():
     return {
-        key: json.loads((ROOT / path).read_text(encoding="utf-8")) for key, path in PATHS.items()
+        key: json.loads(retained_artifact(ROOT / path).read_text(encoding="utf-8"))
+        for key, path in PATHS.items()
     }
 
 

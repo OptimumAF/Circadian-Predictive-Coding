@@ -1,4 +1,12 @@
 # Whole-byte Python source protocols require authored bytes, including mixed EOL.
 *.py -text whitespace=cr-at-eol
+# Archived upstream test inputs retain their exact downloaded bytes.
+tools/pytest_recorded_drivers/**/*.py.txt -text whitespace=cr-at-eol
+tools/pytest_recorded_drivers/**/LICENSE -text whitespace=cr-at-eol
+tools/pytest_recorded_drivers/**/protocol.json -text whitespace=cr-at-eol
+tools/pytest_recorded_drivers/**/describe.json -text whitespace=cr-at-eol
 # The qualified CPU example is bound to exact project-generated JSON bytes.
 examples/context_head_source/source.json -text
+examples/ticket_workflow/*.json -text
+examples/continuous_comparison/controls.json -text whitespace=cr-at-eol
+examples/minigrid_affine_train/episodes.json -text whitespace=cr-at-eol

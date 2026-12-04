@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from dataclasses import asdict
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -15,6 +16,7 @@ from scripts.recurring_ticket_workflow_example import episode_slots
 from scripts.ticket_controller_streams import POLICY_CHANGE_CHECKPOINTS
 from src.app.ticket_workflow import run_workflow_episode
 from src.core.ticket_workflow import ACTION_IDS, WorkflowCapabilities, WorkflowState
+from test_context_controller_learning import fitted as fitted_controller
 from test_ticket_workflow import decision
 
 SOURCE = Path("artifacts/runs/bp-ticket-fit-qualification-20261023/actual.json")
@@ -154,7 +156,28 @@ def fixture(tmp_path, monkeypatch):
     source = tmp_path / "source.json"
     source.write_bytes(b"literal-source")
     fit = tmp_path / "fit.json"
-    fit.write_bytes(FITTED.read_bytes())
+    policy = asdict(fitted_controller())
+    work = dict(
+        attempted_updates=4,
+        attempted_rows=24,
+        returned_updates=4,
+        unreturned_work_unknown=False,
+    )
+    fit_bytes = json.dumps(
+        dict(
+            complete=True,
+            definition="learned_contextual_controller_v1",
+            source_sha256=demo.context.SOURCE_SHA,
+            fitted_policy=policy,
+            training_state=dict(fitted=policy, completed=4),
+            trials=[dict(result=dict(training_work=work)) for _ in range(4)],
+            total_training_work=dict(attempted_updates=16, attempted_rows=96),
+            costs=dict(elapsed_seconds=1.0),
+        ),
+        allow_nan=False,
+    ).encode("utf8")
+    fit.write_bytes(fit_bytes)
+    monkeypatch.setattr(study, "POLICY_FITTED_SHA", sha256(fit_bytes).hexdigest())
     state = SimpleNamespace(
         order=[], returned=[], source=source, fit=fit, train_hook=None, read_hook=None
     )
@@ -354,6 +377,7 @@ def test_new_cli_requires_fit_preserves_default_and_exclusive_output(tmp_path, m
     assert len(calls) == 1
 
 
+@pytest.mark.prospective_native
 def test_sole_frozen_native_policy_comparison():
     output = os.environ.get("PHASE_MATCHED_COMPARISON_REPORT")
     if not output:

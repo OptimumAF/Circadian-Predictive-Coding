@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict
 from copy import deepcopy
 from hashlib import sha256
 import json
@@ -11,20 +10,23 @@ import subprocess
 from typing import Any
 
 import pytest
+from factor_cli_value_fixtures import factor_source_root, retained_factor_result
 
 from scripts import run_p63_gating_pilot as study
-from src.app.continual_gating_pilot import fixed_gating_pilot_manifest, run_gating_pilot
+
+
+RETAINED = study.REPO_ROOT / "artifacts/runs/p63-gating-pilot"
+RESULT_SHA256 = "ede5ebcd618c663c6cc34a142f81ea6fef8ead627069edc0019ac8e5dda516f7"
 
 
 def complete_payload() -> dict[str, Any]:
-    return study.parse_finite_json(
-        json.dumps(asdict(run_gating_pilot(fixed_gating_pilot_manifest())))
-    )
+    return retained_factor_result(study, RETAINED, RESULT_SHA256)
 
 
 def test_should_save_frozen_request_before_worker_and_audit_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    factor_source_root(tmp_path, monkeypatch, study)
     paths = study.artifact_paths(tmp_path)
     payload = complete_payload()
     calls = 0
@@ -61,6 +63,7 @@ def test_should_record_timeout_without_publishing_result(
     def timeout(command: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
         raise subprocess.TimeoutExpired(command, kwargs["timeout"])
 
+    factor_source_root(tmp_path, monkeypatch, study)
     monkeypatch.setattr(study.subprocess, "run", timeout)
     with pytest.raises(subprocess.TimeoutExpired):
         study.run_bounded_pilot(tmp_path)

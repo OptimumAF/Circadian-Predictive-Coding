@@ -16,7 +16,7 @@ from src.core.decision_features import DecisionFeatureSpec
 from src.core.ticket_workflow import CATALOG
 from test_context_controller_learning import initial
 
-SOURCE = Path("artifacts/runs/context-head-control-20261023/actual.json")
+from context_head_source_fixture import CONTEXT_HEAD_SOURCE as SOURCE
 
 
 def task_rows(phase, native, *, new=1, old=4):

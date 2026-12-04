@@ -215,9 +215,15 @@ def test_decorated_policy_rejects_malformed_native_inputs():
     for declaration in (
         b"def factory(value=0):",
         b"def factory(*, value=0):",
-        b"def factory[T]():",
     ):
         refuse_prepare(parts, SOURCE.replace(b"def factory():", declaration))
+    parameters = SOURCE.replace(b"def factory():", b"def factory[T]():")
+    if sys.version_info >= (3, 12):
+        refuse_prepare(parts, parameters)
+    else:
+        with pytest.raises(SyntaxError):
+            prepare(parts, parameters)
+        require_zero(parts)
     refuse_prepare(parts, SOURCE.replace(b'@pytest.fixture(scope="module")', b"@pytest.fixture()"))
     # Bare decoration is also used by the originals; preparation executes no bodies.
     bare = SOURCE.replace(b'@pytest.fixture(scope="module")', b"@pytest.fixture")

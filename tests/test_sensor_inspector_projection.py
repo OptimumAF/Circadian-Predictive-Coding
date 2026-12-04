@@ -7,6 +7,8 @@ from typing import Any
 
 import pytest
 
+from retained_artifact import retained_artifact
+from sensor_inspector_fixture import literal_sensor_report
 from src.app.sensor_inspector_projection import project_sensor_report
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +17,25 @@ _CASES = ("bp", "pc", "neutral_cpc", "gated_cpc", "scheduled_bp", "replay_bp")
 
 
 def _saved(case: str = "bp", kind: str = "result") -> dict[str, Any]:
-    return json.loads((_RUN / f"{case}-{kind}.json").read_text(encoding="utf8"))
+    path = retained_artifact(_RUN / f"{case}-{kind}.json")
+    return json.loads(path.read_text(encoding="utf8"))
+
+
+@pytest.fixture(params=(False, True), ids=("literal", "recorded"))
+def recorded(request: pytest.FixtureRequest) -> bool:
+    return bool(request.param)
+
+
+@pytest.fixture
+def source(recorded):
+    return _saved() if recorded else literal_sensor_report()
+
+
+@pytest.fixture
+def costs(recorded):
+    if recorded:
+        return _saved(kind="resources")
+    return dict(case="sample", physical_work=dict(update_calls_completed=28))
 
 
 def _section(view: dict[str, Any], identity: str) -> dict[str, Any]:
@@ -76,8 +96,8 @@ def test_should_project_all_saved_methods_without_running_a_learner(case: str) -
     _assert_pointers(view)
 
 
-def test_should_keep_source_resources_and_cells_detached() -> None:
-    source, resources = _saved(), _saved(kind="resources")
+def test_should_keep_source_resources_and_cells_detached(source, costs) -> None:
+    resources = costs
     view = project_sensor_report(
         source, source_label="source.json", resources=resources, resource_label="costs.json"
     )
@@ -91,7 +111,9 @@ def test_should_keep_source_resources_and_cells_detached() -> None:
 
 
 def test_should_show_original_default_without_inventing_optional_work() -> None:
-    path = _ROOT / "artifacts/runs/r46-sensor-prearrival-20261017/native-result.json"
+    path = retained_artifact(
+        _ROOT / "artifacts/runs/r46-sensor-prearrival-20261017/native-result.json"
+    )
     view = project_sensor_report(json.loads(path.read_text()), source_label=path.name)
 
     assert _section(view, "heldout")["rows"] == []
@@ -106,8 +128,8 @@ def test_should_show_original_default_without_inventing_optional_work() -> None:
     _assert_pointers(view)
 
 
-def test_should_distinguish_recorded_null_from_unknown_and_keep_negative_loss() -> None:
-    view = project_sensor_report(_saved(), source_label="source.json")
+def test_should_distinguish_recorded_null_from_unknown_and_keep_negative_loss(source) -> None:
+    view = project_sensor_report(source, source_label="source.json")
     monitoring = _section(view, "monitoring")
     cells = [cell for row in monitoring["rows"] for cell in row["cells"]]
     assert any(
@@ -125,8 +147,7 @@ def test_should_distinguish_recorded_null_from_unknown_and_keep_negative_loss() 
     )
 
 
-def test_should_preserve_partial_readout_and_its_failure_costs() -> None:
-    source = _saved()
+def test_should_preserve_partial_readout_and_its_failure_costs(source) -> None:
     source["status"], source["reason"] = "failed", "fourth readout failed"
     progress = source["heldout_evaluation"]["progress"]
     progress.update(
@@ -151,8 +172,9 @@ def test_should_preserve_partial_readout_and_its_failure_costs() -> None:
 
 
 @pytest.mark.parametrize("status", ["incomplete", "failed", "running", "not_run"])
-def test_should_preserve_probe_failure_or_not_run_without_fabricating_scores(status: str) -> None:
-    source = _saved()
+def test_should_preserve_probe_failure_or_not_run_without_fabricating_scores(
+    source, status: str
+) -> None:
     source["learnability"]["status"] = status
     observation = source["learnability"]["observations"][0]
     observation["status"], observation["reason"] = status, "recorded reason"
@@ -167,12 +189,16 @@ def test_should_preserve_probe_failure_or_not_run_without_fabricating_scores(sta
     _assert_pointers(view)
 
 
-def test_should_show_unbound_resources_without_relabelling_case_identity() -> None:
-    resources = _saved("pc", "resources")
+def test_should_show_unbound_resources_without_relabelling_case_identity(source, recorded) -> None:
+    resources: dict[str, Any] = (
+        _saved("pc", "resources")
+        if recorded
+        else dict(case="pc", physical_work=dict(update_calls_completed=12))
+    )
     resources["physical_work"]["escaped~/field"] = 7
 
     view = project_sensor_report(
-        _saved("bp"),
+        source,
         source_label="bp.json",
         resources=resources,
         resource_label="unrelated-pc.json",
@@ -191,8 +217,9 @@ def test_should_show_unbound_resources_without_relabelling_case_identity() -> No
 @pytest.mark.parametrize(
     "value", [float("nan"), float("inf"), -float("inf"), object(), (1, 2), 10**400]
 )
-def test_should_refuse_non_json_or_nonfinite_values_even_in_unprojected_fields(value: Any) -> None:
-    source = _saved()
+def test_should_refuse_non_json_or_nonfinite_values_even_in_unprojected_fields(
+    source, value: Any
+) -> None:
     source["unprojected"] = value
     with pytest.raises(ValueError):
         project_sensor_report(source, source_label="source.json")
@@ -214,8 +241,7 @@ def test_should_refuse_non_json_or_nonfinite_values_even_in_unprojected_fields(v
         ("/protocol/method", []),
     ],
 )
-def test_should_refuse_malformed_displayed_evidence(pointer: str, value: Any) -> None:
-    source = _saved()
+def test_should_refuse_malformed_displayed_evidence(source, pointer: str, value: Any) -> None:
     parent, key = pointer.rsplit("/", 1)
     target = _resolve(source, parent)
     target[int(key) if type(target) is list else key] = value
@@ -223,43 +249,42 @@ def test_should_refuse_malformed_displayed_evidence(pointer: str, value: Any) ->
         project_sensor_report(source, source_label="source.json")
 
 
-def test_should_refuse_out_of_order_rows_and_false_complete_points() -> None:
-    source = _saved()
+def test_should_refuse_out_of_order_rows_and_false_complete_points(source) -> None:
     source["rows"][0], source["rows"][1] = source["rows"][1], source["rows"][0]
     with pytest.raises(ValueError, match="increase"):
         project_sensor_report(source, source_label="source.json")
-    source = _saved()
+    source["rows"][0], source["rows"][1] = source["rows"][1], source["rows"][0]
     del source["heldout_evaluation"]["progress"]["checkpoints"][0]["scores"]["B"]
     with pytest.raises(ValueError, match="complete heldout"):
         project_sensor_report(source, source_label="source.json")
 
 
 @pytest.mark.parametrize("source_label", ["", " a.json", "x" * 1025, None])
-def test_should_refuse_invalid_labels(source_label: Any) -> None:
+def test_should_refuse_invalid_labels(source, source_label: Any) -> None:
     with pytest.raises(ValueError):
-        project_sensor_report(_saved(), source_label=source_label)
+        project_sensor_report(source, source_label=source_label)
 
 
-def test_should_require_paired_resource_label_and_refuse_bad_resource_counters() -> None:
+def test_should_require_paired_resource_label_and_refuse_bad_resource_counters(
+    source, costs
+) -> None:
     with pytest.raises(ValueError, match="together"):
-        project_sensor_report(_saved(), source_label="source.json", resources={})
-    resources = _saved(kind="resources")
+        project_sensor_report(source, source_label="source.json", resources={})
+    resources = costs
     resources["physical_work"]["update_calls_completed"] = False
     with pytest.raises(ValueError):
         project_sensor_report(
-            _saved(), source_label="source.json", resources=resources, resource_label="costs.json"
+            source, source_label="source.json", resources=resources, resource_label="costs.json"
         )
 
 
-def test_should_refuse_cyclic_or_excessive_bounded_source() -> None:
-    source = _saved()
+def test_should_refuse_cyclic_or_excessive_bounded_source(source) -> None:
     source["cycle"] = source
     with pytest.raises(ValueError, match="bounds"):
         project_sensor_report(source, source_label="source.json")
 
 
-def test_should_show_real_interrupted_probe_status_and_recorded_paid_costs():
-    source = _saved()
+def test_should_show_real_interrupted_probe_status_and_recorded_paid_costs(source):
     source.update(status="incomplete", reason="interrupted after first checkpoint")
     source["learnability"]["status"] = "partial"
     source["learnability"]["observations"] = source["learnability"]["observations"][:1]
@@ -275,8 +300,7 @@ def test_should_show_real_interrupted_probe_status_and_recorded_paid_costs():
     _assert_pointers(view)
 
 
-def test_should_keep_contexts_separate_without_optional_planned_descriptor():
-    source = _saved()
+def test_should_keep_contexts_separate_without_optional_planned_descriptor(source):
     del source["protocol"]["heldout"]
     view = project_sensor_report(source, source_label="descriptor-absent.json")
     assert [r["cells"][1]["value"] for r in _section(view, "heldout")["rows"][:2]] == ["A", "B"]
@@ -294,8 +318,7 @@ def test_should_keep_contexts_separate_without_optional_planned_descriptor():
         ("monitoring_batches", -1),
     ],
 )
-def test_should_refuse_malformed_actual_monitoring_arrays(key, value):
-    source = _saved()
+def test_should_refuse_malformed_actual_monitoring_arrays(source, key, value):
     source["sensor_monitoring"]["false_alarms"]["pre_shift_A"][key] = value
     with pytest.raises(ValueError):
         project_sensor_report(source, source_label="bad-monitor.json")

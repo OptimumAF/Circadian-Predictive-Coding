@@ -364,8 +364,8 @@ def test_should_execute_public_h32_joint_fit_and_both_isolated_f16_a16_cohorts(
 def test_should_refuse_old_e_probe_in_explicit_h32_route_before_native_copy(
     monkeypatch, no_resources
 ):
-    raw = raw_probe_data(pair="E")
-    data = tuple(pilot._history_packets(packets) for packets in raw)
+    train, evaluation = raw_probe_data(pair="E")
+    data = (pilot._history_packets(train), pilot._history_packets(evaluation))
     monitors = pilot._history_packets(
         tuple(
             pilot._packet(episode("A", cue, "train", f"minigrid-source-A-{cue}"))

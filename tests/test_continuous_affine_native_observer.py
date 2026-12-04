@@ -7,12 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
+
 
 @pytest.fixture
 def observer(tmp_path):
-    source = Path("artifacts/runs/continuous-affine-native-20261101/native_case.py")
+    source = RUN_DRIVERS / "continuous-affine-native-20261101/native_case.py"
     tree = ast.parse(source.read_text())
-    selected = [
+    selected: list[ast.stmt] = [
         node
         for node in tree.body
         if isinstance(node, (ast.ClassDef, ast.FunctionDef))

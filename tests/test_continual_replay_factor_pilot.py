@@ -59,6 +59,7 @@ def test_should_preflight_frozen_replay_factor_before_source_access(
         run_replay_pilot(replace(manifest, planned_width=16))
 
 
+@pytest.mark.prospective_native
 def test_should_match_replay_ids_and_leave_final_values_sealed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

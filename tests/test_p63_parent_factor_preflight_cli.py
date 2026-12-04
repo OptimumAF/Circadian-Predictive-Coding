@@ -10,6 +10,7 @@ import subprocess
 from typing import Any
 
 import pytest
+from factor_cli_value_fixtures import factor_source_root, patch_factor_worker_run
 
 from scripts import run_p63_parent_factor_preflight as adapter
 from scripts import run_p63_sleep_factor_preflight as artifacts
@@ -19,6 +20,20 @@ def _read(path: Path) -> dict[str, Any]:
     return artifacts.parse_finite_json(path.read_text(encoding="utf-8"))
 
 
+@pytest.fixture(autouse=True)
+def source_root(request: pytest.FixtureRequest, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    if request.node.get_closest_marker("prospective_native") is None:
+        factor_source_root(
+            tmp_path,
+            monkeypatch,
+            adapter.artifacts,
+            adapter.c7_adapter.c5_adapter,
+            adapter.c7_adapter,
+            adapter,
+        )
+
+
+@pytest.mark.prospective_native
 def test_should_repeat_complete_parent_bundles_and_refuse_occupied_outputs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -57,7 +72,7 @@ def test_should_repeat_complete_parent_bundles_and_refuse_occupied_outputs(
     def forbidden_launch(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("occupied parent outputs launched work")
 
-    monkeypatch.setattr(adapter.subprocess, "run", forbidden_launch)
+    patch_factor_worker_run(monkeypatch, adapter, forbidden_launch)
     with pytest.raises(FileExistsError, match="already exists"):
         adapter.run_bounded_preflight(tmp_path / "first")
     assert saved == {key: path.read_bytes() for key, path in paths.items() if path.exists()}
@@ -74,7 +89,7 @@ def test_should_reject_changed_source_or_manifest_before_launch(
     def forbidden_launch(*args: Any, **kwargs: Any) -> Any:
         raise AssertionError("invalid parent request launched work")
 
-    monkeypatch.setattr(adapter.subprocess, "run", forbidden_launch)
+    patch_factor_worker_run(monkeypatch, adapter, forbidden_launch)
     if case == "source":
         monkeypatch.setitem(
             adapter.ADDITIONAL_SOURCE_SHA256, "src/core/controlled_parent_selection.py", "0" * 64
@@ -100,7 +115,7 @@ def test_should_record_failure_without_false_completed_result(
         stdout = '{"result": NaN}' if case == "nonfinite" else '{"result": {}}'
         return subprocess.CompletedProcess(command, 0, stdout=stdout, stderr="")
 
-    monkeypatch.setattr(adapter.subprocess, "run", fail)
+    patch_factor_worker_run(monkeypatch, adapter, fail)
     output = tmp_path / case
     with pytest.raises((subprocess.TimeoutExpired, ValueError, RuntimeError)):
         adapter.run_bounded_preflight(output)

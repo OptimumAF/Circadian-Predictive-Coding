@@ -8,10 +8,12 @@ import pytest
 
 import scripts.run_minigrid_saved_fifo_readouts as cli
 
-SOURCE = (
-    Path(__file__).resolve().parents[1]
-    / "artifacts/runs/minigrid-recurring-fifo-20261017/native.json"
-)
+
+@pytest.fixture
+def source_file(tmp_path: Path) -> Path:
+    source = tmp_path / "source.json"
+    source.write_bytes(b'{"synthetic":true}')
+    return source
 
 
 def forbidden(*args, **kwargs):
@@ -73,19 +75,21 @@ def test_should_refuse_missing_source_or_mixed_preview_before_loading(monkeypatc
 
 
 @pytest.mark.parametrize("seconds", ["0", "-1", "121", "nan", "inf"])
-def test_should_refuse_invalid_or_increased_body_allowance_before_loading(monkeypatch, seconds):
+def test_should_refuse_invalid_or_increased_body_allowance_before_loading(
+    monkeypatch, seconds, source_file
+):
     monkeypatch.setattr(cli, "load_inputs", forbidden)
     monkeypatch.setattr(cli, "run_pilot", forbidden)
     with pytest.raises((SystemExit, ValueError)):
-        cli.main(["--source", str(SOURCE), "--max-seconds", seconds])
+        cli.main(["--source", str(source_file), "--max-seconds", seconds])
 
 
 @pytest.mark.parametrize("status,exit_code", [("complete", 0), ("incomplete", 2)])
 def test_should_publish_one_complete_or_negative_attempt_and_preserve_origin(
-    tmp_path, monkeypatch, capsys, status, exit_code
+    tmp_path, monkeypatch, capsys, status, exit_code, source_file
 ):
     path = tmp_path / "readouts.json"
-    before = SOURCE.read_bytes()
+    before = source_file.read_bytes()
     inputs = object()
     seen = []
     monkeypatch.setattr(cli, "load_inputs", lambda source: inputs)
@@ -102,7 +106,7 @@ def test_should_publish_one_complete_or_negative_attempt_and_preserve_origin(
 
     monkeypatch.setattr(cli, "run_pilot", run)
     assert (
-        cli.main(["--source", str(SOURCE), "--output", str(path), "--max-seconds", "10"])
+        cli.main(["--source", str(source_file), "--output", str(path), "--max-seconds", "10"])
         == exit_code
     )
     assert seen == [(inputs, 10.0)]
@@ -116,29 +120,29 @@ def test_should_publish_one_complete_or_negative_attempt_and_preserve_origin(
         "output": str(path),
         "output_bytes": len(path.read_bytes()),
     }
-    assert SOURCE.read_bytes() == before
+    assert source_file.read_bytes() == before
 
 
-def test_should_refuse_existing_output_before_source_or_runtime(tmp_path, monkeypatch):
+def test_should_refuse_existing_output_before_source_or_runtime(tmp_path, monkeypatch, source_file):
     path = tmp_path / "existing.json"
     path.write_bytes(b"unrelated user data")
     monkeypatch.setattr(cli, "load_inputs", forbidden)
     monkeypatch.setattr(cli, "run_pilot", forbidden)
     with pytest.raises(SystemExit) as caught:
-        cli.main(["--source", str(SOURCE), "--output", str(path)])
+        cli.main(["--source", str(source_file), "--output", str(path)])
     assert caught.value.code == 2 and path.read_bytes() == b"unrelated user data"
 
 
-def test_should_refuse_source_output_collision_before_runtime(monkeypatch):
-    before = SOURCE.read_bytes()
+def test_should_refuse_source_output_collision_before_runtime(monkeypatch, source_file):
+    before = source_file.read_bytes()
     monkeypatch.setattr(cli, "load_inputs", forbidden)
     monkeypatch.setattr(cli, "run_pilot", forbidden)
     with pytest.raises(SystemExit):
-        cli.main(["--source", str(SOURCE), "--output", str(SOURCE)])
-    assert SOURCE.read_bytes() == before
+        cli.main(["--source", str(source_file), "--output", str(source_file)])
+    assert source_file.read_bytes() == before
 
 
-def test_should_preserve_racing_output_instead_of_overwriting(tmp_path, monkeypatch):
+def test_should_preserve_racing_output_instead_of_overwriting(tmp_path, monkeypatch, source_file):
     path = tmp_path / "raced.json"
     monkeypatch.setattr(cli, "load_inputs", lambda source: object())
 
@@ -148,13 +152,13 @@ def test_should_preserve_racing_output_instead_of_overwriting(tmp_path, monkeypa
 
     monkeypatch.setattr(cli, "run_pilot", run)
     with pytest.raises(FileExistsError):
-        cli.main(["--source", str(SOURCE), "--output", str(path)])
+        cli.main(["--source", str(source_file), "--output", str(path)])
     assert path.read_bytes() == b"created during evaluation"
 
 
 @pytest.mark.parametrize("payload", [{"text": "x" * 1000}, {"value": float("inf")}])
 def test_should_refuse_oversized_or_nonfinite_report_before_publication(
-    tmp_path, monkeypatch, payload
+    tmp_path, monkeypatch, payload, source_file
 ):
     path = tmp_path / "bad-output.json"
     monkeypatch.setattr(cli, "load_inputs", lambda source: object())
@@ -163,5 +167,5 @@ def test_should_refuse_oversized_or_nonfinite_report_before_publication(
     )
     monkeypatch.setattr(cli, "MAX_OUTPUT_BYTES", 64)
     with pytest.raises(ValueError):
-        cli.main(["--source", str(SOURCE), "--output", str(path)])
+        cli.main(["--source", str(source_file), "--output", str(path)])
     assert not path.exists()

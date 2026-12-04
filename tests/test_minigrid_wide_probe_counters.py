@@ -4,13 +4,15 @@ Copier sentinels test routing and policy/clock refusal. Full native snapshots an
 paid stream/probe isolation are covered by the separately owned public chain.
 """
 
+from dataclasses import replace
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from src.adapters import minigrid_learning_pilot as shared
 from src.adapters.torch_feature_learner import TorchFeaturePolicy
+from src.app.coupled_attribution import AttributionBatch
 
 
 METHODS = tuple(f"public_invariant_{method}" for method in ("bp", "pc", "neutral_cpc", "gated_cpc"))
@@ -163,7 +165,7 @@ def test_should_refuse_equal_valued_non_native_wide_clocks(monkeypatch, field, v
     ),
 )
 def test_should_refuse_unbound_wide_training_before_factory_or_batch_work(monkeypatch, overrides):
-    options = dict(
+    options: dict[str, Any] = dict(
         packets=(object(),) * 128,
         sampler=None,
         deadline=1.0,
@@ -211,7 +213,7 @@ def test_should_forward_width_only_when_explicitly_enabled(monkeypatch, wide, me
     with pytest.raises(CounterObserved):
         shared._train_arm(
             shared._row(method),
-            (packet,) * 128,
+            (cast(AttributionBatch, packet),) * 128,
             None,
             1.0,
             lambda: None,
@@ -235,9 +237,7 @@ def test_should_forward_width_only_when_explicitly_enabled(monkeypatch, wide, me
 )
 def test_should_bind_wide_method_geometry_and_seed(monkeypatch, changes):
     state = state_at(METHODS[0], 0)
-    options = dict(method="bp", feature_dim=296, hidden_dim=32, seed=17, num_classes=7)
-    options.update(changes)
-    state.policy.native_policy = TorchFeaturePolicy(**options)
+    state.policy.native_policy = replace(state.policy.native_policy, **changes)
     monkeypatch.setattr(shared, "copy_invariant_torch_feature_snapshot", lambda owner: state)
     with pytest.raises(ValueError):
         shared._invariant_feature_counter(state, 0, METHODS[0], catalogue_rows=54, wide_neural=True)

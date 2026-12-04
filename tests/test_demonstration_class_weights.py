@@ -85,7 +85,7 @@ def test_should_detach_returned_weights_from_later_frozen_record_tampering():
 
 @pytest.mark.parametrize("role", ["final_test", "probe_train", "probe_test"])
 def test_should_refuse_every_nontraining_data_role(role):
-    with pytest.raises(ValueError, match="train-role"):
+    with pytest.raises(ValueError, match="explicitly admitted demonstration role"):
         episode_class_weights(episode(role=role))
 
 

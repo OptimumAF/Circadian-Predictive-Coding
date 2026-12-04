@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from retained_artifact import retained_artifact
 
 from scripts import run_ticket_workflow as study
 from scripts import qualify_ticket_bp_fit as native_study
@@ -37,21 +38,25 @@ def completed():
     return result, holder
 
 
-def test_should_reuse_exact_saved_native_training_inputs_without_native_fit():
-    saved = json.loads(
-        Path("artifacts/runs/context-bp-qualification-20261023/actual.json").read_bytes()
-    )["training_data"]
+def test_should_share_training_inputs_with_the_native_qualification_without_fitting():
     spec = study.DecisionFeatureSpec(study.CONTEXT_FEATURES, study.CATALOG)
     cases, batch = study.build_joint_context_batch(spec, teachers())
     other_cases, other_batch = native_study._context_teacher(spec)
     assert cases == other_cases
     assert np.array_equal(batch.features, other_batch.features)
     assert np.array_equal(batch.targets, other_batch.targets)
+    assert native_study.CONTEXT_TASKS == study.CONTEXT_TASKS
+
+
+def test_should_reuse_exact_saved_native_training_inputs_without_native_fit():
+    prior = retained_artifact(Path("artifacts/runs/context-bp-qualification-20261023/actual.json"))
+    saved = json.loads(prior.read_bytes())["training_data"]
+    spec = study.DecisionFeatureSpec(study.CONTEXT_FEATURES, study.CATALOG)
+    cases, batch = study.build_joint_context_batch(spec, teachers())
     assert (
         batch.features.tolist() == saved["features"] and batch.targets.tolist() == saved["targets"]
     )
     assert [dict(query=c.request.query, target_id=c.target_id) for c in cases] == saved["rows"]
-    assert native_study.CONTEXT_TASKS == study.CONTEXT_TASKS
 
 
 def test_should_keep_source_actor_clocks_receipts_and_zero_randomness(completed):

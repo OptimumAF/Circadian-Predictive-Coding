@@ -176,7 +176,8 @@ def test_should_refuse_unrecognized_or_non_string_control_before_resources(
 def test_should_refuse_mixed_replay_modes_before_resources(monkeypatch, flag):
     monkeypatch.setattr(pilot, "ProcessRssSampler", forbidden)
     with pytest.raises(ValueError):
-        pilot._run_pilot(four_phase_replay="recent", **{flag: True})
+        options: dict[str, Any] = {flag: True}
+        pilot._run_pilot(four_phase_replay="recent", **options)
 
 
 @pytest.mark.parametrize("control", ["recent", "partitioned"])

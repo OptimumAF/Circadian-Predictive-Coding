@@ -470,6 +470,7 @@ def test_should_refuse_opaque_default_builder_before_invocation():
     )
 
 
+@pytest.mark.prospective_native
 @pytest.mark.parametrize("method", ["backprop", "circadian"])
 def test_should_bound_real_owned_copies_across_handoff_cache_and_two_fixed_wakes(method):
     import numpy as np

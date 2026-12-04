@@ -7,12 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
+from recorded_driver_paths import RUN_DRIVERS
+
 
 @pytest.fixture
 def observer(tmp_path):
-    source = Path("artifacts/runs/complete-b22-neural-study-20261101/study.py")
+    source = RUN_DRIVERS / "complete-b22-neural-study-20261101/study.py"
     tree = ast.parse(source.read_text())
-    nodes = [
+    nodes: list[ast.stmt] = [
         node
         for node in tree.body
         if isinstance(node, (ast.ClassDef, ast.FunctionDef))

@@ -6,11 +6,12 @@ execution. Scientific data, dose, seed, metrics and directions remain fixed.
 
 from copy import deepcopy
 import json
-from pathlib import Path
+from hashlib import sha256
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
 
 import scripts.run_minigrid_reward_smoke as cli
 from src.adapters import minigrid_reward_pilot as pilot
@@ -92,11 +93,11 @@ def test_should_require_owned_control_endpoint_before_extended_helper_work(monke
 def test_should_preserve_saved_v1_protocol_and_all_default_descriptors(monkeypatch):
     monkeypatch.setattr(pilot, "require_torch", forbidden)
     monkeypatch.setattr(pilot, "ProcessRssSampler", forbidden)
-    path = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/r21-minigrid-momentum-compose-20261016/describe.json"
-    )
+    path = RUN_DRIVERS / "r21-minigrid-momentum-compose-20261016/describe.json"
     payload = path.read_bytes()
+    assert sha256(payload).hexdigest() == (
+        "3b7c8ef8a22a1d2a2cf505601fcf8f24134a2ba366e54b6cacff8ecf906179d8"
+    )
     assert len(payload) < 64 * 1024
     receipt = json.loads(payload)
     assert receipt["code"] == 0 and receipt["stderr"] == ""

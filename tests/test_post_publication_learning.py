@@ -319,6 +319,7 @@ def test_new_cli_is_explicit_and_exclusive_without_changing_old_mode(tmp_path, m
         )
 
 
+@pytest.mark.prospective_native
 def test_native_fixed_post_publication_case():
     output = os.environ.get("POST_PUBLICATION_NATIVE_REPORT")
     if not output:

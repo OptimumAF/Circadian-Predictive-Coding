@@ -7,6 +7,7 @@ All other cases initialize frozen synthetic sources but perform zero SGD.
 
 from dataclasses import asdict, replace
 import json
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -19,7 +20,10 @@ from src.core.continuous_episode_clock import EpisodeClock
 from src.core.observation_standardization import ObservationStandardization
 from src.core.pick_cube_camera_context import pick_cube_camera_context
 from src.core.pick_cube_corrections import PickCubeCorrectionBatch
-from src.core.pick_cube_public_vectors import public_vector_projection
+from src.core.pick_cube_public_vectors import (
+    PickCubePublicVectorProjection,
+    public_vector_projection,
+)
 from src.core.pick_cube_rgb_features import pick_cube_rgb_recipe
 from src.core.pick_cube_teacher import PickCubeGeometry
 from src.infra import maniskill_continuous as native
@@ -56,7 +60,7 @@ def completed():
     """Exactly8 SGD/16rows, shared; source starts32/928 with momentum."""
     owner, batch = source(), raw_batch()
     before, original = owner.snapshot_state(), asdict(batch)
-    captured = dict(runtimes=[], trains=[])
+    captured: dict[str, Any] = dict(runtimes=[], trains=[])
     runtime_factory, train = demo.ActorShadowRuntime, NumpyContinuousBCLearner.train_batch
     with pytest.MonkeyPatch.context() as patch:
 
@@ -377,10 +381,11 @@ def test_should_require_label_arrival_before_projection_or_any_model_fork(monkey
 )
 def test_should_revalidate_original_raw_batch_and_policy_before_fork(monkeypatch, damage):
     owner, batch = source(), raw_batch()
-    projection = public_vector_projection()
+    projection: PickCubePublicVectorProjection | None = public_vector_projection()
     if damage == "model_view_with_flag":
         from src.core.pick_cube_public_corrections import public_vector_correction_view
 
+        assert projection is not None
         batch = public_vector_correction_view(
             batch, projection, source_recipe=pick_cube_rgb_recipe()
         ).model
@@ -433,7 +438,7 @@ def test_should_retain_one_paid_projected_update_when_receipt_return_fails(monke
     result = demo.run_continuous_correction_update(
         owner, batch, now=3, observation_projection=public_vector_projection()
     )
-    runtime, options = captured[0]
+    active_runtime, options = captured[0]
     assert result.candidate is None and result.report["complete"] is False
     assert "postcommit failure" in result.report["error"]
     assert (
@@ -447,9 +452,11 @@ def test_should_retain_one_paid_projected_update_when_receipt_return_fails(monke
     (receipt,) = result.report["applied_updates"]
     assert receipt["observed_at"] == 2 and receipt["arrived_at"] == receipt["applied_at"] == 3
     assert result.report["input_projection"]["work"]["observation_projections"] == 4
-    assert runtime.candidate_snapshot().state.completed_updates == before.completed_updates + 1
+    assert (
+        active_runtime.candidate_snapshot().state.completed_updates == before.completed_updates + 1
+    )
     assert_same_state(before, owner.snapshot_state())
-    assert_same_state(before, runtime.actor.snapshot_state().state)
+    assert_same_state(before, active_runtime.actor.snapshot_state().state)
 
 
 def test_should_refuse_final_empty_poll_state_change_and_preserve_eight_permanent_charges(
@@ -480,7 +487,7 @@ def test_should_refuse_final_empty_poll_state_change_and_preserve_eight_permanen
     result = demo.run_continuous_correction_update(
         owner, raw_batch(), now=3, observation_projection=public_vector_projection()
     )
-    runtime, options = captured[0]
+    active_runtime, options = captured[0]
     assert result.candidate is None and result.report["complete"] is False
     assert "final correction empty poll" in result.report["error"]
     assert len(result.report["applied_updates"]) == len(result.report["events"]) == 8
@@ -490,7 +497,7 @@ def test_should_refuse_final_empty_poll_state_change_and_preserve_eight_permanen
     )
     assert "work" not in result.report
     assert_same_state(before, owner.snapshot_state())
-    assert_same_state(before, runtime.actor.snapshot_state().state)
+    assert_same_state(before, active_runtime.actor.snapshot_state().state)
 
 
 def test_should_collect_raw_then_update_and_use_public21_candidate_in_both_contexts(
@@ -505,6 +512,7 @@ def test_should_collect_raw_then_update_and_use_public21_candidate_in_both_conte
     def update(model, batch, *, now, **kwargs):
         assert batch.episode.spec.observation_dim == 789 and len(batch.labels[0].observation) == 789
         result = original(model, batch, now=now, **kwargs)
+        assert result.candidate is not None
         captured.append((batch, now, kwargs, result, result.candidate.snapshot_state()))
         return result
 
@@ -528,6 +536,7 @@ def test_should_collect_raw_then_update_and_use_public21_candidate_in_both_conte
     assert kwargs == dict(observation_projection=public_vector_projection())
     assert final_state.completed_updates == 40 and final_state.training_examples == 944
     assert result.report["progress"]["updates_completed"] == 8
+    assert result.candidate is not None
     assert_same_state(final_state, result.candidate.snapshot_state())
     assert {path.name for path in output.iterdir()} == {
         "collection.json",
@@ -581,7 +590,9 @@ def test_should_admit_projection_and_source_policy_before_creating_pipeline_dire
     boundary, damage
 ):
     environments, _, directory = boundary
-    projection, visual, changes = public_vector_projection(), True, {}
+    projection: PickCubePublicVectorProjection | None = public_vector_projection()
+    visual = True
+    changes: dict[str, Any] = {}
     if damage == "no_projection":
         projection = None
     elif damage == "wrong_dimension":
@@ -589,7 +600,7 @@ def test_should_admit_projection_and_source_policy_before_creating_pipeline_dire
     elif damage == "nonvisual":
         visual = False
     elif damage == "bad_projection":
-        projection = asdict(projection)
+        projection = cast(PickCubePublicVectorProjection, asdict(public_vector_projection()))
     elif damage == "no_stats":
         changes["observation_standardization"] = None
     else:
@@ -622,7 +633,8 @@ def test_should_validate_late_episode_getters_before_releasing_raw_corrections(
     boundary, monkeypatch, failure
 ):
     environments, _, directory = boundary
-    owner, mutations = source(), []
+    owner = source()
+    mutations: list[bool] = []
     original = native.ManiSkillPickCubeEpisode.episode
 
     def late_episode(port):

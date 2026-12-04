@@ -4,13 +4,12 @@ import ast
 import gzip
 import json
 import importlib.util
-from pathlib import Path
 
 import pytest
 
-STAGE = (
-    Path(__file__).resolve().parents[1] / "artifacts/runs/ordinary-shared-joint-comparison-20261031"
-)
+from recorded_driver_paths import RUN_DRIVERS
+
+STAGE = RUN_DRIVERS / "ordinary-shared-joint-comparison-20261031"
 spec = importlib.util.spec_from_file_location("ordinary_case_checks", STAGE / "case_checks.py")
 assert spec and spec.loader
 gate = importlib.util.module_from_spec(spec)

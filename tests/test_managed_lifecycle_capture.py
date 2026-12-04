@@ -1,7 +1,6 @@
 """Fresh budgeted zero-update actual lifecycle and driver concurrency controls."""
 
 from dataclasses import replace
-from pathlib import Path
 from threading import Event, Thread
 import json
 import pytest
@@ -60,7 +59,7 @@ def declaration(name="one", subject="person"):
 
 
 @pytest.fixture(scope="module")
-def ledger(request):
+def ledger(tmp_path_factory):
     counts = dict(
         graphs=0,
         driver_workers=0,
@@ -77,7 +76,7 @@ def ledger(request):
     assert counts["graphs"] <= 64
     assert counts["driver_workers"] <= 16 and counts["contenders"] <= 16
     assert counts["live_threads"] == 0
-    path = Path(request.config.option.basetemp) / "capture-work-ledger.json"
+    path = tmp_path_factory.getbasetemp() / "capture-work-ledger.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(counts, indent=2), encoding="utf8")
 

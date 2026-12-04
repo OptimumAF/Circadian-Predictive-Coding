@@ -7,6 +7,7 @@ import sys
 from zipfile import Path as ZipPath, ZipFile
 
 import pytest
+from retained_artifact import retained_artifact
 
 from scripts import build_key_door_inspector as cli
 from src.infra.key_door_inspector_files import write_key_door_inspector
@@ -22,12 +23,34 @@ SOURCES = {
     },
 }
 
+EXAMPLE_SHA256 = {
+    "bp": "05ff494e563f064ccc44531b48dcab07f47a7692fbe6597f3719e5aa11287919",
+    "pc": "c91fe909dbd14090b1da69af62d43b21676d972ee0f6c4096b8660075c42e5d5",
+    "neutral_cpc": "743fd6064350464468227d8d746d6460fb040e8750c09cc038b763da976245ba",
+    "gated_cpc": "ae8f04e73cf538fbcfbc554d2c01171eccb66b28fb99cb99a8ffbc28f80ac221",
+}
+
+
+def example_path(method):
+    return ROOT / "examples/ticket_workflow" / f"{method}.json"
+
+
+def example_bytes(method):
+    data = example_path(method).read_bytes()
+    assert sha256(data).hexdigest() == EXAMPLE_SHA256[method]
+    return data
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_bundled_example_equals_retained_original(method):
+    assert retained_artifact(SOURCES[method]).read_bytes() == example_bytes(method)
+
 
 @pytest.mark.parametrize("method", METHODS)
 def test_exact_checkout_copy_and_public_cli_preserve_full_results(
     method, tmp_path, monkeypatch, capsys
 ):
-    original = SOURCES[method].read_bytes()
+    original = example_bytes(method)
     monkeypatch.setattr(
         cli.resources, "files", lambda *a: pytest.fail("checkout used package lookup")
     )
@@ -43,7 +66,7 @@ def test_exact_checkout_copy_and_public_cli_preserve_full_results(
     view = Page(output.read_text(encoding="utf8")).payload()
     assert view["schema_id"] == "ticket_workflow_inspector_v1"
     assert view["source"] == json.loads(original)
-    assert SOURCES[method].read_bytes() == original
+    assert example_path(method).read_bytes() == original
     assert view["source"]["summary"]["new_context_gain"] == (1 if method == "bp" else 0)
     before = output.read_bytes()
     with pytest.raises(SystemExit) as error:
@@ -54,7 +77,7 @@ def test_exact_checkout_copy_and_public_cli_preserve_full_results(
 @pytest.mark.parametrize("method", METHODS)
 def test_installed_zip_resource_lifetime_for_real_family(method, tmp_path, monkeypatch):
     archive_path = tmp_path / "installed.zip"
-    raw = SOURCES[method].read_bytes()
+    raw = example_bytes(method)
     with ZipFile(archive_path, "w") as archive:
         archive.writestr(f"{method}.json", raw)
     calls: list[str] = []

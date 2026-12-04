@@ -5,9 +5,11 @@ from dataclasses import asdict
 import hashlib
 import io
 import json
-from pathlib import Path
+from typing import Any
 
 import pytest
+
+from recorded_driver_paths import RUN_DRIVERS
 
 from src.core.continuous_affine_fit import ContinuousAffineFit, DEFINITION
 from src.core.cube_taskspace_state import cube_taskspace_spec
@@ -37,14 +39,14 @@ def test_should_admit_complete_report_diagnostic_and_refuse_changed_provenance(c
             opens.append(mode)
             return io.BytesIO(raw)
 
-    source = Path("artifacts/runs/continuous-affine-native-20261101-continuation/native_case.py")
+    source = RUN_DRIVERS / "continuous-affine-native-20261101-continuation/native_case.py"
     tree = ast.parse(source.read_text())
-    selected = [
+    selected: list[ast.stmt] = [
         node
         for node in tree.body
         if isinstance(node, ast.FunctionDef) and node.name == "load_reader"
     ]
-    namespace = dict(
+    namespace: dict[str, Any] = dict(
         SOURCE=Source(), DIGEST=hashlib.sha256(raw).hexdigest(), hashlib=hashlib, json=json
     )
     exec(compile(ast.Module(body=selected, type_ignores=[]), str(source), "exec"), namespace)

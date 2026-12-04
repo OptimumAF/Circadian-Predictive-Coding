@@ -275,6 +275,7 @@ def native_refusal():
     return result
 
 
+@pytest.mark.prospective_native
 def test_genuine_native_guard_refusal_preserves_spent_work_old_actor_and_tail(native_refusal):
     r = native_refusal
     assert r["training_work"] == dict(

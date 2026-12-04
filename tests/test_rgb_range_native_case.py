@@ -6,6 +6,7 @@ import importlib
 import json
 import sys
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -550,7 +551,7 @@ def test_should_forward_validated_fixed_statistics_and_recipe_to_only_reconstruc
     monkeypatch.setattr(
         case, "rollout", lambda *_a, **_k: pytest.fail("native before reconstruction")
     )
-    audit = {}
+    audit: dict[str, Any] = {}
     with pytest.raises(BoundaryReached):
         case.run_case(audit)
     assert reads == [
@@ -592,7 +593,7 @@ def test_should_gate_returned_report_before_quantitative_verifier_or_native(
     monkeypatch.setattr(
         case, "rollout", lambda *_a, **_k: pytest.fail("bad normalization ran native")
     )
-    audit = {}
+    audit: dict[str, Any] = {}
     with pytest.raises(ValueError):
         case.run_case(audit)
     assert audit["training_returned"] is True
@@ -628,7 +629,7 @@ def test_should_reach_existing_quantitative_verifier_only_after_both_metadata_ga
     monkeypatch.setattr(
         case, "rollout", lambda *_a, **_k: pytest.fail("native before quantitative verification")
     )
-    audit = {}
+    audit: dict[str, Any] = {}
     with pytest.raises(VerifierReached):
         case.run_case(audit)
     assert len(observed) == 1

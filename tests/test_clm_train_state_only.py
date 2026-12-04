@@ -456,9 +456,9 @@ def test_should_run_existing_twelve_update_stream_with_explicit_train_scope(torc
     owners = []
 
     class ObservedLearner(constrained.CLMStateOnlyCatalogLearner):
-        def train_batch(self, packet, targets):
-            result = super().train_batch(packet, targets)
-            assert type(packet) is FrozenCatalogTrainingBatch and packet.role == "train"
+        def train_batch(self, batch, targets, *, record_gradient_norm=False):
+            result = super().train_batch(batch, targets, record_gradient_norm=record_gradient_norm)
+            assert type(batch) is FrozenCatalogTrainingBatch and batch.role == "train"
             assert_fixed(torch, self, original[1], scale)
             owners.append((self.completed_updates, self.parameter_counts))
             return result

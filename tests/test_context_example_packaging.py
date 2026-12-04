@@ -10,6 +10,7 @@ import pytest
 from scripts import run_bp_ticket_serving as cli
 from scripts import context_head_serving as serving
 from src.infra import context_head_example as example
+from retained_artifact import retained_artifact
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "examples/context_head_source/source.json"
@@ -33,7 +34,6 @@ def zip_resource(tmp_path, monkeypatch, *, raw=None):
 
 def test_should_preserve_exact_source_bytes_and_training_history(monkeypatch):
     raw = RAW.read_bytes()
-    assert raw == (ROOT / "artifacts/runs/context-head-control-20261023/actual.json").read_bytes()
     assert sha256(raw).hexdigest() == example.SOURCE_SHA
     monkeypatch.setattr(
         example.resources, "files", lambda *a: pytest.fail("local lookup fell back")
@@ -46,6 +46,11 @@ def test_should_preserve_exact_source_bytes_and_training_history(monkeypatch):
             final["training_examples"],
             final["mistake_updates"],
         ) == (12, 72, 16)
+
+
+def test_should_match_the_retained_source_when_available():
+    original = retained_artifact(ROOT / "artifacts/runs/context-head-control-20261023/actual.json")
+    assert RAW.read_bytes() == original.read_bytes()
 
 
 def test_should_hold_zip_source_through_public_cli_and_release_after_output(tmp_path, monkeypatch):

@@ -3,6 +3,7 @@
 from dataclasses import FrozenInstanceError, replace
 import json
 import sys
+from typing import Any
 
 import numpy as np
 import pytest
@@ -25,7 +26,7 @@ from src.core.pick_cube_corrections import (
     PickCubeCorrectionBatch,
     PickCubeCorrectionLabel,
 )
-from src.core.pick_cube_teacher import PickCubeGeometry
+from src.core.pick_cube_teacher import PickCubeGeometry, PickCubeTeacher
 from src.infra import maniskill_continuous as native
 from src.infra import maniskill_corrections as queries
 from test_maniskill_bc_smoke import FakeEnvironment, assert_same_state, learner
@@ -108,7 +109,7 @@ def test_should_keep_fixed_stage_and_logical_arrival_clock(step, stage, gripper)
     assert label.observed_at == 2 * step
     assert label.labels_arrived_at == 2 * step + 1
     with pytest.raises(FrozenInstanceError):
-        label.step = 1
+        setattr(label, "step", 1)
 
 
 @pytest.mark.parametrize(
@@ -129,7 +130,9 @@ def test_should_keep_fixed_stage_and_logical_arrival_clock(step, stage, gripper)
     ],
 )
 def test_should_refuse_invalid_or_schedule_inconsistent_labels(changes):
-    values = dict(step=0, observation=(0.0,), target=(0.0, 0.0, 0.0, 1.0), stage="align")
+    values: dict[str, Any] = dict(
+        step=0, observation=(0.0,), target=(0.0, 0.0, 0.0, 1.0), stage="align"
+    )
     values.update(changes)
     with pytest.raises(ValueError):
         PickCubeCorrectionLabel(**values)
@@ -186,7 +189,7 @@ def test_should_refuse_other_seed_authorities(seed):
 )
 def test_should_refuse_inexact_pairing_or_robot_qualification(damage):
     source = episode(rows=51 if damage == "too_many" else 2)
-    labels = labels_for(source) if damage != "too_many" else ()
+    labels: tuple[PickCubeCorrectionLabel, ...] = labels_for(source) if damage != "too_many" else ()
     if damage == "missing":
         labels = labels[:1]
     elif damage == "reversed":
@@ -338,6 +341,7 @@ def test_should_preserve_partial_query_work_and_permanently_stop(boundary, monke
             lambda _: (_ for _ in ()).throw(RuntimeError("teacher failed")),
         )
     elif failure in ("teacher_after_advance", "teacher_mutates_observation"):
+        assert type(query._teacher) is PickCubeTeacher
         original_action = query._teacher.action
 
         def changed_action(geometry):

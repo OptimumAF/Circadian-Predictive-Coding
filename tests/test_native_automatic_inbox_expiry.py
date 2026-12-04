@@ -305,13 +305,15 @@ def test_should_clean_actual_retained_native_targets_when_original_history_bridg
 
 
 def test_should_clean_original_native_targets_without_publication_at_birth_record_ceiling():
+    # Eleven birth records leave room for only two of four transition prepayments.
     owner, life, runtime, ledger, controller, manager, history, token, checkpoint, child, copy = (
-        _retained_original()
+        _retained_original(live_records=13)
     )
     original_maps = history._storage, history._erased_storage, history._untrained_storage
     identity, original_record = next(iter(history._records.items()))
     assert original_record.data.key == FIRST and history._sealed[identity] is original_record
-    paid = _original_allowances(ledger, life, runtime)
+    paid = _original_allowances(ledger, life, runtime, expected_live_records=13)
+    assert paid["accounting"].live_records == 11
     native, inbox = _weak_owned_payloads(runtime, child)
     runtime._inbox._clock.advance_to(123)
 
@@ -346,7 +348,7 @@ def test_should_clean_original_native_targets_without_publication_at_birth_recor
     assert not history._erased_records and not history._untrained_records
     # Successful prepayments remain spent even though no persistent maps publish.
     progress, before = ledger._admission._progress, paid["accounting"]
-    assert 0 < progress.records_created - before.records_created < 4
+    assert progress.records_created - before.records_created == 2
     assert progress.metadata_bytes_charged > before.metadata_bytes_charged
     assert progress.invocations_started == before.invocations_started
     assert not ledger._poisoned

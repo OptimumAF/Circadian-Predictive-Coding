@@ -9,6 +9,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from scripted_process_memory import scripted_rss_sampler
 from scripts import minigrid_a4_adaptation as app
 from src.adapters import minigrid_affine_rehearsal as study
 from src.adapters import minigrid_context_linear_learner as native
@@ -32,6 +33,7 @@ def train(owner, x, y):
 @pytest.fixture
 def scripted(monkeypatch):
     box = fakes.scripted_collector(monkeypatch)
+    monkeypatch.setattr(study, "ProcessRssSampler", scripted_rss_sampler)
     original = study.original.reserved._collect_probe_sources
 
     def collect(*args, **kw):
@@ -53,6 +55,7 @@ def run(**options):
 
 def harness(patch):
     h = whole.Harness(patch)
+    patch.setattr(study, "ProcessRssSampler", scripted_rss_sampler)
     patch.setattr(native, "ContextLinearLearner", NATIVE)
     patch.setattr(NATIVE, "train_batch", train)
     patch.setattr(NATIVE, "predict", short.predict_bridge)

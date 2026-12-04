@@ -553,6 +553,7 @@ def native_without_replay(model):
     return pickle.dumps(snapshot)
 
 
+@pytest.mark.prospective_native
 @pytest.mark.parametrize("method", ["backprop", "circadian"])
 def test_should_clean_real_owned_native_copies_and_continue_three_fixed_wakes(method):
     import numpy as np

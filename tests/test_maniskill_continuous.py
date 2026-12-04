@@ -2,6 +2,7 @@
 
 from dataclasses import FrozenInstanceError
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
@@ -197,7 +198,7 @@ def test_should_preserve_native_sparse_boolean_reward_as_numeric_zero_or_one(
     fake_environment, backend, success
 ):
     environment, _ = fake_environment
-    reward = np.array([success], dtype=np.bool_)
+    reward: object = np.array([success], dtype=np.bool_)
     if backend == "torch":
         import torch
 
@@ -298,7 +299,7 @@ def test_should_refuse_invalid_identity_role_or_seed_before_environment_creation
     fake_environment, changes
 ):
     _, calls = fake_environment
-    values = dict(episode_id="robot", context="pick", role="train", seed=17)
+    values: dict[str, Any] = dict(episode_id="robot", context="pick", role="train", seed=17)
     values.update(changes)
     with pytest.raises(ValueError):
         port.ManiSkillPickCubeEpisode(**values)

@@ -4,7 +4,6 @@ from dataclasses import asdict, dataclass, replace
 from copy import deepcopy
 import gzip
 import json
-from pathlib import Path
 import sys
 from typing import Any
 
@@ -192,6 +191,7 @@ def completed(request):
     return result, holder
 
 
+@pytest.mark.prospective_native
 def test_should_run_source_probe_and_return_on_owned_native_descendants(completed, record_property):
     result, holder = completed
     child = result.get("reserved_probe", {})
@@ -245,6 +245,7 @@ def test_should_run_source_probe_and_return_on_owned_native_descendants(complete
         assert all(read["completed_updates"] == count for r in rows for read in r["reads"])
 
 
+@pytest.mark.prospective_native
 def test_should_write_complete_new_report_and_preserve_original_output_bound(
     completed, tmp_path, record_property
 ):
@@ -257,9 +258,7 @@ def test_should_write_complete_new_report_and_preserve_original_output_bound(
     payload = output.read_bytes()
     assert len(payload) <= 4 * 1024**2
     assert json.loads(payload)["reserved_probe"]["complete"]
-    capture = Path("artifacts/runs/ordinary-native-reserved-probe-20261030") / (
-        f"{sys.platform}-{result['method']}.json.gz"
-    )
+    capture = tmp_path / f"{sys.platform}-{result['method']}.json.gz"
     with capture.open("xb") as handle:
         handle.write(gzip.compress(payload, mtime=0))
     record_property(
@@ -272,6 +271,7 @@ def test_should_keep_legacy_encoder_limit_without_any_model_work():
         entry._encode_report(dict(pad="x" * (513 * 1024)))
 
 
+@pytest.mark.prospective_native
 def test_should_keep_lost_probe_work_and_stop_before_return(monkeypatch, record_property):
     original = TorchFeatureLearner.train_batch
     calls = []
@@ -307,6 +307,7 @@ def test_should_keep_lost_probe_work_and_stop_before_return(monkeypatch, record_
     assert "after_return" not in child["episodes"]
 
 
+@pytest.mark.prospective_native
 def test_should_refuse_equal_replacement_of_original_source_budget(monkeypatch, record_property):
     original_run = probe.run_owned_probe
     original_data = probe.build_head_cohorts

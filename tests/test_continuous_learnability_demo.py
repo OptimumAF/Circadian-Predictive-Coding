@@ -12,6 +12,7 @@ direct_reference test is explicitly admitted. Runner owns aggregate cost.
 from dataclasses import asdict, replace
 import json
 import sys
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -68,7 +69,7 @@ def same_state(first, second):
 def completed():
     """ONE24-update run shared by all complete-state assertions in this process."""
     warm, new = episode(), episode("B")
-    captured = dict(
+    captured: dict[str, Any] = dict(
         fits=[], trains=[], runtimes=[], polls=[], endpoints={}, actors=[], diagnostics=[]
     )
     original_runtime = demo.ActorShadowRuntime
@@ -316,6 +317,7 @@ def test_should_account_training_diagnostics_actor_normalization_memory_and_expo
         assert work[key] == value, key
 
 
+@pytest.mark.prospective_native
 def test_should_match_one_direct_reference_every_endpoint_full_momentum_and_all_24_losses(
     completed,
 ):
@@ -507,9 +509,16 @@ def test_should_compare_one_a_fit_to_frozen_reference_before_any_model_or_sgd(mo
         "NumpyContinuousBCLearner",
         lambda *_a, **_k: pytest.fail("mismatched reference admitted a model"),
     )
-    with pytest.raises(ValueError, match="frozen standardization"):
+    reason = (
+        "expected an exact ObservationStandardization or None"
+        if bad == "type"
+        else "single A fit differs from expected frozen standardization"
+    )
+    with pytest.raises(ValueError, match=reason):
         demo.run_continuous_learnability_demo(
-            episode(), episode("B"), expected_standardization=reference
+            episode(),
+            episode("B"),
+            expected_standardization=cast(ObservationStandardization, reference),
         )
     assert len(calls) == 1 and calls[0].episode_id == "synthetic-A"
 
@@ -591,9 +600,12 @@ def test_should_print_partial_learning_evidence_and_return_failure_status_withou
         applied_updates=[{"update_number": 1}],
         progress={"updates_completed": 1},
     )
-    monkeypatch.setattr(
-        cli, "run_continuous_learnability_demo", lambda *_: calls.append(True) or partial
-    )
+
+    def incomplete(*_episodes):
+        calls.append(True)
+        return partial
+
+    monkeypatch.setattr(cli, "run_continuous_learnability_demo", incomplete)
     monkeypatch.setattr(
         sys,
         "argv",
@@ -615,11 +627,12 @@ def test_should_print_partial_learning_evidence_and_return_failure_status_withou
 
 def test_should_preserve_original_stream_default_without_loading_teacher_files(monkeypatch, capsys):
     calls = []
-    monkeypatch.setattr(
-        cli,
-        "run_demo",
-        lambda *args, **kwargs: calls.append((args, kwargs)) or {"route": "original"},
-    )
+
+    def run_demo(*args, **kwargs):
+        calls.append((args, kwargs))
+        return {"route": "original"}
+
+    monkeypatch.setattr(cli, "run_demo", run_demo)
     monkeypatch.setattr(
         cli, "_read_teacher", lambda *_a, **_k: pytest.fail("default stream read continuous files")
     )

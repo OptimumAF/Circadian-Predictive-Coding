@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from retained_artifact import retained_artifact
 from src.app.key_door_inspector import project_key_door_report
 from src.app.taskspace_memory_inspector_projection import project_taskspace_memory_report
 from src.infra.key_door_inspector_files import render_key_door_inspector
@@ -89,6 +90,7 @@ def assert_sources(view):
     "path", REPORTS, ids=("installed-cpu", "native-complete", "native-preserved-failure")
 )
 def test_should_route_each_saved_public_report_without_changing_any_evidence(path):
+    path = retained_artifact(path)
     raw = path.read_bytes()
     report = json.loads(raw)
     original = deepcopy(report)

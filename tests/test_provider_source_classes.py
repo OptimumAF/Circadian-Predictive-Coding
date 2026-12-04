@@ -211,7 +211,6 @@ def test_source_classes_refuses_class_grammar_before_effects():
         CLASS.replace("class Clock:", "class Clock(object, object):"),
         CLASS.replace("class Clock:", "class Clock(unknown):"),
         CLASS.replace("class Clock:", "class Clock(metaclass=type):"),
-        CLASS.replace("class Clock:", "class Clock[T]:"),
         CLASS.replace("class Clock:\n", "class Clock:\n    extra = 1\n"),
         CLASS.replace("class Clock:\n", "class Clock:\n    __slots__ = ()\n"),
         CLASS.replace(
@@ -243,6 +242,14 @@ def test_source_classes_refuses_class_grammar_before_effects():
     )
     for variant in variants:
         refuse_prepare(parts, (PREFIX + variant + FACTORY).encode())
+    parameter_class = CLASS.replace("class Clock:", "class Clock[T]:")
+    parameter_source = (PREFIX + parameter_class + FACTORY).encode()
+    if sys.version_info >= (3, 12):
+        refuse_prepare(parts, parameter_source)
+    else:
+        with pytest.raises(SyntaxError):
+            prepare(parts, parameter_source)
+        zero(parts)
     # Constant-heavy local writes avoid an unrelated wide attribute AST.
     wide = (
         "class Clock:\n    def __init__(self):\n        self.value = 7\n    def __call__(self):\n"

@@ -8,6 +8,7 @@ from pathlib import Path
 import pickle
 import random
 import sys
+from typing import cast
 
 import numpy as np
 import pytest
@@ -111,7 +112,7 @@ def test_should_project_once_and_preserve_complete_bound_state():
         source.restore_state(changed)
     assert source.snapshot_state() == state
     with pytest.raises(ValueError):
-        source.restore_state(plain.snapshot_state())
+        source.restore_state(cast(InvariantKernelPerceptronSnapshot, plain.snapshot_state()))
     assert source.snapshot_state() == state
 
 

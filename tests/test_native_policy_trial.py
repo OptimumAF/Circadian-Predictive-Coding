@@ -369,6 +369,7 @@ def test_cli_explicit_mode_preserves_default_and_occupied_output(tmp_path, monke
     assert calls[-1] == {}
 
 
+@pytest.mark.prospective_native
 def test_sole_native_periodic_policy_trial():
     output = os.environ.get("NATIVE_POLICY_TRIAL_REPORT")
     if not output:

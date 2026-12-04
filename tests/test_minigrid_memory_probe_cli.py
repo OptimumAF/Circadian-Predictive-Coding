@@ -11,6 +11,7 @@ import pytest
 import scripts.run_minigrid_memory_probe as cli
 from src.adapters.action_memory_learner import ActionMemoryLearner
 from src.core.action_memory import copy_action_memory_snapshot
+from retained_artifact import retained_artifact
 
 
 SOURCE = (
@@ -21,7 +22,7 @@ SOURCE = (
 
 @pytest.fixture(scope="module")
 def saved():
-    return json.loads(SOURCE.read_text(encoding="utf-8"))
+    return json.loads(retained_artifact(SOURCE).read_text(encoding="utf-8"))
 
 
 def write_source(tmp_path, saved):
@@ -184,8 +185,10 @@ def test_should_refuse_missing_source_or_mixed_describe_arguments_before_loading
 def test_should_publish_complete_or_negative_report_once_and_preserve_source(
     tmp_path, monkeypatch, capsys, status, exit_code
 ):
+    source = tmp_path / "source-stub.json"
+    source.write_bytes(b"{}")
     output = tmp_path / "assay.json"
-    before = SOURCE.read_bytes()
+    before = source.read_bytes()
     states: Any = (object(), object())
     calls = []
     monkeypatch.setattr(cli, "load_snapshots", lambda path: states)
@@ -199,14 +202,14 @@ def test_should_publish_complete_or_negative_report_once_and_preserve_source(
         }
 
     monkeypatch.setattr(cli, "run_pilot", run)
-    assert cli.main(["--source-artifact", str(SOURCE), "--output", str(output)]) == exit_code
+    assert cli.main(["--source-artifact", str(source), "--output", str(output)]) == exit_code
     assert calls == [states]
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["status"] == status and report["cohorts"][1]["charged_updates"] == 1
     assert report["reason"] == "capacity negative preserved"
-    assert report["source_artifact"] == str(SOURCE)
+    assert report["source_artifact"] == str(source)
     assert json.loads(capsys.readouterr().out) == report
-    assert SOURCE.read_bytes() == before
+    assert source.read_bytes() == before
 
 
 def test_should_refuse_existing_output_before_loading_or_running(tmp_path, monkeypatch):
@@ -220,6 +223,8 @@ def test_should_refuse_existing_output_before_loading_or_running(tmp_path, monke
 
 
 def test_should_refuse_a_racing_output_without_overwriting_it(tmp_path, monkeypatch):
+    source = tmp_path / "source-stub.json"
+    source.write_bytes(b"{}")
     output = tmp_path / "raced.json"
     monkeypatch.setattr(cli, "load_snapshots", lambda path: ())
 
@@ -229,19 +234,21 @@ def test_should_refuse_a_racing_output_without_overwriting_it(tmp_path, monkeypa
 
     monkeypatch.setattr(cli, "run_pilot", run)
     with pytest.raises(FileExistsError):
-        cli.main(["--source-artifact", str(SOURCE), "--output", str(output)])
+        cli.main(["--source-artifact", str(source), "--output", str(output)])
     assert output.read_bytes() == b"created while assay was running"
 
 
 def test_should_refuse_source_collision_and_oversized_output_without_publication(
     tmp_path, monkeypatch
 ):
-    before = SOURCE.read_bytes()
+    source = tmp_path / "source-stub.json"
+    source.write_bytes(b"{}")
+    before = source.read_bytes()
     monkeypatch.setattr(cli, "load_snapshots", forbidden)
     monkeypatch.setattr(cli, "run_pilot", forbidden)
     with pytest.raises(SystemExit):
-        cli.main(["--source-artifact", str(SOURCE), "--output", str(SOURCE)])
-    assert SOURCE.read_bytes() == before
+        cli.main(["--source-artifact", str(source), "--output", str(source)])
+    assert source.read_bytes() == before
     output = tmp_path / "oversized.json"
     monkeypatch.setattr(cli, "load_snapshots", lambda path: ())
     monkeypatch.setattr(
@@ -249,5 +256,5 @@ def test_should_refuse_source_collision_and_oversized_output_without_publication
     )
     monkeypatch.setattr(cli, "MAX_OUTPUT_BYTES", 64)
     with pytest.raises(ValueError, match="output"):
-        cli.main(["--source-artifact", str(SOURCE), "--output", str(output)])
+        cli.main(["--source-artifact", str(source), "--output", str(output)])
     assert not output.exists()

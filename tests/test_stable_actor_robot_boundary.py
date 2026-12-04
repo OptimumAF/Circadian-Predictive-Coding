@@ -3,6 +3,7 @@
 from dataclasses import replace
 import json
 import sys
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -232,18 +233,20 @@ def test_should_refuse_invalid_stable_actor_before_native_creation(boundary, bad
     elif bad == "mlp_backend":
         supplied = StableActor(mlp_learner(), version="serving-0")
     else:
-        options = {
+        options_by_case: dict[str, dict[str, Any]] = {
             "cold": dict(cold=True),
             "probe_role": dict(role="probe_train"),
             "units": dict(units=("m",) * 4),
             "bounds": dict(lower=(-2.0,) * 4),
-        }.get(bad, {})
-        supplied = StableActor(owner(**options), version="serving-0")
+        }
+        supplied = StableActor(owner(**options_by_case.get(bad, {})), version="serving-0")
         if bad == "version":
             supplied._version = " bad-version "
         elif bad == "corrupt":
-            supplied._learner._state.prototype_features[0, 0] = np.nan
-    assert smoke.main(actor=supplied) == 1
+            learner = supplied._learner
+            assert type(learner) is NumpyNearestContinuousBCLearner
+            learner._state.prototype_features[0, 0] = np.nan
+    assert smoke.main(actor=cast(smoke.NearestActor, supplied)) == 1
     result = receipt(output)
     assert creations == [] and result["creation_attempts"] == result["creation_returns"] == 0
     assert result["prediction_attempts"] == 0 and result["complete"] is False
@@ -383,7 +386,9 @@ def test_should_recheck_actual_actor_after_control_before_serving_next_step(boun
 
     def mutate_after_control(command):
         result = original(command)
-        supplied._learner._state.prototype_actions[0, 0] += 0.01
+        learner = supplied._learner
+        assert type(learner) is NumpyNearestContinuousBCLearner
+        learner._state.prototype_actions[0, 0] += 0.01
         return result
 
     monkeypatch.setattr(environment, "step", mutate_after_control)
@@ -402,7 +407,9 @@ def test_should_clear_stale_exact_flags_when_cleanup_makes_state_unobservable(
 
     def corrupt_during_cleanup():
         original()
-        object.__setattr__(supplied._learner._state, "training_examples", 3)
+        learner = supplied._learner
+        assert type(learner) is NumpyNearestContinuousBCLearner
+        object.__setattr__(learner._state, "training_examples", 3)
 
     monkeypatch.setattr(environment, "close", corrupt_during_cleanup)
     assert smoke.main(actor=supplied) == 1
@@ -426,7 +433,9 @@ def test_should_revalidate_late_public_snapshot_instead_of_accepting_equal_value
 
     if bad == "float32_prototypes":
         # Exactly representable values ensure equality alone cannot catch dtype loss.
-        supplied._learner._state.prototype_actions[:] = [
+        learner = supplied._learner
+        assert type(learner) is NumpyNearestContinuousBCLearner
+        learner._state.prototype_actions[:] = [
             [0.0, -1.0, 1.0, 0.0],
             [0.5, 0.5, 0.0, -1.0],
         ]

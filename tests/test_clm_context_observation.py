@@ -3,7 +3,6 @@
 from copy import deepcopy
 import importlib.util
 import json
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -12,9 +11,10 @@ import pytest
 torch = pytest.importorskip("torch")
 import scripts.run_clm_ticket_workflow as study
 from src.adapters.clm_head_learner import _equal
+from recorded_driver_paths import RUN_DRIVERS
 from test_clm_linear_context_workflow import loaded_case
 
-STAGE = Path(__file__).resolve().parents[1] / "artifacts/runs/clm-linear-context-native-20261025"
+STAGE = RUN_DRIVERS / "clm-linear-context-native-20261025"
 
 
 def load_module(name, file):

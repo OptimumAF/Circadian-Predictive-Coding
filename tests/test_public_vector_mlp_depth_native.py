@@ -1,11 +1,14 @@
 """Saved p32 native composition with synthetic receipts; zero fit or SGD."""
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import replace
 import importlib
 import json
 import math
+from pathlib import Path
 import sys
+from typing import Any, TypedDict, cast
 from types import SimpleNamespace
 
 import numpy as np
@@ -13,6 +16,7 @@ import pytest
 
 from scripts.run_native_stream_demo import _project_public_inputs
 from src.adapters.numpy_continuous_bc import ContinuousBCPolicy, NumpyContinuousBCLearner
+from src.core.continuous_bc import Parameters
 from src.core.observation_standardization import ObservationStandardization
 from src.core.pick_cube_public_vectors import public_vector_projection
 from test_maniskill_bc_smoke import assert_same_state
@@ -47,8 +51,8 @@ def data():
     owner.restore_state(
         replace(
             initial,
-            parameters=parameters,
-            velocity=velocity,
+            parameters=cast(Parameters, parameters),
+            velocity=cast(Parameters, velocity),
             completed_updates=96,
             training_examples=224,
         )
@@ -121,7 +125,7 @@ def test_should_restore_saved96_model_with_all_eight_arrays_and_frozen_state_own
     path, record = archive
     original = deepcopy(record)
     monkeypatch.setattr(NumpyContinuousBCLearner, "train_batch", forbidden)
-    audit = {}
+    audit: dict[str, Any] = {}
     owner = case.restore_candidate(record, path, data["warm"].spec, audit)
     assert_same_state(data["state"], owner.snapshot_state())
     assert record == original
@@ -187,7 +191,7 @@ def test_should_refuse_wrong_source_contract_before_reading_saved_arrays(
 def test_should_reproduce_all42_saved_scalars_read_only_before_native_controls(data, archive):
     path, record = archive
     owner = case.restore_candidate(record, path, data["warm"].spec, {})
-    audit = dict(readouts=[])
+    audit: dict[str, Any] = dict(readouts=[])
     case.prior.verify_readouts(owner, data["warm"], data["new"], record["sequence"], audit)
     assert audit["readout_numeric_comparisons"] == 42
     assert [row["passed"] for row in audit["readouts"]] == [True, True]
@@ -205,7 +209,7 @@ def test_should_stop_on_changed_saved_final_readout_and_keep_completed_diagnosti
     overall = diagnostic["residuals"]["overall"]
     overall["axes"][3]["maximum_absolute_normalized_error"] += 0.01
     diagnostic["residuals"]["stages"][0]["summary"] = deepcopy(overall)
-    audit = dict(readouts=[])
+    audit: dict[str, Any] = dict(readouts=[])
     with pytest.raises(AssertionError, match="saved residual differs"):
         case.prior.verify_readouts(owner, data["warm"], data["new"], record["sequence"], audit)
     assert len(audit["readouts"]) == (1 if context == "warm" else 2)
@@ -226,7 +230,7 @@ def test_should_validate_generic_saved_counters_and_preserve_complete_negative_r
     data, success
 ):
     raw = raw_rollout(data, 17, success=success)
-    audit = {}
+    audit: dict[str, Any] = {}
     case.validate_rollout(raw, data["episodes"]["warm"], 17, data["policy"], 96, 224, audit)
     assert audit["qualified"] is True and audit["steps"] == 2
     assert audit["sparse_return"] == int(success)
@@ -321,7 +325,8 @@ def test_should_wire_strict_actual_source_gates_before_restore_and_readouts_with
         record["input_projection"] = dict(changed=True)
     write_new(tmp_path / "case.json", record)
     monkeypatch.setattr(case, "ACCEPTED_STAGE", tmp_path)
-    calls, sentinel = [], object()
+    calls: list[tuple[str] | tuple[str, int, dict[str, Any]] | tuple[str, str, int]] = []
+    sentinel = object()
 
     def read(path, seed, **options):
         calls.append(("read", seed, options))
@@ -358,7 +363,7 @@ def test_should_wire_strict_actual_source_gates_before_restore_and_readouts_with
     monkeypatch.setattr(case.depth, "verify_pair", verify)
     monkeypatch.setattr(case, "restore_candidate", restore)
     monkeypatch.setattr(case.prior, "verify_readouts", readout)
-    audit = dict(readouts=[])
+    audit: dict[str, Any] = dict(readouts=[])
     if damage is None:
         owner, warm, new = case.load_candidate(audit)
         assert owner is sentinel and warm is raw_a and new is raw_b
@@ -381,6 +386,14 @@ def test_should_wire_strict_actual_source_gates_before_restore_and_readouts_with
         assert not any(row[0] == "readout" for row in calls) or damage == "readout"
 
 
+class ControlObservations(TypedDict):
+    calls: list[tuple[str, int, NumpyContinuousBCLearner]]
+    success: bool
+    callback: Callable[[dict[str, Any], NumpyContinuousBCLearner], None] | None
+    failed_return: bool
+    different_return: bool
+
+
 @pytest.fixture
 def scenario(data, archive, tmp_path, monkeypatch):
     archive_path, record = archive
@@ -393,7 +406,7 @@ def scenario(data, archive, tmp_path, monkeypatch):
         write_new(
             baseline / name, raw_rollout(data, seed, success=True, updates=24, training_rows=704)
         )
-    observed = dict(
+    observed = ControlObservations(
         calls=[], success=False, callback=None, failed_return=False, different_return=False
     )
 
@@ -440,7 +453,7 @@ def test_should_use_restored_actual_predictor_in17_then19_controls_and_keep_both
             json.dumps(raw_rollout(data, seed, success=old_success, updates=24, training_rows=704)),
             encoding="utf8",
         )
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     case.run_case(audit)
     assert audit["complete"] is audit["final_full_state_exact"] is True
     assert [(name, seed) for name, seed, _ in scenario["observed"]["calls"]] == [
@@ -484,7 +497,7 @@ def test_should_refuse_invalid_old_native_reference_before_any_new_controls(data
     else:
         raw["sparse_return"] = float("nan")
     path.write_text(json.dumps(raw), encoding="utf8")
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     with pytest.raises((AssertionError, ValueError)):
         case.run_case(audit)
     assert scenario["observed"]["calls"] == [] and audit["rollouts"] == []
@@ -513,7 +526,7 @@ def test_should_keep_first_paid_trace_and_refuse_more_controls_after_failure(
     scenario["observed"]["callback"] = callback
     scenario["observed"]["different_return"] = damage == "different_return"
     scenario["observed"]["failed_return"] = damage == "failed_return"
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     with pytest.raises((AssertionError, ValueError, RuntimeError)):
         case.run_case(audit)
     assert len(scenario["observed"]["calls"]) == 1
@@ -533,9 +546,9 @@ def test_should_keep_first_paid_trace_and_refuse_more_controls_after_failure(
 def test_should_reread_preceding_trace_after_owner_getter_before_admitting_second_controls(
     scenario, monkeypatch
 ):
-    audit = dict(complete=False, readouts=[], rollouts=[])
+    audit: dict[str, Any] = dict(complete=False, readouts=[], rollouts=[])
     original = case.prior.same_state
-    replaced = []
+    replaced: list[Path] = []
 
     def guard(expected, owner):
         original(expected, owner)

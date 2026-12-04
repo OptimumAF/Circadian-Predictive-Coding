@@ -9,15 +9,21 @@ from typing import Any
 
 import numpy as np
 import pytest
+from recorded_driver_paths import RUN_DRIVERS
+from retained_artifact import retained_artifact
 
-from src.core.coupled_circadian_predictive_coding import CoupledCircadianPredictiveCodingNetwork
+from src.core.coupled_circadian_predictive_coding import (
+    CoupledCircadianConfig,
+    CoupledCircadianPredictiveCodingNetwork,
+    _plasticity_gates,
+)
 from src.core.coupled_predictive_coding import CoupledPredictiveCodingNetwork, CoupledSnapshot
 from src.core.matched_backprop import MatchedBackpropNetwork, MatchedBackpropSnapshot
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "artifacts/runs/r46-contrast-inversion-20261017/native-trajectories.json"
-HELPER = ROOT / "artifacts/runs/r21-saved-inversion-probes-20261017/saved_states.py"
+HELPER = RUN_DRIVERS / "r21-saved-inversion-probes-20261017/saved_states.py"
 METHODS = ("bp", "pc", "neutral_cpc", "gated_cpc")
 
 
@@ -58,7 +64,56 @@ def no_native_work(monkeypatch):
 
 
 def document():
-    return json.loads(SOURCE.read_text(encoding="utf8"))
+    """Fixed unequal arrays exercise checkpoint ownership without saved training."""
+    initial = {
+        "hidden_weights": [[[0.03125] * 8 for _ in range(16)]],
+        "hidden_biases": [[[0.125] * 8]],
+        "output_weight": [[0.0625] for _ in range(8)],
+        "output_bias": [[0.25]],
+    }
+    cases: list[dict[str, Any]] = []
+    for method in METHODS:
+        updates: list[dict[str, Any]] = [{"rows": 4} for _ in range(12)]
+        for point in (4, 8, 12):
+            parameters = deepcopy(initial)
+            parameters["output_bias"] = [[point / 32]]
+            snapshot: dict[str, Any] = dict(format_version=1, parameters=parameters)
+            if method != "bp":
+                snapshot.update(precisions=[1.0], wake_state=None)
+            if method in ("neutral_cpc", "gated_cpc"):
+                config = (
+                    CoupledCircadianConfig.matched_pc_control()
+                    if method == "neutral_cpc"
+                    else CoupledCircadianConfig()
+                )
+                chemistry = np.full(8, point / 32, dtype=np.float64)
+                snapshot["wake_state"] = dict(
+                    chemical_decay=config.chemical_decay,
+                    chemical_buildup_rate=config.chemical_buildup_rate,
+                    plasticity_sensitivity=config.plasticity_sensitivity,
+                    min_plasticity=config.min_plasticity,
+                    chemical_state=chemistry.tolist(),
+                    plasticity_state=_plasticity_gates(chemistry, config).tolist(),
+                    wake_updates=point,
+                )
+            updates[point - 1]["full_state"] = snapshot
+        cases.append(dict(key=method, initial_parameters=deepcopy(initial), updates=updates))
+    cases.extend(dict(key=key, updates=[]) for key in ("scheduled", "periodic", "incident"))
+    return dict(status="complete", cases=cases)
+
+
+def test_retained_source_roundtrips_original_selected_checkpoints(helper):
+    source = json.loads(retained_artifact(SOURCE).read_text(encoding="utf8"))
+    before = deepcopy(source)
+    selected = helper.select_inputs(source)
+    assert tuple(row["method"] for row in selected["methods"]) == METHODS
+    for row in selected["methods"]:
+        template, states = helper.restore_case(row)
+        assert wire(template.snapshot_state()) == wire(states[0][1])
+        assert [wire(state) for _, state in states[1:]] == [
+            point["full_state"] for point in row["snapshots"]
+        ]
+    assert source == before
 
 
 def selected(helper, method):

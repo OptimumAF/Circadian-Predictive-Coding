@@ -2,6 +2,7 @@
 
 from dataclasses import FrozenInstanceError, asdict, fields, is_dataclass, replace
 import math
+from typing import cast
 
 import numpy as np
 import pytest
@@ -134,11 +135,13 @@ def learner(*, transform=None, binary=False, role="train"):
         )
     )
     original = owner.snapshot_state()
+    velocity = tuple(np.full_like(value, 0.125) for value in original.velocity)
+    assert len(velocity) == 4
     owner.restore_state(
         replace(
             original,
             parameters=weights(),
-            velocity=tuple(np.full_like(value, 0.125) for value in original.velocity),
+            velocity=velocity,
             completed_updates=3,
             training_examples=6,
         )
@@ -148,7 +151,7 @@ def learner(*, transform=None, binary=False, role="train"):
 
 def assert_plain_frozen(value):
     if is_dataclass(value):
-        assert value.__dataclass_params__.frozen
+        assert getattr(type(value), "__dataclass_params__").frozen
         for field in fields(value):
             assert_plain_frozen(getattr(value, field.name))
     elif type(value) is tuple:
@@ -183,6 +186,7 @@ def test_should_match_hand_zero_network_active_axis_norms_and_all_work_counts():
     ]
     assert report.output_saturation[2].saturation is None
     for row in report.output_saturation[:2]:
+        assert row.saturation is not None
         assert asdict(row.saturation) == dict(
             values=2,
             saturated_values=0,
@@ -227,8 +231,10 @@ def test_should_match_hand_nonzero_derivatives_with_physical_asymmetric_bounds()
     assert report.objective_loss == pytest.approx(0.03125)
     assert report.hidden_saturation.minimum_derivative == pytest.approx(0.75)
     assert report.hidden_saturation.mean_derivative == pytest.approx(0.75)
-    assert report.output_saturation[0].saturation.minimum_derivative == pytest.approx(0.9375)
-    assert report.output_saturation[0].saturation.mean_derivative == pytest.approx(0.9375)
+    saturation = report.output_saturation[0].saturation
+    assert saturation is not None
+    assert saturation.minimum_derivative == pytest.approx(0.9375)
+    assert saturation.mean_derivative == pytest.approx(0.9375)
     expected = [0.0, 0.17578125, 0.1171875, 0.234375]
     for row, magnitude in zip(report.gradients, expected, strict=True):
         assert row.values == 1
@@ -270,6 +276,7 @@ def test_should_keep_binary_logit_gradient_visible_despite_identical_saturated_t
     )
     assert mse.output_saturation == binary.output_saturation
     saturation = binary.output_saturation[0].saturation
+    assert saturation is not None
     assert saturation.saturated_values == 1 and saturation.saturated_fraction == 1.0
     assert saturation.minimum_derivative == saturation.mean_derivative == 0.0
     assert mse.objective_loss == 2.0 and binary.objective_loss == 2000.0
@@ -291,8 +298,11 @@ def test_should_use_fixed_threshold_and_keep_duplicate_output_units_distinct():
     assert report.hidden_saturation.minimum_derivative == pytest.approx(1 - 0.991**2)
     assert report.hidden_saturation.mean_derivative == pytest.approx(1 - (0.991**2 + 0.989**2) / 2)
     assert [(row.index, row.unit) for row in report.output_saturation] == [(0, "m"), (1, "m")]
-    assert report.output_saturation[0].saturation.saturated_values == 1
-    assert report.output_saturation[1].saturation.saturated_values == 0
+    first = report.output_saturation[0].saturation
+    second = report.output_saturation[1].saturation
+    assert first is not None and second is not None
+    assert first.saturated_values == 1
+    assert second.saturated_values == 0
 
 
 def test_should_report_no_active_output_saturation_and_zero_gradients_for_constant_bounds():
@@ -350,7 +360,10 @@ def test_should_refuse_unrepresentable_l2_after_finite_actual_gradients():
     ],
 )
 def test_should_reject_invalid_metadata_arrays_and_objective_before_any_kernel(monkeypatch, bad):
-    features, targets, values, declared, axis = *data(), weights(), spec(), None
+    features, targets = data()
+    values: core.Parameters = weights()
+    declared = spec()
+    axis: int | None = None
     if bad == "features_dtype":
         features = features.astype(np.float32)
     elif bad == "features_shape":
@@ -368,11 +381,11 @@ def test_should_reject_invalid_metadata_arrays_and_objective_before_any_kernel(m
     elif bad == "targets_nonfinite":
         targets[0, 0] = np.nan
     elif bad == "parameter_tuple":
-        values = list(values)
+        values = cast(core.Parameters, list(values))
     elif bad == "parameter_shape":
         values = values[:3] + (np.zeros(2),)
     elif bad == "parameter_dtype":
-        values = (values[0].astype(np.float32),) + values[1:]
+        values = cast(core.Parameters, (values[0].astype(np.float32),) + values[1:])
     elif bad == "parameter_nonfinite":
         values[1][0] = np.inf
     elif bad == "hidden_width":
@@ -461,7 +474,8 @@ def test_should_fail_finite_inputs_whose_real_forward_is_unrepresentable_without
 
 
 def test_should_return_owned_frozen_plain_summaries_without_mutating_input_payloads():
-    features, targets, values = *data(), weights()
+    features, targets = data()
+    values = weights()
     original = [value.copy() for value in (features, targets, *values)]
     report = diagnostics.continuous_bc_conditioning(features, targets, values, spec())
     assert_plain_frozen(report)
@@ -471,9 +485,9 @@ def test_should_return_owned_frozen_plain_summaries_without_mutating_input_paylo
         value.fill(99.0)
     assert asdict(report) == retained
     with pytest.raises(FrozenInstanceError):
-        report.objective_loss = 99.0
+        setattr(report, "objective_loss", 99.0)
     with pytest.raises(FrozenInstanceError):
-        report.gradients[0].values = 99
+        setattr(report.gradients[0], "values", 99)
 
 
 @pytest.mark.parametrize("normalized", [False, True])

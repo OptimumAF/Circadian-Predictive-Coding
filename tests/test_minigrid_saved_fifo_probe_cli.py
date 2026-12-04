@@ -7,22 +7,30 @@ from pathlib import Path
 import pytest
 
 import scripts.run_minigrid_memory_probe as cli
+from saved_fifo_fixture import literal_fifo_report, recorded_fifo_path
 
 
-SOURCE = (
-    Path(__file__).resolve().parents[1]
-    / "artifacts/runs/minigrid-recurring-fifo-20261017/native.json"
-)
+@pytest.fixture
+def source_file(tmp_path: Path) -> Path:
+    source = tmp_path / "source.json"
+    source.write_bytes(b'{"synthetic":true}')
+    return source
 
 
 def forbidden(*args, **kwargs):
     pytest.fail("unexpected loader or runtime execution")
 
 
-def test_should_load_actual_full_fifo_states_without_retraining_or_rewriting_source():
-    before = SOURCE.read_bytes()
+@pytest.mark.parametrize("origin", ("literal", "recorded"))
+def test_should_load_full_fifo_states_without_retraining_or_rewriting_source(tmp_path, origin):
+    if origin == "recorded":
+        source_file = recorded_fifo_path()
+    else:
+        source_file = tmp_path / "fifo.json"
+        source_file.write_text(json.dumps(literal_fifo_report()), encoding="utf-8")
+    before = source_file.read_bytes()
     original = json.loads(before)
-    inputs = cli.load_saved_fifo_inputs(SOURCE)
+    inputs = cli.load_saved_fifo_inputs(source_file)
     assert inputs.origin_status == "incomplete"
     assert inputs.original_training_updates == 128 and inputs.original_training_rows == 1152
     assert len(inputs.snapshots) == 5 and len(inputs.episodes) == 6
@@ -32,7 +40,7 @@ def test_should_load_actual_full_fifo_states_without_retraining_or_rewriting_sou
         assert state.policy.native_policy.max_entries == 36
         assert state.policy.native_policy.max_payload_bytes == 87264
     assert inputs.censored_games == ((64, "B", "blue"),)
-    assert SOURCE.read_bytes() == before
+    assert source_file.read_bytes() == before
     assert cli.MAX_INPUT_BYTES == cli.MAX_OUTPUT_BYTES == 32 * 1024**2
     assert cli.MAX_SAVED_FIFO_INPUT_BYTES == 16 * 1024**2
 
@@ -110,7 +118,7 @@ def test_should_preview_saved_mode_without_any_source_or_runtime(monkeypatch, ca
 @pytest.mark.parametrize("status,code", [("complete", 0), ("incomplete", 2)])
 @pytest.mark.parametrize("seconds", [None, "0.125", "120"])
 def test_should_route_saved_inputs_once_and_publish_all_outcomes(
-    tmp_path, monkeypatch, capsys, status, code, seconds
+    tmp_path, monkeypatch, capsys, status, code, seconds, source_file
 ):
     output = tmp_path / "new-attempt.json"
     calls = []
@@ -133,19 +141,19 @@ def test_should_route_saved_inputs_once_and_publish_all_outcomes(
     monkeypatch.setattr(cli, "run_saved_fifo_return_pilot", run)
     for name in ("load_snapshots", "load_return_inputs", "run_pilot", "run_return_pilot"):
         monkeypatch.setattr(cli, name, forbidden)
-    args = ["--saved-fifo-return", "--source-artifact", str(SOURCE), "--output", str(output)]
+    args = ["--saved-fifo-return", "--source-artifact", str(source_file), "--output", str(output)]
     if seconds is not None:
         args += ["--max-seconds", seconds]
-    before = SOURCE.read_bytes()
+    before = source_file.read_bytes()
     assert cli.main(args) == code
-    assert calls == [("load", SOURCE), ("run", 120.0 if seconds is None else float(seconds))]
+    assert calls == [("load", source_file), ("run", 120.0 if seconds is None else float(seconds))]
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["status"] == status
     assert report["cohorts"][0]["charged_updates"] == 3
-    assert report["source_artifact"] == str(SOURCE)
+    assert report["source_artifact"] == str(source_file)
     assert report["source_load_seconds"] >= 0
     assert json.loads(capsys.readouterr().out) == report
-    assert SOURCE.read_bytes() == before
+    assert source_file.read_bytes() == before
 
 
 @pytest.mark.parametrize(
@@ -181,27 +189,33 @@ def test_should_refuse_invalid_arguments_before_loading_or_execution(monkeypatch
 
 
 def test_should_refuse_existing_output_before_loading_and_preserve_failed_attempt(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, source_file
 ):
     output = tmp_path / "spent.json"
     output.write_bytes(b"original negative result")
     monkeypatch.setattr(cli, "load_saved_fifo_inputs", forbidden)
     with pytest.raises(SystemExit) as raised:
-        cli.main(["--saved-fifo-return", "--source-artifact", str(SOURCE), "--output", str(output)])
+        cli.main(
+            ["--saved-fifo-return", "--source-artifact", str(source_file), "--output", str(output)]
+        )
     assert raised.value.code == 2
     assert output.read_bytes() == b"original negative result"
 
 
-def test_should_refuse_missing_output_parent_before_loading(tmp_path, monkeypatch):
+def test_should_refuse_missing_output_parent_before_loading(tmp_path, monkeypatch, source_file):
     output = tmp_path / "missing" / "new.json"
     monkeypatch.setattr(cli, "load_saved_fifo_inputs", forbidden)
     with pytest.raises(SystemExit) as raised:
-        cli.main(["--saved-fifo-return", "--source-artifact", str(SOURCE), "--output", str(output)])
+        cli.main(
+            ["--saved-fifo-return", "--source-artifact", str(source_file), "--output", str(output)]
+        )
     assert raised.value.code == 2
     assert not output.exists()
 
 
-def test_should_preserve_exclusive_output_when_path_is_created_during_probe(tmp_path, monkeypatch):
+def test_should_preserve_exclusive_output_when_path_is_created_during_probe(
+    tmp_path, monkeypatch, source_file
+):
     output = tmp_path / "raced.json"
     monkeypatch.setattr(cli, "load_saved_fifo_inputs", lambda path: object())
 
@@ -211,11 +225,13 @@ def test_should_preserve_exclusive_output_when_path_is_created_during_probe(tmp_
 
     monkeypatch.setattr(cli, "run_saved_fifo_return_pilot", run)
     with pytest.raises(FileExistsError):
-        cli.main(["--saved-fifo-return", "--source-artifact", str(SOURCE), "--output", str(output)])
+        cli.main(
+            ["--saved-fifo-return", "--source-artifact", str(source_file), "--output", str(output)]
+        )
     assert output.read_bytes() == b"other attempt"
 
 
-def test_should_refuse_oversized_output_without_publishing(tmp_path, monkeypatch):
+def test_should_refuse_oversized_output_without_publishing(tmp_path, monkeypatch, source_file):
     output = tmp_path / "oversized.json"
     monkeypatch.setattr(cli, "load_saved_fifo_inputs", lambda path: object())
     monkeypatch.setattr(cli, "MAX_OUTPUT_BYTES", 16)
@@ -223,5 +239,7 @@ def test_should_refuse_oversized_output_without_publishing(tmp_path, monkeypatch
         cli, "run_saved_fifo_return_pilot", lambda inputs, **kwargs: {"status": "incomplete"}
     )
     with pytest.raises(ValueError, match="exceeds 32 MiB"):
-        cli.main(["--saved-fifo-return", "--source-artifact", str(SOURCE), "--output", str(output)])
+        cli.main(
+            ["--saved-fifo-return", "--source-artifact", str(source_file), "--output", str(output)]
+        )
     assert not output.exists()

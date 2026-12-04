@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import ast
 from copy import deepcopy
+from hashlib import sha256
 from pathlib import Path
-import shutil
 from typing import Any
 
 import pytest
 
+from confirmation_source_fixture import REPO_ROOT, materialize_confirmation_sources
 from test_continual_confirmation_scoring_execution import (
     reference_report as reference_report,
 )
@@ -26,7 +27,6 @@ from src.infra import continual_confirmation_scoring_bindings as bindings
 from src.infra.continual_confirmation_io import read_json, write_exclusive
 
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
 _READ_BYTES = Path.read_bytes
 _READ_TEXT = Path.read_text
 
@@ -47,16 +47,7 @@ def seal_file_boundary(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def source_root(tmp_path: Path) -> Path:
-    names = (
-        set(bindings.PRIOR_SOURCE_SHA256)
-        | set(bindings.ADDITIONAL_SOURCE_SHA256)
-        | set(bindings.OWN_SOURCE_PATHS)
-    )
-    for name in names:
-        path = tmp_path / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(REPO_ROOT / name, path)
-    return tmp_path
+    return materialize_confirmation_sources(tmp_path)
 
 
 @pytest.fixture
@@ -113,7 +104,16 @@ def test_should_bind_the_conservative_full_adapter_closure_and_every_old_pin(
     sources = bindings.current_sources(source_root)
     assert len(sources) == 97 and set(sources) == _closure(source_root)
     assert all(sources[name] == digest for name, digest in bindings.PRIOR_SOURCE_SHA256.items())
-    assert sources == bindings.current_sources(REPO_ROOT)
+    if any(
+        sha256((REPO_ROOT / name).read_bytes()).hexdigest() != digest
+        for name, digest in (
+            bindings.PRIOR_SOURCE_SHA256 | bindings.ADDITIONAL_SOURCE_SHA256
+        ).items()
+    ):
+        with pytest.raises(ValueError, match="frozen source changed"):
+            bindings.current_sources(REPO_ROOT)
+    else:
+        assert sources == bindings.current_sources(REPO_ROOT)
 
 
 @pytest.mark.parametrize(

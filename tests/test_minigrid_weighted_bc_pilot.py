@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from dataclasses import replace
+from hashlib import sha256
 import json
 from pathlib import Path
 import pickle
@@ -10,6 +11,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from retained_artifact import retained_artifact
 
 import scripts.run_minigrid_weighted_bc_smoke as cli
 from src.adapters import minigrid_weighted_bc_pilot as pilot
@@ -26,23 +28,107 @@ import src.shared.torch_runtime as torch_runtime
 from scripts.run_minigrid_history_evaluation_smoke import _fixed_a_packets
 from test_minigrid_history_evaluation import history_case as history_case
 from test_minigrid_fixed_a_acquisition import record
-from test_minigrid_learning_pilot import Learner, evaluator as evaluator
+from test_minigrid_learning_pilot import Learner, evaluator as evaluator, observation
 from test_torch_feature_rehearsal_pilot import Sampler, forbidden
+
+
+REFERENCE_FILE = Path(__file__).resolve().parents[1] / pilot.REFERENCE_PATH
+REFERENCE_SHA256 = "e273ac11944121c02c7f0fa2b3bd9a8a5e25042d3a0fddcd1906bbc7eb5198cc"
 
 
 @pytest.fixture(scope="module")
 def raw_reference():
+    path = retained_artifact(REFERENCE_FILE)
+    assert sha256(path.read_bytes()).hexdigest() == REFERENCE_SHA256
     return pilot._load_reference()
 
 
 @pytest.fixture(scope="module")
-def admitted_reference(raw_reference):
+def original_admitted_reference(raw_reference):
     return pilot._admit_reference(deepcopy(raw_reference))
 
 
+def simulated_recurrent_readout(point):
+    """Exercise the report joins with literal TRAIN evidence and zero native work."""
+    value = record("recurrent_bc", point, raw=False, goals=False)
+    probabilities = [0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0]
+    for score in value["scores"]:
+        score["probabilities"] = [probabilities.copy() for _ in range(9)]
+    for episode in value["episodes"]:
+        episode.update(
+            source_role="train",
+            predictions=[
+                dict(observation=list(observation()), action=0, probabilities=probabilities.copy())
+            ],
+            environment=dict(
+                episode_id="literal",
+                transitions=[
+                    dict(
+                        observation=list(observation()),
+                        next_observation=list(observation(1)),
+                        action=0,
+                        reward=0.0,
+                        terminated=False,
+                        truncated=False,
+                    ),
+                ],
+            ),
+        )
+    live = len(value["episodes"])
+    value["work"] = dict(
+        raw_score_forwards_attempted=2,
+        raw_score_forwards_completed=2,
+        raw_score_rows_attempted=18,
+        raw_score_rows_completed=18,
+        live_sessions_started=live,
+        live_prediction_calls_attempted=live,
+        live_prediction_calls_returned=live,
+        environment_resets_completed=live,
+        environment_steps_returned=live,
+        failure_work_may_be_unobserved=False,
+    )
+    return value
+
+
+@pytest.fixture(params=["scripted", "retained"])
+def admitted_reference(request, evaluator):
+    if request.param == "retained":
+        return request.getfixturevalue("original_admitted_reference")
+    row = pilot._new_report()["methods"][0]
+    row.update(
+        status="trained",
+        charged_updates=128,
+        native_training_examples=1152,
+        source_unchanged=True,
+        actor_unchanged=True,
+        checkpoint_updates=list(pilot.POINTS),
+        wake_calls_attempted=128,
+        wake_calls_returned=128,
+        stream_result=dict(
+            completed_updates=128,
+            training_examples=1152,
+            applied_updates=[
+                dict(update_number=i + 1, diagnostic=dict(definition=TORCH_RECURRENT_CE_ID))
+                for i in range(128)
+            ],
+        ),
+    )
+    return dict(
+        row=row,
+        evaluations=[simulated_recurrent_readout(point) for point in pilot.POINTS],
+        sources=evaluator.sources,
+        provenance=dict(
+            source_reports=[dict(environment_steps=9) for _ in evaluator.sources],
+            training_sources=[],
+            scope="scripted test evidence",
+        ),
+    )
+
+
 def test_should_admit_only_fixed_saved_control_and_its_original_six_sources(
-    raw_reference, admitted_reference
+    raw_reference, original_admitted_reference
 ):
+    admitted_reference = original_admitted_reference
     selected = next(row for row in raw_reference["methods"] if row["method"] == "recurrent_bc")
     assert admitted_reference["provenance"]["historical_control"] == selected
     assert admitted_reference["row"]["method"] == "recurrent_bc"
@@ -71,10 +157,7 @@ def test_should_admit_only_fixed_saved_control_and_its_original_six_sources(
 def test_should_refuse_corrupted_reference_before_any_new_training_without_touching_artifact(
     monkeypatch, raw_reference, fault
 ):
-    artifact = (
-        Path(__file__).resolve().parents[1]
-        / "artifacts/runs/r21-fixed-a-acquisition-20261016/native-result.json"
-    )
+    artifact = REFERENCE_FILE
     before = artifact.read_bytes()
     report = deepcopy(raw_reference)
     row = next(row for row in report["methods"] if row["method"] == "recurrent_bc")

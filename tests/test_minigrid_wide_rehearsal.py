@@ -305,7 +305,8 @@ def test_should_compose_wide_probe_replay_with_original_roles_and_failure_accoun
 ):
     source = native_sources[method]
     state = source.snapshot_state()
-    data = tuple(pilot._history_packets(packets) for packets in raw_probe_data())
+    train, evaluation = raw_probe_data()
+    data = (pilot._history_packets(train), pilot._history_packets(evaluation))
     monitors = train_sources()[:2]
     original_inputs = pickle.dumps((data, monitors))
     benchmark = ToyBudgetSession(ToyExecutionBudget(max_training_updates=0), lambda: 1.0)

@@ -140,9 +140,8 @@ def inputs(tmp_path_factory):
     for name, seed, selected in (("warm", 17, True), ("selected19", 19, True), ("new", 19, False)):
         payload = receipt(seed, observed=selected)
         path = write(directory / f"{name}.json", payload)
-        episode, metadata = reader._read_readiness_teacher(
-            path, seed, **({"observed_grasp": True} if selected else {})
-        )
+        options: dict[str, Any] = {"observed_grasp": True} if selected else {}
+        episode, metadata = reader._read_readiness_teacher(path, seed, **options)
         result[name] = (payload, path, episode, metadata)
     return result
 

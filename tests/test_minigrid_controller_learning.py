@@ -14,7 +14,7 @@ from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.categorical_linear_fit import CategoricalLinearFit
 from src.core.controller_objective import ControllerObjective, controller_utility
 from src.core.minigrid_key_door import MiniGridKeyDoorLayout
-from src.shared.process_memory import ProcessRssSampler
+from scripted_process_memory import scripted_rss_sampler
 from test_a4_adaptation import sources
 
 WORK = dict(owners=0, snapshots=0, updates=0, rows=0, predicts=0, predict_rows=0, games=0)
@@ -148,7 +148,7 @@ class Harness:
         return result
 
     def run(self, episodes=None, boundary=None):
-        with ProcessRssSampler(interval_seconds=0.01) as memory:
+        with scripted_rss_sampler(interval_seconds=0.01) as memory:
             self.budget = ToyBudgetSession(
                 ToyExecutionBudget(
                     max_training_updates=0,

@@ -7,6 +7,7 @@ Every MLP is initialized/restored from existing deterministic fixtures.
 from dataclasses import FrozenInstanceError, asdict, replace
 import json
 import sys
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -96,7 +97,7 @@ def test_should_freeze_only_fixed_public_projection_and_own_validated_metadata()
     owned = public.validate_public_vector_projection(projection)
     assert owned == projection and owned is not projection
     with pytest.raises(FrozenInstanceError):
-        projection.feature_dim = 20
+        setattr(projection, "feature_dim", 20)
 
 
 @pytest.mark.parametrize(
@@ -115,16 +116,17 @@ def test_should_freeze_only_fixed_public_projection_and_own_validated_metadata()
 )
 def test_should_refuse_arbitrary_or_untyped_projection_records(damage):
     projection = public.public_vector_projection()
+    malformed: object = projection
     if damage == "none":
-        projection = None
+        malformed = None
     elif damage == "mapping":
-        projection = asdict(projection)
+        malformed = asdict(projection)
     elif damage == "subclass":
 
         class Derived(public.PickCubePublicVectorProjection):
             pass
 
-        projection = Derived()
+        malformed = Derived()
     else:
         field, value = {
             "source_type": ("source_dim", 789.0),
@@ -136,7 +138,9 @@ def test_should_refuse_arbitrary_or_untyped_projection_records(damage):
         }[damage]
         object.__setattr__(projection, field, value)
     with pytest.raises(ValueError):
-        public.validate_public_vector_projection(projection)
+        public.validate_public_vector_projection(
+            cast(public.PickCubePublicVectorProjection, malformed)
+        )
 
 
 def test_should_project_exact_public_order_and_preserve_arbitrary_action_spec():
@@ -150,13 +154,14 @@ def test_should_project_exact_public_order_and_preserve_arbitrary_action_spec():
         and projected.upper_bounds == source.upper_bounds
     )
     assert projected is not source
-    before = np.random.get_state()
+    before = np.random.get_state(legacy=True)
     result = public.public_vector_observation(
         observation(), projection, source_recipe=pick_cube_rgb_recipe()
     )
-    after = np.random.get_state()
+    after = np.random.get_state(legacy=True)
     assert result == tuple(float(index) for index in range(21))
     assert type(result) is tuple and all(type(value) is float for value in result)
+    assert isinstance(before, tuple) and isinstance(after, tuple)
     assert before[0] == after[0] and before[2:] == after[2:]
     np.testing.assert_array_equal(before[1], after[1])
 
@@ -176,13 +181,13 @@ def test_should_project_exact_public_order_and_preserve_arbitrary_action_spec():
     ],
 )
 def test_should_validate_every_source_value_before_discarding_rgb(damage):
-    values = list(observation())
+    values: list[Any] = list(observation())
     if damage == "list":
-        values = list(values)
+        malformed: object = values
     elif damage == "short":
-        values = tuple(values[:-1])
+        malformed = tuple(values[:-1])
     elif damage == "long":
-        values = tuple(values + [0.25])
+        malformed = tuple(values + [0.25])
     else:
         index, value = {
             "nan_prefix": (0, float("nan")),
@@ -193,10 +198,12 @@ def test_should_validate_every_source_value_before_discarding_rgb(damage):
             "rgb_high": (788, 1.0 + 1e-12),
         }[damage]
         values[index] = value
-        values = tuple(values)
+        malformed = tuple(values)
     with pytest.raises(ValueError):
         public.public_vector_observation(
-            values, public.public_vector_projection(), source_recipe=pick_cube_rgb_recipe()
+            cast(tuple[float, ...], malformed),
+            public.public_vector_projection(),
+            source_recipe=pick_cube_rgb_recipe(),
         )
 
 
@@ -212,7 +219,7 @@ def test_should_accept_exact_rgb_endpoints_without_clipping_public_vectors(pixel
 @pytest.mark.parametrize("camera", [False, True])
 def test_should_require_exact_declared_recipe_and_camera_binding(camera):
     context = pick_cube_camera_context() if camera else None
-    recipe = camera_context_recipe(context) if camera else pick_cube_rgb_recipe()
+    recipe = camera_context_recipe(context) if context is not None else pick_cube_rgb_recipe()
     projection = public.public_vector_projection()
     assert (
         public.public_vector_observation(
@@ -243,7 +250,7 @@ def test_should_project_owned_complete_train_episode_without_relabeling_controls
     source = raw_episode(seed, camera=camera)
     original = asdict(source)
     context = pick_cube_camera_context() if camera else None
-    recipe = camera_context_recipe(context) if camera else pick_cube_rgb_recipe()
+    recipe = camera_context_recipe(context) if context is not None else pick_cube_rgb_recipe()
     result = public.public_vector_training_episode(
         source, public.public_vector_projection(), source_recipe=recipe, camera_context=context
     )
@@ -354,13 +361,12 @@ def test_should_feed_exact21_to_frozen_mlp_while_exporting_unchanged789_trace(
         "train_batch",
         lambda *_a, **_k: pytest.fail("projection trained MLP"),
     )
-    extra = dict(camera_context=pick_cube_camera_context()) if camera else {}
     result = smoke.run_frozen_rollout(
         directory / "projected.json",
         learner=owner,
         visual_observation=True,
         observation_projection=public.public_vector_projection(),
-        **extra,
+        camera_context=pick_cube_camera_context() if camera else None,
     ).report
     assert result["complete"] is True and result["projection_exact"] is True
     assert result["observation_projection"] == asdict(public.public_vector_projection())
@@ -378,7 +384,10 @@ def test_should_feed_exact21_to_frozen_mlp_while_exporting_unchanged789_trace(
     assert result["prediction_attempts"] == result["prediction_returns"] == 2
     assert result["frozen_state_exact"] is result["original_owner_exact"] is True
     assert result["optimizer_updates"] == 0 and environment.close_calls == 1
-    assert calls == [dict(visual_observation=True, **extra)]
+    expected_factory_args: dict[str, object] = {"visual_observation": True}
+    if camera:
+        expected_factory_args["camera_context"] = pick_cube_camera_context()
+    assert calls == [expected_factory_args]
     assert_same_state(before, owner.snapshot_state())
     expected = np.tanh(np.array([[0.2, -0.3, 0.4, -0.5]])).astype(np.float32)
     assert len(received) == 2
@@ -416,13 +425,12 @@ def test_should_project_for_actual_nearest_serving_actor_without_fork_or_state_c
     monkeypatch.setattr(
         NumpyNearestContinuousBCLearner, "fork", lambda *_: pytest.fail("actual actor was forked")
     )
-    extra = dict(camera_context=pick_cube_camera_context()) if camera else {}
     result = smoke.run_frozen_rollout(
         directory / "actor.json",
         actor=actor,
         visual_observation=True,
         observation_projection=public.public_vector_projection(),
-        **extra,
+        camera_context=pick_cube_camera_context() if camera else None,
     ).report
     assert result["complete"] is True and result["actor_version"] == "public-serving"
     assert result["state_guard_scope"] == "actual_serving_actor_no_private_fork"
@@ -477,7 +485,7 @@ def test_should_refuse_incompatible_projection_before_model_fork_or_native(
 
 def test_should_refuse_corrupt_dropped_rgb_before_any_prediction_or_control(boundary, monkeypatch):
     environment, _, directory = boundary
-    observed = port.ManiSkillPickCubeEpisode.observation
+    observed = vars(port.ManiSkillPickCubeEpisode)["observation"]
 
     def corrupted(session):
         values = observed.fget(session)
@@ -544,7 +552,8 @@ def test_should_refuse_projection_metadata_swap_and_keep_paid_controls(
 def test_should_refuse_owner_mutation_in_projection_metadata_callback(boundary, monkeypatch, phase):
     environment, _, directory = boundary
     owner = small_model()
-    check, mutations = smoke._check_projection, []
+    check = smoke._check_projection
+    mutations: list[bool] = []
 
     def changed(projection, result):
         ready = (

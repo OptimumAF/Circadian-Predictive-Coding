@@ -1,13 +1,24 @@
 """Pure BP observer admission, protocol declaration and honest observed work."""
 
 from copy import deepcopy
+from typing import TypedDict
 
 import pytest
 
 from src.adapters import minigrid_bp_update_route as route
 
 
-FLAGS = dict(
+class BpRouteFlags(TypedDict):
+    public_history: bool
+    invariant_history: bool
+    joint_catalogue: bool
+    distinct_probe: bool
+    old_task_readouts: bool
+    return_to_a: bool
+    qualification_method: str
+
+
+FLAGS = BpRouteFlags(
     public_history=True,
     invariant_history=True,
     joint_catalogue=True,

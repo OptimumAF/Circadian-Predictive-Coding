@@ -9,13 +9,14 @@ from dataclasses import replace
 import importlib
 import json
 import sys
+from typing import Any, cast
 
 import numpy as np
 import pytest
 
 from src.adapters.continuous_learnability_demo import ContinuousLearnabilityResult
 from src.adapters.numpy_continuous_bc import ContinuousBCPolicy, NumpyContinuousBCLearner
-from src.core.continuous_bc import MIXED_OBJECTIVE, OBJECTIVE
+from src.core.continuous_bc import MIXED_OBJECTIVE, OBJECTIVE, Parameters
 from src.core.observation_standardization import ObservationStandardization
 from test_continuous_learnability_demo import same_state
 from test_public_vector_mlp_depth import FIELDS, metrics, sequence, training_episode
@@ -57,7 +58,12 @@ def candidate(data):
         np.full_like(value, (index + 1) * 0.125) for index, value in enumerate(initial.velocity)
     )
     owner.restore_state(
-        replace(initial, velocity=velocity, completed_updates=96, training_examples=224)
+        replace(
+            initial,
+            velocity=cast(Parameters, velocity),
+            completed_updates=96,
+            training_examples=224,
+        )
     )
     return owner
 
@@ -347,7 +353,7 @@ def test_should_reuse_qualified_sources_and_refuse_invalid_p32_mse_before_new_te
     elif damage == "work":
         sequence["work"]["gradient_values"] += 1
     path.write_text(json.dumps(accepted), encoding="utf8")
-    report = {}
+    report: dict[str, Any] = {}
     if damage is None:
         warm, new, mse, statistics = case.load_inputs(report)
         assert warm is data["warm"] and new is data["new"]
@@ -445,7 +451,7 @@ def test_should_compose_one_fresh_mixed32_run_after_source_and_initialization_ga
     data, candidate, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(case, "stage", tmp_path)
-    calls = []
+    calls: list[str | tuple[str, Any, Any]] = []
 
     def load(report):
         calls.append("source")
@@ -468,7 +474,7 @@ def test_should_compose_one_fresh_mixed32_run_after_source_and_initialization_ga
     monkeypatch.setattr(case, "load_inputs", load)
     monkeypatch.setattr(case, "initial_parity", initialize)
     monkeypatch.setattr(case, "run_continuous_learnability", run)
-    report = dict(complete=False)
+    report: dict[str, Any] = dict(complete=False)
     case.run_case(report)
     assert calls == [
         "source",

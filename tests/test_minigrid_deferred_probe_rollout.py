@@ -1,13 +1,15 @@
 """Deferred typed captures with scripted factories/evaluators and no native work."""
 
+from collections.abc import Callable
 from copy import deepcopy
 import pickle
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
 from src.adapters import minigrid_deferred_probe_rollout as deferred
 from src.adapters import minigrid_probe_rollout as live
+from src.app.probe_endpoint_observer import EndpointBoundary
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from test_minigrid_probe_rollout import Learner, ports as ports, report as live_report
 
@@ -33,9 +35,13 @@ class FrozenReader:
         return deepcopy(self.state)
 
 
-def boundary(read_ports=None):
+def boundary(
+    read_ports: Callable[[], None] | None = None, *, after_clocks: Callable[[], None] | None = None
+) -> None:
     if read_ports is not None:
         assert read_ports() is None
+    if after_clocks is not None:
+        assert after_clocks() is None
 
 
 def completed_budget():
@@ -139,7 +145,7 @@ def test_should_refuse_capture_failure_without_retaining_unqualified_payload(mon
         return None
 
     with pytest.raises(ValueError):
-        manager.observer(0)(learner, phase, qualify)
+        manager.observer(0)(learner, phase, cast(EndpointBoundary, qualify))
     saved = manager.report()
     assert saved["status"] == "failed"
     assert saved["capture_work"]["payload_bytes_retained"] == 0
