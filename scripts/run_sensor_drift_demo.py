@@ -69,12 +69,23 @@ def main(argv: list[str] | None = None) -> int:
         help="fit prefix-only descriptive shift/recovery diagnostics",
     )
     parser.add_argument(
+        "--prearrival-monitoring",
+        action="store_true",
+        help="emit feature and uncertainty signals at prediction time in monitored ordinary BP",
+    )
+    parser.add_argument(
         "--incident-replay",
         action="store_true",
         help="admit future replay boundaries from arrived feature onsets; requires --replay --monitoring",
     )
     parser.add_argument("--output", type=Path, help="new JSON path; preserve existing attempts")
     args = parser.parse_args(argv)
+    if args.prearrival_monitoring and not (
+        args.monitoring and args.method == "bp" and (args.three_context or args.stationary_noise)
+    ):
+        parser.error(
+            "--prearrival-monitoring requires monitored three-context or noisy stationary BP"
+        )
     if args.stationary_noise and (
         not args.stationary
         or not args.monitoring
@@ -136,6 +147,8 @@ def main(argv: list[str] | None = None) -> int:
         options["three_context"] = True
     if args.monitoring:
         options["monitoring"] = True
+    if args.prearrival_monitoring:
+        options["prearrival_monitoring"] = True
     if args.scheduled:
         options["scheduled"] = True
     if args.replay:

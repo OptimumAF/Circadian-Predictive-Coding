@@ -124,6 +124,7 @@ def _validate_modes(
 def describe_protocol(
     *,
     monitoring: bool = False,
+    prearrival_monitoring: bool = False,
     scheduled: bool = False,
     replay: bool = False,
     method: str = "bp",
@@ -152,6 +153,13 @@ def describe_protocol(
         three_context,
         stationary_noise,
     )
+    if type(prearrival_monitoring) is not bool or (
+        prearrival_monitoring
+        and not (monitoring and method == "bp" and (three_context or stationary_noise))
+    ):
+        raise ValueError(
+            "prediction-time monitoring requires monitored three-context or noisy stationary BP"
+        )
     result: dict[str, Any] = dict(
         protocol="sensor_brightness_prearrival_bp_v1",
         purpose="engineering qualification; no comparative scientific claim",
@@ -409,12 +417,20 @@ def describe_protocol(
                 "descriptive observed alarms and delayed TRAIN scores"
             ),
         )
+    if prearrival_monitoring:
+        result["prediction_time_monitoring"] = dict(
+            channels=["uncertainty", "feature"],
+            event="prediction callback before same-batch label arrival",
+            native_forward_calls=0,
+            controller_feedback=False,
+        )
     return result
 
 
 def run_demo(
     *,
     monitoring: bool = False,
+    prearrival_monitoring: bool = False,
     scheduled: bool = False,
     replay: bool = False,
     method: str = "bp",
@@ -429,6 +445,8 @@ def run_demo(
     stationary_noise: bool = False,
 ) -> dict[str, Any]:
     """Run one fixed small qualification; failures retain attempted diagnostic work."""
+    if type(prearrival_monitoring) is not bool:
+        raise ValueError("prearrival_monitoring must be an exact boolean")
     _validate_modes(
         monitoring,
         scheduled,
@@ -468,6 +486,7 @@ def run_demo(
 
     protocol = describe_protocol(
         monitoring=monitoring,
+        **({"prearrival_monitoring": True} if prearrival_monitoring is True else {}),
         scheduled=scheduled,
         replay=replay,
         method=method,
@@ -505,6 +524,7 @@ def run_demo(
         report["memory"] = None
     stream = None
     monitor = None
+    prediction_monitor = None
     rehearsal = None
     replay_budget = None
     learn_observer = None
@@ -529,6 +549,10 @@ def run_demo(
                     **({"three_context": True} if three_context else {}),
                 )
                 work["pending_feature_peak_bytes"] = 0
+            if prearrival_monitoring:
+                from src.app.sensor_monitoring import PredictionTimeSensorMonitoring
+
+                prediction_monitor = PredictionTimeSensorMonitoring(wake_updates)
             fixture_options = {"stationary": True} if stationary else {}
             if contrast_inversion:
                 fixture_options["contrast_inversion"] = True
@@ -708,6 +732,10 @@ def run_demo(
                         work["pending_feature_peak_bytes"],
                         sum(row["features"].nbytes for row in pending.values()),
                     )
+                if prediction_monitor is not None:
+                    prediction_monitor.observe(
+                        observation.tick, observation.features, probabilities
+                    )
 
             def score(updates: int, state: Any, arrived: AttributionBatch | None) -> None:
                 if method == SENSOR_MEMORY_METHOD:
@@ -760,6 +788,12 @@ def run_demo(
                         probabilities.copy(),
                         arrived.targets.copy(),
                     )
+                    if prediction_monitor is not None:
+                        prediction_monitor.compare_arrived(
+                            monitoring_row["feature_tick"],
+                            monitoring_row["label_tick"],
+                            monitor.observable_projection(monitoring_row),
+                        )
                     if incident_replay:
                         from src.core.shift_incidents import ShiftIncidentDecision
 
@@ -862,6 +896,10 @@ def run_demo(
                     report["sensor_monitoring"]["configuration"]["feedback_scope"] = (
                         "arrived feature incident to future replay boundary only"
                     )
+            if prearrival_monitoring:
+                report["prediction_time_monitoring"] = (
+                    None if prediction_monitor is None else prediction_monitor.report()
+                )
             if learnability:
                 report["learnability"] = None if learn_observer is None else learn_observer.report()
             if heldout:
