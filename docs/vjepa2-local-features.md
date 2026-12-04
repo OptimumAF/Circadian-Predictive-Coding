@@ -28,6 +28,31 @@ incomplete report. The feature identity binds the local input and computational
 configuration. Cross-platform bitwise reproducibility and downstream task
 performance require separate checks.
 
+## Reuse a saved frozen feature report
+
+```powershell
+python -m scripts.run_vjepa2_local_features --saved-report frozen-video-features.json `
+  --saved-report-sha256 $knownReportSha256 --clip ordered-rgb.npy --output reused-features.json
+```
+
+Supply the SHA-256 recorded independently when the original complete
+encoder report was published. The readback validates the pinned encoder
+configuration, source provenance, ordered RGB bytes and exact float32
+feature digest. Equal repeated records can share an entry. Conflicting
+records for the same input or changed frame order are refused.
+
+The output contains the original feature provenance and a separate
+cached-read measurement. The readback performs zero native model loads
+and zero encoder forwards. Original encoder timings remain in the
+digest-pinned source report.
+
+The saved CPU report from #526 returned both independently captured
+clips in A/B/A request order. All three identities and feature vectors
+matched exactly. The cached lookup took 5.248 ms after input loading,
+and the fresh process took 0.202 seconds including file IO and output.
+No model or encoder was loaded. The original source and both clip
+hashes matched before and after the read.
+
 ## Fixed CPU result
 
 One verified checkpoint load and three native forwards returned three finite
