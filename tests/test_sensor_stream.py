@@ -1,6 +1,7 @@
 """The recurring public sensor fixture's shape, label law, and ownership."""
 
 import numpy as np
+import pytest
 
 from src.core.sensor_stream import SensorBatch, make_sensor_stream
 
@@ -76,3 +77,31 @@ def test_should_reproduce_the_fixture_with_independent_arrays_on_each_call():
         assert not np.shares_memory(left.targets, right.targets)
     first[4].features[:] = -1.0
     np.testing.assert_array_equal(np.unique(second[4].features), [0.35, 0.85])
+
+
+def test_should_increase_brightness_in_four_steps_and_keep_the_labels_and_return():
+    abrupt = make_sensor_stream()
+    gradual = make_sensor_stream(gradual_brightness=True)
+    offsets = (0.0,) * 4 + (0.0625, 0.125, 0.1875, 0.25) + (0.0,) * 4
+
+    for batch, reference, offset in zip(gradual, abrupt, offsets, strict=True):
+        np.testing.assert_array_equal(batch.features, abrupt[0].features + offset)
+        np.testing.assert_array_equal(batch.targets, reference.targets)
+        assert not np.shares_memory(batch.features, reference.features)
+        assert not np.shares_memory(batch.targets, reference.targets)
+    np.testing.assert_array_equal(gradual[7].features, abrupt[7].features)
+    gradual[5].targets[0, 0] = -1.0
+    gradual[5].features[0, 0] = -1.0
+    assert gradual[4].targets[0, 0] == gradual[6].targets[0, 0] == 0.0
+    assert gradual[4].features[0, 0] >= 0.0 and gradual[6].features[0, 0] >= 0.0
+
+
+@pytest.mark.parametrize("condition", ["stationary", "contrast_inversion"])
+def test_should_refuse_mixing_the_gradual_fixture_with_another_condition(condition):
+    with pytest.raises(ValueError, match="its own sensor condition"):
+        make_sensor_stream(gradual_brightness=True, **{condition: True})
+
+
+def test_should_require_an_exact_gradual_brightness_flag():
+    with pytest.raises(ValueError, match="exact boolean"):
+        make_sensor_stream(gradual_brightness=1)  # type: ignore[arg-type]

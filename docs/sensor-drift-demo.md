@@ -1,5 +1,24 @@
 # Recurring sensor demo
 
+## Gradual brightness condition
+
+```powershell
+python -m scripts.run_sensor_drift_demo --describe --gradual-brightness
+```
+
+`--gradual-brightness` starts with four baseline batches, raises every B pixel
+by 0.0625, 0.125, 0.1875 and 0.25 in four successive batches, then returns to
+four exact baseline batches. The contrast-based labels, two-tick release delay,
+dimensions and ordinary training limits follow the original brightness demo.
+The protocol records each offset. The learner receives the public pixels and
+arrived labels through the existing stream.
+
+Omit `--describe` and supply a fresh `--output` path to run the ordinary
+qualification. The abrupt, stationary and contrast-inversion conditions remain
+independent. Replay has a separate fixed exposure contract and is unavailable
+with gradual brightness. The schedule changes cumulative brightness exposure
+relative to the abrupt condition, which matters in any comparison.
+
 ## Isolated C probes from saved inversion states
 
 The [saved-state qualification and assay](../artifacts/runs/r21-saved-inversion-probes-20261017/RESULTS.md)
