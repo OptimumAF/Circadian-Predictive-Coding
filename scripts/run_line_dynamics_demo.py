@@ -21,6 +21,9 @@ def main(argv: list[str] | None = None) -> int:
     modes.add_argument(
         "--actuator-cpc", action="store_true", help="compare matched continuous wake gates"
     )
+    modes.add_argument(
+        "--imagined-actor", action="store_true", help="train actors on short imagined or real paths"
+    )
     args = parser.parse_args(argv)
     describe_case = lambda: describe(closed_loop=args.closed_loop)
     run_case = lambda: run_demo(closed_loop=args.closed_loop)
@@ -29,6 +32,11 @@ def main(argv: list[str] | None = None) -> int:
 
         describe_case = partial(line_actuator_adaptation.describe, native=args.actuator_cpc)
         run_case = partial(line_actuator_adaptation.run_demo, native=args.actuator_cpc)
+    if args.imagined_actor:
+        from src.adapters import line_imagined_actor
+
+        describe_case = line_imagined_actor.describe
+        run_case = line_imagined_actor.run_demo
     if args.describe:
         print(json.dumps(describe_case(), indent=2, allow_nan=False))
         return 0

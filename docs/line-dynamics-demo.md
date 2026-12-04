@@ -189,3 +189,37 @@ chemistry updates and 16 gate applications. The simulator recorded
 The 240,880-byte report has SHA-256
 `cf52166d51461e77969817bd6efcf49f980a87444b19c2fc82a505b60249dfa8`.
 [Fixed protocol and matched physical work](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/540#issuecomment-7394228990).
+
+## Learning a policy from imagined rollouts
+
+The fixed coordinate-world-model reference trains a categorical actor and a
+linear critic using short model trajectories. The conventional arm observes
+real LineNavigation rewards and termination under the same reset distribution,
+seed, horizon and update recipe. A third arm keeps its original zero weights.
+
+```powershell
+python -m scripts.run_line_dynamics_demo --imagined-actor --describe
+python -m scripts.run_line_dynamics_demo --imagined-actor --output imagined-actor.json
+```
+
+The fitted world model sees 12 real TRAIN transitions with extreme goals. Both
+learning arms use three-step trajectories, bootstrapped lambda returns and 96
+actor-critic updates. Development uses four held-out reset pairs after both
+policies are frozen. A single predicted transition per selected development
+action is compared with the real return and never controls the action choice.
+
+In the fixed CPU run, both learned policies reached all four development goals
+in ten steps each. The frozen actor reached two goals in seventeen steps. The
+imagined arm used 233 model transitions after the shared fit and the real arm
+used 233 additional physical TRAIN steps. Both learned policies selected the
+same development actions. Their mean one-step coordinate error was
+3.03e-16, with zero false progress or goal flags. The prior two-step planner
+also reached all four cases with ten real steps and used 42 model calls at
+decision time. The learned actor uses its weights alone to choose actions.
+
+This is a small coordinate-state reference for learning from imagined
+trajectories. Its results cover one fixed simulator and seed with nearly exact
+dynamics. The experiment exercises no learned visual representation,
+consolidation, or final data. The procedure is inspired by the imagined
+actor-critic updates in
+[Hafner et al., Mastering diverse control tasks through world models](https://www.nature.com/articles/s41586-025-08744-2).
