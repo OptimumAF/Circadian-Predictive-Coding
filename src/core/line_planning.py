@@ -49,6 +49,8 @@ def choose_line_plan(
     legal_actions: tuple[int, ...],
     predict: Callable[[Observation, int], Observation],
     work: dict[str, int],
+    *,
+    imagined_actions: Callable[[Observation], tuple[int, ...]] = _legal_imagined_actions,
 ) -> LinePlan | None:
     """Search with model outputs only, using the physical action set at the root."""
     frontier = [LinePlan((), (state,))]
@@ -57,7 +59,7 @@ def choose_line_plan(
         next_frontier = []
         for plan in frontier:
             current = plan.states[-1]
-            actions = legal_actions if depth == 0 else _legal_imagined_actions(current)
+            actions = legal_actions if depth == 0 else imagined_actions(current)
             for action in actions:
                 predicted = predict(current, action)
                 if not _valid_prediction(predicted, state[1]):

@@ -1,14 +1,15 @@
 """Compare two fixed CPU predictors on the existing real line environment."""
 
+from collections.abc import Callable
 from math import dist
 from time import perf_counter_ns
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from src.core.line_navigation import LineNavigation
 from src.core.line_planning import GOAL_TOLERANCE, HORIZON, choose_line_plan
 
 if TYPE_CHECKING:
-    from src.core.line_dynamics import AffineLineDynamics, Observation, Transition
+    from src.core.line_dynamics import Observation, Transition
 
 
 TRAIN_GOALS = (-2, 2)
@@ -66,7 +67,7 @@ def _step(environment: LineNavigation, action: int, role: str, work: dict[str, i
 
 
 def _forecast(
-    model: "AffineLineDynamics", state: "Observation", action: int, work: dict[str, int]
+    model: "LinePredictor", state: "Observation", action: int, work: dict[str, int]
 ) -> "Observation":
     work["forecasts_attempted"] += 1
     result = model.predict(state, action)
@@ -116,10 +117,18 @@ def _counterfactual(models, work, evidence) -> dict[str, float]:
     }
 
 
-def _control_episode(
-    model: "AffineLineDynamics", start: int, goal: int, work: dict[str, int], record: dict[str, Any]
+class LinePredictor(Protocol):
+    def predict(self, state: "Observation", action: int) -> "Observation": ...
+
+
+def run_control_episode(
+    model: LinePredictor,
+    env: LineNavigation,
+    work: dict[str, int],
+    record: dict[str, Any],
+    *,
+    imagined_actions: Callable[["Observation"], tuple[int, ...]] | None = None,
 ) -> None:
-    env = _construct(start, goal, work)
     record.update(success=False, episode_return=0.0, termination="incomplete", steps=[])
     for tick in range(CONTROL_STEP_LIMIT):
         before = env.observation
@@ -130,7 +139,11 @@ def _control_episode(
         started = perf_counter_ns()
         try:
             plan = choose_line_plan(
-                before, env.legal_actions, lambda state, a: _forecast(model, state, a, work), work
+                before,
+                env.legal_actions,
+                lambda state, a: _forecast(model, state, a, work),
+                work,
+                **({"imagined_actions": imagined_actions} if imagined_actions is not None else {}),
             )
         finally:
             row.update(
@@ -172,7 +185,7 @@ def _control_comparison(models, work, report) -> None:
         for start, goal in CONTROL_CASES:
             trial: dict[str, Any] = dict(start=start, goal=goal, role="development")
             trials.append(trial)
-            _control_episode(model, start, goal, work, trial)
+            run_control_episode(model, _construct(start, goal, work), work, trial)
         real_steps = [step for trial in trials for step in trial["steps"] if "observed" in step]
         report["control_summary"][name] = dict(
             completed_episodes=len(trials),

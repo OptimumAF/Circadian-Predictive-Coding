@@ -84,3 +84,56 @@ sampled peak process RSS was 32,149,504 bytes. The 30,092-byte report
 has SHA-256
 `802e868e33d9ccc776601fe5a3c1c46ca30b9d2cce01fdba82022bde7a509975`.
 [Fixed protocol and held-out cases](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/536#issuecomment-7393931005).
+
+## Recurring actuator adaptation
+
+```powershell
+python -m scripts.run_line_dynamics_demo --actuator-replay --describe
+python -m scripts.run_line_dynamics_demo --actuator-replay --output actuator-replay.json
+```
+
+A public binary setting selects the command mapping. Cue 0 uses the
+original actuator. Cue 1 reverses the two command IDs while the real
+LineNavigation mechanics and returned observations stay the same. The
+actual environment supplies the currently legal commands.
+
+All arms start from the same two cue-0 calibration steps. The two
+learning arms then see 16 identical delayed TRAIN transitions over four
+phases. Both fit a shared motion gain plus a public-cue residual, using
+one mean squared-error gradient over two rows per update. The current
+control repeats the new row. The replay arm uses its latest arrived
+opposite-cue row if one exists, and repeats the current row otherwise.
+At most one TRAIN row per cue is retained.
+
+After each phase, the original two-step planner evaluates both cues on
+held-out goal IDs. The report preserves actual single-step directions,
+closed-loop goals and returns, and workload per arm. Evaluation outputs
+are kept outside learning and replay. This is a matched conventional
+control for future circadian adaptation work.
+
+### Observed recurring actuator result
+
+| Endpoint | Frozen A/B goals | Current twice A/B goals | Replay A/B goals |
+| --- | ---: | ---: | ---: |
+| First A | 2/2, 0/2 | 2/2, 0/2 | 2/2, 0/2 |
+| First B | 2/2, 0/2 | 2/2, 2/2 | 2/2, 2/2 |
+| A return | 2/2, 0/2 | 2/2, 2/2 | 2/2, 2/2 |
+| B return | 2/2, 0/2 | 2/2, 2/2 | 2/2, 2/2 |
+
+Both learning arms acquired the B command direction and retained
+A and B goal success. The replay arm showed no goal-success advantage.
+Neither learning arm lost any acquired goal that could demonstrate
+recovery. Gains reflect the continuous tradeoff. After the first B
+phase, the current arm predicted +0.0625 and −0.875 for A and B, while
+replay predicted +0.4478 and −0.2490. Replay reduced A magnitude error
+and increased the contemporaneous B error. On return to A, replay's
+B gain was closer to −1 while its A gain was farther from +1.
+
+Both learning arms returned 16 gradient steps and 32 row exposures. Replay used
+12 opposite-cue rows and kept two entries. The case recorded 114 real
+environment owners, 126 real steps, 324 imagined forecasts with 24
+refused nodes, and 48 each validation and prearrival TRAIN forecasts.
+Host time was 0.143 seconds and peak sampled RSS was 23,564,288 bytes.
+The 119,661-byte report has SHA-256
+`3acd1963f630bf12bdb1446ccd428bc23f72a5793e4b5c02b150c23b4398fdf3`.
+[Fixed protocol and matched dose](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/538#issuecomment-7394093497).
