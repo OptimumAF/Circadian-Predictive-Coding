@@ -1,5 +1,6 @@
 """A functional delayed-cue circuit with a fitted motor readout."""
 
+from collections.abc import Callable
 from dataclasses import asdict
 from time import perf_counter
 from typing import Any
@@ -22,6 +23,7 @@ WALL = 20
 RSS = 256 * 1024**2
 Observation = tuple[float, float, float]
 TeacherEpisode = tuple[tuple[Observation, int | None], ...]
+Integrator = Callable[[Observation, Array, Array, Array, Array], tuple[Array, Array]]
 
 
 def describe() -> dict[str, Any]:
@@ -107,6 +109,8 @@ def _fit(
     recurrent: Array,
     command: Array,
     work: dict[str, int],
+    *,
+    integrate: Integrator = _enter,
 ) -> tuple[Array, float]:
     features = []
     targets = []
@@ -114,7 +118,7 @@ def _fit(
         h = np.zeros(INTEGRATORS)
         for public, action in episode:
             work["training_circuit_ticks"] += 1
-            h, intent = _enter(public, h, sensory, recurrent, command)
+            h, intent = integrate(public, h, sensory, recurrent, command)
             if action is not None:
                 features.append([*intent, 1.0])
                 targets.append(2 * action - 1)
@@ -144,6 +148,8 @@ def _closed_loop(
     weights: Array,
     trace: dict[str, Any],
     work: dict[str, int],
+    *,
+    integrate: Integrator = _enter,
 ) -> None:
     env = LineNavigation(start, goal)
     prefix = _preamble(start, goal, delay)
@@ -158,7 +164,7 @@ def _closed_loop(
     intent = np.zeros(COMMANDS)
     for public in prefix:
         work["development_circuit_ticks"] += 1
-        h, intent = _enter(public, h, sensory, recurrent, command)
+        h, intent = integrate(public, h, sensory, recurrent, command)
     for _ in range(LIMIT):
         score = float(np.append(intent, 1.0) @ weights)
         preferred = int(score > 0.0)
@@ -179,7 +185,7 @@ def _closed_loop(
             observed = result.observation[0], 0.0, result.observation[0] - position
             trace["public"].append(observed)
             work["development_circuit_ticks"] += 1
-            h, intent = _enter(observed, h, sensory, recurrent, command)
+            h, intent = integrate(observed, h, sensory, recurrent, command)
     trace["termination"] = "action_limit"
 
 
