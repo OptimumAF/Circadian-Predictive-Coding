@@ -1,6 +1,7 @@
 """Check the return math and experiment boundaries without repeating the fixed run."""
 
 import json
+from typing import Any
 
 import numpy as np
 import pytest
@@ -48,7 +49,7 @@ def test_false_model_goals_or_invalid_predictions_are_never_real_success(model):
     learner = actor._ActorCritic()
     learner.freeze()
     work = actor._work()
-    trial = dict(start=0, goal=1, success=False, episode_return=0.0, steps=[])
+    trial: dict[str, Any] = dict(start=0, goal=1, success=False, episode_return=0.0, steps=[])
     if isinstance(model, InvalidModel):
         with pytest.raises(ValueError, match="state bounds"):
             actor._evaluate(learner, model, trial, work, lambda: None)
