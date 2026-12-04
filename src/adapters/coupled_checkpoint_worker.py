@@ -1,9 +1,9 @@
 """Bounded checkpoint staging/restore worker for supervised interruption fixtures.
 
-Stage pauses only after accepted file-store fsync/close and never publishes its
-replacement. Read restores full native state and predicts a fixed input without
-training. Inputs are explicit local paths/bindings/caps, not owner authority.
-No subprocess launching, generic object loading or native update is provided.
+Stage pauses after the accepted file-store fsync and close. The explicit
+publication fixture pauses after atomic replacement. Read restores full native
+state and predicts a fixed input. Inputs are explicit local paths, bindings and
+caps for a disposable worker.
 """
 
 from dataclasses import asdict
@@ -72,11 +72,12 @@ def _emit(value: dict[str, Any]) -> None:
     sys.stdout.buffer.flush()
 
 
-def _controls(request):
+def _controls(request, *, publish_fixture=False):
     op = request.get("op")
-    if type(op) is not str or op not in ("stage", "read"):
-        raise ValueError("worker operation must be stage or read")
-    exact_object(request, _REQUEST_FIELDS | ({"payload_utf8"} if op == "stage" else set()))
+    operations = ("stage", "read", "publish") if publish_fixture else ("stage", "read")
+    if type(op) is not str or op not in operations:
+        raise ValueError("worker operation is unavailable for the selected fixture mode")
+    exact_object(request, _REQUEST_FIELDS | ({"payload_utf8"} if op != "read" else set()))
     if type(request["path"]) is not str or not Path(request["path"]).is_absolute():
         raise ValueError("worker target path must be an absolute native string")
     binding = exact_object(request["binding"], {"source_sha256", "policy_sha256"})
@@ -90,7 +91,7 @@ def _controls(request):
     # Request metadata cannot relax the worker's independent transport ceiling.
     if limits.max_encoded_bytes > _LINE_CAP or limits.max_array_bytes > _LINE_CAP:
         raise ValueError("worker codec limits exceed the bounded request allowance")
-    if op == "stage" and type(request["payload_utf8"]) is not str:
+    if op != "read" and type(request["payload_utf8"]) is not str:
         raise ValueError("stage payload must be an exact UTF-8 string")
     return op, Path(request["path"]), binding, limits
 
@@ -106,19 +107,29 @@ class _StageStopped(Exception):
     pass
 
 
-def _stage(request, path, binding, limits):
+def _stage(request, path, binding, limits, *, publish=False):
     codec = CoupledCheckpointCodec()
     raw = request["payload_utf8"].encode("utf-8")
     snapshot = codec.decode(
         raw, binding=binding, expected_sha256=request["expected_sha256"], limits=limits
     )
 
+    replace_file = os.replace
+
     def pause(temporary, destination):
         if Path(destination) != path:
             raise ValueError("worker staging destination changed")
-        _emit(
-            dict(event="staged", temporary=Path(temporary).name, digest=request["expected_sha256"])
-        )
+        if publish:
+            replace_file(temporary, destination)
+            _emit(dict(event="published", digest=request["expected_sha256"]))
+        else:
+            _emit(
+                dict(
+                    event="staged",
+                    temporary=Path(temporary).name,
+                    digest=request["expected_sha256"],
+                )
+            )
         _stop()
         raise _StageStopped()
 
@@ -160,11 +171,14 @@ def _plain_snapshot(snapshot: CoupledSnapshot):
 
 
 def main() -> int:
+    if sys.argv[1:] not in ([], ["--publish-fixture"]):
+        raise ValueError("unknown checkpoint worker mode")
+    publish_fixture = sys.argv[1:] == ["--publish-fixture"]
     _emit(dict(event="hello", pid=os.getpid(), version=list(sys.version_info[:3])))
     request = _request()
-    op, path, binding, limits = _controls(request)
-    if op == "stage":
-        _stage(request, path, binding, limits)
+    op, path, binding, limits = _controls(request, publish_fixture=publish_fixture)
+    if op != "read":
+        _stage(request, path, binding, limits, publish=op == "publish")
     else:
         snapshot = BoundedCheckpointFileStore(path, CoupledCheckpointCodec()).load(
             binding=binding, expected_sha256=request["expected_sha256"], limits=limits
