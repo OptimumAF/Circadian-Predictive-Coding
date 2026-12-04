@@ -26,6 +26,7 @@ def test_should_generate_reproducible_unique_frames_with_unchanged_labels():
     repeated = make_sensor_stream(stationary=True, stationary_noise=True)
     clean = make_sensor_stream(stationary=True)
     following_random = np.random.get_state()
+    assert isinstance(original_random, tuple) and isinstance(following_random, tuple)
     assert original_random[0] == following_random[0]
     np.testing.assert_array_equal(original_random[1], following_random[1])
     assert original_random[2:] == following_random[2:]
@@ -174,7 +175,7 @@ def test_should_keep_paid_prefix_when_stationary_noise_observer_fails(monkeypatc
         return original(self, tick, *args)
 
     monkeypatch.setattr(SensorMonitoring, "observe", fail_on_seventh)
-    report = demo.run_demo(**OPTIONS)
+    report = demo.run_demo(stationary=True, stationary_noise=True, monitoring=True)
     assert report["status"] == "incomplete"
     assert "stationary noise observer refused" in report["reason"]
     assert report["charged_training_updates"] == 7
