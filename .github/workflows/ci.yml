@@ -139,6 +139,27 @@ jobs:
       - name: Require Torch coverage without skips
         run: python -c "import xml.etree.ElementTree as ET; suites = list(ET.parse('torch-cpu.xml').iter('testsuite')); assert suites and all(int(s.get('skipped', '0')) == 0 for s in suites), 'Required CPU tests were skipped'"
 
+      - name: Exercise the installed wheel with the native CPU extra
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/cpc-torch-install"
+          python -m pip wheel --no-deps --wheel-dir "$stage/wheels" .
+          python -m venv "$stage/venv"
+          installed="$stage/venv/bin/python"
+          "$installed" -m pip install --upgrade pip
+          "$installed" -m pip download --no-deps --only-binary=:all: --index-url https://download.pytorch.org/whl/cpu --dest "$stage/cpu-wheels" 'torch>=2.2,<3.0'
+          wheels=("$stage"/wheels/*.whl)
+          cpu_wheels=("$stage"/cpu-wheels/*.whl)
+          test "${#wheels[@]}" -eq 1
+          test "${#cpu_wheels[@]}" -eq 1
+          "$installed" -m pip install "${cpu_wheels[0]}" "${wheels[0]}[native]"
+          "$installed" -m pip check
+          sha256sum "${wheels[0]}"
+          cd "$stage"
+          "$installed" -I -m scripts.run_bp_ticket_serving --help > serving-help.txt
+          "$installed" -I "$GITHUB_WORKSPACE/tools/check_installed_torch_cpu.py"
+
   windows-native:
     runs-on: windows-latest
     steps:
