@@ -15,6 +15,11 @@ def main(argv: list[str] | None = None) -> int:
     selected.add_argument("--output", type=Path, help="write one new comparison report")
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
+        "--routed-actuator",
+        action="store_true",
+        help="retain actuator models behind arrived routing",
+    )
+    modes.add_argument(
         "--hidden-actuator", action="store_true", help="compare native adaptation without a cue"
     )
     modes.add_argument(
@@ -36,6 +41,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     describe_case = lambda: describe(closed_loop=args.closed_loop)
     run_case = lambda: run_demo(closed_loop=args.closed_loop)
+    if args.routed_actuator:
+        from src.adapters import line_routed_actuator
+
+        describe_case = line_routed_actuator.describe
+        run_case = line_routed_actuator.run_demo
     if args.hidden_actuator:
         from src.adapters import line_hidden_actuator
 
