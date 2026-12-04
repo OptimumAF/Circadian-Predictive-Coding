@@ -107,3 +107,16 @@ Existing negative results establish no circadian advantage and remain unchanged.
 This session: 370 focused cases passed with no skips, plus five-path lint/format/
 Windows and Linux type checks. The sole fixed CLI case completed all ten episodes
 in nine steps each (90 native steps), return0.49375 each. No model was updated.
+
+## Reward control with remembered cue
+
+```sh
+python -B -m scripts.run_minigrid_cue_reward --describe
+python -B -m scripts.run_minigrid_cue_reward --output <new-report.json>
+```
+
+The two tables fit the same empirical returns from 12 teacher-collected TRAIN episodes on A, B and C_train. Six use the genuine public cue and six flip that cue only for the behavior teacher, which produces six observed wrong-key penalties. The learner always receives the genuine public observations. After fitting, each controller chooses from the seven native actions using its own table without teacher calls. One table uses the current observation alone. The other also remembers the initially visible cue.
+
+The memoryless table succeeded in 3 of 6 fixed closed-loop probes. Its other three episodes ended at the wrong key, for a total return of −1.51875. The remembered-cue table succeeded in all 6 and returned 2.9625. It backed up 96 TRAIN transitions, the same as the memoryless table, and used 80 stored state keys versus 49. All 24 environments closed after 198 native steps. The two probe arms used 48 and 54 native policy calls respectively.
+
+This result covers fixed known geometry with teacher-collected experience. It gives no measure of autonomous exploration, novel layout generalization, continual retention, or a neural recurrent policy. The one CPU execution took 0.7031 s host time and peaked at 61,595,648 sampled resident bytes. [Fixed protocol, costs and saved audit](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/590)
