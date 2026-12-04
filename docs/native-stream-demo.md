@@ -89,6 +89,59 @@ comparisons need their own protocol and evaluation-isolation decisions.
 
 ## Focused checks
 
+
+### Exercise serving across repeated refusals
+
+```powershell
+python -m scripts.run_native_stream_demo --scenario promotion-rejection-soak --seed 23
+```
+
+The native BP shadow consumes 24 delayed two-row TRAIN packets in each of
+A, B and returning A. Context B reverses the binary labels. The serving
+actor answers before and after each fixed resource-guard refusal. Guard
+batches use separate rows. The guard must leave the entire serving snapshot
+and cache unchanged. The post-refusal call must return the same prediction
+from the original cache. Serving never hands off to the trained candidate
+in this scenario.
+
+The report retains the attempt and return state for every TRAIN packet and
+serving call. It reports p50 and p95 separately for regular cache hits and
+misses. At each phase endpoint, four separate development rows are evaluated
+with fixed A and B labels by both the deployed actor and private candidate.
+The development reads are separate from regular serving latency.
+
+One finite local run allows 72 updates, at most 72 retained experience
+identities, two cache entries and no replay or consolidation. The runtime
+checks a 20-second body limit and 256 MiB sampled RSS. The report stays
+incomplete and the CLI exits with status 1 if an operation fails. This
+scenario exercises sequential availability through actual local refusals.
+Concurrent contention, process restart and service-level guarantees need
+their own evidence. See [prior in-process faults](runtime-failure-sequences.md)
+for distinct checkpoint and consent coverage.
+
+
+#### Observed seed-23 result
+
+All 72 two-row updates and all 72 resource refusals returned. The guard
+preserved the actor's entire serving snapshot on each trial. All 144
+regular requests returned, and the three four-row development requests
+also returned. With 72 observations per cache class, hit p50/p95 was
+14.8/19.2 µs and miss p50/p95 was 26.6/42.6 µs for the local serving
+call. The run took 0.808 seconds on the host and peak sampled RSS was
+50,593,792 bytes.
+
+| Endpoint | Deployed A/B correct | Private A/B correct | Private A/B Brier |
+| --- | ---: | ---: | ---: |
+| A | 4/4, 0/4 | 4/4, 0/4 | 0.09708, 0.47934 |
+| B | 4/4, 0/4 | 2/4, 2/4 | 0.26255, 0.23889 |
+| A return | 4/4, 0/4 | 4/4, 0/4 | 0.14085, 0.39206 |
+
+The frozen actor already answered all four A rows correctly. The
+private candidate partly adapted to B while losing two A responses,
+then regained those A responses and lost both B responses. These
+four fixed rows do not establish generalization or B retention.
+[Fixed protocol and resource limits](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/532#issuecomment-7393549018).
+
 ### Inspect a rejected candidate
 
 ```powershell
