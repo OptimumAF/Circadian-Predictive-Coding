@@ -22,7 +22,6 @@ from src.app.actor_shadow import ActorShadowRuntime, StableActor
 from src.app.counterfactual_controller import CounterfactualController
 from src.app.stream_capacity import StreamCapacity
 from src.app.stream_rehearsal import StreamRehearsal
-from src.core.shared_linear_replay import SharedJointReplayPolicy
 from src.app.stream_unit_renewal import StreamUnitRenewal
 from src.app.reference_prequential import ReferencePrequential
 from src.app.toy_execution_budget import ToyBudgetSession
@@ -476,19 +475,18 @@ class AttributionStream:
         replay_consent: bool = False,
     ) -> None:
         role = require_training_role(training_role)
-        shared_replay = (
-            type(rehearsal) is StreamRehearsal
-            and type(rehearsal._joint_context) is SharedJointReplayPolicy
+        rehearsal_needs_consent = (
+            type(rehearsal) is StreamRehearsal and rehearsal._requires_replay_consent
         )
-        if shared_replay and replay_consent is not True:
-            raise ValueError("shared joint replay requires original explicit TRAIN replay consent")
+        if rehearsal_needs_consent and replay_consent is not True:
+            raise ValueError("joint replay requires original explicit TRAIN replay consent")
         if (
             type(replay_consent) is not bool
             or replay_consent
             and (
                 role != "train"
                 or training_only is not True
-                or (rehearsal is not None and not shared_replay)
+                or (rehearsal is not None and not rehearsal_needs_consent)
                 or renewal is not None
                 or capacity is not None
             )
@@ -1841,6 +1839,7 @@ def run_attribution_stream(
     renewal: StreamUnitRenewal | None = None,
     capacity: StreamCapacity | None = None,
     training_only: bool = False,
+    replay_consent: bool = False,
 ) -> dict[str, Any]:
     """Train all delayed batches, then score fixed detached checkpoint states.
 
@@ -1857,6 +1856,7 @@ def run_attribution_stream(
     the original wall/RSS allowance; callbacks account for their native work.
     Optional shared rehearsal runs after newly committed wakes and before their
     checkpoint capture; it uses a separate explicitly charged replay budget.
+    Joint shared-head and recurrent rehearsal require explicit replay consent.
     Explicit training_only requires an empty heldout tuple and seals receipts
     without scoring or returning checkpoint states; observers remain train-only.
     """
@@ -1873,6 +1873,7 @@ def run_attribution_stream(
         renewal=renewal,
         capacity=capacity,
         training_only=training_only,
+        replay_consent=replay_consent,
     )
     stream.run_until(len(training))
     return stream.finish()

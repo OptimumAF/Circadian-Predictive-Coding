@@ -25,7 +25,7 @@ from src.core.circadian_predictive_coding import (
 )
 from src.core.coupled_energy import Array
 from src.core.categorical_probability_scores import validate_class_targets
-from src.core.experience import require_training_role
+from src.core.experience import AppliedExperience, require_training_role
 from src.core.demonstration_episode import (
     DemonstrationEpisode,
     EpisodeReplaySchema,
@@ -42,7 +42,12 @@ from src.core.context_joint_replay import JointContextReplayPolicy
 from src.core.context_linear_state import ContextLinearFitSnapshot
 from src.core.categorical_linear_state import LinearFitSnapshot
 from src.core.shared_linear_replay import SharedJointReplayPolicy
-from src.app.context_joint_rehearsal import prepare_joint_rehearsal, prepare_shared_rehearsal
+from src.app.context_joint_rehearsal import (
+    RecurrentJointReplayPolicy,
+    prepare_joint_rehearsal,
+    prepare_recurrent_rehearsal,
+    prepare_shared_rehearsal,
+)
 from src.core.incident_replay import IncidentReplayGate
 from src.core.shift_incidents import ShiftIncidentDecision
 from src.core.replay_retention import ReplayRetentionPolicy
@@ -247,6 +252,7 @@ class StreamRehearsal:
         check_boundary: Callable[[], None] | None = None,
         joint_context: JointContextReplayPolicy | None = None,
         joint_shared: SharedJointReplayPolicy | None = None,
+        joint_recurrent: RecurrentJointReplayPolicy | None = None,
     ) -> None:
         if check_boundary is not None and not callable(check_boundary):
             raise ValueError("rehearsal boundary must be callable or None")
@@ -341,7 +347,32 @@ class StreamRehearsal:
                 raise ValueError(
                     "shared joint replay requires ordinary shared LS coverage TRAIN geometry"
                 )
-        self._joint_context = joint_context if joint_shared is None else joint_shared
+        if joint_recurrent is not None:
+            configured = getattr(learner, "policy", None)
+            if (
+                type(joint_recurrent) is not RecurrentJointReplayPolicy
+                or joint_context is not None
+                or joint_shared is not None
+                or type(policy) is not RecentStreamReplayPolicy
+                or episode_schema is None
+                or (episode_schema.observation_dim, episode_schema.num_classes) != (148, 7)
+                or fixed_training_episodes
+                or self._wake_role != "train"
+                or distillation is not None
+                or incident_channel is not None
+                or getattr(configured, "joint_episodes", None) is not True
+                or not callable(getattr(learner, "train_joint_episodes", None))
+            ):
+                raise ValueError(
+                    "recurrent joint rehearsal requires an explicit recent K7 TRAIN policy"
+                )
+            joint_recurrent = replace(joint_recurrent)
+            steps = episode_schema.steps_per_episode
+            if not 2 * steps <= policy.rows_per_event <= joint_recurrent.max_episodes * steps:
+                raise ValueError(
+                    "recurrent joint rehearsal must admit two or three bounded episodes"
+                )
+        self._joint_context = joint_recurrent or joint_shared or joint_context
         self._joint_context_owner = self._joint_context
         self._joint_context_pin = deepcopy(self._joint_context)
         self._joint_paid: list[tuple[Any, Any]] = []
@@ -517,7 +548,7 @@ class StreamRehearsal:
         self._shared_bank_pin = self._shared_bank_signature()
 
     def _shared_bank_signature(self):
-        if type(self._joint_context) is not SharedJointReplayPolicy:
+        if not self._requires_replay_consent:
             return None
         # One bounded current bank pin, not a growing success-record chain.
         return (
@@ -700,9 +731,14 @@ class StreamRehearsal:
         self._check_schema()
         return (
             self._joint_context is not None
+            and type(self._joint_context) is not RecurrentJointReplayPolicy
             and self._wake_role == "train"
             and self._fixed_bank_birth is None
         )
+
+    @property
+    def _requires_replay_consent(self) -> bool:
+        return type(self._joint_context) in (SharedJointReplayPolicy, RecurrentJointReplayPolicy)
 
     def bind(
         self,
@@ -977,6 +1013,7 @@ class StreamRehearsal:
         row: dict[str, Any],
         joint_packet: tuple[Array, Array] | None = None,
         packet_guard: Callable[[], None] | None = None,
+        joint_episodes: tuple[DemonstrationEpisode, ...] = (),
     ) -> ConsolidatedState[Any]:
         before = self._before_native if packet_guard is None else packet_guard
         self._check_schema()
@@ -988,24 +1025,18 @@ class StreamRehearsal:
         learner.restore_state(deepcopy(state))
         before()
         diagnostic = None
-        for features, targets in (
-            (joint_packet,) if joint_packet is not None else selection.training_batches()
-        ):
+        batches: tuple[tuple[Array, Array], ...] = ()
+        if joint_packet is not None:
+            batches = (joint_packet,)
+        elif not joint_episodes:
+            batches = selection.training_batches()
+        for features, targets in batches:
             before()
             if self._distillation is None:
                 if joint_packet is None:
                     self._replay_budget.record_replay(len(features))
                 else:
-                    charged_before, returned = self._joint_replay_work, False
-                    try:
-                        self._replay_budget.record_replay(len(features))
-                        returned = True
-                    finally:
-                        delta = self._replay_budget.replay_examples_completed - charged_before
-                        self._joint_replay_work += delta
-                        if delta not in (0, len(features)) or returned and delta != len(features):
-                            row["replay_charge_unknown"] = True
-                            raise ValueError("joint replay observed an invalid charge transition")
+                    self._charge_joint_replay(row, len(features))
                 row["attempted_updates"] += 1
                 try:
                     diagnostic = (
@@ -1030,6 +1061,8 @@ class StreamRehearsal:
             diagnostic = replace(diagnostic)
             row["diagnostics"].append(asdict(diagnostic))
             before()
+        if joint_episodes:
+            diagnostic = self._recurrent_fit(learner, joint_episodes, row, before)
         if diagnostic is None:
             raise ValueError("rehearsal selection must contain at least one row")
         result = learner.snapshot_state()
@@ -1037,6 +1070,85 @@ class StreamRehearsal:
         # The receipt retains the last native pre-update diagnostic; all native
         # diagnostics remain in the event report, with their original objectives.
         return ConsolidatedState(deepcopy(result), diagnostic)
+
+    def _charge_joint_replay(self, row: dict[str, Any], exposures: int) -> None:
+        charged_before, returned = self._joint_replay_work, False
+        try:
+            self._replay_budget.record_replay(exposures)
+            returned = True
+        finally:
+            delta = self._replay_budget.replay_examples_completed - charged_before
+            self._joint_replay_work += delta
+            if delta not in (0, exposures) or returned and delta != exposures:
+                row["replay_charge_unknown"] = True
+                raise ValueError("joint replay observed an invalid charge transition")
+
+    @staticmethod
+    def _recurrent_arrival_guard(
+        runtime: ActorShadowRuntime[Array, Array, Array, Any],
+        receipt: AppliedExperience,
+        features: Array,
+        targets: Array,
+        episode: DemonstrationEpisode | None,
+    ) -> Callable[[], None]:
+        if episode is None or episode.episode_id != receipt.episode_id:
+            raise ValueError("recurrent rehearsal requires the current applied TRAIN episode")
+        inbox = runtime._inbox
+        key = (receipt.episode_id, receipt.sample_id)
+        source, label = inbox._experiences.get(key), inbox._labels.get(key)
+
+        def require_arrival() -> None:
+            if (
+                runtime._inbox is not inbox
+                or inbox._applied.get(key) is not receipt
+                or source is None
+                or label is None
+                or inbox._experiences.get(key) is not source
+                or inbox._labels.get(key) is not label
+                or source.role != "train"
+                or label.role != "train"
+                or source.permissions.training is not True
+                or source.permissions.replay is not True
+                or not receipt.observed_at
+                == source.observed_at
+                <= receipt.arrived_at
+                == label.arrived_at
+                <= receipt.applied_at
+                or not np.array_equal(features, source.features)
+                or not np.array_equal(targets, label.targets)
+            ):
+                raise ValueError(
+                    "recurrent rehearsal requires the original arrived, consented TRAIN receipt"
+                )
+
+        require_arrival()
+        return require_arrival
+
+    def _recurrent_fit(
+        self,
+        learner: Any,
+        episodes: tuple[DemonstrationEpisode, ...],
+        row: dict[str, Any],
+        before: Callable[[], None],
+    ) -> TrainingDiagnostic:
+        fit = getattr(learner, "train_joint_episodes", None)
+        if not callable(fit):
+            raise ValueError("recurrent rehearsal fork lost its joint fit port")
+        before()
+        self._charge_joint_replay(row, sum(len(episode.transitions) for episode in episodes))
+        row["attempted_updates"] += 1
+        try:
+            diagnostic = fit(episodes)
+        except TrainingUpdateFailed as error:
+            row["native_failure_work"] = dict(definition=error.definition, work=error.work)
+            raise
+        row["returned_updates"] += 1
+        if type(diagnostic) is not TrainingDiagnostic:
+            raise ValueError("recurrent rehearsal requires a native training diagnostic")
+        diagnostic = replace(diagnostic)
+        row["diagnostics"].append(asdict(diagnostic))
+        before()
+        return diagnostic
 
     def _shared_fit(self, learner, features, targets, row):
         """Observe proposal application separately from publication and returns."""
@@ -1080,6 +1192,7 @@ class StreamRehearsal:
         row: dict[str, Any],
         current: tuple[Array, Array] | None = None,
         packet_guard: Callable[[], None] | None = None,
+        current_episode: DemonstrationEpisode | None = None,
     ) -> None:
         initial_charge = self._replay_budget.replay_examples_completed
         try:
@@ -1136,28 +1249,34 @@ class StreamRehearsal:
                     raise ValueError("rehearsal buffer lost its configured allocation")
                 cursor = asdict(self._buffer.rotation_cursor)
             joint_packet = None
+            joint_episodes: tuple[DemonstrationEpisode, ...] = ()
             if self._joint_context is not None:
                 assert schema is not None and current is not None and packet_guard is not None
                 packet_guard()
-                prepare = (
-                    prepare_shared_rehearsal
-                    if type(self._joint_context) is SharedJointReplayPolicy
-                    else prepare_joint_rehearsal
-                )
-                selection, joint_packet, detail = prepare(
-                    self._joint_context,
-                    schema,
-                    selection,
-                    current,
-                    self._policy.rows_per_event,
-                    self._wake_role,
-                )
-                row[
-                    "joint_shared"
-                    if type(self._joint_context) is SharedJointReplayPolicy
-                    else "joint_context"
-                ] = detail
-                if joint_packet is None:
+                if type(self._joint_context) is RecurrentJointReplayPolicy:
+                    if current_episode is None:
+                        raise ValueError("recurrent joint rehearsal requires one current episode")
+                    selection, joint_episodes, detail = prepare_recurrent_rehearsal(
+                        self._joint_context,
+                        schema,
+                        selection,
+                        current_episode,
+                        self._policy.rows_per_event,
+                    )
+                    row["joint_recurrent"] = detail
+                else:
+                    is_shared = type(self._joint_context) is SharedJointReplayPolicy
+                    prepare = prepare_shared_rehearsal if is_shared else prepare_joint_rehearsal
+                    selection, joint_packet, detail = prepare(
+                        self._joint_context,
+                        schema,
+                        selection,
+                        current,
+                        self._policy.rows_per_event,
+                        self._wake_role,
+                    )
+                    row["joint_shared" if is_shared else "joint_context"] = detail
+                if joint_packet is None and not joint_episodes:
                     row.update(
                         status="skipped",
                         reason=(
@@ -1183,16 +1302,17 @@ class StreamRehearsal:
                     selection.sample_ids, tuple(episode_arrays(episode) for episode in episodes)
                 )
             remaining = self._replay_budget.remaining_replay_examples
-            exposures = (
-                len(joint_packet[0])
-                if joint_packet is not None
-                else sum(len(features) for features, _ in selection._rows)
-            )
+            joint = joint_packet is not None or bool(joint_episodes)
+            exposures = sum(len(features) for features, _ in selection._rows)
+            if joint_episodes:
+                exposures = sum(len(episode.transitions) for episode in joint_episodes)
+            elif joint_packet is not None:
+                exposures = len(joint_packet[0])
             if remaining is None or remaining < exposures:
                 self._replay_budget.stop_replay()
             operation_row = row
             before_operation = packet_guard
-            if joint_packet is not None:
+            if joint:
                 pending = deepcopy(row)
                 operation_row = deepcopy(row)
                 index = row["updates"] // self._policy.every_updates - 1
@@ -1213,24 +1333,29 @@ class StreamRehearsal:
             (self._before_native if before_operation is None else before_operation)()
             operation = (
                 (lambda state: self._operation(state, selection, row))
-                if joint_packet is None
+                if not joint
                 else (
                     lambda state: self._operation(
-                        state, selection, operation_row, joint_packet, before_operation
+                        state,
+                        selection,
+                        operation_row,
+                        joint_packet,
+                        before_operation,
+                        joint_episodes,
                     )
                 )
             )
             try:
                 receipt = runtime.consolidate(row["event_id"], operation)
             finally:
-                if joint_packet is not None:
+                if joint:
                     row.clear()
                     row.update(operation_row)
             row.update(
                 status="complete",
                 reason=None,
                 receipt=asdict(receipt),
-                committed_updates=1 if joint_packet is not None else len(selection.sample_ids),
+                committed_updates=1 if joint else len(selection.sample_ids),
             )
         except Exception as error:
             # consolidate can publish a receipt then fail its final budget check.
@@ -1277,7 +1402,8 @@ class StreamRehearsal:
             or updates > self._total_updates
         ):
             raise ValueError("rehearsal requires consecutive newly completed wake counts")
-        if self._budget.updates_completed != updates or len(runtime.applied_updates) != updates:
+        receipts = runtime.applied_updates
+        if self._budget.updates_completed != updates or len(receipts) != updates:
             raise ValueError("rehearsal requires the actual completed wake budget and receipts")
         if (
             type(features) is not np.ndarray
@@ -1300,6 +1426,11 @@ class StreamRehearsal:
             raise ValueError(
                 "packet episodes require one or two ordinary joint TRAIN episodes alone"
             )
+        require_arrival = (
+            self._recurrent_arrival_guard(runtime, receipts[-1], features, targets, episode)
+            if type(self._joint_context) is RecurrentJointReplayPolicy
+            else None
+        )
         if packet_episodes:
             owned = tuple(copy_episode(ep) for ep in packet_episodes)
             if len({ep.episode_id for ep in owned}) != len(owned):
@@ -1349,6 +1480,8 @@ class StreamRehearsal:
                     def packet_guard():
                         self._before_native()
                         self._check_schema()
+                        if require_arrival is not None:
+                            require_arrival()
                         if (
                             not np.array_equal(features, packet[0])
                             or not np.array_equal(targets, packet[1])
@@ -1357,7 +1490,7 @@ class StreamRehearsal:
                             raise ValueError("joint replay current paid wake packet changed")
 
                     try:
-                        self._run_event(runtime, row, packet, packet_guard)
+                        self._run_event(runtime, row, packet, packet_guard, episode)
                     finally:
                         self._joint_paid.append((row, deepcopy(row)))
         except Exception as error:
@@ -1444,6 +1577,11 @@ class StreamRehearsal:
                 policy=asdict(self._joint_context),
                 bank_guard_bytes=len(self._shared_bank_pin[-1]),
                 scope="one additional shared fit per eligible event; charge entire matrix including already-paid current; proposal application is not serving publication; guard bytes exclude temporary copies/metadata/RSS",
+            )
+        elif type(self._joint_context) is RecurrentJointReplayPolicy:
+            report["joint_recurrent"] = dict(
+                policy=asdict(self._joint_context),
+                scope="one extra same-cue fit after a TRAIN wake, charging all current and retained rows with separate episode resets",
             )
         elif self._joint_context is not None:
             report["joint_context"] = dict(
