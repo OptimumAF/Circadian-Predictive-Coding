@@ -256,6 +256,49 @@ def test_should_dispatch_cli_with_explicit_paths_and_print_saved_output_metadata
     )
 
 
+@pytest.mark.parametrize("digest", ["", "0" * 63, "z" * 64, True])
+def test_should_refuse_an_invalid_pin_before_opening_the_source(tmp_path, digest):
+    destination = tmp_path / "uncreated" / "inspector.html"
+    with pytest.raises(ValueError, match="64-character hexadecimal digest"):
+        files.write_key_door_inspector(
+            tmp_path / "unopened.json", destination, source_sha256=digest
+        )
+    assert not destination.parent.exists()
+
+
+def test_should_check_the_same_source_bytes_before_decoding_or_projecting(tmp_path, monkeypatch):
+    source = source_file(tmp_path, b"\xff")
+    _, calls = stub_projection(monkeypatch)
+    destination = tmp_path / "inspector.html"
+    with pytest.raises(ValueError, match="differs from the expected digest"):
+        files.write_key_door_inspector(source, destination, source_sha256="0" * 64)
+    assert calls == [] and not destination.exists()
+
+
+def test_should_report_the_verified_pin_through_the_normal_cli(tmp_path, monkeypatch, capsys):
+    source = source_file(tmp_path)
+    digest = sha256(source.read_bytes()).hexdigest()
+    destination = tmp_path / "inspector.html"
+    projected, calls = stub_projection(monkeypatch)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "inspector",
+            "--source-artifact",
+            str(source),
+            "--output",
+            str(destination),
+            "--source-sha256",
+            digest.upper(),
+        ],
+    )
+    cli.main()
+    assert json.loads(capsys.readouterr().out)["source_sha256"] == digest
+    assert Page(destination.read_text(encoding="utf8")).payload() == projected
+    assert calls == [({"status": "complete"}, source.name)]
+
+
 @pytest.mark.parametrize(
     "error", [ValueError("invalid recorded transitions"), FileExistsError("output already exists")]
 )

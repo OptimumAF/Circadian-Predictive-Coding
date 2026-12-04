@@ -1,6 +1,7 @@
 """Literal all-old reports: metadata/trace consistency, never learned outcomes."""
 
 from copy import deepcopy
+from hashlib import sha256
 import json
 from typing import Any
 
@@ -269,3 +270,19 @@ def test_should_write_the_new_mode_through_existing_inert_exclusive_export(tmp_p
     assert source.read_bytes() == original
     with pytest.raises(FileExistsError):
         files.write_key_door_inspector(source, output)
+
+
+def test_should_reject_a_different_valid_all_old_report_at_the_pinned_path(tmp_path):
+    source = tmp_path / "source.json"
+    original = json.dumps(report(), separators=(",", ":")).encode()
+    digest = sha256(original).hexdigest()
+    source.write_bytes(original)
+    files.write_key_door_inspector(source, tmp_path / "original.html", source_sha256=digest)
+
+    replacement = json.dumps(report(), separators=(",", ":"), sort_keys=True).encode()
+    assert replacement != original and len(replacement) == len(original)
+    source.write_bytes(replacement)
+    destination = tmp_path / "rejected" / "replacement.html"
+    with pytest.raises(ValueError, match="differs from the expected digest"):
+        files.write_key_door_inspector(source, destination, source_sha256=digest)
+    assert source.read_bytes() == replacement and not destination.parent.exists()

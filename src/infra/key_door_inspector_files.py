@@ -7,9 +7,11 @@ modification of the source or existing dashboards occurs here.
 
 from __future__ import annotations
 
+from hashlib import sha256
 import json
 from math import isfinite
 from pathlib import Path
+import re
 from typing import Any
 
 from src.app.key_door_inspector import project_key_door_report
@@ -69,12 +71,14 @@ def render_key_door_inspector(projection: dict[str, Any]) -> bytes:
     return payload
 
 
-def _read_report(path: Path) -> Any:
+def _read_report(path: Path, *, expected_sha256: str | None = None) -> Any:
     """Apply the same size, duplicate-key and finite-number rules to each input."""
     with path.open("rb") as handle:
         payload = handle.read(MAX_LEARNABILITY_INPUT_BYTES + 1)
     if len(payload) > MAX_LEARNABILITY_INPUT_BYTES:
         raise ValueError("inspector source exceeds its 16 MiB maximum input limit")
+    if expected_sha256 is not None and sha256(payload).hexdigest() != expected_sha256:
+        raise ValueError("inspector source SHA-256 differs from the expected digest")
     try:
         report = json.loads(
             payload.decode("utf8"),
@@ -109,9 +113,20 @@ def _read_report(path: Path) -> Any:
 
 
 def write_key_door_inspector(
-    source: str | Path, destination: str | Path, *, resource_artifact: str | Path | None = None
+    source: str | Path,
+    destination: str | Path,
+    *,
+    resource_artifact: str | Path | None = None,
+    source_sha256: str | None = None,
 ) -> Path:
     """Validate complete input before publishing one new file without overwriting."""
+    if source_sha256 is not None:
+        if (
+            type(source_sha256) is not str
+            or re.fullmatch(r"[0-9a-fA-F]{64}", source_sha256) is None
+        ):
+            raise ValueError("inspector source SHA-256 must be a 64-character hexadecimal digest")
+        source_sha256 = source_sha256.lower()
     source_path, output_path = Path(source), Path(destination)
     resource_path = None if resource_artifact is None else Path(resource_artifact)
     if source_path.resolve() == output_path.resolve():
@@ -121,7 +136,7 @@ def write_key_door_inspector(
     if resource_path is not None and output_path.resolve() == resource_path.resolve():
         raise ValueError("inspector output must differ from its resource artifact")
     try:
-        report = _read_report(source_path)
+        report = _read_report(source_path, expected_sha256=source_sha256)
         if resource_path is None:
             projection = project_key_door_report(report, source_label=source_path.name)
         else:
