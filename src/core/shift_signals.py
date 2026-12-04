@@ -75,9 +75,9 @@ def _validate_feature_shape(features: Array) -> None:
         raise ValueError("shift features must be a float64 matrix within 128 rows and 16 columns")
 
 
-def _validate_arrays(features: Array, predictions: Array, targets: Array) -> None:
+def _validate_arrays(features: Array, predictions: Array, *targets: Array) -> None:
     _validate_feature_shape(features)
-    for values in (predictions, targets):
+    for values in (predictions, *targets):
         if (
             type(values) is not np.ndarray
             or values.dtype != np.float64
@@ -87,9 +87,30 @@ def _validate_arrays(features: Array, predictions: Array, targets: Array) -> Non
                 "shift predictions and targets must be float64 matrices of shape (B, 1)"
             )
     # The complete metadata envelope precedes allocation of value-check arrays.
-    for values, lower, upper in ((features, -1, 1), (predictions, 0, 1), (targets, 0, 1)):
-        if not np.isfinite(values).all() or np.any((values < lower) | (values > upper)):
+    bounded = ((features, -1), (predictions, 0)) + tuple((target, 0) for target in targets)
+    for values, lower in bounded:
+        if not np.isfinite(values).all() or np.any((values < lower) | (values > 1)):
             raise ValueError("shift arrays must be finite within their declared value domains")
+
+
+def _binary_observed_signals(
+    features: Array, predictions: Array
+) -> tuple[float, tuple[float, ...]]:
+    interior = predictions[(predictions > 0) & (predictions < 1)]
+    entropy = -interior * np.log(interior) - (1 - interior) * np.log1p(-interior)
+    uncertainty = float(np.sum(entropy) / len(features) / np.log(2.0))
+    # Roundoff at maximal entropy can exceed one; preserve the mathematical range.
+    return min(1.0, max(0.0, uncertainty)), tuple(
+        float(value) for value in np.mean(features, axis=0)
+    )
+
+
+def summarize_unlabeled_shift_batch(
+    features: Array, predictions: Array
+) -> tuple[float, tuple[float, ...]]:
+    """Compute observable entropy and mean features without a target input."""
+    _validate_arrays(features, predictions)
+    return _binary_observed_signals(features, predictions)
 
 
 def summarize_shift_batch(features: Array, predictions: Array, targets: Array) -> ShiftMetrics:
@@ -99,15 +120,11 @@ def summarize_shift_batch(features: Array, predictions: Array, targets: Array) -
     [-1,1]; probabilities/targets in [0,1]. Returned records retain no arrays.
     """
     _validate_arrays(features, predictions, targets)
-    interior = predictions[(predictions > 0) & (predictions < 1)]
-    entropy = -interior * np.log(interior) - (1 - interior) * np.log1p(-interior)
-    uncertainty = float(np.sum(entropy) / len(features) / np.log(2.0))
-    # Roundoff at maximal entropy can exceed one; preserve the mathematical range.
-    uncertainty = min(1.0, max(0.0, uncertainty))
+    uncertainty, feature_mean = _binary_observed_signals(features, predictions)
     return ShiftMetrics(
         rows=len(features),
         uncertainty=uncertainty,
-        feature_mean=tuple(float(value) for value in np.mean(features, axis=0)),
+        feature_mean=feature_mean,
         residual=float(np.mean(np.abs(predictions - targets))),
     )
 

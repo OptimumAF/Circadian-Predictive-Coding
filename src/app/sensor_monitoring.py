@@ -15,7 +15,12 @@ from src.core.sensor_recovery import summarize_phase_recovery
 from src.core.sensor_stream import THREE_CONTEXT_SENSOR_PHASES
 from src.core.shift_calibration import CalibratedShiftDetector, ShiftCalibration
 from src.core.shift_incidents import ShiftIncidentTracker
-from src.core.shift_signals import ShiftPolicy, summarize_shift_batch
+from src.core.shift_signals import (
+    ShiftMetrics,
+    ShiftPolicy,
+    summarize_shift_batch,
+    summarize_unlabeled_shift_batch,
+)
 
 CHANNELS = ("uncertainty", "feature", "residual")
 
@@ -63,6 +68,99 @@ def monitoring_configuration(
             phase_scope="fixed feature-tick windows used only to summarize already computed detector decisions",
         )
     return result
+
+
+class PredictionTimeSensorMonitoring:
+    """Observe two target-free channels with the same calibrated persistence rule."""
+
+    def __init__(self, batches: int) -> None:
+        if type(batches) is not int or batches not in (12, 16):
+            raise ValueError("prediction-time sensor monitoring requires 12 or 16 batches")
+        self._batches = batches
+        self._detector = CalibratedShiftDetector(
+            ShiftPolicy(reference_batches=2, window_batches=2, persistence_batches=2),
+            ShiftCalibration(prefix_batches=4),
+        )
+        self._incidents = ShiftIncidentTracker()
+        self._rows: list[dict[str, Any]] = []
+        self._paired: list[dict[str, int]] = []
+        self._stopped = False
+
+    def observe(self, tick: int, features: Array, probabilities: Array) -> None:
+        if (
+            self._stopped
+            or type(tick) is not int
+            or tick != len(self._rows)
+            or tick >= self._batches
+        ):
+            raise ValueError("prediction-time sensor observation is stopped or out of order")
+        uncertainty, means = summarize_unlabeled_shift_batch(features, probabilities)
+        if features.shape != (4, 16):
+            raise ValueError("prediction-time monitoring requires four 16-pixel frames")
+        try:
+            # Why: the reused detector has independent channels. The unused scalar
+            # is a constant and is never reported or supplied by a caller.
+            decision = self._detector.observe(ShiftMetrics(4, uncertainty, means, 0.0))
+            incident = self._incidents.observe(decision)
+            self._rows.append(
+                dict(
+                    feature_tick=tick,
+                    available_tick=tick,
+                    uncertainty=uncertainty,
+                    feature_mean=means,
+                    phase=decision.phase,
+                    scores=(decision.uncertainty_change, decision.feature_drift),
+                    streaks=decision.streaks[:2],
+                    alarms=decision.alarms[:2],
+                    incidents=incident.states[:2],
+                )
+            )
+        except BaseException:
+            self._stopped = True
+            raise
+
+    def compare_arrived(self, tick: int, label_tick: int, expected: dict[str, Any]) -> None:
+        if self._stopped or tick != len(self._paired) or tick >= len(self._rows):
+            raise ValueError("arrived comparison requires its preceding observation")
+        early = self._rows[tick]
+        matched = {
+            key: value
+            for key, value in early.items()
+            if key not in ("feature_tick", "available_tick")
+        }
+        if label_tick != early["available_tick"] + 2 or matched != expected:
+            self._stopped = True
+            raise ValueError("prediction-time and arrived observable decisions differ")
+        self._paired.append(
+            dict(
+                feature_tick=tick,
+                observed_at=early["available_tick"],
+                arrived_at=label_tick,
+                predictions_already_observed=len(self._rows),
+            )
+        )
+
+    def report(self) -> dict[str, Any]:
+        calibration = self._detector.calibration_result
+        return deepcopy(
+            dict(
+                channels=list(CHANNELS[:2]),
+                complete=len(self._paired) == self._batches and not self._stopped,
+                native_forward_calls=0,
+                controller_feedback=False,
+                rows=self._rows,
+                paired_arrivals=self._paired,
+                calibration=None
+                if calibration is None
+                else dict(
+                    thresholds=(
+                        calibration.policy.uncertainty_threshold,
+                        calibration.policy.feature_threshold,
+                    ),
+                    reachable=calibration.reachable[:2],
+                ),
+            )
+        )
 
 
 class SensorMonitoring:
@@ -115,6 +213,20 @@ class SensorMonitoring:
         except BaseException:
             self._failed = True
             raise
+
+    @staticmethod
+    def observable_projection(arrived: dict[str, Any]) -> dict[str, Any]:
+        """Project the arrived report to the independently observable channels."""
+        decision = arrived["decision"]
+        return dict(
+            uncertainty=arrived["metrics"]["uncertainty"],
+            feature_mean=arrived["metrics"]["feature_mean"],
+            phase=decision["phase"],
+            scores=(decision["uncertainty_change"], decision["feature_drift"]),
+            streaks=decision["streaks"][:2],
+            alarms=decision["alarms"][:2],
+            incidents=arrived["incident"]["states"][:2],
+        )
 
     def _false_alarms(self, start: int, stop: int) -> dict[str, Any]:
         rows = [row for row in self._rows[start:stop] if row["decision"]["phase"] == "monitor"]
