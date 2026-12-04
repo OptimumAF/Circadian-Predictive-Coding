@@ -110,3 +110,32 @@ For a new native state format, add an explicit versioned schema and full bounded
 state tests; preserve existing fields and refuse unsupported formats. Compose
 disk/actor recovery separately with existing authority and cumulative-budget
 contracts. Do not make a checksum match grant permission to resume training.
+
+## Reload a target-free reader in-process
+
+Use the expected file digest and source/policy binding from an independent
+publisher receipt. An in-flight request keeps its generation and file digest
+even if the active checkpoint changes during the native forward.
+
+```python
+from pathlib import Path
+from src.adapters.coupled_checkpoint_prediction import ReloadableCoupledPredictor
+
+reader = ReloadableCoupledPredictor(
+    Path("a.json"), binding=binding, expected_sha256=digest_a, limits=limits
+)
+first = reader.predict(features)
+installed = reader.reload(
+    Path("b.json"),
+    expected_generation=first.identity.generation,
+    expected_sha256=digest_b,
+)
+restored = reader.rollback(expected_generation=installed.generation)
+```
+
+One prepare can read and verify a replacement while requests continue to use
+the active predictor. Reload replaces the active predictor only after digest,
+binding, shape and generation checks pass. Rollback consumes the preceding
+verified predictor and advances the generation without file I/O. Each in-flight
+request holds its original predictor until the call returns. This API owns only
+prediction parameters in the current process.
