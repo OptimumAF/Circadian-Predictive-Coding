@@ -75,7 +75,8 @@ jobs:
               # Absolute process RSS limits must include the workload's own imports
               # and memory, without allocations retained by unrelated test modules.
               case "${file##*/}" in
-                test_candidate_training_feedback.py|test_catalog_candidate_probe.py|test_catalog_live_recipes.py|\
+                test_bp_new_contexts.py|test_candidate_training_feedback.py|\
+                test_catalog_candidate_probe.py|test_catalog_live_recipes.py|\
                 test_catalog_live_serving.py|test_catalog_ticket_comparison.py|test_catalog_ticket_stream.py|\
                 test_catalog_window_publication.py|test_catalogue_capacity.py|test_contrast_sensor_demo.py|\
                 test_context_head_fresh_workflow.py|test_context_minimum_change_paired_train.py|\
