@@ -78,7 +78,8 @@ jobs:
                 test_candidate_training_feedback.py|test_catalog_candidate_probe.py|test_catalog_live_recipes.py|\
                 test_catalog_live_serving.py|test_catalog_ticket_comparison.py|test_catalog_ticket_stream.py|\
                 test_catalog_window_publication.py|test_catalogue_capacity.py|test_contrast_sensor_demo.py|\
-                test_context_minimum_change_paired_train.py|test_fresh_bp_ticket_demo.py|test_fresh_paired_serving.py|test_incident_rehearsal.py|\
+                test_context_head_fresh_workflow.py|test_context_minimum_change_paired_train.py|\
+                test_fresh_bp_ticket_demo.py|test_fresh_paired_serving.py|test_incident_rehearsal.py|\
                 test_joint_context_perceptron.py|test_joint_context_retention_comparison.py|\
                 test_minigrid_bp_update_route.py|test_minigrid_controller_validation.py|\
                 test_minigrid_correct_ack.py|test_minigrid_minimum_change_stream.py|\
