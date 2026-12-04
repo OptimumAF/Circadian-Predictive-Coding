@@ -38,3 +38,48 @@ loading took 2.76 seconds. Sampled peak process RSS was 1,615,159,296 bytes.
 The one-time 1,303,947,864-byte download took 71.90 seconds and was outside the
 15.76-second host inference qualification. All inputs were generated RGB
 clips. [Frozen protocol and run evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/526#issuecomment-7393003803).
+
+## Scene-disjoint motion probe
+
+Use the same pinned encoder and the existing wide categorical least-squares
+classifier on the fixed synthetic motion fixture. One arm receives L2-normalized
+pooled encoder features. The conventional arm receives the signed displacement
+of a visible red marker in the same RGB inputs. This baseline uses an explicit
+prior about which visual entity moves.
+
+```powershell
+python -m scripts.run_vjepa2_motion_probe --describe
+python -m scripts.run_vjepa2_motion_probe --model-dir path-to-pinned-files --output motion-probe.json
+```
+
+Both arms fit eight clips from four complete TRAIN scenes. Two new development
+scenes supply four clips. Each scene appears once in each direction using the
+same frames in reverse order. The development encoder begins after both
+classifiers fit. The output records exact clips and features, both train-fit
+costs, and per-row development labels and probabilities. Downstream reliability
+on natural video, sequential adaptation and final evaluation remain separate.
+
+### Observed CPU comparison
+
+| Readout | Development accuracy | Mean cross-entropy | TRAIN fit rank |
+| --- | ---: | ---: | ---: |
+| Frozen V-JEPA 2 | 3/4 | 0.464601 | 8 |
+| Signed RGB marker displacement | 4/4 | 0.277267 | 2 |
+
+The encoder missed the first positive direction, assigning it probability
+0.481159. The RGB baseline has access to a known color cue in this fixture.
+The two held-out scene pairs support only this comparison. No configuration
+was adjusted after scoring.
+
+One load and 12 forwards (48 frames) returned. Both least-squares fits used
+the same eight TRAIN labels, and both scored all four development clips.
+There were no gradient updates, network retrievals or final-evaluation rows.
+Asset verification, model loading and encoder forwards took 3.007, 3.293 and
+38.304 seconds respectively. Sampled process RSS peaked at 1,626,550,272 bytes.
+Host wall time was 47.880 seconds.
+
+The fixed protocol has SHA-256
+`082ff53d11dcf86561c14015b25d824f94acb09859c622261884dbbad970e1ef`.
+The 409,233-byte report has SHA-256
+`bea5fba9de9cbfac1ad65ef4f302c176e15ce8bbde03e862b41dab0c91b63a38`.
+[Protocol and retained evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/528#issuecomment-7393106199).
