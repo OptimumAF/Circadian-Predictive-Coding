@@ -34,6 +34,7 @@ def describe() -> dict[str, Any]:
             file="proofread_connections_783.feather",
             bytes=fly.CONNECTIVITY_BYTES,
             md5=fly.CONNECTIVITY_MD5,
+            sha256=fly.CONNECTIVITY_SHA256,
             deposit_license="CC BY 4.0 (Zenodo record)",
             public_release_license="CC BY-NC 4.0 (FlyWire guidelines)",
         ),

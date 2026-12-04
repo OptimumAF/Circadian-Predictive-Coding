@@ -1,5 +1,5 @@
 from collections import Counter
-from hashlib import md5, sha256
+from hashlib import sha256
 import json
 from pathlib import Path
 
@@ -86,7 +86,7 @@ def test_optional_arrow_stream_reuses_the_ordinary_cli(
 
     data = path.read_bytes()
     monkeypatch.setattr(fly, "CONNECTIVITY_BYTES", len(data))
-    monkeypatch.setattr(fly, "CONNECTIVITY_MD5", md5(data).hexdigest())
+    monkeypatch.setattr(fly, "CONNECTIVITY_SHA256", sha256(data).hexdigest())
     output = tmp_path / "report.json"
     args = ["--annotations", str(annotations), "--connections", str(path), "--output", str(output)]
     assert demo.main(args) == 0

@@ -14,6 +14,7 @@ VERSION = "783"
 ANNOTATION_REVISION = "8587524c1748ce5ef2080822a2fc890fc03bf597"
 ANNOTATION_SHA256 = "9a4f8b2f843196074431ebd7cd883536afa1be86c8a4ce90970441e8be81d1be"
 CONNECTIVITY_MD5 = "f48f972d262323a102aed49af1396b8a"
+CONNECTIVITY_SHA256 = "24f960ae3e7d4f8cd30db3b62e99fb5179cc3d1e76d8c155bfb441e9737d3faf"
 CONNECTIVITY_BYTES = 852_022_274
 ANNOTATION_BYTES = 31_718_505
 ARROW_VERSION = "24.0.0"
@@ -115,9 +116,8 @@ def load_connections(
     source_receipt["arrow_version"] = arrow.__version__
     observed: dict[tuple[int, int, str], RegionCount] = {}
     with path.open("rb") as raw:
-        _verified_pin(raw, CONNECTIVITY_BYTES, CONNECTIVITY_MD5, "md5")
-        source_receipt["connectivity_sha256"] = file_digest(raw, "sha256").hexdigest()
-        raw.seek(0)
+        _verified_pin(raw, CONNECTIVITY_BYTES, CONNECTIVITY_SHA256, "sha256")
+        source_receipt["connectivity_sha256"] = CONNECTIVITY_SHA256
         check_budget()
         with arrow.PythonFile(raw, mode="r") as handle:
             reader = arrow.ipc.open_file(
