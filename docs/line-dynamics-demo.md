@@ -37,3 +37,50 @@ the same 12 TRAIN rows, for 24 fit exposures in total. The case recorded 20
 environment steps, 16 environment instances and 28 model forecasts. App time
 was 0.125 seconds and sampled process peak RSS was 31,608,832 bytes.
 [Fixed execution evidence](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/524#issuecomment-7392708315).
+
+## Model-guided control
+
+```powershell
+python -m scripts.run_line_dynamics_demo --closed-loop --describe
+python -m scripts.run_line_dynamics_demo --closed-loop --output line-control.json
+```
+
+The optional controller enumerates two imagined steps using the same
+affine models and TRAIN transitions. The first action uses the real
+state's legal action set. Predicted branches must keep a finite in-bounds
+position and retain the initial goal. Plans rank by final goal distance,
+then fewer actions and stable action order.
+
+Only the first selected action is applied to the real simulator. The next
+plan starts from the returned observation. Each of the four development
+episodes uses a held-out goal and permits at most six real steps per
+model. The report counts all predicted nodes, including rejected ones,
+and records actual returns, misses, false one-step goal or progress
+predictions, and the elapsed time for each plan. The software fixtures
+include an overoptimistic model that predicts immediate success but
+chooses a physically unproductive action. The matched CPU comparison
+uses coordinates and a conventional planner. Learned latent policies
+and Dreamer-style training are separate research stages.
+
+### Observed closed-loop result
+
+| Predictor | Reached goal | Real steps | Imagined forecasts | Mean selected one-step L2 |
+| --- | ---: | ---: | ---: | ---: |
+| Action-conditioned | 4/4 | 10 | 42 | 3.03e-16 |
+| Action-blind | 2/4 | 17 | 74 | 0.50 |
+
+The action-blind controller reached both leftward goals and exhausted
+its six-step allowance on both rightward goals. The action-conditioned
+controller reached every goal in the minimum two or three steps. The
+two arms returned 4.0 and 2.0 respectively. No chosen step exhibited
+false predicted progress or a false immediate goal in this deterministic
+case. The separate overoptimistic software model exercises those
+failure paths.
+
+The fits used the same 12 TRAIN transitions. The full case recorded 20
+real environment owners, 39 returned real steps, 116 returned forecasts
+and zero rejected imagined nodes. Host time was 0.189 seconds and
+sampled peak process RSS was 32,149,504 bytes. The 30,092-byte report
+has SHA-256
+`802e868e33d9ccc776601fe5a3c1c46ca30b9d2cce01fdba82022bde7a509975`.
+[Fixed protocol and held-out cases](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/536#issuecomment-7393931005).
