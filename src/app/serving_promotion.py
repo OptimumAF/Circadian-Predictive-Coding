@@ -517,9 +517,9 @@ class ServingPromotionController(Generic[Features, Targets, Prediction, State]):
     def start_candidate(self, shared, publication: PromotionReceipt, *, candidate_version: str):
         """Start from the current published model with the original spent resources.
 
-        Ordinary unmanaged TRAIN only. One attempt per latest publication;
-        caller pauses the original sharing gate. This cannot rebase an advanced
-        private model, renew quotas or authorize the next publication.
+        Ordinary unmanaged TRAIN only, including finite wait and wake choices.
+        One attempt per latest publication. The caller pauses the original gate.
+        The new candidate starts at the published state with spent quotas intact.
         """
         from src.app.published_candidate import start_published_candidate
 
