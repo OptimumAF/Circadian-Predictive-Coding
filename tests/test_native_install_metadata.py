@@ -13,6 +13,7 @@ def test_should_keep_torch_optional_and_reuse_existing_constraint():
     config = tomllib.loads((root / "pyproject.toml").read_text())
     project = config["project"]
     assert project["dependencies"] == ["numpy>=1.26.4,<2.5"]
+    assert project["scripts"]["circadian-cue-reward"] == "scripts.run_minigrid_cue_reward:main"
     assert project["optional-dependencies"]["native"] == ["torch>=2.2,<3.0"]
     assert "torch>=2.2,<3.0" in (root / "requirements-resnet.txt").read_text().splitlines()
     assert "include docs/native-ticket-setup.md" in (root / "MANIFEST.in").read_text()

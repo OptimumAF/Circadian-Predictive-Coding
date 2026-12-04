@@ -110,6 +110,18 @@ in nine steps each (90 native steps), return0.49375 each. No model was updated.
 
 ## Reward control with remembered cue
 
+In a fresh environment, install the locally built wheel with its MiniGrid extra.
+
+```powershell
+python -m pip install "circadian_predictive_coding-0.1.0.dev0-py3-none-any.whl[minigrid]"
+circadian-cue-reward --describe
+circadian-cue-reward --output cue-reward-report.json
+```
+
+The base wheel supports `circadian-cue-reward --describe` without loading MiniGrid.
+Install the extra before running the native experiment. The checkout module remains
+available for work from project source.
+
 ```sh
 python -B -m scripts.run_minigrid_cue_reward --describe
 python -B -m scripts.run_minigrid_cue_reward --output <new-report.json>

@@ -28,6 +28,7 @@ minigrid = [
 
 [project.scripts]
 circadian-affine-game = "scripts.run_minigrid_linear_fit_control:main"
+circadian-cue-reward = "scripts.run_minigrid_cue_reward:main"
 circadian-memory-demo = "scripts.run_taskspace_memory_demo:main"
 
 [tool.setuptools]
