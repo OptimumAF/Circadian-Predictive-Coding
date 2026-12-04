@@ -138,6 +138,28 @@ The 119,661-byte report has SHA-256
 `3acd1963f630bf12bdb1446ccd428bc23f72a5793e4b5c02b150c23b4398fdf3`.
 [Fixed protocol and matched dose](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/538#issuecomment-7394093497).
 
+### Hidden actuator regime
+
+```powershell
+python -m scripts.run_line_dynamics_demo --hidden-actuator --describe
+python -m scripts.run_line_dynamics_demo --hidden-actuator --output hidden-actuator.json
+```
+
+All four native learners receive one constant input. On each of three physical
+phases they receive eight delayed TRAIN motion labels, each used twice in a
+single update. The conventional last-arrived-gain rule sees those same
+arrivals. The fixed frozen actor keeps its starting gain. Every readout uses
+two held-back goals and includes the before-label state at each phase change.
+
+All four learners initially reached both A goals. Reversing the commands
+dropped success to zero before the first B label. Every learned arm recovered
+both B goals after four labels. Returning to A dropped success to zero again
+and all four learned arms recovered after three labels. The last-arrived rule
+reached both goals after a single label at both changes. The frozen control
+reached neither B goal. The comparison demonstrates the cost of unobserved
+context changes under this fixed deterministic recipe. Active CPC provided no
+improvement in arrivals to success.
+
 ### Native wake-gate comparison
 
 ```powershell
