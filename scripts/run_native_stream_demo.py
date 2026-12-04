@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from src.adapters.native_stream_demo import run_demo, run_coupled_demo, run_matched_demo
+from src.adapters.native_sleep_rejection_demo import run_sleep_rejection_soak
 from src.adapters.promotion_rejection_demo import run_rejection_demo, run_rejection_soak
 from src.adapters.continuous_stream_demo import run_continuous_demo
 from src.adapters.continuous_learnability_demo import (
@@ -870,6 +871,7 @@ def main() -> None:
         "stream": run_demo,
         "promotion-rejection": run_rejection_demo,
         "promotion-rejection-soak": run_rejection_soak,
+        "sleep-rejection-soak": run_sleep_rejection_soak,
         "coupled-neutral": run_coupled_demo,
         "matched-baselines": run_matched_demo,
         "finite-wake-publication": run_wake_publications,
@@ -1119,7 +1121,10 @@ def main() -> None:
     ) is False:
         raise SystemExit(1)
 
-    if args.scenario == "finite-wake-publication" and report.get("complete") is False:
+    if (
+        args.scenario in {"finite-wake-publication", "sleep-rejection-soak"}
+        and report.get("complete") is False
+    ):
         raise SystemExit(1)
 
 

@@ -212,3 +212,13 @@ Both guards measured improved utility on the held-back rows. A further wake
 after the quota was spent was refused and generation two continued to serve.
 This example checks ownership and service availability with a shared sign
 rule. Continual retention and concurrent throughput require separate evidence.
+
+## Native sleep rejection and wake recovery
+
+```sh
+python -B -m scripts.run_native_stream_demo --scenario sleep-rejection-soak --seed 23
+```
+
+This scenario uses the existing NumPy component-sleep adapter and a stable actor. It trains one two-row batch when its labels arrive. A fixed zero-byte proposal budget then rejects two real private sleep preparations. The existing attempt quota refuses the next 62 requests before native work. A second two-row batch wakes successfully after the refusals. Its labels also arrive two ticks after observation. The candidate state changes only during the wakes, and the actor remains available at its original version.
+
+The fixed run completed 65 serving predictions and two wake updates. Both native proposals were 5,450 serialized bytes and neither committed. Host elapsed was 0.6672 s, with 0.03694 s inside the scenario and 52,088,832 bytes peak sampled working set. The fixed-request p50 and nearest-rank p95 were 17.3 and 29.7 microseconds on that host. This is sequential engineering fault-injection evidence from one bounded run. The report contains no concurrency throughput, comparative learning or long-duration claim. [Protocol and receipt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/588)
