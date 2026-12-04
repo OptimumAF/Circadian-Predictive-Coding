@@ -1,6 +1,7 @@
 """Check fixed wiring, state reset, cue isolation and real simulator steps."""
 
 import json
+from typing import Any
 
 import numpy as np
 import pytest
@@ -35,7 +36,7 @@ def test_initial_cue_survives_delay_with_recurrence_only():
             for _ in range(4):
                 h, encoded = demo._enter((0.0, 0.0, 0.0), h, sensory, recurrent[name], command)
             responses.append(encoded)
-        assert np.array_equal(*responses) is (name == "no_recurrence")
+        assert np.array_equal(responses[0], responses[1]) is (name == "no_recurrence")
 
 
 def test_teacher_and_closed_loop_keep_the_goal_out_of_later_public_inputs():
@@ -56,8 +57,10 @@ def test_teacher_and_closed_loop_keep_the_goal_out_of_later_public_inputs():
     assert work["teacher_steps_returned"] == 2
     sensory, recurrent, command = demo._wiring()
     readout = np.array([0.0, 0.0, 0.0, 0.0, 1.0])
-    trial = {}
-    demo._closed_loop(0, 2, 1, sensory, recurrent["structured"], command, readout, trial, work)
+    trial: dict[str, Any] = {}
+    demo._closed_loop(
+        0, 2, 1, demo.FixedCircuit(sensory, recurrent["structured"], command), readout, trial, work
+    )
     assert trial["success"] and trial["episode_return"] == 1.0
     assert [row["action"] for row in trial["actions"]] == [1, 1]
     assert all(public[1] == 0.0 for public in trial["public"][1:])
