@@ -150,8 +150,8 @@ def test_should_pass_three_context_intent_to_the_existing_runner(monkeypatch, ca
         calls.append(options)
         return dict(status="complete")
 
-    with pytest.raises(ValueError, match="ordinary TRAIN-only BP"):
-        sensor_drift_demo.run_demo(three_context=True, method="pc")
+    with pytest.raises(ValueError, match="ordinary TRAIN-only method"):
+        sensor_drift_demo.run_demo(three_context=True, method="pc", monitoring=True)
     monkeypatch.setattr(sensor_drift_demo, "run_demo", run_demo)
     assert main(["--three-context"]) == 0
     assert calls == [{"three_context": True}]
