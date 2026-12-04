@@ -137,3 +137,55 @@ Host time was 0.143 seconds and peak sampled RSS was 23,564,288 bytes.
 The 119,661-byte report has SHA-256
 `3acd1963f630bf12bdb1446ccd428bc23f72a5793e4b5c02b150c23b4398fdf3`.
 [Fixed protocol and matched dose](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/538#issuecomment-7394093497).
+
+### Native wake-gate comparison
+
+```powershell
+python -m scripts.run_line_dynamics_demo --actuator-cpc --describe
+python -m scripts.run_line_dynamics_demo --actuator-cpc --output actuator-native.json
+```
+
+This mode uses the existing continuous BP, bare PC, neutral CPC, and
+active CPC learners. All four start from the same cold 1→4→1
+parameters and velocity and consume the same arrived replay rows.
+Only the active gate can scale the hidden gradients. Neutral CPC
+still records chemistry while its gates stay at one. The runner
+checks exact PC and neutral parameter and velocity parity, native
+update and exposure counts, wake state, and read-only development
+at each completed phase.
+
+The native mode records optimizer or inference work per returned
+update. The same real action readback and control plans score the
+predictions. The conventional pilot used a calibrated linear model,
+so its scores remain a separate comparison.
+
+#### Observed matched native result
+
+| Family | Final predicted A gain | Final predicted B gain | Goals reached across the four endpoints |
+| --- | ---: | ---: | ---: |
+| BP | 0.803978 | −0.725465 | 16/16 |
+| PC | 0.781125 | −0.695648 | 16/16 |
+| Neutral CPC | 0.781125 | −0.695648 | 16/16 |
+| Active CPC | 0.768456 | −0.680831 | 16/16 |
+
+The observed gains were +1 for A and −1 for B. Every family already
+predicted the correct direction at the first recorded arrival in each
+cue. All scored directions and real goals were correct at every
+endpoint, leaving acquisition from a deficit and recovery unobserved.
+BP had lower magnitude error on both cues at every endpoint. Neutral
+CPC matched bare PC parameters and velocity bit for bit throughout.
+Active CPC retained measurable chemistry, with final gates spanning
+0.833744–0.931554, and had higher magnitude error than neutral CPC on
+both cues at every endpoint.
+
+The four families completed 16 updates and 32 row exposures each,
+including 12 replayed rows per arm. BP returned 16 gradient
+evaluations. Each PC-family arm returned 64 accepted latent steps and
+80 energy evaluations. Neutral and active CPC each recorded 16
+chemistry updates and 16 gate applications. The simulator recorded
+144 owners and 144 real steps, alongside 384 imagined forecasts and
+64 forecasts each for TRAIN and development readouts. Host time was
+0.412 seconds and sampled process peak RSS was 38,719,488 bytes.
+The 240,880-byte report has SHA-256
+`cf52166d51461e77969817bd6efcf49f980a87444b19c2fc82a505b60249dfa8`.
+[Fixed protocol and matched physical work](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/540#issuecomment-7394228990).

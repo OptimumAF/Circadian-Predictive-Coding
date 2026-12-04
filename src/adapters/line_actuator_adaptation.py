@@ -2,11 +2,12 @@
 
 from dataclasses import asdict, dataclass
 from math import isfinite
-from typing import Any
+from typing import Any, Protocol
 
 from src.adapters.line_dynamics_demo import run_control_episode
 from src.core.experience import LogicalClock
 from src.core.line_navigation import LineNavigation, LineStep
+from src.core.learner_ports import TrainingUpdateFailed
 
 ACTIONS = (0, 1)
 PHASE_CUES = (0, 1, 0, 1)
@@ -48,6 +49,9 @@ class ActuatorResidual:
     shared: float
     cue_offset: float = 0.0
 
+    def read_state(self) -> dict[str, float]:
+        return asdict(self)
+
     def strength(self, cue: int) -> float:
         return self.shared + self.cue_offset * cue
 
@@ -64,9 +68,13 @@ class ActuatorResidual:
         return result
 
 
+class GainPredictor(Protocol):
+    def strength(self, cue: int) -> float: ...
+
+
 @dataclass(frozen=True)
 class BoundActuatorPredictor:
-    residual: ActuatorResidual
+    residual: GainPredictor
     cue: int
 
     def predict(self, state: State, action: int) -> State:
@@ -74,8 +82,10 @@ class BoundActuatorPredictor:
         return state[0] + (action - 0.5) * gain, state[1]
 
 
-def describe() -> dict[str, Any]:
-    return dict(
+def describe(*, native: bool = False) -> dict[str, Any]:
+    if type(native) is not bool:
+        raise ValueError("native actuator mode requires an exact boolean")
+    protocol: dict[str, Any] = dict(
         protocol_id="line_actuator_recurring_residual_replay_v1",
         methods=METHODS,
         train_goal=2,
@@ -92,6 +102,20 @@ def describe() -> dict[str, Any]:
         development_start=0,
         final_evaluation=False,
     )
+    if native:
+        from src.adapters.line_actuator_cpc import FAMILIES, native_configuration
+
+        protocol.pop("calibration_cue")
+        protocol.pop("calibration_actions")
+        protocol.pop("learning_rate")
+        protocol.update(
+            protocol_id="line_actuator_matched_native_wake_v1",
+            methods=FAMILIES,
+            prediction="existing continuous native gain predictor with one public cue",
+            update="same current plus prior opposite-cue target for all learners",
+            native_configuration=native_configuration(),
+        )
+    return protocol
 
 
 def _environment(start: int, goal: int, cue: int, work: dict[str, int]) -> ActuatorLine:
@@ -152,7 +176,10 @@ def _development(models, work, phase):
             readout["goals_reached"] = sum(row["success"] for row in readout["trials"])
 
 
-def run_demo() -> dict[str, Any]:
+def run_demo(*, native: bool = False) -> dict[str, Any]:
+    protocol = describe(native=native)
+    methods = protocol["methods"]
+    replay_methods = methods if native else ("opposite_cue_replay",)
     work = dict.fromkeys(
         (
             "environment_attempts",
@@ -175,10 +202,10 @@ def run_demo() -> dict[str, Any]:
     )
     work_by_arm = {
         name: dict(updates_attempted=0, updates_returned=0, exposures_returned=0, replay_rows=0)
-        for name in METHODS
+        for name in methods
     }
     report: dict[str, Any] = dict(
-        protocol=describe(),
+        protocol=protocol,
         status="incomplete",
         reason=None,
         phases=[],
@@ -188,12 +215,25 @@ def run_demo() -> dict[str, Any]:
         replay_peak_entries=0,
     )
     try:
-        calibration = [_target(0, 0, action, work, "calibration") for action in ACTIONS]
-        initial = ActuatorResidual(sum(target.signed_effect for target in calibration) / 2)
-        report["calibration"] = dict(
-            rows=[asdict(target) for target in calibration], initial=asdict(initial)
-        )
-        models = dict.fromkeys(METHODS, initial)
+        models: dict[str, Any]
+        if native:
+            from src.adapters.line_actuator_cpc import (
+                make_native_models,
+                verify_matched_native_states,
+            )
+
+            models = make_native_models()
+            report["initial_native_states"] = {
+                name: model.read_state() for name, model in models.items()
+            }
+            verify_matched_native_states(report["initial_native_states"], 0)
+        else:
+            calibration = [_target(0, 0, action, work, "calibration") for action in ACTIONS]
+            initial = ActuatorResidual(sum(target.signed_effect for target in calibration) / 2)
+            report["calibration"] = dict(
+                rows=[asdict(target) for target in calibration], initial=asdict(initial)
+            )
+            models = dict.fromkeys(METHODS, initial)
         replay: dict[int, TransitionTarget] = {}
         clock = LogicalClock()
         for index, cue in enumerate(PHASE_CUES):
@@ -214,10 +254,12 @@ def run_demo() -> dict[str, Any]:
                 clock.advance_to(tick + 1)
                 row.update(label_tick=clock.now(), observed_gain=hidden_target.signed_effect)
                 prior = replay.get(1 - cue)
-                for name, second in (
-                    ("current_twice", hidden_target),
-                    ("opposite_cue_replay", hidden_target if prior is None else prior),
-                ):
+                for name in methods:
+                    if name == "frozen":
+                        continue
+                    second = (
+                        prior if name in replay_methods and prior is not None else hidden_target
+                    )
                     if second is not hidden_target and second.feature_tick >= tick:
                         raise ValueError(
                             "replay target was not present before the current observation"
@@ -230,15 +272,31 @@ def run_demo() -> dict[str, Any]:
                     row["updates"][name] = receipt
                     counters = work_by_arm[name]
                     counters["updates_attempted"] += 1
-                    models[name] = models[name].update((hidden_target, second))
+                    try:
+                        models[name] = models[name].update((hidden_target, second))
+                    except TrainingUpdateFailed as error:
+                        receipt["native_failure"] = dict(
+                            definition=error.definition, work=error.work
+                        )
+                        raise
+                    if native:
+                        receipt["native_training"] = models[name].last_training
                     receipt["returned"] = True
                     counters["updates_returned"] += 1
                     counters["exposures_returned"] += 2
                     counters["replay_rows"] += int(second is not hidden_target)
                 replay[cue] = hidden_target
                 report["replay_peak_entries"] = max(report["replay_peak_entries"], len(replay))
-            _development(models, work, phase)
-            phase["weights"] = {name: asdict(model) for name, model in models.items()}
+            if native:
+                states = {name: model.read_state() for name, model in models.items()}
+                phase["native_states"] = states
+                verify_matched_native_states(states, (index + 1) * PHASE_UPDATES)
+                _development(models, work, phase)
+                if states != {name: model.read_state() for name, model in models.items()}:
+                    raise ValueError("actuator development changed live native state")
+            else:
+                _development(models, work, phase)
+                phase["weights"] = {name: model.read_state() for name, model in models.items()}
         report["status"] = "complete"
     except (RuntimeError, ValueError, FloatingPointError) as error:
         report["reason"] = f"{type(error).__name__}: {error}"
