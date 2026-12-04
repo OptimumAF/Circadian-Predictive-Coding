@@ -190,20 +190,32 @@ def _training_episode(
 
 
 def _evaluate(
-    learner: _ActorCritic,
+    learner: _ActorCritic | None,
     model: LinePredictor,
     trial: dict[str, Any],
     work: dict[str, int],
     guard: Callable[[], None],
+    *,
+    fallback_after_error: float | None = None,
 ) -> None:
     environment = _construct(trial["start"], trial["goal"], work)
+    fallback_active = False
+    if fallback_after_error is not None:
+        trial.update(fallback_trigger_at=None, fallback_steps=0)
     for _ in range(CONTROL_STEP_LIMIT):
         guard()
         before = environment.observation
         legal = environment.legal_actions
-        probabilities = learner.probabilities(before, legal)
-        work["actor_calls"] += 1
-        action = max(legal, key=probabilities.__getitem__)
+        if learner is None or fallback_active:
+            toward_goal = int(before[1] > before[0])
+            action = toward_goal if toward_goal in legal else legal[0]
+            probabilities = float(action == 0), float(action == 1)
+            if fallback_active:
+                trial["fallback_steps"] += 1
+        else:
+            probabilities = learner.probabilities(before, legal)
+            work["actor_calls"] += 1
+            action = max(legal, key=probabilities.__getitem__)
         row: dict[str, Any] = dict(before=before, action=action, probabilities=probabilities)
         trial["steps"].append(row)
         predicted = _imagined_step(model, before, action, work)
@@ -219,11 +231,39 @@ def _evaluate(
             false_progress=predicted_progress > GOAL_TOLERANCE
             and actual_progress <= GOAL_TOLERANCE,
         )
+        if (
+            fallback_after_error is not None
+            and not fallback_active
+            and abs(predicted.observation[0] - actual.observation[0]) > fallback_after_error
+        ):
+            fallback_active = True
+            trial["fallback_trigger_at"] = len(trial["steps"])
         trial["episode_return"] += actual.reward
         if actual.terminal:
             trial.update(success=True, termination="goal")
             return
     trial["termination"] = "real_step_limit"
+
+
+def _train_actor(
+    learner: _ActorCritic,
+    model: LinePredictor | None,
+    rng: np.random.Generator,
+    work: dict[str, int],
+    logs: list[dict[str, Any]],
+    guard: Callable[[], None],
+) -> None:
+    for epoch in range(ROUNDS):
+        for start, goal in STARTS:
+            log: dict[str, Any] = dict(epoch=epoch, start=start, goal=goal, returned=False)
+            logs.append(log)
+            rows = _training_episode(learner, rng, model, start, goal, work, guard)
+            log.update(steps=len(rows), reward=sum(row.step.reward for row in rows))
+            work["update_attempts"] += 1
+            learner.update(rows)
+            work["updates_returned"] += 1
+            work["update_rows"] += len(rows)
+            log["returned"] = True
 
 
 def _work() -> dict[str, int]:
@@ -287,33 +327,13 @@ def run_demo() -> dict[str, Any]:
             learners = {method: _ActorCritic() for method in METHODS}
             for method, learner in learners.items():
                 work = report["train_work"][method] = _work()
-                logs = report["train_rollouts"][method] = []
+                logs: list[dict[str, Any]] = []
+                report["train_rollouts"][method] = logs
                 rng = np.random.default_rng(SEED)
                 if method != "frozen":
-                    for epoch in range(ROUNDS):
-                        for start, goal in STARTS:
-                            log: dict[str, Any] = dict(
-                                epoch=epoch, start=start, goal=goal, returned=False
-                            )
-                            logs.append(log)
-                            training_rows = _training_episode(
-                                learner,
-                                rng,
-                                model if method == "imagined" else None,
-                                start,
-                                goal,
-                                work,
-                                guard,
-                            )
-                            log.update(
-                                steps=len(training_rows),
-                                reward=sum(row.step.reward for row in training_rows),
-                            )
-                            work["update_attempts"] += 1
-                            learner.update(training_rows)
-                            work["updates_returned"] += 1
-                            work["update_rows"] += len(training_rows)
-                            log["returned"] = True
+                    _train_actor(
+                        learner, model if method == "imagined" else None, rng, work, logs, guard
+                    )
                 learner.freeze()
                 report["policies"][method] = learner.snapshot()
             for method, learner in learners.items():
