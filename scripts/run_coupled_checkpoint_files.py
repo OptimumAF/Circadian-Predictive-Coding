@@ -26,14 +26,22 @@ from scripts.run_coupled_checkpoint_codec import (
     _train,
 )
 from src.adapters.coupled_checkpoint_codec import CoupledCheckpointCodec
+from src.adapters.coupled_checkpoint_prediction import (
+    BoundCoupledPredictor,
+    PREDICTION_ROWS,
+    prediction_feature_limit,
+    validate_prediction_batch,
+)
 from src.core.checkpoint_codec import CodecBinding, CodecLimits
-from src.core.coupled_energy import Array, predict_coupled
+from src.core.coupled_energy import Array
 from src.core.coupled_predictive_coding import CoupledSnapshot
+from src.core.serving_latency import ServingRequestTiming, summarize_latencies
 from src.infra.checkpoint_files import BoundedCheckpointFileStore
 
 
-PREDICTION_ROWS = 128
 FEATURE_FILE_BYTES = 64 * 1024
+MAX_MEASURED_REQUESTS = 128
+WARMUP_REQUESTS = 2
 
 
 def describe_example() -> dict[str, Any]:
@@ -209,6 +217,22 @@ def _read_features(path: Path) -> Array:
     return np.array(rows, dtype=np.float64)
 
 
+def _load_predictor(
+    checkpoint: Path,
+    features: Array,
+    binding: CodecBinding,
+    expected_sha256: str,
+    limits: CodecLimits,
+) -> BoundCoupledPredictor:
+    validate_prediction_batch(features, prediction_feature_limit(limits))
+    predictor = BoundCoupledPredictor.load(
+        checkpoint, binding=binding, expected_sha256=expected_sha256, limits=limits
+    )
+    if features.shape[1] != predictor.input_width:
+        raise ValueError("feature width differs from the decoded checkpoint")
+    return predictor
+
+
 def predict_checkpoint(
     checkpoint: Path,
     features: Array,
@@ -218,30 +242,12 @@ def predict_checkpoint(
     limits: CodecLimits = LIMITS,
 ) -> dict[str, Any]:
     """Decode owned checkpoint bytes and run a target-free parameter forward."""
-    if (
-        type(limits) is not CodecLimits
-        or type(limits.max_dimension) is not int
-        or limits.max_dimension <= 0
-    ):
-        raise ValueError("prediction requires a positive checkpoint feature bound")
-    if (
-        type(features) is not np.ndarray
-        or features.dtype != np.float64
-        or features.ndim != 2
-        or not 1 <= len(features) <= PREDICTION_ROWS
-        or not 1 <= features.shape[1] <= limits.max_dimension
-        or not np.isfinite(features).all()
-    ):
-        raise ValueError("prediction requires a bounded finite float64 feature batch")
-    store = BoundedCheckpointFileStore(checkpoint, CoupledCheckpointCodec())
-    state = store.load(binding=binding, expected_sha256=expected_sha256, limits=limits)
-    if features.shape[1] != state.parameters.hidden_weights[0].shape[0]:
-        raise ValueError("feature width differs from the decoded checkpoint")
+    predictor = _load_predictor(checkpoint, features, binding, expected_sha256, limits)
     started = perf_counter_ns()
-    probabilities = predict_coupled(state.parameters, features)
+    probabilities = predictor.predict(features)
     return dict(
         protocol_id="coupled_checkpoint_target_free_prediction_v1",
-        checkpoint_sha256=expected_sha256,
+        checkpoint_sha256=predictor.checkpoint_sha256,
         rows=len(features),
         probabilities=probabilities,
         forward_calls=1,
@@ -250,7 +256,83 @@ def predict_checkpoint(
     )
 
 
-def main() -> None:
+def _require_measured_requests(requests: int) -> None:
+    if type(requests) is not int or not 1 <= requests <= MAX_MEASURED_REQUESTS:
+        raise ValueError(f"measured requests must be an integer from 1 to {MAX_MEASURED_REQUESTS}")
+
+
+def measure_checkpoint(
+    checkpoint: Path,
+    features: Array,
+    *,
+    binding: CodecBinding,
+    expected_sha256: str,
+    measured_requests: int,
+    limits: CodecLimits = LIMITS,
+) -> dict[str, Any]:
+    """Measure serial, same-batch requests after one verified file load."""
+    _require_measured_requests(measured_requests)
+    predictor = _load_predictor(checkpoint, features, binding, expected_sha256, limits)
+    warmups_attempted = warmups_completed = attempts = 0
+    reason = None
+    measured_started = None
+    samples: list[ServingRequestTiming] = []
+    for index in range(WARMUP_REQUESTS + measured_requests):
+        warmup = index < WARMUP_REQUESTS
+        if warmup:
+            warmups_attempted += 1
+        else:
+            attempts += 1
+        started = perf_counter_ns()
+        if measured_started is None and not warmup:
+            measured_started = started
+        try:
+            predictor.predict(features)
+        except (RuntimeError, ValueError, FloatingPointError) as error:
+            reason = f"{type(error).__name__}: {error}"
+            break
+        completed = perf_counter_ns()
+        if warmup:
+            warmups_completed += 1
+        else:
+            samples.append(
+                ServingRequestTiming(
+                    "idle",
+                    None,
+                    index - WARMUP_REQUESTS,
+                    started,
+                    completed,
+                    predictor.checkpoint_sha256,
+                    True,
+                )
+            )
+    interval = None if measured_started is None else perf_counter_ns() - measured_started
+    observed_rows = len(samples) * len(features)
+    return dict(
+        protocol_id="coupled_checkpoint_target_free_measurement_v1",
+        status="complete" if reason is None else "incomplete",
+        reason=reason,
+        checkpoint_sha256=predictor.checkpoint_sha256,
+        batch_rows=len(features),
+        warmup_requests_planned=WARMUP_REQUESTS,
+        warmup_requests_attempted=warmups_attempted,
+        warmup_requests_completed=warmups_completed,
+        measured_requests_planned=measured_requests,
+        measured_requests_attempted=attempts,
+        measured_requests_completed=len(samples),
+        measured_examples_completed=observed_rows,
+        latency=asdict(summarize_latencies(tuple(samples))),
+        measured_wall_ns=interval,
+        measured_examples_per_second=(observed_rows * 1e9 / interval if interval else None),
+        timing_scope=(
+            "serial requests on one preloaded checkpoint and one owned feature batch; "
+            "latency includes request validation and forward; measured wall includes loop "
+            "bookkeeping and any failed measured call; file load and warmups excluded"
+        ),
+    )
+
+
+def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--describe", action="store_true", help="Preview without IO or model work")
@@ -259,6 +341,12 @@ def main() -> None:
     )
     parser.add_argument("--directory", type=Path, help="New dedicated directory for actual files")
     parser.add_argument("--features", type=Path, help="Rectangular JSON feature rows for --predict")
+    parser.add_argument(
+        "--measure-requests",
+        type=int,
+        metavar="N",
+        help=f"measure up to {MAX_MEASURED_REQUESTS} repeated requests with --predict",
+    )
     parser.add_argument("--checkpoint-sha256", help="Independently recorded checkpoint digest")
     parser.add_argument("--source-sha256", help="Independently recorded codec source binding")
     parser.add_argument("--policy-sha256", help="Independently recorded codec policy binding")
@@ -268,18 +356,30 @@ def main() -> None:
         if args.directory is not None or any(value is None for value in inputs):
             parser.error("--predict requires a feature file and all three SHA-256 arguments")
         try:
+            if args.measure_requests is not None:
+                _require_measured_requests(args.measure_requests)
             binding = CodecBinding(args.source_sha256, args.policy_sha256)
-            report = predict_checkpoint(
-                args.predict,
-                _read_features(args.features),
-                binding=binding,
-                expected_sha256=args.checkpoint_sha256,
-            )
+            features = _read_features(args.features)
+            if args.measure_requests is None:
+                report = predict_checkpoint(
+                    args.predict,
+                    features,
+                    binding=binding,
+                    expected_sha256=args.checkpoint_sha256,
+                )
+            else:
+                report = measure_checkpoint(
+                    args.predict,
+                    features,
+                    binding=binding,
+                    expected_sha256=args.checkpoint_sha256,
+                    measured_requests=args.measure_requests,
+                )
         except (OSError, ValueError, FloatingPointError, RecursionError) as error:
             parser.error(str(error))
     else:
-        if any(value is not None for value in inputs):
-            parser.error("feature input and checkpoint bindings require --predict")
+        if args.measure_requests is not None or any(value is not None for value in inputs):
+            parser.error("features, checkpoint bindings and measurement require --predict")
         if not args.describe and args.directory is None:
             parser.error("--directory is required unless --describe or --predict is selected")
         report = describe_example() if args.describe else run_example(args.directory)
@@ -287,7 +387,8 @@ def main() -> None:
     if len((encoded + "\n").replace("\n", os.linesep).encode("utf-8")) > 2 * 1024**2:
         raise RuntimeError("checkpoint file example exceeds2MiB")
     print(encoded)
+    return 1 if report.get("status") == "incomplete" else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
