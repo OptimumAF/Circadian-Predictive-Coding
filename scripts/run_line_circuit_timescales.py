@@ -1,7 +1,7 @@
 """Compare matched circuit update rates on held-out delayed instructions."""
 
 from argparse import ArgumentParser
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, field
 import json
 from pathlib import Path
 from time import perf_counter
@@ -40,35 +40,40 @@ def describe() -> dict[str, Any]:
     )
 
 
-def _integrator(rates: tuple[float, ...], stats: dict[str, Any]) -> line.Integrator:
-    alpha = np.asarray(rates, dtype=np.float64)
-    if (
-        alpha.shape != (line.INTEGRATORS,)
-        or not np.isfinite(alpha).all()
-        or np.any(alpha <= 0.0)
-        or np.any(alpha > 1.0)
-    ):
-        raise ValueError("every integration unit requires a finite rate in (0, 1]")
-    retained = 1.0 - alpha
+@dataclass(frozen=True)
+class TimescaleCircuit(line.FixedCircuit):
+    rates: tuple[float, ...]
+    stats: dict[str, Any]
+    _alpha: Array = field(init=False, repr=False)
+    _retained: Array = field(init=False, repr=False)
 
-    def step(
-        observation: line.Observation,
-        state: Array,
-        sensory: Array,
-        recurrent: Array,
-        command: Array,
-    ) -> tuple[Array, Array]:
-        stats["integration_attempts"] += 1
-        signals = np.tanh(np.asarray(observation, dtype=np.float64)) @ sensory
-        next_state = retained * state + alpha * np.tanh(signals + state @ recurrent)
+    def __post_init__(self) -> None:
+        alpha = np.array(self.rates, dtype=np.float64)
+        if (
+            alpha.shape != (line.INTEGRATORS,)
+            or not np.isfinite(alpha).all()
+            or np.any(alpha <= 0.0)
+            or np.any(alpha > 1.0)
+        ):
+            raise ValueError("every integration unit requires a finite rate in (0, 1]")
+        retained = 1.0 - alpha
+        alpha.setflags(write=False)
+        retained.setflags(write=False)
+        object.__setattr__(self, "_alpha", alpha)
+        object.__setattr__(self, "_retained", retained)
+
+    def advance(self, observation: line.Observation, state: Array) -> tuple[Array, Array]:
+        self.stats["integration_attempts"] += 1
+        signals = np.tanh(np.asarray(observation, dtype=np.float64)) @ self.sensory
+        next_state = self._retained * state + self._alpha * np.tanh(
+            signals + state @ self.recurrent
+        )
         peak = float(np.max(np.abs(next_state)))
         if not np.isfinite(peak) or peak > 1.0:
             raise ValueError("integration state escaped the finite tanh bounds")
-        stats["maximum_absolute_state"] = max(stats["maximum_absolute_state"], peak)
-        stats["integration_returns"] += 1
-        return next_state, np.tanh(next_state @ command)
-
-    return step
+        self.stats["maximum_absolute_state"] = max(self.stats["maximum_absolute_state"], peak)
+        self.stats["integration_returns"] += 1
+        return next_state, np.tanh(next_state @ self.command)
 
 
 def run() -> dict[str, Any]:
@@ -104,7 +109,7 @@ def run() -> dict[str, Any]:
             episodes = [line._teacher_episode(*case, work) for case in line.TRAIN]
             sensory, matrices, command = line._wiring()
             recurrence = matrices["structured"]
-            fitted: dict[str, tuple[Array, line.Integrator]] = {}
+            fitted: dict[str, tuple[Array, TimescaleCircuit]] = {}
             for name, rates in ALPHAS.items():
                 guard()
                 arm: dict[str, Any] = dict(
@@ -115,14 +120,12 @@ def run() -> dict[str, Any]:
                     cue_sensitivity={},
                 )
                 result["arms"][name] = arm
-                integrate = _integrator(rates, arm)
-                weights, loss = line._fit(
-                    episodes, sensory, recurrence, command, work, integrate=integrate
-                )
-                fitted[name] = weights, integrate
+                circuit = TimescaleCircuit(sensory, recurrence, command, rates, arm)
+                weights, loss = line._fit(episodes, circuit, work)
+                fitted[name] = weights, circuit
                 arm.update(motor_weights=weights.tolist(), training_mse=loss)
 
-            for name, (weights, integrate) in fitted.items():
+            for name, (weights, circuit) in fitted.items():
                 arm = result["arms"][name]
                 for start, goal, delay in DEV:
                     guard()
@@ -132,25 +135,20 @@ def run() -> dict[str, Any]:
                         start,
                         goal,
                         delay,
-                        sensory,
-                        recurrence,
-                        command,
+                        circuit,
                         weights,
                         episode,
                         work,
-                        integrate=integrate,
                     )
                 for delay in DELAYS:
                     guard()
                     scores = []
                     for sign in (-2, 2):
-                        state = np.zeros(line.INTEGRATORS, dtype=np.float64)
+                        state = circuit.reset()
                         intent = np.zeros(line.COMMANDS, dtype=np.float64)
                         for observation in line._preamble(0, sign, delay):
                             work["diagnostic_circuit_ticks"] += 1
-                            state, intent = integrate(
-                                observation, state, sensory, recurrence, command
-                            )
+                            state, intent = circuit.advance(observation, state)
                         scores.append(float(np.append(intent, 1.0) @ weights))
                     arm["cue_sensitivity"][delay] = dict(
                         scores=scores, positive_minus_negative=scores[1] - scores[0]

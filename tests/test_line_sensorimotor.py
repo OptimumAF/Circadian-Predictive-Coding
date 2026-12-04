@@ -57,7 +57,9 @@ def test_teacher_and_closed_loop_keep_the_goal_out_of_later_public_inputs():
     sensory, recurrent, command = demo._wiring()
     readout = np.array([0.0, 0.0, 0.0, 0.0, 1.0])
     trial = {}
-    demo._closed_loop(0, 2, 1, sensory, recurrent["structured"], command, readout, trial, work)
+    demo._closed_loop(
+        0, 2, 1, demo.FixedCircuit(sensory, recurrent["structured"], command), readout, trial, work
+    )
     assert trial["success"] and trial["episode_return"] == 1.0
     assert [row["action"] for row in trial["actions"]] == [1, 1]
     assert all(public[1] == 0.0 for public in trial["public"][1:])

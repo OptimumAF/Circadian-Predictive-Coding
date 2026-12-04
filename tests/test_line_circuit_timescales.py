@@ -10,30 +10,35 @@ from src.adapters import line_sensorimotor as line
 
 def test_one_step_is_original_at_unit_rate_and_preserves_finite_bounds() -> None:
     stats = dict(integration_attempts=0, integration_returns=0, maximum_absolute_state=0.0)
-    step = demo._integrator((1.0,) * 8, stats)
     sensory, matrices, command = line._wiring()
+    recurrent = matrices["structured"]
+    fast = demo.TimescaleCircuit(sensory, recurrent, command, (1.0,) * 8, stats)
     state = np.linspace(-1.0, 1.0, 8)
     public = (0.5, 1.0, -0.5)
-    fast = step(public, state, sensory, matrices["structured"], command)
-    original = line._enter(public, state, sensory, matrices["structured"], command)
-    np.testing.assert_array_equal(fast[0], original[0])
-    np.testing.assert_array_equal(fast[1], original[1])
+    measured = fast.advance(public, state)
+    original = line._enter(public, state, sensory, recurrent, command)
+    np.testing.assert_array_equal(measured[0], original[0])
+    np.testing.assert_array_equal(measured[1], original[1])
     assert stats["integration_returns"] == 1
 
     for rates in demo.ALPHAS.values():
         assert np.mean(rates) == 0.625
-        step = demo._integrator(rates, stats)
+        circuit = demo.TimescaleCircuit(sensory, recurrent, command, rates, stats)
+        rate = np.array(rates)
         current = state.copy()
         for _ in range(30):
-            current, _ = step(public, current, sensory, matrices["structured"], command)
+            instant, _ = line._enter(public, current, sensory, recurrent, command)
+            expected = (1.0 - rate) * current + rate * instant
+            current, _ = circuit.advance(public, current)
+            np.testing.assert_array_equal(current, expected)
             assert np.all(np.abs(current) <= 1)
     assert stats["integration_attempts"] == stats["integration_returns"] == 91
     with pytest.raises(ValueError, match="finite rate"):
-        demo._integrator((1.2,) * 8, stats)
+        demo.TimescaleCircuit(sensory, recurrent, command, (1.2,) * 8, stats)
     with pytest.raises(ValueError, match="finite rate"):
-        demo._integrator((np.nan,) * 8, stats)
+        demo.TimescaleCircuit(sensory, recurrent, command, (np.nan,) * 8, stats)
     with pytest.raises(ValueError, match="finite rate"):
-        demo._integrator((1.0,) * 7, stats)
+        demo.TimescaleCircuit(sensory, recurrent, command, (1.0,) * 7, stats)
 
 
 def test_cli_keeps_actual_development_and_cue_probes_out_of_the_fit(
