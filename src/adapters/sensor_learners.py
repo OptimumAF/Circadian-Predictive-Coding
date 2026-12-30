@@ -23,8 +23,9 @@ SENSOR_MEMORY_TABLE_BYTES = SENSOR_MEMORY_ENTRIES * (16 + 2) * 8
 
 def validate_sensor_method(method: str) -> None:
     """Validate selection without importing numerical models or arrays."""
-    if type(method) is not str or method not in (*METHODS, SENSOR_MEMORY_METHOD):
-        raise ValueError("method must select an exact supported sensor learner")
+    supported = (*METHODS, SENSOR_MEMORY_METHOD)
+    if type(method) is not str or method not in supported:
+        raise ValueError(f"method must be an exact string from {supported}")
 
 
 def build_sensor_learner(
