@@ -369,3 +369,15 @@ def test_nested_report_comparison_visits_shared_objects_and_exact_scalar_types()
     for opaque in (float("nan"), object(), np.array([float("nan")])):
         shared = {"outer": [{"leaf": opaque}]}
         assert not _same_value(shared, shared)
+
+
+@pytest.mark.parametrize("container", [list, tuple])
+def test_stop_iteration_inside_comparison_cannot_accept_an_unequal_suffix(container):
+    class Interrupted:
+        def __eq__(self, other):
+            raise StopIteration("comparison interrupted")
+
+    left = np.asarray([Interrupted()], dtype=object)
+    right = np.asarray([Interrupted()], dtype=object)
+    with pytest.raises(RuntimeError, match="StopIteration"):
+        _same_value(container([left, 1]), container([right, 2]))

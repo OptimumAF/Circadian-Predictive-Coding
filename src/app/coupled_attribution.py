@@ -431,7 +431,17 @@ def _same_value(left: Any, right: Any) -> bool:
                 return False
         return True
     if kind is list or kind is tuple:
-        return len(left) == len(right) and all(map(_same_value, left, right))
+        if len(left) != len(right):
+            return False
+        # map() would mistake a nested StopIteration for normal exhaustion,
+        # accepting the prefix without examining the rest of the evidence.
+        try:
+            for actual, expected in zip(left, right, strict=True):
+                if not _same_value(actual, expected):
+                    return False
+        except StopIteration as exc:
+            raise RuntimeError("StopIteration inside evidence comparison") from exc
+        return True
     if kind is str or kind is int or kind is float or kind is bool or left is None:
         return bool(left == right)
     if type(left) is np.ndarray:
