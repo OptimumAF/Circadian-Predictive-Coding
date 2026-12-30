@@ -148,16 +148,12 @@ def _same(row, saved, kind):
 def _snapshot(ns, bound=512):
     if len(ns) > bound:
         _reject()
-    items = tuple(ns.items())
-    # Check exact types before measuring lengths so foreign keys cannot dispatch.
-    # map keeps each len call out of the construction observer's profile hook.
-    keys = [key for key, _ in items]
-    for key in keys:
-        if type(key) is not str:
+    # A one-character slice tests for a 129th code point without a profiled
+    # len call per key. Stop before reading later keys or materializing items.
+    for key in ns:
+        if type(key) is not str or key[128:129]:
             _reject()
-    if max(map(len, keys), default=0) > 128:
-        _reject()
-    return items
+    return tuple(ns.items())
 
 
 def _unchanged(ns, saved):
