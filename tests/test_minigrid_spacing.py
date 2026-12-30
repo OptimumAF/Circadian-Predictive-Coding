@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from scripts import run_minigrid_key_balance as balance
 from scripts import run_minigrid_spacing as study
 from src.adapters.minigrid_return_gru import public_features
 
@@ -197,3 +198,67 @@ def test_changed_digest_withholds_even_completed_scores(models, monkeypatch):
     assert report["status"] == "incomplete"
     assert all("scores" not in arm for arm in report["arms"].values())
     assert models[0].calls and not any(m.calls for m in models[1:])
+
+
+@pytest.fixture
+def paired(models, monkeypatch):
+    batches: dict[int, list[Any]] = {}
+
+    class Policy(study.ReturnGRU):
+        def fit(self, episodes, guard, *, balance_colors=False):
+            assert balance_colors == (models.index(self) >= 3)
+            batches.setdefault(len(episodes), []).append(episodes)
+            return super().fit(episodes, guard)
+
+    monkeypatch.setattr(balance, "ReturnGRU", Policy)
+    monkeypatch.setattr(balance, "ProcessRssSampler", study.ProcessRssSampler)
+    monkeypatch.setattr(balance, "require_torch", study.require_torch)
+    return batches
+
+
+def test_color_balance_shares_training_and_leaves_early_turns_alone(paired, models, tmp_path):
+    path = tmp_path / "balance.json"
+    assert balance.main(["--describe"]) == 0 and not models
+    assert balance.main(["--output", str(path)]) == 0
+    with pytest.raises(FileExistsError):
+        balance.main(["--output", str(path)])
+    report = json.loads(path.read_bytes())
+    assert list(paired) == [4, 8, 12, 16]
+    assert all(len(b) == 6 and all(data is b[0] for data in b) for b in paired.values())
+    assert len(report["training"]) == report["train_work"]["closes_confirmed"] == 16
+    assert [s["context"] for s in report["stages"]] == ["A", "B", "C_train", "long_train"]
+    for arm in report["arms"].values():
+        assert arm["updates"] == arm["updates_attempted"] == 1152
+        assert arm["work"]["closes_confirmed"] == len(arm["episodes"]) == 60
+        assert arm["work"]["teacher_calls"] == 0
+        for seed in (61, 62, 63):
+            rows = [r for r in arm["episodes"] if r["model_seed"] == seed]
+            assert all(r["role"] == "probe_test" and r["stage"] == 4 for r in rows)
+            assert [r["cue"] for r in rows] == ["blue", "red"] * 10
+            assert [r["target"] for r in rows[-4:]] == [0, 1, 1, 0]
+            assert all(r["early_turn"] and not r["correct_on_time"] for r in rows[8:])
+            scores = arm["scores"][str(seed)]
+            assert len(scores) == 10 and scores["C_train"]["correct_on_time"] == 2
+            assert scores["six_swapped_probe"]["on_time"] == 0
+
+
+def test_color_balance_rejects_probe_updates(paired, models, monkeypatch):
+    policy = balance.ReturnGRU
+    monkeypatch.setattr(policy, "digest", lambda self: str((self.seed, self.updates, self.calls)))
+    report = balance.run()
+    assert report["status"] == "incomplete" and "changed frozen policy" in report["reason"]
+    assert all("scores" not in arm for arm in report["arms"].values())
+    assert models[0].calls and not any(m.calls for m in models[1:])
+
+
+def test_on_time_wrong_side_is_separate_from_late_correct_side():
+    room = balance.predefined_color_probe_layouts()[1]
+    branch = frame((2, 5, 0), (4, 5, 2))
+    for actions, on_time, correct in (
+        ((0, 2), True, False),
+        ((2, 1), False, False),
+        ((1, 2), True, True),
+    ):
+        row = {"cue": "blue"}
+        balance._diagnose(((branch, actions[0], 0.0), (frame(), actions[1], 0.0)), row, room)
+        assert row["on_time"] is on_time and row["correct_on_time"] is correct

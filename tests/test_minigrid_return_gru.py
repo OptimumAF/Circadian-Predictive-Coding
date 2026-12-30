@@ -117,3 +117,38 @@ def test_bad_batch_fails_before_update(torch, bad) -> None:
 def test_invalid_initialization_seed_is_rejected_before_import(seed) -> None:
     with pytest.raises(ValueError, match="model seed"):
         ReturnGRU(seed=seed)
+
+
+@pytest.mark.parametrize("balanced", [False, True])
+def test_training_relabels_all_colors_together_on_alternate_updates(torch, balanced):
+    policy = ReturnGRU()
+    originals = [
+        BLUE,
+        frame(2, 6, 5, 0),
+        frame(4, 6, 5, 2),
+        frame(3, 5, 5, 0),
+        frame(3, 6, 5, 2),
+        frame(3, 5, 4, 5, 2),
+        frame(3, 5, 4, 5),
+    ]
+    exchanged = [
+        RED,
+        frame(2, 6, 5, 2),
+        frame(4, 6, 5, 0),
+        frame(3, 5, 5, 2),
+        frame(3, 6, 5, 0),
+        *originals[-2:],
+    ]
+    episodes = (tuple((obs, i, 0.0) for i, obs in enumerate(originals)), ((RED, 1, -1.0),))
+    seen = []
+    policy._gru.register_forward_pre_hook(lambda module, args: seen.append(args[0].clone()))
+    report = policy.fit(episodes, lambda: None, balance_colors=balanced)
+    assert report["transitions"] == 8 and len(seen) == 96
+    for i, batch in enumerate(seen):
+        swap = balanced and i % 2
+        expected = exchanged if swap else originals
+        assert batch[0].tolist() == [list(public_features(obs)) for obs in expected]
+        assert batch[1, 0].tolist() == list(public_features(BLUE if swap else RED))
+        assert not batch[1, 1:].any()
+    policy.act(RED, None)
+    assert seen[-1][0, 0].tolist() == list(public_features(RED))

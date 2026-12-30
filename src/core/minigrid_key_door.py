@@ -24,7 +24,7 @@ class _Spacing(NamedTuple):
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
-_SPACING = MappingProxyType(
+_SPACING_ROOMS = MappingProxyType(
     {
         "short_train": _Spacing(6, 4, False, "grey", "train"),
         "long_train": _Spacing(6, 2, False, "grey", "train"),
@@ -33,6 +33,13 @@ _SPACING = MappingProxyType(
         "far_swapped_probe": _Spacing(7, 2, True, "yellow", "probe_test"),
     }
 )
+_COLOR_PROBES = MappingProxyType(
+    {
+        "six_probe": _Spacing(8, 2, False, "yellow", "probe_test"),
+        "six_swapped_probe": _Spacing(8, 2, True, "yellow", "probe_test"),
+    }
+)
+_SPACING = MappingProxyType({**_SPACING_ROOMS, **_COLOR_PROBES})
 
 
 @dataclass(frozen=True)
@@ -113,17 +120,24 @@ class MiniGridKeyDoorLayout:
         return spacing.role if spacing is not None else None
 
 
+def _spacing_layout(context: str) -> MiniGridKeyDoorLayout:
+    spec = _SPACING[context]
+    return MiniGridKeyDoorLayout(
+        context,
+        branch_row=spec.branch_row,
+        swap_keys=spec.swap_keys,
+        wall_color=spec.wall_color,
+    )
+
+
 def predefined_spacing_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Two matched TRAIN corridors followed by three development probe rooms."""
-    return tuple(
-        MiniGridKeyDoorLayout(
-            context,
-            branch_row=spec.branch_row,
-            swap_keys=spec.swap_keys,
-            wall_color=spec.wall_color,
-        )
-        for context, spec in _SPACING.items()
-    )
+    return tuple(_spacing_layout(context) for context in _SPACING_ROOMS)
+
+
+def predefined_color_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Pair both key orders at a six-move approach reserved for development probes."""
+    return tuple(_spacing_layout(context) for context in _COLOR_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

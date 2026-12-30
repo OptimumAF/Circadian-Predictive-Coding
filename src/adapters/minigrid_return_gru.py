@@ -86,17 +86,28 @@ class ReturnGRU:
         return digest.hexdigest()
 
     def fit(
-        self, episodes: tuple[Episode, ...], guard: Callable[[], None]
+        self,
+        episodes: tuple[Episode, ...],
+        guard: Callable[[], None],
+        *,
+        balance_colors: bool = False,
     ) -> dict[str, int | float]:
         """Fit one cumulative batch using all observed actions and native returns."""
+        if type(balance_colors) is not bool:
+            raise ValueError("balance_colors must be a bool")
         if self.updates_attempted + UPDATES_PER_STAGE > 384:
             raise ValueError("MiniGrid update budget exhausted")
         torch = require_torch()
         frames, labels, weights = _batch(torch, episodes)
+        # A global relabeling preserves which key matches the cue on either side.
+        # Alternate entire batches so the number of optimizer steps and frames is fixed.
+        exchanged = (
+            frames[..., [1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 10, 11]] if balance_colors else frames
+        )
         losses: list[float] = []
-        for _ in range(UPDATES_PER_STAGE):
+        for step in range(UPDATES_PER_STAGE):
             self._optimizer.zero_grad(set_to_none=True)
-            sequence, _ = self._gru(frames)
+            sequence, _ = self._gru(exchanged if step % 2 else frames)
             logits = self._head(sequence)
             costs = torch.nn.functional.cross_entropy(
                 logits.transpose(1, 2), labels, reduction="none"
