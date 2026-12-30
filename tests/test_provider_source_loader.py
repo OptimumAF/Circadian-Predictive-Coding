@@ -321,6 +321,27 @@ def test_should_refuse_cached_module_at_prepare_without_overwriting():
         del sys.modules[name]
 
 
+def test_should_measure_only_exact_string_keys_at_the_namespace_limit():
+    dependency = ModuleType("boundedapproved")
+    namespace = _MODULE_DICT.__get__(dependency, ModuleType)
+    imports = (ApprovedSourceImport("boundedapproved", dependency),)
+    namespace["x" * 128] = None
+    FixtureSourceLoader(imports)
+
+    namespace["y" * 129] = None
+    with pytest.raises(ValueError, match="invalid source witness"):
+        FixtureSourceLoader(imports)
+    del namespace["y" * 129]
+
+    class ForeignKey(str):
+        def __len__(self):
+            raise AssertionError("foreign length dispatched")
+
+    namespace[ForeignKey("short")] = None
+    with pytest.raises(ValueError, match="invalid source witness"):
+        FixtureSourceLoader(imports)
+
+
 def test_should_refuse_cache_or_dependency_changes_before_execute_without_effects():
     parts = make_case()
     prepared = prepare(parts)
