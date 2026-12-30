@@ -28,10 +28,10 @@ No window, rendering, dataset, server or environment variable is required.
 
 ## Public observations and the teacher
 
-Every learner input contains the full public 7×7×3 image and direction, normalized
-as in the [existing MiniGrid boundary](minigrid-memory.md): 148 coordinates, with
+The game emits the full public 7×7×3 image and direction, normalized
+as in the [existing MiniGrid boundary](minigrid-memory.md). It has 148 coordinates, with
 object/color/state divided by 10/5/2 before mapping to [-1,1]. A fixed mission
-contains no key color. Raw pixels are retained in evidence.
+contains no key color. The demonstration collector retains raw pixels. The GRU study below retains action and reward traces.
 
 The teacher receives only that normalized observation. A fresh controller reads
 the visible ball, remembers its color and derives its navigation phase from the
@@ -175,3 +175,52 @@ This is a storage tradeoff on fixed rooms. It does not establish transfer to
 new layouts, autonomous exploration or learned recurrent memory. The run
 closed all 64 environments after 714 native steps. See the
 [fixed protocol and execution record](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/599).
+
+## Recurrent learning and transfer
+
+Can a neural policy remember the hidden cue and use it when the keys move?
+The [R4.2 development study](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/605)
+compares a frozen GRU with the same network given a zero hidden state before
+every action. Both start each episode from zero. The reset condition measures
+dependence on recurrent state. A separately trained feedforward model could
+behave differently.
+
+From a checkout with the `native` and `minigrid` extras installed, use a new
+report path for each run. The description needs only the base dependencies.
+
+```powershell
+python -B -m scripts.run_minigrid_recurrent_transfer --describe
+$env:OMP_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OPENBLAS_NUM_THREADS = '1'
+python -B -m scripts.run_minigrid_recurrent_transfer --output transfer.json
+```
+
+The [policy](../src/adapters/minigrid_return_gru.py) sees 12 binary features
+from each current public frame. These encode a visible blue or red ball, the
+two key colors at four local positions (left, right, front and held), and a
+closed or open door in front. This deliberately removes wall color and compass
+direction. The ball disappears after the first action. Any information carried
+from earlier frames must pass through the 32-unit GRU. A linear layer scores
+all seven native actions.
+
+The [runner](../scripts/run_minigrid_recurrent_transfer.py) collects four fresh
+training episodes at each stop in A â†’ B â†’ C_train â†’ A. For each cue a teacher
+acts once on the true cue and once on the opposite cue. The learner receives
+the actual observations, executed actions and native rewards in both cases.
+For each step it computes the discounted return to go, `G[t] = r[t] + 0.95 G[t+1]`.
+It minimizes cross entropy weighted by `exp(4 G[t])`, divided by the sum of
+weights across all real steps. Padding has zero weight. Both positive and
+negative trajectories contribute. This is offline reward-weighted imitation.
+
+After each collection, Adam takes 96 full-batch updates at learning rate 0.01
+on all training episodes collected so far. Parameters and optimizer state
+persist. Greedy probes use both cues in all three rooms after each fit. A
+room counts as current first, then as old if trained previously, otherwise
+as unseen. E and F appear only in the last probe block. Neither determines
+training, stopping or model selection. Both are established development
+fixtures. The final evaluation layout D remains sealed.
+
+E rotates A and changes the wall color. Its relevant features match A by
+design. F moves the key branch one row closer to the door, requiring a
+longer wait before the turn. Success means a positive native episode return.
+The JSON records the actions, rewards, termination flags, weight digests,
+optimizer and environment counts, elapsed time and sampled process RSS.
