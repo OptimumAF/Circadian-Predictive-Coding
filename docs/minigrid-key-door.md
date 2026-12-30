@@ -132,3 +132,46 @@ The two tables fit the same empirical returns from 12 teacher-collected TRAIN ep
 The memoryless table succeeded in 3 of 6 fixed closed-loop probes. Its other three episodes ended at the wrong key, for a total return of −1.51875. The remembered-cue table succeeded in all 6 and returned 2.9625. It backed up 96 TRAIN transitions, the same as the memoryless table, and used 80 stored state keys versus 49. All 24 environments closed after 198 native steps. The two probe arms used 48 and 54 native policy calls respectively.
 
 This result covers fixed known geometry with teacher-collected experience. It gives no measure of autonomous exploration, novel layout generalization, continual retention, or a neural recurrent policy. The one CPU execution took 0.7031 s host time and peaked at 61,595,648 sampled resident bytes. [Fixed protocol, costs and saved audit](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/590)
+
+### Recall when the training room changes
+
+Use the same command with `--recurring` to compare two policies that both
+remember the first visible cue. One resets its return table at every stage.
+The other carries forward the sums and visit counts for each state and action.
+Neither replays old trajectories.
+
+```sh
+python -B -m scripts.run_minigrid_cue_reward --recurring --describe
+python -B -m scripts.run_minigrid_cue_reward --recurring --output recurring-reward.json
+```
+
+Each stage supplies four new training episodes in one room. For each cue the
+teacher plays once with the true cue and once with a flipped cue. Both learners
+receive the same true observations and native rewards. Each updates once per
+new transition, with discount 0.95. Then each frozen policy plays both cues in
+all three rooms without a teacher. Probe rewards never enter the next update.
+
+| Training stage | Reset table, successes | Cumulative table, successes | Stored state keys, reset / cumulative |
+|---|---:|---:|---:|
+| A | 2/6 | 2/6 | 26 / 26 |
+| B | 2/6 | 4/6 | 28 / 54 |
+| C_train | 2/6 | 6/6 | 26 / 80 |
+| A again | 2/6 | 6/6 | 26 / 80 |
+
+The difference came entirely from old rooms. The cumulative policy solved
+10 of 10 old-room probes and the reset policy solved none. Immediately before
+the return to A, their A scores were 2/2 and 0/2. After four new A training
+episodes both scored 2/2. Both solved 8/8 in the current room and 0/6 in rooms
+they had yet to train on. Every failed probe repeated the unknown-state
+fallback action 6 until the 16-step limit.
+
+Each policy updated from 128 training transitions. The cumulative policy
+finished with 86 state-action pairs and earned 8.8875 total probe return in
+258 actions. The reset policy finished with 28 pairs and earned 3.95 in 328
+actions. The return to A repeated the original geometry and cue order. The
+different seeds for training (17) and probes (23) leave the layouts unchanged.
+
+This is a storage tradeoff on fixed rooms. It does not establish transfer to
+new layouts, autonomous exploration or learned recurrent memory. The run
+closed all 64 environments after 714 native steps. See the
+[fixed protocol and execution record](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/599).
