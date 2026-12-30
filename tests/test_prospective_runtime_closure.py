@@ -16,7 +16,10 @@ from src.core.prospective_runtime_closure import RuntimeCodeObservation
     sys.platform != "win32" or ctypes.sizeof(ctypes.c_void_p) != 8,
     reason="complete native runtime observations require 64-bit Windows",
 )
-@pytest.mark.parametrize("group", ["positive", "python_a", "python_b", "native", "failure"])
+# Give the two independent failure/recovery sequences separate bounded children.
+@pytest.mark.parametrize(
+    "group", ["positive", "python_a", "python_b", "native", "failure", "file_failure"]
+)
 def test_should_observe_or_deny_complete_live_runtime_without_science(group):
     script = Path(__file__).with_name("prospective_runtime_fixtures.py")
     completed = subprocess.run(

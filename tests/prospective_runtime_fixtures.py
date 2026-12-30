@@ -287,6 +287,7 @@ def run_group(group: str) -> None:
                 lease.observe(snapshot)
             with expect_failure("inactive"):
                 lease.observe(snapshot)
+        elif group == "file_failure":
             # Complete file failures must still invoke runtime/owner final checks.
             saved_request = (bundle.root / "request.json").read_bytes()
             try:
