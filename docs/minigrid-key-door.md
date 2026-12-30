@@ -428,3 +428,95 @@ All 128 episodes closed. The run used 264 teacher actions and 1,021 model
 actions, 2,304 optimizer updates, 7.28 seconds and 327,049,216 bytes of
 peak sampled process RSS. Each model processed 31,104 real training step
 positions including replay. See the [execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/611#issuecomment-8226742205).
+
+### Choosing a key when the colors trade places
+
+In the varied curriculum, every four-move training approach ended with
+blue on the left. Could a GRU learn both key orders at every distance
+without losing the timing it had learned?
+
+The [paired study](../scripts/run_minigrid_key_balance.py) shares 16 live
+demonstrations across both groups. The control repeats the varied curriculum
+above. For the balanced group, every second training update exchanges blue
+and red throughout each sequence. A blue cue with blue on the left becomes
+a red cue with red on the left. The same exchange applies to keys in front
+of the agent and in its hand. This preserves the correct side, the actions,
+the rewards and the point at which the agent must turn. Both models in
+each pair start from the same weights and process 31,104 training positions
+across 384 updates. The balanced model sees half in each color assignment.
+
+All six models finish fitting before evaluation. Each takes one greedy
+action per frame with its own recurrent state, reset between episodes.
+Color exchange is off. There is no timing rule or other action override.
+Only after the episode closes does the runner check two questions.
+
+1. Did the first turn occur on the first frame with keys on both sides?
+2. Did that turn also point toward the key matching the initial cue?
+
+The primary comparison counts turns meeting both conditions on swapped
+three- and five-move approaches. Timing is checked separately across
+both key orders at those distances. Two new probe-only rooms extend
+the approach to six moves, with blue on the left in `six_probe` and on
+the right in `six_swapped_probe`. They share yellow walls, a 7×10 room,
+a 7×7 public view and the same 16-step limit. D remains sealed.
+
+With the optional dependencies and single-thread settings above, inspect
+the protocol or choose a fresh path for a separate run.
+
+```powershell
+python -B -m scripts.run_minigrid_key_balance --describe
+python -B -m scripts.run_minigrid_key_balance --output balance.json
+```
+
+#### Paired results
+
+**Correct first turns in the swapped three- and five-move rooms rose
+from 7/12 to 10/12.** Both groups turned on time in all 24 delayed
+episodes. The gain came at five moves, where success rose from 2/6
+to 5/6. At three moves, one recovery and one regression left the score
+unchanged. In the new six-move rooms, success rose from 7/12 to 12/12.
+
+Every correct on-time turn led to success, and every failure began with
+a turn toward the wrong key. Returns below are sums of native rewards.
+
+| Probe | Control successes | Balanced successes | Control return | Balanced return |
+|---|---:|---:|---:|---:|
+| A, B and C_train | 18/18 | 18/18 | 8.88750 | 8.88750 |
+| E, visual change | 6/6 | 6/6 | 2.96250 | 2.96250 |
+| Three moves, blue left | 6/6 | 6/6 | 2.96250 | 2.96250 |
+| Three moves, blue right | 5/6 | 5/6 | 1.18750 | 1.18750 |
+| Five moves, blue left | 6/6 | 6/6 | 2.28750 | 2.28750 |
+| Five moves, blue right | 2/6 | 5/6 | −2.23750 | 0.90625 |
+| Six moves, blue left | 5/6 | 6/6 | 0.62500 | 1.95000 |
+| Six moves, blue right | 2/6 | 6/6 | −2.35000 | 1.95000 |
+| All probes | 50/60 | 58/60 | 14.32500 | 23.09375 |
+
+The control reproduced all 16 training records, all 12 stage fits
+including their weight digests, and all 48 previous probe trajectories
+from the varied group. The two additional rooms were scored separately.
+
+| Seed | Swapped three and five, control → balanced | Both orders at six, control → balanced |
+|---|---:|---:|
+| 61 | 2/4 → 4/4 | 3/4 → 4/4 |
+| 62 | 3/4 → 2/4 | 3/4 → 4/4 |
+| 63 | 2/4 → 4/4 | 1/4 → 4/4 |
+
+On the 12 primary probes, the control turned left seven times and right
+five times. Balanced models turned left four times and right eight times.
+Correct blue choices rose from 3/6 to 6/6. Correct red choices stayed at
+4/6, but the two misses changed. Seed 62 turned right for **both** cues
+at both distances, losing two red episodes the control had solved. Seeds
+61 and 63 solved both cues at both distances. Overall, both cues were
+solved in 4/6 seed–room pairs, up from 2/6. Five individual failures
+became successes and two successes became failures. Four wrong-key
+penalties and one timeout became two penalties and no timeouts. The
+summed return on those 12 probes rose from −1.05 to 2.09375.
+
+The six-move result covers just two deterministic development rooms
+and three initializations. Seed 62's shorter-distance errors show why
+perfect performance at one new distance leaves reliable cue use open.
+
+All 136 episodes closed. The run used 132 teacher actions, 599 control
+actions, 602 balanced actions and 2,304 updates in 9.90 seconds, with a
+peak sampled process RSS of 327,704,576 bytes. See the
+[execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/615#issuecomment-8228248818).
