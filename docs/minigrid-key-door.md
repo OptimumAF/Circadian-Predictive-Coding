@@ -203,7 +203,7 @@ from earlier frames must pass through the 32-unit GRU. A linear layer scores
 all seven native actions.
 
 The [runner](../scripts/run_minigrid_recurrent_transfer.py) collects four fresh
-training episodes at each stop in A â†’ B â†’ C_train â†’ A. For each cue a teacher
+training episodes at each stop in A → B → C_train → A. For each cue a teacher
 acts once on the true cue and once on the opposite cue. The learner receives
 the actual observations, executed actions and native rewards in both cases.
 For each step it computes the discounted return to go, `G[t] = r[t] + 0.95 G[t+1]`.
@@ -262,3 +262,80 @@ partial transfer under this representation. They cannot establish retention
 without replay, robust layout generalization, independent exploration or a
 circadian learning advantage. The [execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/605#issuecomment-8214338418)
 cover the single run. No retries or model selection followed.
+
+### Separating cue choice from turn timing
+
+The [follow-up study](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/609)
+asks two different questions. Can the network choose the right key if it
+arrives at the branch? Can it reach that branch and finish without help?
+
+The [timing policy](../src/adapters/minigrid_cue_timing.py) compares ordinary
+inference with a rule for consecutive blank inputs. Here “blank” means that
+all 12 local features are zero. The full images can still differ. On the
+second and later blank inputs, the policy repeats its previous prediction and
+keeps the GRU state unchanged. Physics still advances once per action. This
+rule uses neither room identity nor distance to the keys.
+
+The [runner](../scripts/run_minigrid_cue_timing.py) fits one network on the
+same A → B → C_train → A training schedule. It freezes the final weights
+before these two evaluations.
+
+- **Unassisted transfer** uses both timing rules and both cues in A, B,
+  C_train, E and F. The controller makes every decision.
+- **Guided cue choice** uses A, B, C_train and F. The runner enforces forward
+  motion until both keys are visible on the left and right. At that instant
+  the policy takes control. Each approach is paired with another in which
+  only the first ball color shown to the policy is flipped. The actual lock
+  stays unchanged. The runner checks that every post-cue public frame up to
+  and including the branch matches across all four conditions. The expected
+  direction comes from the key colors at the branch. Following the flipped
+  cue can therefore score a correct cue choice and a wrong-key penalty in
+  the same episode.
+
+The optional dependencies and one-thread settings are the same as above.
+The description is safe to inspect without starting an experiment.
+
+```powershell
+python -B -m scripts.run_minigrid_cue_timing --describe
+python -B -m scripts.run_minigrid_cue_timing --output timing.json
+```
+
+#### Paired result
+
+**The original GRU could use the blue cue at the moved branch. It turned
+before reaching it.** When the guide replaced the early left turn with one
+forward step, the ordinary GRU then chose left, picked up the blue key and
+finished. Showing it a red cue on the same blue-lock approach made it choose
+right and receive the wrong-key penalty.
+
+| Unassisted probes | Ordinary successes | Repeat-blank successes | Ordinary return | Repeat-blank return |
+|---|---:|---:|---:|---:|
+| A, B and C_train | 6/6 | 6/6 | 2.9625 | 2.9625 |
+| E, visual change | 2/2 | 2/2 | 0.9875 | 0.9875 |
+| F, moved branch | 1/2 | 2/2 | 0.4375 | 0.8750 |
+| Total | 9/10 | 10/10 | 4.3875 | 4.8250 |
+
+On blue F, repeating the last forward action on the second blank input let
+the agent reach the keys without help. It finished in ten steps instead of
+timing out at sixteen. The other nine unassisted action sequences stayed
+identical. The two policies took 98 and 92 unassisted actions respectively.
+
+| Guided diagnostic | Ordinary | Repeat blank |
+|---|---:|---:|
+| Turn matched the supplied cue | 16/16 | 16/16 |
+| True cue, reached goal | 8/8 | 8/8 |
+| Flipped cue, wrong-key penalty | 8/8 | 8/8 |
+| Forward moves that overrode a different proposal | 2 | 0 |
+
+The fresh fit matched all four earlier weight digests. The training traces
+and final ordinary probes also matched the earlier run. The 68 episodes
+closed after 582 native steps, including 128 teacher actions and 454 policy
+decisions. Six repeats reduced GRU calls to 448. The run took 3.19 seconds
+with a sampled peak of 326,004,736 resident bytes. See the
+[execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/609#issuecomment-8214711843).
+
+This is a hand-designed inference rule motivated by a known failure. The
+gain is one recovered episode on a familiar development layout. The rule
+could repeat a poor decision when local features omit a relevant change.
+These probes leave generalization to new geometries and learning the timing
+rule itself open. Final layout D was never played.
