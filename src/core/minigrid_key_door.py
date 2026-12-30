@@ -21,6 +21,8 @@ class _Spacing(NamedTuple):
     swap_keys: bool
     wall_color: str
     role: str
+    narrow: bool = False
+    exit_column: int = 3
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
@@ -39,7 +41,25 @@ _COLOR_PROBES = MappingProxyType(
         "six_swapped_probe": _Spacing(8, 2, True, "yellow", "probe_test"),
     }
 )
-_SPACING = MappingProxyType({**_SPACING_ROOMS, **_COLOR_PROBES})
+# Each condition has both key orders. Keep the earlier probe sets unchanged.
+_TRANSFER_PROBES = MappingProxyType(
+    {
+        f"{name}{'_swapped' if swapped else ''}_probe": _Spacing(
+            delay + branch, branch, swapped, "yellow", "probe_test", narrow, exit_column
+        )
+        for name, delay, branch, narrow, exit_column in (
+            ("seven", 7, 2, False, 3),
+            ("nine", 9, 2, False, 3),
+            ("alcove_five", 5, 5, True, 3),
+            ("alcove_seven", 7, 5, True, 3),
+            ("center_exit", 5, 3, False, 3),
+            ("left_exit", 5, 3, False, 2),
+            ("right_exit", 5, 3, False, 4),
+        )
+        for swapped in (False, True)
+    }
+)
+_SPACING = MappingProxyType({**_SPACING_ROOMS, **_COLOR_PROBES, **_TRANSFER_PROBES})
 
 
 @dataclass(frozen=True)
@@ -114,6 +134,16 @@ class MiniGridKeyDoorLayout:
         return spacing.start_row if spacing is not None else 5
 
     @property
+    def narrow(self) -> bool:
+        spacing = _SPACING.get(self.context)
+        return spacing.narrow if spacing is not None else False
+
+    @property
+    def exit_column(self) -> int:
+        spacing = _SPACING.get(self.context)
+        return spacing.exit_column if spacing is not None else 3
+
+    @property
     def spacing_role(self) -> str | None:
         """Only the extended spacing contexts bind an exclusive role here."""
         spacing = _SPACING.get(self.context)
@@ -138,6 +168,11 @@ def predefined_spacing_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_color_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Pair both key orders at a six-move approach reserved for development probes."""
     return tuple(_spacing_layout(context) for context in _COLOR_PROBES)
+
+
+def predefined_transfer_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Return the paired delay, alcove and shifted-exit development rooms."""
+    return tuple(_spacing_layout(context) for context in _TRANSFER_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

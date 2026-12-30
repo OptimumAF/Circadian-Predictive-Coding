@@ -6,6 +6,7 @@ The private lock checks the remembered task; no target enters mission, info or
 post-cue policy inputs. No teacher, learner, training or experiment runner lives here.
 """
 
+from collections.abc import Iterator
 from dataclasses import asdict, fields, replace
 from typing import Any
 
@@ -42,6 +43,19 @@ def _rotated(position: tuple[int, int], turns: int) -> tuple[int, int]:
     for _ in range(turns):
         x, y = 6 - y, x
     return x, y
+
+
+def _floor_cells(layout: MiniGridKeyDoorLayout) -> Iterator[tuple[int, int]]:
+    """Carve the approach and space for the cue and keys in unrotated coordinates."""
+    for x in range(1, 6):
+        for y in range(2, layout.start_row + 1):
+            if (
+                not layout.narrow
+                or x == 3
+                or (x == 2 and y == layout.start_row)
+                or (x in (2, 4) and y == layout.branch_row)
+            ):
+                yield x, y
 
 
 def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_steps: int) -> Any:
@@ -92,15 +106,14 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
             for x in range(width):
                 for y in range(height):
                     self.grid.set(x, y, Wall(owned.wall_color))
-            for x in range(1, 6):
-                for y in range(2, height - 1):
-                    self.grid.set(*_rotated((x, y), owned.rotation), None)
+            for cell in _floor_cells(owned):
+                self.grid.set(*_rotated(cell, owned.rotation), None)
             left = "red" if owned.swap_keys else "blue"
             right = "blue" if owned.swap_keys else "red"
             self.put_obj(Key(left), *_rotated((2, owned.branch_row), owned.rotation))
             self.put_obj(Key(right), *_rotated((4, owned.branch_row), owned.rotation))
-            self.put_obj(NeutralDoor(), *_rotated((3, 1), owned.rotation))
-            self.put_obj(Goal(), *_rotated((3, 0), owned.rotation))
+            self.put_obj(NeutralDoor(), *_rotated((owned.exit_column, 1), owned.rotation))
+            self.put_obj(Goal(), *_rotated((owned.exit_column, 0), owned.rotation))
             cue_position = (1 if owned.context == "G_train" else 2, owned.start_row)
             self._cue_position = _rotated(cue_position, owned.rotation)
             self.put_obj(Ball(cue), *self._cue_position)

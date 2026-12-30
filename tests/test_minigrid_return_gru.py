@@ -242,3 +242,93 @@ def test_association_streaming_matches_batch_and_resets_both_memories(torch):
         assert torch.equal(reset[0], model._gru(frames[:, -1:])[1])
         with pytest.raises(ValueError, match="nonfinite"):
             model.act(BLANK, (reset[0], torch.full_like(reset[1], float("nan"))))
+
+
+@pytest.mark.parametrize("bad", [0, 1, None, "false"])
+def test_gru_context_requires_exclusive_boolean_mode(bad):
+    with pytest.raises(ValueError, match="gru_context"):
+        ReturnGRU(gru_context=bad)
+    with pytest.raises(ValueError, match="mutually exclusive"):
+        ReturnGRU(association=True, gru_context=True)
+
+
+def test_matched_control_shares_initial_weights_and_trains_residual(torch):
+    before = torch.get_rng_state().clone()
+    association = ReturnGRU(seed=67, association=True)
+    control = ReturnGRU(seed=67, gru_context=True)
+    assert torch.equal(before, torch.get_rng_state())
+    assert association.digest() == control.digest()
+    assert association.parameter_count == control.parameter_count == 5655
+    assert control._association is not None and control._association.bias is None
+    weight = control._association.weight
+    assert weight.shape == (7, 144) and weight.requires_grad and not weight.any()
+    frames = torch.tensor(
+        [[public_features(obs) for obs in (BLUE, BLANK, RED)]], dtype=torch.float32, device="cpu"
+    )
+    assert torch.equal(association._forward(frames)[0], control._forward(frames)[0])
+    episodes = (((BLUE, 2, 0.0), (BLANK, 2, 0.0), (frame(2, 6, 5, 0), 1, 0.5)),)
+    report = control.fit(episodes, lambda: None, balance_colors=True)
+    assert report["updates"] == control.updates == control.updates_attempted == 96
+    assert weight.any() and torch.isfinite(weight).all()
+    assert control._optimizer.state[weight]["step"].item() == 96
+    assert control.digest() != association.digest()
+
+
+def test_gru_context_uses_previous_hidden_across_chunks_and_steps(torch):
+    model = ReturnGRU(gru_context=True)
+    assert model._association is not None
+    observations = (BLUE, RED, BLANK, frame(2, 6, 5, 0), frame(3, 6, 5, 0))
+    frames = torch.tensor(
+        [[public_features(obs) for obs in observations]], dtype=torch.float32, device="cpu"
+    )
+    frames = torch.cat((frames, frames.flip(1)), dim=0)
+    with torch.no_grad():
+        model._association.weight.copy_(
+            torch.arange(7 * 144, dtype=torch.float32, device="cpu").view(7, 144) / 1000
+        )
+        sequence, state = model._gru(frames)
+        # Build the expected context per timestep, independently of chunk boundaries.
+        expected = model._head(sequence)
+        for row in range(len(frames)):
+            for step in range(1, len(observations)):
+                product = torch.outer(sequence[row, step - 1, :12], frames[row, step])
+                expected[row, step] += 4 * (model._association.weight @ product.flatten())
+        batch, final = model._forward(frames)
+        torch.testing.assert_close(batch, expected)
+        torch.testing.assert_close(final, state)
+        prefix, carried = model._forward(frames[:, :3])
+        suffix, end = model._forward(frames[:, 3:], carried)
+        torch.testing.assert_close(torch.cat((prefix, suffix), dim=1), batch)
+        torch.testing.assert_close(end, state)
+
+        memory = None
+        for index, observation in enumerate(observations):
+            logits, _ = model._forward(frames[:1, index : index + 1], memory)
+            torch.testing.assert_close(logits[0, 0], expected[0, index])
+            action, memory = model.act(observation, memory)
+            assert action == int(expected[0, index].argmax().item())
+            assert memory.shape == (1, 1, 32) and not memory.requires_grad
+        torch.testing.assert_close(memory, state[:, :1])
+        _, reset = model.act(observations[-1], None)
+        torch.testing.assert_close(reset, model._gru(frames[:1, -1:])[1])
+        with pytest.raises(ValueError, match="nonfinite"):
+            model.act(BLANK, torch.full_like(reset, float("nan")))
+
+
+def test_context_residual_backpropagates_into_earlier_gru_steps(torch):
+    model = ReturnGRU(gru_context=True)
+    assert model._association is not None
+    with torch.no_grad():
+        model._head.weight.zero_()
+        model._association.weight.fill_(1.0)
+    frames = torch.tensor(
+        [[public_features(obs) for obs in (BLUE, RED, BLUE)]],
+        dtype=torch.float32,
+        device="cpu",
+        requires_grad=True,
+    )
+    logits, _ = model._forward(frames)
+    logits[0, 1, 0].backward()
+    assert frames.grad[0, 0].abs().sum() > 0
+    assert not frames.grad[0, 2].any()
+    assert model._gru.weight_ih_l0.grad.abs().sum() > 0

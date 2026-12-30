@@ -9,6 +9,7 @@ import pytest
 
 from scripts import run_minigrid_key_balance as balance
 from scripts import run_minigrid_key_reliability as reliability
+from scripts import run_minigrid_matched_transfer as transfer
 from scripts import run_minigrid_spacing as study
 from src.adapters.minigrid_return_gru import public_features
 
@@ -353,3 +354,94 @@ def test_probe_mutation_withholds_both_cohorts_and_retains_work(wide_pair, model
     )
     assert len(report["arms"]["balanced"]["blocks"]) == 5
     assert report["arms"]["association"]["blocks"][0]["work"]["closes_confirmed"] == 20
+
+
+@pytest.fixture
+def matched(models, monkeypatch):
+    class Policy(study.ReturnGRU):
+        def __init__(self, *, seed, association=False, gru_context=False):
+            super().__init__(seed=seed)
+            assert association != gru_context
+            self.parameter_count = 5655
+            self.calls = 0
+            self.control = gru_context
+
+        def fit(self, episodes, guard, *, balance_colors=False):
+            assert balance_colors
+            return super().fit(episodes, guard)
+
+        def act(self, obs, hidden):
+            assert len(models) == 24 and all(m.updates == 384 for m in models)
+            self.calls += 1
+            bits = public_features(obs)
+            if any(bits[:2]):
+                assert hidden is None
+                return 2, bits[0]
+            if not any(bits[2:4]):
+                return 2, hidden
+            return (1 if self.control else int(bits[2] != hidden)), hidden
+
+    monkeypatch.setattr(transfer, "ReturnGRU", Policy)
+    monkeypatch.setattr(transfer, "ProcessRssSampler", study.ProcessRssSampler)
+    monkeypatch.setattr(transfer, "require_torch", study.require_torch)
+    return Policy
+
+
+def test_capacity_matched_schedule_and_pair_scores(matched, models, tmp_path):
+    path = tmp_path / "transfer.json"
+    assert transfer.main(["--describe"]) == 0 and not models
+    assert transfer.main(["--output", str(path)]) == 0
+    with pytest.raises(FileExistsError):
+        transfer.main(["--output", str(path)])
+    report = json.loads(path.read_bytes())
+    assert report["train_work"]["closes_confirmed"] == 16
+    arms = report["arms"]
+    assert arms["gru_context"]["initial"] == arms["association"]["initial"]
+    for name, arm in arms.items():
+        assert arm["updates"] == arm["updates_attempted"] == 4608
+        assert list(map(int, arm["probes"])) == list(range(64, 76))
+        for seed, probe in arm["probes"].items():
+            rows = probe["episodes"]
+            assert len(rows) == probe["work"]["closes_confirmed"] == 40
+            assert probe["work"]["teacher_calls"] == 0
+            assert all(r["stage"] == 4 and r["role"] == "probe_test" for r in rows)
+            assert [r["cue"] for r in rows] == ["blue", "red"] * 20
+            for group in transfer.CONDITIONS:
+                score = arm["scores"][seed][group]
+                assert score["on_time"] == 4
+                assert score["both_correct"] == (0 if name == "gru_context" else 2)
+                assert score["successes"] == (2 if name == "gru_context" else 4)
+            rows[-1].update(terminated=True, truncated=True, total_return=0.1)
+            assert transfer._scores(rows)["right"]["timeouts"] == 0
+
+
+def test_changed_capacity_stops_before_training(matched, monkeypatch):
+    init = matched.__init__
+
+    def changed(self, **kw):
+        init(self, **kw)
+        if self.control:
+            self.parameter_count -= 1
+
+    monkeypatch.setattr(matched, "__init__", changed)
+    report = transfer.run()
+    assert report["status"] == "incomplete" and "capacity" in report["reason"]
+    assert report["train_work"]["resets_attempted"] == 0
+
+
+def test_post_pickup_orientation_is_separate_from_turn_choice():
+    room = transfer.ROOMS[0]
+    for after, realigned in ((1, True), (0, False), (2, False)):
+        row = {"cue": "blue", "actions": [0, 3, after]}
+        transfer._diagnose(
+            (
+                (frame((2, 5, 2), (4, 5, 0)), 0, 0.0),
+                (frame(), 3, 0.0),
+                (frame((3, 5, 2)), after, 0.0),
+            ),
+            row,
+            room,
+        )
+        assert row["correct_on_time"] and row["held_key"]
+        assert row["realigned"] is realigned
+        assert row["feature_masks"] == [36, 0, 256]

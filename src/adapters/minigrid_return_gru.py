@@ -60,11 +60,18 @@ def _batch(torch: Any, episodes: tuple[Episode, ...]) -> tuple[Any, Any, Any]:
 class ReturnGRU:
     """Carry learned weights and Adam moments across stages, leaving memory to the caller."""
 
-    def __init__(self, *, seed: int = 61, association: bool = False) -> None:
+    def __init__(
+        self, *, seed: int = 61, association: bool = False, gru_context: bool = False
+    ) -> None:
         if type(seed) is not int or not 0 <= seed < 2**63:
             raise ValueError("expected a nonnegative 63-bit model seed")
         if type(association) is not bool:
             raise ValueError("association must be a bool")
+        if type(gru_context) is not bool:
+            raise ValueError("gru_context must be a bool")
+        if association and gru_context:
+            raise ValueError("association and gru_context are mutually exclusive")
+        self._gru_context = gru_context
         torch = require_torch()
         # Seed only the CPU generator and restore its state on leaving construction.
         with torch.random.fork_rng(devices=[]):
@@ -74,7 +81,7 @@ class ReturnGRU:
             )
             self._head = torch.nn.Linear(32, 7, device="cpu", dtype=torch.float32)
             self._association = None
-            if association:
+            if association or gru_context:
                 self._association = torch.nn.Linear(
                     FEATURES * FEATURES, 7, bias=False, device="cpu", dtype=torch.float32
                 )
@@ -113,13 +120,21 @@ class ReturnGRU:
             return self._head(sequence), state
 
         torch = require_torch()
-        state, history = (None, torch.zeros_like(frames[:, :1])) if hidden is None else hidden
-        sequence, state = self._gru(frames, state)
-        # Prefixing the carried sum makes each product use strictly earlier steps.
-        sums = torch.cat((history, frames), dim=1).cumsum(dim=1)
-        products = sums[:, :-1].unsqueeze(-1) * frames.unsqueeze(-2)
+        if self._gru_context:
+            sequence, next_hidden = self._gru(frames, hidden)
+            # Shift by one so the first frame in a chunk uses its incoming GRU state.
+            initial = torch.zeros_like(frames[:, :1]) if hidden is None else hidden.transpose(0, 1)
+            previous = torch.cat((initial[..., :FEATURES], sequence[:, :-1, :FEATURES]), dim=1)
+        else:
+            state, history = (None, torch.zeros_like(frames[:, :1])) if hidden is None else hidden
+            sequence, state = self._gru(frames, state)
+            # Prefixing the carried sum makes each product use strictly earlier steps.
+            sums = torch.cat((history, frames), dim=1).cumsum(dim=1)
+            previous = sums[:, :-1]
+            next_hidden = (state, sums[:, -1:])
+        products = previous.unsqueeze(-1) * frames.unsqueeze(-2)
         logits = self._head(sequence) + 4.0 * self._association(products.flatten(2))
-        return logits, (state, sums[:, -1:])
+        return logits, next_hidden
 
     def fit(
         self,
@@ -175,7 +190,9 @@ class ReturnGRU:
                 [[public_features(observation)]], device="cpu", dtype=torch.float32
             )
             logits, next_hidden = self._forward(frame, hidden)
-            states = (next_hidden,) if self._association is None else next_hidden
+            states = (
+                (next_hidden,) if self._association is None or self._gru_context else next_hidden
+            )
             if not torch.isfinite(logits).all() or any(not torch.isfinite(t).all() for t in states):
                 raise ValueError("nonfinite GRU prediction")
             return int(logits.argmax(dim=-1).item()), next_hidden
