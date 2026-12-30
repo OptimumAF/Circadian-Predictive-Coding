@@ -14,10 +14,11 @@ source-pin bypass, deadline increase or scientific admission is inferred. See
 The dated snapshot and installation observations below retain their original
 source/environment/test scope. The eight-suite CPU workflow described in P9.3b1
 was the workflow at that validation. [Current CI](../.github/workflows/ci.yml)
-declares fifteen required CPU suites with a zero-skip JUnit gate, general Linux
-checks on Python 3.11/3.12/3.14, and Windows-native platform checks. The earlier
-147-case install receipt does not validate the seven later-added CPU suites or
-prove that current remote jobs passed. [Contribution guidance](../CONTRIBUTING.md)
+requires 22 CPU test modules across three JUnit reports with zero skips. These
+include the 15 earlier modules, six reference and learner modules, and a ticket
+suite with its own process memory budget. CI also runs general Linux checks on
+Python 3.11/3.12/3.14 and Windows-native platform checks. The earlier 147-case
+install receipt covers only its original eight suites. [Contribution guidance](../CONTRIBUTING.md)
 records current commands and the provenance-sensitive source-stability rule.
 
 P9.3/P9.3b2's original-record reconciliation is complete for its accepted available-
