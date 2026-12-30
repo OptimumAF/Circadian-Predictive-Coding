@@ -743,3 +743,116 @@ actions, 6,288 association actions and 9,216 updates. It took 27.96
 seconds with 332,922,880 bytes peak sampled process RSS. See the
 [execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/621#issuecomment-8229527825).
 Final room D remained sealed.
+
+### Learning where to turn at the end wall
+
+The [shifted-exit study](../scripts/run_minigrid_exit_vision.py) tests
+whether the agent can use the visible door to choose its route after
+collecting the key. The previous encoder reported a door only when it
+was directly in front of the agent. The new encoder adds five binary
+observations from the same public 7×7 image.
+
+- Is there a wall immediately ahead?
+- Is a closed door immediately beside the agent, on the left or right?
+- Is a closed door somewhere to the left or right on the row one step
+  ahead?
+
+The last two questions give one bit for each side. Pooling over each
+half-row preserves the door's bearing when it is farther from the center.
+The observations do not include the room name, the required key, the
+agent's position or a turn instruction.
+
+#### Training and controls
+
+For seeds 64–75 the runner first reproduces the association policy above.
+It then freezes that policy and trains two small networks to add scores
+to its seven action logits. Each network has a 17-input layer, 32 ReLU
+units and a zero-initialized output layer, with no biases. Both start
+from identical parameters. The control receives the original 12 features
+and five zeros. The other receives all 17 features. Each network has 768
+weights, of which 160 input weights are inactive in the masked control.
+Freezing the recurrent policy preserves its state update but the new
+scores can still change any action, so we measure cue choice and timing
+again.
+
+A teacher uses public pixels to demonstrate one-cell shifts to either
+side after two or four approach moves. Both key orders and both cues
+are represented. The two networks learn from the same 16 successful
+shifted demonstrations plus the eight successful centered examples from
+the original training set. Each takes 192 full-batch Adam updates at
+learning rate 0.03 on the cross-entropy of the combined logits. The
+teacher is absent throughout evaluation. Every step uses the greedy
+action from the combined network.
+
+The 64 probes per model include all 40 earlier cases. New probes cover
+one-cell shifts after six moves and two-cell shifts after three or five
+moves. Each additional condition has two exit directions, two key orders
+and two cues. The wider offsets never appear in training. Positive
+returns on step 16 count even when the episode also reaches its time
+limit. D remains sealed.
+
+With the optional dependencies and single-thread settings above, inspect
+the schedule or use a new output path for a separate measurement.
+
+```powershell
+python -B -m scripts.run_minigrid_exit_vision --describe
+python -B -m scripts.run_minigrid_exit_vision --output vision.json
+```
+
+#### Results with the additional visual features
+
+**The richer model solved all 384 shifted exits and repeated the earlier
+policy's actions exactly on all 384 centered episodes.** It learned from
+one-cell shifts and completed every two-cell shift without a demonstration
+at that width. Each of the 12 seeds solved 64/64 episodes. The masked
+control solved 22/64 per seed.
+
+| Condition | Masked successes | Rich successes | Masked return | Rich return |
+|---|---:|---:|---:|---:|
+| A, B and C_train | 48/72 | 72/72 | 23.70 | 35.55 |
+| E, visual change | 24/24 | 24/24 | 11.85 | 11.85 |
+| Wide, five moves | 48/48 | 48/48 | 18.30 | 18.30 |
+| Wide, seven moves | 48/48 | 48/48 | 12.90 | 12.90 |
+| Wide, nine moves | 48/48 | 48/48 | 7.50 | 7.50 |
+| Alcoves, five moves | 0/48 | 48/48 | 0.00 | 10.20 |
+| Alcoves, seven moves | 0/48 | 48/48 | 0.00 | 4.80 |
+| Centered exit, five moves | 48/48 | 48/48 | 15.60 | 15.60 |
+| One left, five moves | 0/48 | 48/48 | 0.00 | 7.50 |
+| One right, five moves | 0/48 | 48/48 | 0.00 | 7.50 |
+| One either way, six moves | 0/96 | 96/96 | 0.00 | 9.60 |
+| Two either way, three moves | 0/96 | 96/96 | 0.00 | 20.40 |
+| Two either way, five moves | 0/96 | 96/96 | 0.00 | 9.60 |
+| All episodes | 264/768 | 768/768 | 89.85 | 171.30 |
+
+Returns are sums of native rewards. Both groups turned on the first
+frame with keys alongside the agent, chose the matching key, picked it
+up and immediately regained the initial heading in all 768 episodes.
+Both cues were correct in all 384 pairs per model group. The entire
+success difference appeared during navigation after pickup.
+
+For all 192 pairs that differed only in whether the door was shifted
+left or right, the masked model received identical encoded observations
+and took identical actions. With the five additional bits the streams
+differed in every pair. The richer model turned toward the door, moved
+one or two cells sideways, faced the door and unlocked it. The masked
+model timed out on all 384 shifted cases and also turned prematurely on
+the 24 B episodes and 96 alcove episodes. Across the full comparison
+504 failures became successes and no successes were lost.
+
+Of the richer model's successes, 240 came on the final permitted action.
+These were the seven-move alcoves, the six-move approaches with a one-cell
+shift and the five-move approaches with a two-cell shift. The routes
+left no spare step for correcting an error.
+
+The comparison tests the five observations together in deterministic
+rooms with one visible exit. It does not identify which individual bits
+are necessary or establish transfer to hidden doors, obstacles or multiple
+possible exits. The recurrent weights stayed fixed, but the masked
+control's losses show why freezing alone cannot guarantee retention.
+
+The 16 original training records and all 48 base fits matched the
+previous study. Each action head trained on 290 positions per update.
+All 1,568 episodes closed. The run used 348 teacher actions, 11,160
+masked actions, 10,608 rich actions and 9,216 optimizer updates in 30.97
+seconds. Peak sampled process RSS was 333,717,504 bytes. See the
+[execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/625#issuecomment-8235946245).
