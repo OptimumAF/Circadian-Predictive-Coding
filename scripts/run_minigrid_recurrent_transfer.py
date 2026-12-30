@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 import json
 from pathlib import Path
 from time import monotonic
-from typing import Any
+from typing import Any, Protocol
 
 from scripts.run_minigrid_cue_reward import CUES, MAX_STEPS, STAGE_ORDER, flipped_public_cue
 from src.adapters.minigrid_return_gru import ReturnGRU
@@ -29,6 +29,12 @@ MAX_RSS = 1024**3
 MAX_REPORT = 256 * 1024
 Trace = tuple[tuple[tuple[float, ...], int, float], ...]
 Row = dict[str, Any]
+
+
+class RecurrentPolicy(Protocol):
+    """Only a public frame and episode-local state cross the probe boundary."""
+
+    def act(self, observation: tuple[float, ...], hidden: Any) -> tuple[int, Any]: ...
 
 
 def describe() -> Row:
@@ -67,7 +73,7 @@ class Work:
 def _rollout(
     episode: MiniGridKeyDoor,
     row: Row,
-    model: ReturnGRU | None,
+    model: RecurrentPolicy | None,
     work: Work,
     guard: Callable[[], None],
 ) -> Trace:
@@ -113,7 +119,7 @@ class Study:
         cue: str,
         controller: str,
         group: str,
-        model: ReturnGRU | None = None,
+        model: RecurrentPolicy | None = None,
     ) -> Trace:
         self.guard()
         if self.work.resets_attempted >= RESETS:
