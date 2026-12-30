@@ -30,6 +30,10 @@ MAX_REPORT = 192 * 1024
 DISCOUNT = 0.95
 CUES = ("blue", "red")
 METHODS = ("memoryless", "remembered_cue")
+RECURRING_METHODS = ("current_only", "cumulative")
+STAGE_ORDER = (0, 1, 2, 0)
+RECURRING_RESETS = 64
+BACKUPS_PER_ARM = 16 * MAX_STEPS
 Observation = tuple[float, ...]
 State = tuple[float, ...]
 Table = dict[State, dict[int, tuple[float, int]]]
@@ -61,8 +65,8 @@ class Work:
     backups: int = 0
 
 
-def describe() -> dict[str, Any]:
-    return {
+def describe(*, recurring: bool = False) -> dict[str, Any]:
+    protocol: dict[str, Any] = {
         "protocol": "minigrid_public_cue_monte_carlo_control_v1",
         "layouts": ["A", "B", "C_train"],
         "cues": list(CUES),
@@ -86,6 +90,23 @@ def describe() -> dict[str, Any]:
             "rss_bytes": MAX_RSS,
         },
     }
+    if recurring:
+        protocol.update(
+            protocol="minigrid_recurring_cue_monte_carlo_control_v1",
+            stages=[protocol["layouts"][index] for index in STAGE_ORDER],
+            methods=list(RECURRING_METHODS),
+            training_episodes=16,
+            development_episodes_per_method=24,
+            memory="both remember only the initially visible cue within each episode",
+            retention="reset per stage versus carry forward TRAIN sums and counts without replay",
+        )
+        protocol["limits"].update(
+            resets=RECURRING_RESETS,
+            steps=RECURRING_RESETS * MAX_STEPS,
+            backups=2 * BACKUPS_PER_ARM,
+            backups_per_method=BACKUPS_PER_ARM,
+        )
+    return protocol
 
 
 def visible_cue(observation: Observation) -> tuple[int, int]:
@@ -110,10 +131,18 @@ def state_key(observation: Observation, memory: int | None) -> State:
     return observation if memory is None else (*observation, float(memory))
 
 
-def fit(traces: list[Trace], *, remember: bool, work: Work, guard: Callable[[], None]) -> Table:
-    if any(trace.role != "train" or not trace.transitions for trace in traces):
+def fit(
+    traces: list[Trace],
+    *,
+    remember: bool,
+    work: Work,
+    guard: Callable[[], None],
+    table: Table | None = None,
+) -> Table:
+    if not traces or any(trace.role != "train" or not trace.transitions for trace in traces):
         raise ValueError("reward-table fitting accepts only nonempty TRAIN traces")
-    table: Table = {}
+    if table is None:
+        table = {}
     for trace in traces:
         memory = visible_cue(trace.transitions[0].observation)[1] if remember else None
         discounted = 0.0
@@ -136,17 +165,119 @@ def greedy(table: Table, observation: Observation, memory: int | None) -> int:
     return min(actions, key=lambda action: (-actions[action][0] / actions[action][1], action))
 
 
-def run() -> dict[str, Any]:
+def _update_recurring(
+    traces: list[Trace],
+    table: Table,
+    arm: Work,
+    work: Work,
+    guard: Callable[[], None],
+) -> None:
+    # Each controller has its own lifetime quota, even when its table is discarded.
+    def check() -> None:
+        guard()
+        if arm.backups >= BACKUPS_PER_ARM:
+            raise ValueError("recurring reward backup limit exhausted")
+
+    before = arm.backups
+    try:
+        fit(traces, remember=True, work=arm, guard=check, table=table)
+    finally:
+        work.backups += arm.backups - before
+    if arm.backups - before != sum(len(trace.transitions) for trace in traces):
+        raise ValueError("recurring fit did not consume exactly the new TRAIN rows")
+
+
+def _room_scores(episodes: list[dict[str, Any]], current: str, seen: set[str]) -> dict[str, Any]:
+    rooms: dict[str, Any] = {}
+    for row in episodes:
+        context = row["context"]
+        role = "current" if context == current else "old" if context in seen else "unseen"
+        score = rooms.setdefault(context, {"role": role, "successes": 0, "total_return": 0.0})
+        score["successes"] += int(row["total_return"] > 0)
+        score["total_return"] += row["total_return"]
+    return rooms
+
+
+def _run_stages(
+    recurring: bool,
+    report: dict[str, Any],
+    work: Work,
+    arms: dict[str, Work],
+    guard: Callable[[], None],
+    play: Callable[[MiniGridKeyDoorLayout, str, str, Table | None], Trace],
+) -> None:
+    def evaluate(
+        method: str, table: Table, layouts: tuple[MiniGridKeyDoorLayout, ...]
+    ) -> list[dict[str, Any]]:
+        begin = len(report["episodes"])
+        # Pass detached action maps to the policy. No probe can teach the next stage.
+        frozen = {key: actions.copy() for key, actions in table.items()}
+        for layout in layouts:
+            for cue in CUES:
+                play(layout, cue, method, frozen)
+        if frozen != table:
+            raise ValueError("probe changed its frozen reward table")
+        return report["episodes"][begin:]
+
+    layouts = predefined_layouts()[:3]
+    schedule = [(layouts[i],) for i in STAGE_ORDER] if recurring else [layouts]
+    cumulative: Table = {}
+    seen: set[str] = set()
+    for stage, arrivals in enumerate(schedule, 1):
+        context = arrivals[0].context
+        results: dict[str, Any] = report["methods"]
+        if recurring:
+            results = {}
+            report["stages"].append({"stage": stage, "context": context, "methods": results})
+        train = [
+            play(layout, cue, behavior, None)
+            for layout in arrivals
+            for cue in CUES
+            for behavior in ("teacher", "flipped_teacher")
+        ]
+        rows = sum(len(trace.transitions) for trace in train)
+        tables: dict[str, Table]
+        if recurring:
+            tables = {"current_only": {}, "cumulative": cumulative}
+            for method, table in tables.items():
+                _update_recurring(train, table, arms[method], work, guard)
+        else:
+            tables = {
+                method: fit(train, remember=method == "remembered_cue", work=work, guard=guard)
+                for method in METHODS
+            }
+        for method, table in tables.items():
+            result: dict[str, Any] = {
+                "entries": len(table),
+                "state_actions": sum(len(actions) for actions in table.values()),
+                "training_backups": rows,
+            }
+            results[method] = result
+            observed = evaluate(method, table, layouts)
+            result["successes"] = sum(row["total_return"] > 0 for row in observed)
+            result["total_return"] = sum(row["total_return"] for row in observed)
+            result["probe_calls"] = sum(row["native_steps_returned"] for row in observed)
+            if recurring:
+                result["rooms"] = _room_scores(observed, context, seen)
+        seen.add(context)
+
+
+def run(*, recurring: bool = False) -> dict[str, Any]:
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
     work = Work()
     report: dict[str, Any] = {
         "status": "incomplete",
         "reason": None,
-        "protocol": describe(),
+        "protocol": describe(recurring=recurring),
         "episodes": [],
         "methods": {},
     }
+
+    limits = report["protocol"]["limits"]
+    arms = {method: Work() for method in RECURRING_METHODS}
+    if recurring:
+        report["stages"] = []
 
     def guard() -> None:
         memory.sample()
@@ -164,7 +295,7 @@ def run() -> dict[str, Any]:
         table: Table | None = None,
     ) -> Trace:
         guard()
-        if work.resets_attempted >= MAX_RESETS:
+        if work.resets_attempted >= limits["resets"]:
             raise ValueError("fixed MiniGrid reset limit exhausted")
         training = table is None
         role = "train" if training else "probe_test"
@@ -180,6 +311,8 @@ def run() -> dict[str, Any]:
             "actions": [],
             "rewards": [],
         }
+        if recurring:
+            row["stage"] = len(report["stages"])
         report["episodes"].append(row)
         work.resets_attempted += 1
         trace: list[Transition] = []
@@ -189,10 +322,12 @@ def run() -> dict[str, Any]:
             with episode:
                 teacher = CueKeyDoorTeacher() if training else None
                 initial = episode.observation
-                remembered = visible_cue(initial)[1] if behavior == "remembered_cue" else None
+                remembered = (
+                    visible_cue(initial)[1] if not training and behavior != "memoryless" else None
+                )
                 while not episode.terminal:
                     guard()
-                    if work.steps_attempted >= MAX_TOTAL_STEPS or len(trace) >= MAX_STEPS:
+                    if work.steps_attempted >= limits["steps"] or len(trace) >= MAX_STEPS:
                         raise ValueError("fixed MiniGrid step limit exhausted")
                     observed = episode.observation
                     if teacher is not None:
@@ -218,7 +353,6 @@ def run() -> dict[str, Any]:
                     reward = float(stepped["reward"])
                     trace.append(Transition(observed, action, reward))
                     row["rewards"].append(reward)
-                row["status"] = "complete"
         finally:
             receipt = episode.report
             row.update(
@@ -231,41 +365,24 @@ def run() -> dict[str, Any]:
                 work_may_be_unobserved=receipt["failure_work_may_be_unobserved"],
             )
             work.closes_confirmed += int(receipt["closed"])
+        if (
+            not row["closed"]
+            or not (row["terminated"] or row["truncated"])
+            or row["work_may_be_unobserved"]
+            or row["native_steps_attempted"] != len(trace)
+            or row["native_steps_returned"] != len(trace)
+        ):
+            raise ValueError("MiniGrid episode did not close with complete native work")
+        row["status"] = "complete"
         return Trace(role, tuple(trace))
 
     try:
         with memory:
-            layouts = predefined_layouts()[:3]
-            train = [
-                play(layout, cue, behavior)
-                for layout in layouts
-                for cue in CUES
-                for behavior in ("teacher", "flipped_teacher")
-            ]
-            tables = {
-                method: fit(train, remember=method == "remembered_cue", work=work, guard=guard)
-                for method in METHODS
-            }
-            expected_backups = 2 * work.training_steps_returned
-            for method, table in tables.items():
-                result: dict[str, Any] = {
-                    "entries": len(table),
-                    "state_actions": sum(len(actions) for actions in table.values()),
-                    "training_backups": work.training_steps_returned,
-                }
-                report["methods"][method] = result
-                begin = len(report["episodes"])
-                for layout in layouts:
-                    for cue in CUES:
-                        play(layout, cue, method, table)
-                observed = report["episodes"][begin:]
-                result["successes"] = sum(row["total_return"] > 0 for row in observed)
-                result["total_return"] = sum(row["total_return"] for row in observed)
-                result["probe_calls"] = sum(row["native_steps_returned"] for row in observed)
+            _run_stages(recurring, report, work, arms, guard, play)
             if (
-                work.resets_returned != MAX_RESETS
-                or work.closes_confirmed != MAX_RESETS
-                or work.backups != expected_backups
+                work.resets_returned != limits["resets"]
+                or work.closes_confirmed != limits["resets"]
+                or work.backups != 2 * work.training_steps_returned
                 or work.steps_attempted != work.steps_returned
                 or work.steps_returned != work.policy_calls + work.teacher_calls
             ):
@@ -274,6 +391,19 @@ def run() -> dict[str, Any]:
             report["status"] = "complete"
     except Exception as error:
         report.update(status="incomplete", reason=f"{type(error).__name__}: {error}"[:512])
+    if recurring:
+        for method, arm in arms.items():
+            probes = [
+                row
+                for row in report["episodes"]
+                if row["controller"] == method and row["status"] == "complete"
+            ]
+            report["methods"][method] = {
+                "training_backups": arm.backups,
+                "completed_probes": len(probes),
+                "successes": sum(row["total_return"] > 0 for row in probes),
+                "total_return": sum(row["total_return"] for row in probes),
+            }
     report["work"] = asdict(work)
     report["process_rss"] = asdict(memory.snapshot()) if memory.peak_bytes is not None else None
     report["elapsed_seconds"] = monotonic() - started
@@ -291,17 +421,20 @@ def run() -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--describe", action="store_true")
+    parser.add_argument(
+        "--recurring", action="store_true", help="compare retention across A, B, C_train, A"
+    )
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     if args.describe:
         if args.output is not None:
             parser.error("--describe accepts no output path")
-        print(json.dumps(describe(), indent=2))
+        print(json.dumps(describe(recurring=args.recurring), indent=2))
         return 0
     if args.output is None:
         parser.error("supply a new --output path")
     with args.output.open("x", encoding="utf8", newline="\n") as output:
-        report = run()
+        report = run(recurring=args.recurring)
         body = json.dumps(report, indent=2, allow_nan=False) + "\n"
         if len(body.encode("utf8")) > MAX_REPORT:
             raise ValueError("MiniGrid report exceeds its fixed output limit")
