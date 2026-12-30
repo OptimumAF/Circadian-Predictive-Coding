@@ -13,7 +13,7 @@ import pytest
 
 from src.adapters.coupled_learners import CoupledLearner
 from src.adapters.matched_backprop_learner import MatchedBackpropLearner
-from src.app.coupled_attribution import AttributionBatch, run_attribution_stream
+from src.app.coupled_attribution import AttributionBatch, _same_value, run_attribution_stream
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget, ToyExecutionStopped
 from src.core.coupled_circadian_predictive_coding import (
     CoupledCircadianConfig,
@@ -353,3 +353,19 @@ def test_should_run_eight_native_updates_with_matched_pc_and_neutral_scores():
         assert results[name]["score_forward_calls"] == 4
         assert pickle.dumps(source.snapshot_state()) == initial
     assert results["pc"]["checkpoints"] == results["neutral"]["checkpoints"]
+
+
+def test_nested_report_comparison_visits_shared_objects_and_exact_scalar_types():
+    left = {"rows": [("cue", 1, True, None, 0.5)], "value": np.array([1, 2])}
+    right: dict[str, Any] = {"value": np.array([1, 2]), "rows": [("cue", 1, True, None, 0.5)]}
+    assert _same_value(left, right)
+    right["value"][1] = 3
+    assert not _same_value(left, right)
+    for changed in (True, 1.0, "1"):
+        assert not _same_value({"n": 1}, {"n": changed})
+    assert not _same_value({"a": None}, {"b": None})
+    assert not _same_value({"a": [0]}, {"a": [0, 1]})
+    assert not _same_value({"a": (0,)}, {"a": [0]})
+    for opaque in (float("nan"), object(), np.array([float("nan")])):
+        shared = {"outer": [{"leaf": opaque}]}
+        assert not _same_value(shared, shared)

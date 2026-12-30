@@ -411,12 +411,28 @@ def _score_checkpoints(
 
 def _same_value(left: Any, right: Any) -> bool:
     """Exact owned-state values, including native Torch tensors without importing Torch."""
-    if type(left) is not type(right):
+    kind = type(left)
+    if kind is not type(right):
         return False
-    # Why: owned snapshots contain millions of primitive coefficient/history
-    # leaves. Check them before reflective dataclass/tensor dispatch, preserving
-    # exact types and NaN inequality without caching or skipping nested values.
-    if type(left) in (str, int, float, bool, type(None)):
+    # Reports are mostly built-in containers. Traverse them before reflective
+    # dispatch, but never treat shared containers or opaque values as equal.
+    if kind is dict:
+        if left.keys() != right.keys():
+            return False
+        for key, value in left.items():
+            expected = right[key]
+            # Deepcopy shares immutable leaves. Floats still need comparison
+            # because even an identical NaN must fail the evidence check.
+            if value is expected and (
+                type(value) is str or type(value) is int or type(value) is bool or value is None
+            ):
+                continue
+            if not _same_value(value, expected):
+                return False
+        return True
+    if kind is list or kind is tuple:
+        return len(left) == len(right) and all(map(_same_value, left, right))
+    if kind is str or kind is int or kind is float or kind is bool or left is None:
         return bool(left == right)
     if type(left) is np.ndarray:
         return (
@@ -426,10 +442,6 @@ def _same_value(left: Any, right: Any) -> bool:
         return left.dtype == right.dtype and left.device == right.device and bool(left.equal(right))
     if is_dataclass(left) and not isinstance(left, type):
         return all(_same_value(getattr(left, f.name), getattr(right, f.name)) for f in fields(left))
-    if type(left) is dict:
-        return left.keys() == right.keys() and all(_same_value(left[k], right[k]) for k in left)
-    if type(left) in (list, tuple):
-        return len(left) == len(right) and all(_same_value(a, b) for a, b in zip(left, right))
     return False
 
 

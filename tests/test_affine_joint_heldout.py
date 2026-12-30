@@ -5,6 +5,7 @@ from dataclasses import replace
 import inspect
 import json
 import sys
+from threading import Thread, current_thread
 
 import pytest
 
@@ -292,6 +293,7 @@ def test_final_physics_failure_preserves_joint_prefix_without_retry(wired, monke
 def test_returned_final_phase_is_pinned_before_boundary_callbacks(wired, monkeypatch, fault):
     evaluate = evaluation.evaluate_heldout_context_linear_checkpoint
     observed = []
+    fired: list[bool] = []
 
     def intercepted(*a, **k):
         phase = evaluate(*a, **k)
@@ -299,11 +301,11 @@ def test_returned_final_phase_is_pinned_before_boundary_callbacks(wired, monkeyp
         outer = inspect.getclosurevars(k["check_boundary"]).nonlocals["check_boundary"]
         memory = inspect.getclosurevars(outer).nonlocals["memory"]
         sample = memory.sample
-        fired: list[bool] = []
+        boundary_thread = current_thread()
 
         def mutate():
             value = sample()
-            if not fired:
+            if current_thread() is boundary_thread and not fired:
                 fired.append(True)
                 if fault == "success":
                     phase["episodes"][0]["success"] = not phase["episodes"][0]["success"]
@@ -312,10 +314,16 @@ def test_returned_final_phase_is_pinned_before_boundary_callbacks(wired, monkeyp
             return value
 
         monkeypatch.setattr(memory, "sample", mutate)
+        # Reproduce the sampler polling between hook installation and phase handoff.
+        poll = Thread(target=memory.sample)
+        poll.start()
+        poll.join()
+        assert not fired
         return phase
 
     monkeypatch.setattr(evaluation, "evaluate_heldout_context_linear_checkpoint", intercepted)
     result = run()
+    assert fired == [True]
     assert result["status"] == "failed" and result["final_boundary_refused"] is True
     assert result["games"] == observed
     assert len(wired[1]["fits"]) == 2

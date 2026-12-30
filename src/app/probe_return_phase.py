@@ -8,7 +8,7 @@ is supplied here.
 """
 
 from copy import deepcopy
-from operator import is_, itemgetter
+from operator import is_
 from typing import Any, Callable
 
 import numpy as np
@@ -205,50 +205,31 @@ def _bind_scalar_report_check(report, expected, owners) -> Callable[[], bool] | 
     # This also keeps NaN and all opaque leaves on the original path.
     if not _same_scalar_report(report, expected, dict(owners)):
         return None
-    plans = []
-    values: Callable[..., Any]
+    plans: list[tuple[Any, tuple[str, ...] | None, tuple[Any, ...]]] = []
     for path, actual in owners:
         trusted = expected
         for key in path:
             trusted = trusted[key]
-        kind = type(actual)
-        if kind is not dict and kind is not list and kind is not tuple:
-            return None
-        if kind is dict:
-            keys = tuple(actual)
-            if any(type(key) is not str for key in keys):
-                return None
-            get: Any = itemgetter(*keys) if keys else None
-            if len(keys) == 1:
-                values = lambda owner, get=get: (get(owner),)
-            elif keys:
-                values = get
+        for owner in (actual, trusted):
+            if type(owner) is dict:
+                # Exact str keys were validated above. Recheck their identity
+                # in iteration order before reading values, without invoking
+                # equality on a newly inserted key. Reordering uses the fallback.
+                plans.append((owner, tuple(owner), tuple(owner.values())))
             else:
-                values = lambda owner: ()
-            key_set = frozenset(keys)
-        else:
-            values, key_set = tuple, None
-        original_values, trusted_values = values(actual), values(trusted)
-        plans.append((actual, trusted, kind, values, key_set, original_values, trusted_values))
+                plans.append((owner, None, tuple(owner)))
 
     def check() -> bool:
-        for actual, trusted, kind, values, key_set, original_values, baseline in plans:
-            if type(actual) is not kind or type(trusted) is not kind:
+        for owner, keys, values in plans:
+            if len(owner) != len(values):
                 return False
-            if kind is dict:
-                if (
-                    any(type(key) is not str for key in actual)
-                    or any(type(key) is not str for key in trusted)
-                    or actual.keys() != key_set
-                    or trusted.keys() != key_set
-                ):
+            if keys is not None:
+                if not all(map(is_, owner, keys)):
                     return False
-            elif len(actual) != len(original_values) or len(trusted) != len(baseline):
-                return False
-            actual_values, trusted_values = values(actual), values(trusted)
-            if not all(map(is_, actual_values, original_values)) or not all(
-                map(is_, trusted_values, baseline)
-            ):
+                children = owner.values()
+            else:
+                children = owner
+            if not all(map(is_, children, values)):
                 return False
         return True
 

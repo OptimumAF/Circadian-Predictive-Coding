@@ -284,3 +284,25 @@ def test_should_refuse_corrupted_owned_evidence_before_model_work(fault, monkeyp
         )
     assert not result["complete"] and result["training_work"]["attempted_updates"] == 0
     assert result["cases"] == []
+
+
+def test_paid_report_guard_rechecks_both_sides_and_allows_key_reordering():
+    from src.app.probe_return_phase import paid_report_guard
+
+    row = {"correct": True, "score": 1.0}
+    report: dict[str, Any] = {"episodes": [row], "empty": {}}
+    guard, expected = paid_report_guard(report)
+    guard()
+    expected["episodes"][0]["score"] = 2.0
+    with pytest.raises(ValueError, match="changed"):
+        guard()
+    expected["episodes"][0]["score"] = 1.0
+    row["correct"] = row.pop("correct")
+    guard()
+    row["correct"] = 1
+    with pytest.raises(ValueError, match="changed"):
+        guard()
+    row["correct"] = True
+    report["episodes"][0] = row.copy()
+    with pytest.raises(ValueError, match="replaced"):
+        guard()
