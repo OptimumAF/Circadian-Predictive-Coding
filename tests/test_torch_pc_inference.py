@@ -444,6 +444,7 @@ def test_should_refuse_closing_foreign_changes_without_rolling_them_back(torch, 
 
 
 @pytest.mark.parametrize("role", ["probe_train", "probe_test", "final_test"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_nontrain_roles_before_snapshot(monkeypatch, role):
     learner = owner("pc")
     monkeypatch.setattr(
@@ -454,6 +455,7 @@ def test_should_refuse_nontrain_roles_before_snapshot(monkeypatch, role):
 
 
 @pytest.mark.parametrize("method", ["bp", "gated_cpc"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_unmatched_native_methods_before_snapshot(monkeypatch, method):
     learner = owner(method)
     monkeypatch.setattr(
@@ -464,6 +466,7 @@ def test_should_refuse_unmatched_native_methods_before_snapshot(monkeypatch, met
 
 
 @pytest.mark.parametrize("settings", [None, object(), CoupledInferencePolicy(min_steps=3)])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_invalid_or_overcap_policy_before_snapshot(monkeypatch, settings):
     learner = owner("pc")
     monkeypatch.setattr(

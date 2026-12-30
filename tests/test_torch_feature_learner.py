@@ -154,7 +154,7 @@ def test_should_refuse_invalid_policy_before_loading_torch(monkeypatch, field, v
         policy(**{field: value})
 
 
-def test_should_own_policy_and_revalidate_exact_constructor_input_before_torch(monkeypatch):
+def test_should_revalidate_exact_constructor_input_before_torch(monkeypatch):
     invalid: Any = object()
     tampered = policy()
     object.__setattr__(tampered, "feature_dim", True)
@@ -163,6 +163,9 @@ def test_should_own_policy_and_revalidate_exact_constructor_input_before_torch(m
         for value in (invalid, tampered):
             with pytest.raises(ValueError):
                 TorchFeatureLearner(value)
+
+
+def test_should_own_policy_before_caller_or_snapshot_mutation(torch):
     caller = policy()
     owned = TorchFeatureLearner(caller)
     returned = owned.snapshot_state().policy

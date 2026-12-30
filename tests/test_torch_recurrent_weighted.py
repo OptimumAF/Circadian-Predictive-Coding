@@ -210,6 +210,7 @@ def test_absent_class_weight_should_not_contribute_to_loss_denominator_or_gradie
         (1e7, 1.0, 1.0),
     ],
 )
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_invalid_weights_before_snapshot_or_native_work(monkeypatch, weights):
     owned = TorchRecurrentLearner(policy())
 

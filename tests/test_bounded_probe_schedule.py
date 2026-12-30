@@ -206,6 +206,7 @@ def test_should_own_warm_schedule_and_preserve_relative_progress_across_fork_res
     "fault",
     ["train", "probe_test", "final_test", "empty", "too_many", "return_count", "return_role"],
 )
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_unreleased_roles_and_invalid_phase_envelopes_before_native_allocation(
     monkeypatch, fault
 ):

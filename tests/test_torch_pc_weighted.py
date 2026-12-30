@@ -202,6 +202,7 @@ def test_should_refuse_inference_mode_before_candidate_work(torch, monkeypatch, 
     "weights",
     [[1.0] * 7, (1.0,) * 6, (True,) + (1.0,) * 6, (0.0,) * 7, (float("nan"),) * 7],
 )
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_invalid_weights_before_snapshot(monkeypatch, weights):
     learner = owner("pc")
     monkeypatch.setattr(
@@ -273,7 +274,10 @@ def test_should_refuse_reserved_and_malformed_episodes_before_commit(
 @pytest.mark.parametrize(
     "kind", ["bp", "gated_cpc", "recurrent", "raw", "foreign", "policy_mismatch"]
 )
-def test_should_refuse_unbound_or_unmatched_owners_before_snapshot(monkeypatch, kind):
+def test_should_refuse_unbound_or_unmatched_owners_before_snapshot(monkeypatch, kind, request):
+    # A foreign object needs no native allocation. Keep this refusal on base installations.
+    if kind != "foreign":
+        request.getfixturevalue("torch")
     learner: Any = (
         owner(kind)
         if kind in ("bp", "gated_cpc")

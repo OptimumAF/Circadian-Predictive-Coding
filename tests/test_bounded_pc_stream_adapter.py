@@ -379,6 +379,7 @@ def test_should_preserve_foreign_donor_change_after_paid_candidate_and_refuse_ou
         source.snapshot_state()
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_stop_the_actual_inbox_after_failed_bounded_update_without_retry(monkeypatch):
     records = (*schedule(), episode("third", (1, 6), cue=4))
     source = learner(records=records)
@@ -422,6 +423,7 @@ def test_should_stop_the_actual_inbox_after_failed_bounded_update_without_retry(
         "inference_type",
     ],
 )
+@pytest.mark.usefixtures("torch")
 def test_should_validate_exact_rich_diagnostic_counter_schemas_and_core_agreement(fault):
     result = learner().train_batch(*episode_arrays(schedule()[0]))
     if fault == "native_duplicate":
@@ -459,6 +461,7 @@ def test_should_validate_exact_rich_diagnostic_counter_schemas_and_core_agreemen
         replace(result, **changes)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_own_rich_diagnostic_policy_and_work_and_preserve_asdict_fields():
     result = learner().train_batch(*episode_arrays(schedule()[0]))
     settings = stopping()
@@ -486,6 +489,7 @@ def test_should_own_rich_diagnostic_policy_and_work_and_preserve_asdict_fields()
         "stopping_reason",
     ],
 )
+@pytest.mark.usefixtures("torch")
 def test_should_require_complete_native_and_outer_publication_in_a_success_receipt(fault):
     result = learner().train_batch(*episode_arrays(schedule()[0]))
     if fault == "native_publication":
@@ -524,6 +528,7 @@ def test_should_refuse_coordinated_policy_and_seal_edits_against_the_original_ch
 
 
 @pytest.mark.parametrize("fault", ["foreign_subclass", "corrupted_rich"])
+@pytest.mark.usefixtures("torch")
 def test_should_revalidate_cursor_receipts_and_refuse_unapproved_diagnostic_types(fault):
     records = (*schedule(), episode("third", (1, 6), cue=4))
     source = learner(records=records)
@@ -596,6 +601,7 @@ def test_should_refuse_oversized_backend_work_without_overflowing_its_failure_re
 @pytest.mark.parametrize(
     "fault", ["minimum_over_cap", "minimum_not_reached", "unconfigured_gradient_stop"]
 )
+@pytest.mark.usefixtures("torch")
 def test_should_require_the_successful_stopping_reason_to_agree_with_its_policy(fault):
     result = learner().train_batch(*episode_arrays(schedule()[0]))
     if fault == "minimum_over_cap":
