@@ -15,16 +15,10 @@ import pytest
 from src.adapters.torch_feature_learner import TorchFeaturePolicy, _components
 from src.core import categorical_pc_weighted as weighted
 from src.core.resnet50_variants import CircadianPredictiveCodingHead, PredictiveCodingHead
-from src.shared.torch_runtime import require_torch
 
 
 NAMES = ("weight_feature_hidden", "bias_hidden", "weight_hidden_output", "bias_output")
 WEIGHTS = (0.25, 1.5, 3.0)
-
-
-@pytest.fixture(scope="module")
-def torch():
-    return require_torch()
 
 
 @pytest.fixture(autouse=True)

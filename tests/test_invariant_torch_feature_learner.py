@@ -28,7 +28,6 @@ from src.core.minigrid_invariant_encoding import (
     INVARIANT_HISTORY_ENCODING_ID,
     canonicalize_public_history,
 )
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_encoding import frame
 from test_torch_feature_learner import NAMES, assert_tree, tensors
 
@@ -36,11 +35,6 @@ from test_torch_feature_learner import NAMES, assert_tree, tensors
 METHODS = ("bp", "pc", "neutral_cpc", "gated_cpc")
 PLANNED_NATIVE_UPDATES = 36
 PLANNED_NATIVE_ROWS = 72
-
-
-@pytest.fixture(scope="module")
-def torch():
-    return require_torch()
 
 
 @pytest.fixture(scope="module", autouse=True)

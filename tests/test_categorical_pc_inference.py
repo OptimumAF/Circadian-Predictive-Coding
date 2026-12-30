@@ -14,7 +14,7 @@ from src.core import categorical_pc_weighted as weighted
 from src.core.coupled_inference import CoupledInferencePolicy
 from src.core.learner_ports import TrainingUpdateFailed
 from src.core.resnet50_variants import CircadianPredictiveCodingHead, PredictiveCodingHead
-from test_categorical_pc_weighted import NAMES, WEIGHTS, fixture, objective, torch as torch
+from test_categorical_pc_weighted import NAMES, WEIGHTS, fixture, objective
 
 
 @pytest.fixture(autouse=True)

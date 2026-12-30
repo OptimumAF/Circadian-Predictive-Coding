@@ -11,16 +11,10 @@ import pytest
 import src.adapters.torch_recurrent_learner as port
 from src.adapters.torch_recurrent_learner import TorchRecurrentLearner, TorchRecurrentPolicy
 from src.core.demonstration_episode import DemonstrationEpisode, DemonstrationTransition
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree, forbidden, tensors
 
 
 NAMES = ("weight_input", "weight_recurrent", "bias_hidden", "weight_output", "bias_output")
-
-
-@pytest.fixture
-def torch():
-    return require_torch()
 
 
 def policy(**changes):

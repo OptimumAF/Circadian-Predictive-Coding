@@ -11,7 +11,6 @@ from src.adapters.torch_recurrent_learner import TorchRecurrentLearner
 from src.adapters.torch_recurrent_reward import TORCH_RECURRENT_LEGAL_REWARD_ID
 from src.adapters.torch_reward_update_learner import LegalRewardUpdate, TorchRewardUpdateLearner
 from src.core.legal_policy_gradient import LegalPolicyGradientEpisode
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree, tensors
 from test_torch_recurrent_learner import NAMES, policy
 from test_torch_recurrent_reward import episode, features
@@ -20,11 +19,6 @@ from test_torch_recurrent_reward import episode, features
 VARYING = ((0, 2), (1,), (0, 1, 2))
 FULL = ((0, 1, 2),) * 3
 SINGLETONS = ((0,), (1,), (2,))
-
-
-@pytest.fixture
-def torch():
-    return require_torch()
 
 
 def conditioned(raw, supports):

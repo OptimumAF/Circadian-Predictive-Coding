@@ -24,7 +24,7 @@ from src.core.learner_ports import TrainingUpdateFailed
 from src.core.resnet50_variants import CircadianPredictiveCodingHead, PredictiveCodingHead
 from test_torch_feature_learner import assert_tree, tensors
 from test_torch_pc_weighted import ONES
-from test_weighted_pc_stream_adapter import episode, pc_policy, torch as torch
+from test_weighted_pc_stream_adapter import episode, pc_policy
 
 
 @pytest.fixture(autouse=True)

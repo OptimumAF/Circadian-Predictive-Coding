@@ -11,12 +11,6 @@ from src.adapters import torch_feature_learner as native
 from src.adapters.torch_decision import _same_values
 from src.app.coupled_attribution import AttributionBatch, AttributionStream
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.shared.torch_runtime import require_torch
-
-
-@pytest.fixture
-def torch():
-    return require_torch()
 
 
 @pytest.fixture(autouse=True)

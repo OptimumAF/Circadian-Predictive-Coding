@@ -15,7 +15,7 @@ env:
     tests/test_clm_head_learner.py tests/test_clm_live_memory_fallback.py
     tests/test_linear_pc_reference.py tests/test_linear_pc_scaling.py
     tests/test_matched_backprop.py tests/test_residual_linear_pc.py
-    tests/test_attribution_stream_continuation.py
+    tests/test_attribution_stream_continuation.py tests/test_categorical_pc_weighted.py
   TORCH_TICKETS: tests/test_ticket_ce_tasks.py
 
 jobs:

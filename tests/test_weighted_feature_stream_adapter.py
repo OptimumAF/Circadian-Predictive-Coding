@@ -29,14 +29,8 @@ from src.core.demonstration_episode import (
     episode_arrays,
 )
 from src.core.learner_ports import TrainingDiagnostic
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_encoding import frame
 from test_torch_feature_learner import assert_tree, tensors
-
-
-@pytest.fixture(scope="module")
-def torch():
-    return require_torch()
 
 
 @pytest.fixture(autouse=True)

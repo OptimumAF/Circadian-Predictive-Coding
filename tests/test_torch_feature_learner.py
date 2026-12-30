@@ -28,16 +28,10 @@ from src.core.resnet50_variants import (
     TORCH_PC_ENERGY_ID,
 )
 from src.core.shared_replay_schedule import ReplayAllocation, SharedReplayBuffer
-from src.shared.torch_runtime import require_torch
 
 
 METHODS = ("bp", "pc", "neutral_cpc", "gated_cpc")
 NAMES = ("weight_feature_hidden", "bias_hidden", "weight_hidden_output", "bias_output")
-
-
-@pytest.fixture
-def torch():
-    return require_torch()
 
 
 def policy(method="pc", **changes):

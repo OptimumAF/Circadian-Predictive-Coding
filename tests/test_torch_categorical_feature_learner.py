@@ -17,13 +17,7 @@ from src.core.resnet50_variants import (
     PredictiveCodingHead,
     TORCH_PC_ENERGY_ID,
 )
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import METHODS, NAMES, assert_tree, forbidden, tensors
-
-
-@pytest.fixture
-def torch():
-    return require_torch()
 
 
 def policy(method="pc", **changes):

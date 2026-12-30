@@ -29,7 +29,6 @@ from test_torch_pc_weighted import (
     install_after_commit,
     owner,
     pc_owner,
-    torch as torch,
 )
 
 

@@ -25,18 +25,12 @@ from src.adapters.torch_recurrent_learner import TorchRecurrentLearner, TorchRec
 from src.core.categorical_pc_weighted import class_weighted_pc_update
 from src.core.demonstration_episode import episode_arrays
 from src.core.resnet50_variants import CircadianPredictiveCodingHead, PredictiveCodingHead
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import NAMES, assert_tree, tensors
 from test_torch_feature_weighted import episode, owner
 
 
 WEIGHTS = (0.25, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
 ONES = (1.0,) * 7
-
-
-@pytest.fixture(scope="module")
-def torch():
-    return require_torch()
 
 
 @pytest.fixture(autouse=True)

@@ -22,14 +22,8 @@ from src.core.demonstration_class_weights import episode_class_weights
 from src.core.demonstration_episode import episode_arrays
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.resnet50_variants import CircadianPredictiveCodingHead, PredictiveCodingHead
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import NAMES, assert_tree, tensors
 from test_weighted_feature_stream_adapter import episode, policy, schedule
-
-
-@pytest.fixture(scope="module")
-def torch():
-    return require_torch()
 
 
 @pytest.fixture(autouse=True)

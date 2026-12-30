@@ -26,18 +26,12 @@ from src.core.categorical_pc_weighted import class_weighted_pc_update
 from src.core.demonstration_class_weights import episode_class_weights
 from src.core.demonstration_episode import DemonstrationEpisode, DemonstrationTransition
 from src.core.resnet50_variants import CircadianPredictiveCodingHead, PredictiveCodingHead
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_encoding import frame
 from test_torch_feature_learner import NAMES, assert_tree
 
 
 ONES = (1.0,) * 7
 WEIGHTS = (0.25, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0)
-
-
-@pytest.fixture(scope="module")
-def torch():
-    return require_torch()
 
 
 @pytest.fixture(autouse=True)

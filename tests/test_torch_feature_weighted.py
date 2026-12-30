@@ -26,15 +26,9 @@ from src.core.demonstration_episode import (
     episode_arrays,
 )
 from src.core.minigrid_invariant_encoding import canonicalize_public_history
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_encoding import frame
 from test_torch_feature_learner import NAMES, assert_tree, tensors
 from test_torch_recurrent_weighted import assert_close_state
-
-
-@pytest.fixture(scope="module")
-def torch():
-    return require_torch()
 
 
 @pytest.fixture(autouse=True)

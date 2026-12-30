@@ -27,14 +27,8 @@ from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.demonstration_class_weights import episode_class_weights
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.resnet50_variants import CircadianPredictiveCodingHead, PredictiveCodingHead
-from src.shared.torch_runtime import require_torch
 from test_torch_catalogue_weighted import arrays, owner, sources
 from test_torch_feature_learner import assert_tree, tensors
-
-
-@pytest.fixture(scope="module")
-def torch():
-    return require_torch()
 
 
 @pytest.fixture(autouse=True)

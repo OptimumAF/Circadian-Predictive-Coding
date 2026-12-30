@@ -9,14 +9,8 @@ import pytest
 from src.adapters.torch_recurrent_learner import TorchRecurrentLearner
 from src.core.demonstration_episode import DemonstrationTransition
 from src.core.policy_gradient_episode import PolicyGradientEpisode
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree, tensors
 from test_torch_recurrent_learner import NAMES, policy
-
-
-@pytest.fixture
-def torch():
-    return require_torch()
 
 
 def features():
