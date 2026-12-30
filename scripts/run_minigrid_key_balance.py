@@ -72,7 +72,9 @@ def _check_work(study: base.Study, resets: int, *, training: bool) -> None:
         raise ValueError("incomplete native work")
 
 
-def _train(study: base.Study, models: Models) -> None:
+def _train(
+    study: base.Study, models: Models, *, balanced_arms: tuple[str, ...] = ("balanced",)
+) -> None:
     data: list[base.Trace] = []
     for room in TRAIN:
         stage: Row = dict(context=room.context, fits={})
@@ -89,7 +91,7 @@ def _train(study: base.Study, models: Models) -> None:
             fits = stage["fits"][name] = {}
             for seed, model in policies.items():
                 study.guard()
-                result = model.fit(batch, study.guard, balance_colors=name == "balanced")
+                result = model.fit(batch, study.guard, balance_colors=name in balanced_arms)
                 fits[seed] = dict(result, weights=model.digest())
                 if not (
                     result["updates"] == 96

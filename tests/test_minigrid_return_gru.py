@@ -152,3 +152,93 @@ def test_training_relabels_all_colors_together_on_alternate_updates(torch, balan
         assert not batch[1, 1:].any()
     policy.act(RED, None)
     assert seen[-1][0, 0].tolist() == list(public_features(RED))
+
+
+@pytest.mark.parametrize("flag", [1, None, "yes"])
+def test_association_option_requires_boolean_before_torch_import(flag):
+    with pytest.raises(ValueError, match="association"):
+        ReturnGRU(association=flag)
+
+
+def test_association_starts_at_zero_with_matched_shared_parameters(torch):
+    before = torch.get_rng_state().clone()
+    control = ReturnGRU()
+    model = ReturnGRU(association=True)
+    assert model._association is not None
+    assert torch.equal(torch.get_rng_state(), before)
+    assert control.digest() == control.shared_digest() == model.shared_digest()
+    assert model.digest() != control.digest()
+    assert model.parameter_count == control.parameter_count + 12 * 12 * 7
+    assert model._association.bias is None
+    assert not model._association.weight.any()
+    frames = torch.tensor(
+        [[public_features(obs) for obs in (BLUE, RED, BLUE)]], dtype=torch.float32, device="cpu"
+    )
+    assert torch.equal(model._forward(frames)[0], control._forward(frames)[0])
+    original = model.digest()
+    with torch.no_grad():
+        model._association.weight.add_(1.0)
+    assert model.digest() != original
+    assert model.shared_digest() == control.digest()
+
+
+def test_association_uses_exclusive_episode_history_and_scheduled_colors(torch):
+    model = ReturnGRU(association=True)
+    assert model._association is not None
+    left_red = frame(2, 6, 5, 0)
+    opened = frame(3, 5, 4, 5)
+    episodes = (((BLUE, 2, 0.0), (left_red, 1, 0.0), (opened, 5, 1.0)), ((RED, 0, -1.0),))
+    batches = []
+    handle = model._association.register_forward_pre_hook(
+        lambda module, args: batches.append(args[0].clone())
+    )
+    report = model.fit(episodes, lambda: None, balance_colors=True)
+    handle.remove()
+    assert report["updates"] == len(batches) == 96
+    for i, batch in enumerate(batches):
+        ball, key = (1, 2) if i % 2 else (0, 3)
+        expected = torch.zeros_like(batch)
+        expected[0, 1, 12 * ball + key] = 1
+        expected[0, 2, 12 * ball + 11] = 1
+        expected[0, 2, 12 * key + 11] = 1
+        assert torch.equal(batch, expected)
+    weight = model._association.weight
+    assert weight.any() and torch.isfinite(weight).all()
+    assert model._optimizer.state[weight]["step"].item() == 96
+
+
+def test_association_streaming_matches_batch_and_resets_both_memories(torch):
+    model = ReturnGRU(association=True)
+    assert model._association is not None
+    observations = (BLUE, BLUE, BLANK, frame(4, 6, 5, 0), frame(3, 6, 5, 2))
+    frames = torch.tensor(
+        [[public_features(obs) for obs in observations]], dtype=torch.float32, device="cpu"
+    )
+    with torch.no_grad():
+        # Nonzero weights make an omitted history term or incorrect scale observable.
+        model._association.weight.copy_(
+            torch.arange(7 * 144, dtype=torch.float32, device="cpu").view(7, 144) / 1000
+        )
+        sequence, _ = model._gru(frames)
+        baseline = model._head(sequence)
+        batch, final = model._forward(frames)
+        state = None
+        for i, obs in enumerate(observations):
+            logits, _ = model._forward(frames[:, i : i + 1], state)
+            previous = frames[:, :i].sum(dim=1)
+            product = torch.outer(previous[0], frames[0, i]).flatten()
+            expected = baseline[0, i] + 4 * (model._association.weight @ product)
+            torch.testing.assert_close(batch[0, i], expected)
+            torch.testing.assert_close(logits[0, 0], expected)
+            action, state = model.act(obs, state)
+            assert action == int(expected.argmax().item())
+            assert state[1].device.type == "cpu" and not state[1].requires_grad
+            assert torch.equal(state[1], previous[:, None] + frames[:, i : i + 1])
+        assert state is not None
+        for actual, reference in zip(state, final, strict=True):
+            torch.testing.assert_close(actual, reference)
+        _, reset = model.act(observations[-1], None)
+        assert torch.equal(reset[1], frames[:, -1:])
+        assert torch.equal(reset[0], model._gru(frames[:, -1:])[1])
+        with pytest.raises(ValueError, match="nonfinite"):
+            model.act(BLANK, (reset[0], torch.full_like(reset[1], float("nan"))))

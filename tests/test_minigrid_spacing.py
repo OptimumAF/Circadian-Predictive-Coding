@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 
 from scripts import run_minigrid_key_balance as balance
+from scripts import run_minigrid_key_reliability as reliability
 from scripts import run_minigrid_spacing as study
 from src.adapters.minigrid_return_gru import public_features
 
@@ -262,3 +263,93 @@ def test_on_time_wrong_side_is_separate_from_late_correct_side():
         row = {"cue": "blue"}
         balance._diagnose(((branch, actions[0], 0.0), (frame(), actions[1], 0.0)), row, room)
         assert row["on_time"] is on_time and row["correct_on_time"] is correct
+
+
+@pytest.fixture
+def wide_pair(models, monkeypatch):
+    batches: dict[int, list[Any]] = {}
+
+    class Policy(study.ReturnGRU):
+        def __init__(self, *, seed, association=False):
+            super().__init__(seed=seed)
+            self.seed = seed
+            self.calls = 0
+            self.association = association
+            self.parameter_count = 5655 if association else 4647
+
+        def shared_digest(self):
+            return str(self.seed)
+
+        def fit(self, episodes, guard, *, balance_colors=False):
+            assert balance_colors
+            batches.setdefault(len(episodes), []).append(episodes)
+            return super().fit(episodes, guard)
+
+        def act(self, obs, hidden):
+            assert len(models) == 30 and all(other.updates == 384 for other in models)
+            self.calls += 1
+            bits = public_features(obs)
+            if any(bits[:2]):
+                assert hidden is None
+                return 2, bits[0]
+            if not any(bits[2:4]):
+                return 2, hidden
+            # Only one fresh seed in one arm handles both cues. Others always turn right.
+            if self.seed <= 63 or (self.association and self.seed == 64):
+                return int(bits[2] != hidden), hidden
+            return 1, hidden
+
+    monkeypatch.setattr(reliability, "ReturnGRU", Policy)
+    monkeypatch.setattr(reliability, "ProcessRssSampler", study.ProcessRssSampler)
+    monkeypatch.setattr(reliability, "require_torch", study.require_torch)
+    return batches
+
+
+def test_reliability_counts_both_cues_separately_from_timing_and_history(
+    wide_pair, models, tmp_path
+):
+    path = tmp_path / "study.json"
+    assert reliability.main(["--describe"]) == 0 and not models
+    assert reliability.main(["--output", str(path)]) == 0
+    with pytest.raises(FileExistsError):
+        reliability.main(["--output", str(path)])
+    report = json.loads(path.read_bytes())
+    assert report["train_work"]["closes_confirmed"] == 16
+    assert list(wide_pair) == [4, 8, 12, 16]
+    assert all(len(b) == 30 and all(data is b[0] for data in b) for b in wide_pair.values())
+    for name, arm in report["arms"].items():
+        assert len(arm["blocks"]) == 5
+        assert arm["updates"] == arm["updates_attempted"] == 5760
+        assert [s for block in arm["blocks"] for s in block["seeds"]] == list(range(61, 76))
+        for block in arm["blocks"]:
+            assert block["work"]["closes_confirmed"] == len(block["episodes"]) == 60
+            assert block["work"]["teacher_calls"] == 0
+            assert all(r["role"] == "probe_test" and r["stage"] == 4 for r in block["episodes"])
+        assert arm["historical"]["both_correct"] == arm["historical"]["seed_rooms"] == 9
+        fresh = arm["fresh"]
+        assert fresh["seed_rooms"] == 36 and fresh["on_time"] == fresh["delayed_episodes"] == 144
+        assert fresh["perfect_swapped_seeds"] == ([64] if name == "association" else [])
+        assert fresh["both_correct"] == (3 if name == "association" else 0)
+        assert fresh["correct_swapped"] == (39 if name == "association" else 36)
+
+
+def test_mismatched_shared_weights_stop_before_collection(wide_pair, models, monkeypatch):
+    monkeypatch.setattr(reliability.ReturnGRU, "shared_digest", lambda self: str(self.association))
+    report = reliability.run()
+    assert report["status"] == "incomplete" and "unmatched initial" in report["reason"]
+    assert report["train_work"]["resets_attempted"] == 0 and not wide_pair
+
+
+def test_probe_mutation_withholds_both_cohorts_and_retains_work(wide_pair, models, monkeypatch):
+    monkeypatch.setattr(
+        reliability.ReturnGRU,
+        "digest",
+        lambda self: str((self.seed, self.updates, self.calls if self.association else 0)),
+    )
+    report = reliability.run()
+    assert report["status"] == "incomplete" and "changed frozen" in report["reason"]
+    assert all(
+        not {"scores", "historical", "fresh"}.intersection(a) for a in report["arms"].values()
+    )
+    assert len(report["arms"]["balanced"]["blocks"]) == 5
+    assert report["arms"]["association"]["blocks"][0]["work"]["closes_confirmed"] == 20

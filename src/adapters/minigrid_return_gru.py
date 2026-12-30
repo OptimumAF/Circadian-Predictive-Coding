@@ -60,9 +60,11 @@ def _batch(torch: Any, episodes: tuple[Episode, ...]) -> tuple[Any, Any, Any]:
 class ReturnGRU:
     """Carry learned weights and Adam moments across stages, leaving memory to the caller."""
 
-    def __init__(self, *, seed: int = 61) -> None:
+    def __init__(self, *, seed: int = 61, association: bool = False) -> None:
         if type(seed) is not int or not 0 <= seed < 2**63:
             raise ValueError("expected a nonnegative 63-bit model seed")
+        if type(association) is not bool:
+            raise ValueError("association must be a bool")
         torch = require_torch()
         # Seed only the CPU generator and restore its state on leaving construction.
         with torch.random.fork_rng(devices=[]):
@@ -71,19 +73,53 @@ class ReturnGRU:
                 FEATURES, 32, batch_first=True, device="cpu", dtype=torch.float32
             )
             self._head = torch.nn.Linear(32, 7, device="cpu", dtype=torch.float32)
+            self._association = None
+            if association:
+                self._association = torch.nn.Linear(
+                    FEATURES * FEATURES, 7, bias=False, device="cpu", dtype=torch.float32
+                )
+                # Both policies start with identical logits for every history.
+                torch.nn.init.zeros_(self._association.weight)
         self._parameters = [*self._gru.parameters(), *self._head.parameters()]
+        if self._association is not None:
+            self._parameters.extend(self._association.parameters())
         self.parameter_count = sum(p.numel() for p in self._parameters)
         self._optimizer = torch.optim.Adam(self._parameters, lr=0.01)
         self.updates = 0
         self.updates_attempted = 0
 
+    def shared_digest(self) -> str:
+        """Hash the GRU and original action head for paired initializations."""
+        return self._digest(include_association=False)
+
     def digest(self) -> str:
+        return self._digest(include_association=True)
+
+    def _digest(self, *, include_association: bool) -> str:
         digest = sha256()
-        for name, module in (("gru", self._gru), ("head", self._head)):
+        modules = [("gru", self._gru), ("head", self._head)]
+        if include_association and self._association is not None:
+            modules.append(("association", self._association))
+        for name, module in modules:
             for key, value in module.named_parameters():
                 digest.update(f"{name}.{key}\0".encode("ascii"))
                 digest.update(value.detach().contiguous().numpy().tobytes())
         return digest.hexdigest()
+
+    def _forward(self, frames: Any, hidden: Any = None) -> tuple[Any, Any]:
+        """Use the same causal logits for padded training batches and individual steps."""
+        if self._association is None:
+            sequence, state = self._gru(frames, hidden)
+            return self._head(sequence), state
+
+        torch = require_torch()
+        state, history = (None, torch.zeros_like(frames[:, :1])) if hidden is None else hidden
+        sequence, state = self._gru(frames, state)
+        # Prefixing the carried sum makes each product use strictly earlier steps.
+        sums = torch.cat((history, frames), dim=1).cumsum(dim=1)
+        products = sums[:, :-1].unsqueeze(-1) * frames.unsqueeze(-2)
+        logits = self._head(sequence) + 4.0 * self._association(products.flatten(2))
+        return logits, (state, sums[:, -1:])
 
     def fit(
         self,
@@ -107,8 +143,7 @@ class ReturnGRU:
         losses: list[float] = []
         for step in range(UPDATES_PER_STAGE):
             self._optimizer.zero_grad(set_to_none=True)
-            sequence, _ = self._gru(exchanged if step % 2 else frames)
-            logits = self._head(sequence)
+            logits, _ = self._forward(exchanged if step % 2 else frames)
             costs = torch.nn.functional.cross_entropy(
                 logits.transpose(1, 2), labels, reduction="none"
             )
@@ -133,14 +168,14 @@ class ReturnGRU:
         }
 
     def act(self, observation: Observation, hidden: Any) -> tuple[int, Any]:
-        """One greedy action. Passing None starts from the all-zero GRU state."""
+        """One greedy action. Passing None resets both GRU and optional feature history."""
         torch = require_torch()
         with torch.no_grad():
             frame = torch.tensor(
                 [[public_features(observation)]], device="cpu", dtype=torch.float32
             )
-            output, next_hidden = self._gru(frame, hidden)
-            logits = self._head(output)
-            if not torch.isfinite(logits).all() or not torch.isfinite(next_hidden).all():
+            logits, next_hidden = self._forward(frame, hidden)
+            states = (next_hidden,) if self._association is None else next_hidden
+            if not torch.isfinite(logits).all() or any(not torch.isfinite(t).all() for t in states):
                 raise ValueError("nonfinite GRU prediction")
             return int(logits.argmax(dim=-1).item()), next_hidden
