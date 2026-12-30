@@ -2,6 +2,7 @@
 
 import ctypes
 import dis
+from io import BytesIO
 import json
 import marshal
 from pathlib import Path
@@ -309,6 +310,17 @@ def preflight_controls():
     return controls
 
 
+def prepare_catalog_archive():
+    # Some CPython builds first import the ZIP filename codec while writing a
+    # header, others while reading the directory. Capture both before the freeze.
+    probe = BytesIO()
+    name = "catalog-code-0.marshal"
+    with ZipFile(probe, "x", compression=ZIP_STORED) as archive:
+        archive.writestr(name, b"")
+    with ZipFile(probe) as contents:
+        contents.read(name)
+
+
 def save_catalog(out, catalog):
     # Encode each disassembly while it is fresh. Holding hundreds of thousands
     # of instruction dictionaries until the end makes repeated GC scans costly.
@@ -395,6 +407,7 @@ def main(out):
         write(out, "validation.json", payload.canonical(report) + b"\n")
         print(json.dumps(report))
         return
+    prepare_catalog_archive()
     controls = preflight_controls()
     SET_DEFAULTS = ctypes.pythonapi.PyFunction_SetDefaults
     SET_DEFAULTS.argtypes = [ctypes.py_object, ctypes.py_object]
