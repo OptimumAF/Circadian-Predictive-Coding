@@ -2,7 +2,6 @@
 
 import ctypes
 import dis
-from hashlib import sha256
 import json
 import marshal
 from pathlib import Path
@@ -311,7 +310,21 @@ def preflight_controls():
 
 
 def save_catalog(out, catalog):
-    codes = []
+    # Encode each disassembly while it is fresh. Holding hundreds of thousands
+    # of instruction dictionaries until the end makes repeated GC scans costly.
+    # Keep the same canonical JSON field order, separators and complete values.
+    functions = [
+        {
+            "function_id": id(value),
+            "code_id": id(value.__code__),
+            "globals_id": id(value.__globals__),
+        }
+        for value in catalog.functions_by_id.values()
+    ]
+    contents = bytearray(b'{"every_actual_gc_function":')
+    contents.extend(payload.canonical(functions))
+    contents.extend(b',"every_recursive_code":[')
+    pins: dict[str, dict[str, Any]] = {}
     # Nested code objects are strongly held by the captured catalog. Describe each
     # immutable identity once here. JSON still writes its full fields at every use.
     # Independent before/after checks take fresh captures outside this cache.
@@ -324,41 +337,35 @@ def save_catalog(out, catalog):
             raw = marshal.dumps(code)
             name = "catalog-code-" + str(id(code)) + ".marshal"
             archive.writestr(name, raw)
-            codes.append(
-                {
-                    "code_id": id(code),
-                    "name": name,
-                    "identity": payload.identity(raw),
-                    "complete_native_public_fields": describe_complete(
-                        code, catalog_fields=catalog_fields
-                    )["fields"],
-                    "complete_disassembly": instructions(code, catalog_fields=catalog_fields),
-                }
+            if pins:
+                contents.extend(b",")
+            pins[name] = payload.identity(raw)
+            contents.extend(
+                payload.canonical(
+                    {
+                        "code_id": id(code),
+                        "name": name,
+                        "identity": pins[name],
+                        "complete_native_public_fields": describe_complete(
+                            code, catalog_fields=catalog_fields
+                        )["fields"],
+                        "complete_disassembly": instructions(code, catalog_fields=catalog_fields),
+                    }
+                )
             )
-    contents = {
-        "every_actual_gc_function": [
-            {
-                "function_id": id(value),
-                "code_id": id(value.__code__),
-                "globals_id": id(value.__globals__),
-            }
-            for value in catalog.functions_by_id.values()
-        ],
-        "every_recursive_code": codes,
-    }
-    raw = payload.canonical(contents)
-    packed = zlib.compress(raw)
+    contents.extend(b"]}")
+    packed = zlib.compress(contents, level=2)
     return {
         "name": "complete-catalog.json.zlib",
         "identity": write(out, "complete-catalog.json.zlib", packed),
-        "complete_contents_identity": {"byte_count": len(raw), "sha256": sha256(raw).hexdigest()},
+        "complete_contents_identity": payload.identity(contents),
         "raw_code_archive": {
             "name": archive_path.name,
             **payload.identity(archive_path.read_bytes()),
         },
-        "every_raw_code_pin": {row["name"]: row["identity"] for row in codes},
+        "every_raw_code_pin": pins,
         "actual_gc_function_count": len(catalog.functions_by_id),
-        "actual_recursive_code_count": len(codes),
+        "actual_recursive_code_count": len(pins),
     }
 
 

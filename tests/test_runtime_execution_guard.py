@@ -7,7 +7,9 @@ from hashlib import sha256
 from pathlib import Path
 import subprocess
 import sys
+from types import SimpleNamespace
 from zipfile import ZipFile
+import zlib
 
 import pytest
 
@@ -83,3 +85,33 @@ def test_should_keep_all_public_instruction_names_and_offsets() -> None:
     expected = {row.offset: row.opname for row in dis.get_instructions(function)}
     assert "EXTENDED_ARG" in expected.values()
     assert _instruction_names(function.__code__) == expected
+
+
+def test_should_preserve_canonical_catalog_and_raw_code_identities(tmp_path):
+    import runtime_execution_guard_fixtures as fixture
+
+    functions = (fixture.alternative, fixture.positive)
+    catalog = SimpleNamespace(
+        functions_by_id={id(fn): fn for fn in functions},
+        codes_by_id={id(fn.__code__): fn.__code__ for fn in functions},
+    )
+    record = fixture.save_catalog(tmp_path, catalog)
+    packed = (tmp_path / record["name"]).read_bytes()
+    raw = zlib.decompress(packed)
+    assert fixture.payload.identity(packed) == record["identity"]
+    assert fixture.payload.identity(raw) == record["complete_contents_identity"]
+    data = json.loads(raw)
+    assert fixture.payload.canonical(data) == raw
+    assert data["every_actual_gc_function"] == [
+        {"function_id": id(fn), "code_id": id(fn.__code__), "globals_id": id(fn.__globals__)}
+        for fn in functions
+    ]
+    with ZipFile(tmp_path / record["raw_code_archive"]["name"]) as archive:
+        for row, code in zip(
+            data["every_recursive_code"], catalog.codes_by_id.values(), strict=True
+        ):
+            assert row["code_id"] == id(code)
+            assert row["identity"] == fixture.payload.identity(archive.read(row["name"]))
+            assert row["identity"] == record["every_raw_code_pin"][row["name"]]
+            assert row["complete_disassembly"] == fixture.instructions(code)
+            assert row["complete_native_public_fields"] == fixture.describe_complete(code)["fields"]
