@@ -61,7 +61,7 @@ Python 3.11/3.12/3.14, a CPU Torch job and a Windows-native job. Each Linux
 shard starts a fresh pytest process per module so unrelated imports cannot
 inflate absolute RSS measurements. Keep Torch-dependent tests collectable
 without Torch by guarding imports before loading adapters. Include them in
-the CPU job, which requires 22 modules across three nonempty JUnit reports
+the CPU job, which requires 23 modules across three nonempty JUnit reports
 with zero skips.
 
 Native boundary changes require both mypy

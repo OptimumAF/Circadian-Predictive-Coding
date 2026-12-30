@@ -6,6 +6,7 @@ Refusal controls use explicit fakes; detached observations never grant authority
 
 from copy import deepcopy
 from dataclasses import fields, is_dataclass, replace
+from importlib.util import find_spec
 import pickle
 from typing import Any
 
@@ -88,6 +89,8 @@ def native(method):
 def test_should_resume_the_complete_native_stream_at_two_boundaries_without_duplicate_work(
     monkeypatch, enabled, method
 ):
+    if find_spec("torch") is None:
+        pytest.skip("Native stream continuation requires PyTorch")
     torch = require_torch()
     global_rng = torch.get_rng_state().clone()
     numpy_rng = pickle.dumps(np.random.get_state())
