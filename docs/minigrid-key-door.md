@@ -620,3 +620,126 @@ The run closed 616 episodes and used 132 teacher actions, 3,074 control
 actions and 3,030 association actions. The 11,520 updates and live
 episodes took 29.66 seconds with 331,345,920 bytes peak sampled process
 RSS. See the [execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/618#issuecomment-8228797428).
+
+### Changing the route with a parameter-matched control
+
+The [transfer study](../scripts/run_minigrid_matched_transfer.py) asks
+two separate questions. Can the agent wait longer for the keys? Can it
+find the goal when the route after pickup changes?
+
+Both models start each seed with identical weights. Each has a 32-unit
+GRU, a seven-action head and a second learned map from 144 products to
+seven action scores. That map starts at zero, uses the same gain of four
+and trains with the rest of the network. Both have **5,655 trainable
+parameters**. The difference is what the model multiplies by the 12
+current features.
+
+- The GRU control uses the first 12 coordinates of the previous recurrent
+  state. Gradients from the extra map reach the earlier GRU steps.
+- The association model uses the 12 running totals of previous input
+  features from the preceding study. It carries 44 values between actions
+  compared with 32 for the control. The comparison matches parameter
+  count while leaving that difference in memory intact.
+
+Seeds 64–75 repeat the same shared training set and color schedule as
+above. Each model gets 384 updates on 31,104 training positions. All 24
+models finish training before evaluation. Every action is the model's
+greedy prediction, with no external timing or navigation rule.
+
+#### Routes and measures
+
+Each transfer condition covers both key orders and both cues for each
+seed, giving 48 episodes and 24 pairs of cues. The five-move reference
+is the previous wide room with keys one step from the door. The seven-
+and nine-move rooms change only the approach length.
+
+In the narrow rooms the keys sit in side alcoves along a one-cell-wide
+passage. After pickup the agent has to walk three steps forward to face
+the door. These rooms change both width and the distance after pickup.
+The seven-move version requires all 16 actions. A positive return on the
+last action counts as a success even when MiniGrid also sets the time
+limit flag.
+
+The last three rooms have the same five-move approach and keys on row
+three. Only the door and goal move. After returning to its initial
+heading and advancing one step, the agent can unlock the centered door.
+For either shifted door it can turn toward the door's column, move one
+cell sideways, turn back, unlock and proceed. That route takes 15 actions.
+
+The runner counts a timely turn on the first frame with keys alongside
+the agent. A cue pair passes when both first turns are timely and point
+to the correct key. Realignment means the first action while holding
+a key turns the agent back to its original heading. These measurements
+use closed episodes. The runner also records the 12 binary inputs at
+each step so different physical layouts can be compared from the
+network's perspective.
+
+With the same optional dependencies and single-thread settings, inspect
+the protocol or use a fresh path for a separate measurement.
+
+```powershell
+python -B -m scripts.run_minigrid_matched_transfer --describe
+python -B -m scripts.run_minigrid_matched_transfer --output matched.json
+```
+
+#### Transfer results
+
+**Both models handled longer approaches and narrow passages. Neither
+reached a shifted exit.** At nine moves the association model solved
+48/48 episodes and the control solved 46/48. The only differences
+between the two models' action sequences were two red cues for seed 73,
+one in each key order. The control took the blue key and received a
+penalty of −1 each time. No association-model success came at the
+expense of a control success.
+
+| Condition | Control successes | Association successes | Control return | Association return |
+|---|---:|---:|---:|---:|
+| A, B and C_train | 72/72 | 72/72 | 35.5500 | 35.5500 |
+| E, visual change | 24/24 | 24/24 | 11.8500 | 11.8500 |
+| Wide, five moves (reference) | 48/48 | 48/48 | 18.3000 | 18.3000 |
+| Wide, seven moves | 48/48 | 48/48 | 12.9000 | 12.9000 |
+| Wide, nine moves | 46/48 | 48/48 | 5.1875 | 7.5000 |
+| Alcoves, five moves | 48/48 | 48/48 | 10.2000 | 10.2000 |
+| Alcoves, seven moves | 48/48 | 48/48 | 4.8000 | 4.8000 |
+| Centered exit | 48/48 | 48/48 | 15.6000 | 15.6000 |
+| Left exit | 0/48 | 0/48 | 0.0000 | 0.0000 |
+| Right exit | 0/48 | 0/48 | 0.0000 | 0.0000 |
+| All episodes | 382/480 | 384/480 | 114.3875 | 116.7000 |
+
+Returns are sums of native rewards. Both models made the first turn on
+time, picked up a key and immediately regained their original heading in
+480/480 episodes. At nine moves the control chose correctly for both
+cues in 22/24 seed and key-order pairs and the association model in
+24/24. Both scored 24/24 pairs in every other transfer condition. In
+the seven-move alcoves all 48 successes per model came on action 16,
+with both termination and truncation flags set.
+
+#### Why shifted exits failed
+
+Both models made the correct choice and turned back toward the end of
+the corridor in **all 96 shifted-exit episodes per model**. In the
+centered room the next forward step brought the door directly in front
+of the agent. It unlocked the door and walked through. When the door
+was one column to either side, the agent tried to walk forward into the
+wall seven times until it timed out.
+
+The encoder reports a door only immediately ahead. It omits side doors
+and walls. For each model, all 48 matched left/right pairs produced
+identical sequences of 12 binary features and identical actions. This
+is a limitation of the inputs along the observed paths. An agent that
+actively looked around could receive different observations. Neither
+model trained on such a route.
+
+The association model solved 32/40 episodes for each seed. The control
+also solved 32/40 except for seed 73, which solved 30/40. The two
+additional successes on one seed give little evidence of a general
+advantage over the matched control. The clearest transfer boundary is
+the change from walking straight ahead to finding an off-center door.
+
+The association model reproduced the prior study's 16 training records,
+48 stage fits and 144 overlapping recall and reference trajectories.
+All 976 episodes closed. The run used 132 teacher actions, 6,284 control
+actions, 6,288 association actions and 9,216 updates. It took 27.96
+seconds with 332,922,880 bytes peak sampled process RSS. See the
+[execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/621#issuecomment-8229527825).
+Final room D remained sealed.
