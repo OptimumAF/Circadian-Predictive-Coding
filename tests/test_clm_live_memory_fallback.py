@@ -9,6 +9,8 @@ from typing import Any
 
 import pytest
 
+torch = pytest.importorskip("torch")
+
 import scripts.run_clm_temporal_sequence as study
 import src.adapters.clm_head_learner as native
 from src.app.clm_memory_serving import memory_serving_requests
@@ -48,12 +50,12 @@ def joint(torch, *, fail_head=False):
 
 @pytest.fixture(scope="module")
 def completed():
-    return joint(pytest.importorskip("torch"))
+    return joint(torch)
 
 
 @pytest.fixture(scope="module")
 def failed():
-    return joint(pytest.importorskip("torch"), fail_head=True)
+    return joint(torch, fail_head=True)
 
 
 def test_should_complete_actual_twelve_updates_and_four_memory_choices_then_one_head_call(
@@ -133,7 +135,6 @@ def test_should_preserve_completed_phase_memory_and_pay_for_one_separate_bounded
 
 
 def test_should_preserve_original_heads_caller_rng_and_paid_binding(completed):
-    torch = pytest.importorskip("torch")
     state, action, scale = completed["original"]
     assert native._equal(completed["loaded"].state_head.state_dict(), state)
     assert native._equal(completed["loaded"].action_head.state_dict(), action)

@@ -13,6 +13,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 import pytest
+
+pytest.importorskip("torch")
 import torch
 
 from src.core.linear_pc_reference import (

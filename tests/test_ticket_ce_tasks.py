@@ -6,6 +6,8 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+
+pytest.importorskip("torch")
 import torch
 
 from scripts import recurring_ticket_workflow_example as entry

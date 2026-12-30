@@ -12,6 +12,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 import pytest
+
+pytest.importorskip("torch")
 import torch
 import torch.nn.functional as torch_functional
 

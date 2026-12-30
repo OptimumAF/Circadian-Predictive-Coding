@@ -11,6 +11,8 @@ from math import exp, log
 
 import pytest
 
+torch = pytest.importorskip("torch", reason="declared tiny native head boundary requires Torch")
+
 from recorded_driver_paths import RUN_DRIVERS
 from src.adapters import clm_head_learner as adapter
 from src.core.clm_head import CLMHeadPolicy, CLMTargets, FrozenEmbeddingBatch, FrozenEncoderIdentity
@@ -23,7 +25,7 @@ LOSS_SOURCE = RUN_DRIVERS / "clm-head-baseline-20261022/upstream-finetune.py.txt
 
 @pytest.fixture(scope="module")
 def torch_backend():
-    return pytest.importorskip("torch", reason="declared tiny native head boundary requires Torch")
+    return torch
 
 
 def compile_definition(path, name, namespace):
