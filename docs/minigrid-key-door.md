@@ -224,3 +224,41 @@ design. F moves the key branch one row closer to the door, requiring a
 longer wait before the turn. Success means a positive native episode return.
 The JSON records the actions, rewards, termination flags, weight digests,
 optimizer and environment counts, elapsed time and sampled process RSS.
+
+### What transferred in the fixed run
+
+The GRU solved every current and previously trained room with rehearsal.
+Moving the keys exposed a timing failure that the visual change did not.
+The numbers below are **successes / episodes** and sums of raw episode
+returns. Each column pair uses the same weights at each stage.
+
+| Probe group | GRU successes | GRU return | Reset successes | Reset return |
+|---|---:|---:|---:|---:|
+| Current room | 8/8 | 3.9500 | 0/8 | 0 |
+| Previously trained room | 10/10 | 4.9375 | 0/10 | 0 |
+| Room before training | 0/6 | 0 | 0/6 | 0 |
+| E, rotated and recolored | 2/2 | 0.9875 | 0/2 | 0 |
+| F, moved key branch | 1/2 | 0.4375 | 0/2 | 0 |
+| Total | 21/28 | 10.3125 | 0/28 | 0 |
+
+Across A, B and C_train the GRU progressed from 2/6 to 4/6 to 6/6 and
+remained at 6/6 on returning to A. The final A and E action sequences
+were identical for each cue. In F the red-cue policy advanced three
+times before turning right and reached the goal in ten actions. With
+the blue cue it turned left after just two advances, never attempted
+pickup and timed out at step 16. All 28 reset probes timed out. The
+reset policy also failed to turn back after pickup, so the ablation
+does not isolate cue memory from navigation phase.
+
+The single CPU run used model seed 61, training seed 17 and probe seed 23.
+The 4,647 parameters were updated 384 times. Replaying the growing batches
+of 32, 64, 96 and 128 training steps exposed the network to 30,720 real
+step positions. All 72 environments closed. The teacher took 128 actions,
+the GRU took 302 and the reset control took 448. Elapsed study time was
+5.34 seconds and peak sampled process RSS was 326,819,840 bytes.
+
+These repeated deterministic probes show dependence on recurrent state and
+partial transfer under this representation. They cannot establish retention
+without replay, robust layout generalization, independent exploration or a
+circadian learning advantage. The [execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/605#issuecomment-8214338418)
+cover the single run. No retries or model selection followed.
