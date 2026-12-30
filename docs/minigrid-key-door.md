@@ -520,3 +520,103 @@ All 136 episodes closed. The run used 132 teacher actions, 599 control
 actions, 602 balanced actions and 2,304 updates in 9.90 seconds, with a
 peak sampled process RSS of 327,704,576 bytes. See the
 [execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/615#issuecomment-8228248818).
+
+### Do both cues work across initializations?
+
+An agent that always turns right can choose correctly on half the cues
+and still turn on time every time. The [reliability study](../scripts/run_minigrid_key_reliability.py)
+therefore scores a room for a given seed only if **both** cue colors
+produce a first turn toward the matching key on the first frame with
+both keys alongside the agent. The primary result covers 12 fresh seeds
+(64–75) in the three swapped rooms at three, five and six moves. That
+gives 36 pairs. Timing has its own denominator of 144 episodes across
+both key orders. Seeds 61–63 form a separate replication group.
+
+#### What changed in the network
+
+The control uses the balanced GRU above. The second model keeps a running
+sum of all 12 public input features from previous steps. It multiplies
+each running total by each current feature, producing 144 values. A
+learned linear layer maps those values to seven action scores. The model
+multiplies the scores by four and adds them to its GRU logits before
+selecting the highest-scoring action. The gain was fixed before the run
+to give sparse feature combinations more influence early in training.
+
+This gives the model a direct way to associate an earlier observation
+with a later one, even across a long stretch of blank frames. The layer
+starts at zero and learns from the same return-weighted demonstrations.
+No feature or action is singled out. The cost is 1,008 extra weights
+(5,655 versus 4,647) and 12 extra running totals per episode. The GRU
+state and running totals reset together. Neither model gets a turn signal,
+a distance, a layout identifier or teacher guidance during evaluation.
+
+The 15 pairs start with matching GRU and action-head weights. All 30
+models share the same 16 training episodes and alternating color schedule,
+with 384 Adam updates and 31,104 training positions each. All training
+finishes before the first probe. Each frozen model plays both cues in
+the same ten development rooms as above. D stays sealed.
+
+With the same dependencies and single-thread settings, inspect the
+schedule or use a fresh output path for a separate run.
+
+```powershell
+python -B -m scripts.run_minigrid_key_reliability --describe
+python -B -m scripts.run_minigrid_key_reliability --output reliability.json
+```
+
+#### Results on the 12 fresh seeds
+
+**All 12 models with the association layer chose correctly for both cues
+at every swapped distance.** The control did so for 10 of 12 seeds. Both
+groups turned on time in all 144 delayed episodes. The association models
+also completed all 240 episodes, up from 231 for the control.
+
+| Swapped approach | Both cues correct, control → association | Blue correct | Red correct |
+|---|---:|---:|---:|
+| Three moves | 12/12 → 12/12 | 12/12 → 12/12 | 12/12 → 12/12 |
+| Five moves | 11/12 → 12/12 | 12/12 → 12/12 | 11/12 → 12/12 |
+| Six moves | 11/12 → 12/12 | 11/12 → 12/12 | 12/12 → 12/12 |
+| All three | 34/36 → 36/36 | 35/36 → 36/36 | 35/36 → 36/36 |
+
+The two first-turn errors were a blue cue after six moves for seed 71
+and a red cue after five moves for seed 72. The other seven control
+failures happened **after a correct choice**. In each, seed 71 picked
+up the red key, turned again in the same direction instead of turning
+back toward the door, and kept trying to move forward. All nine failures
+were timeouts. The association models recovered all nine and repeated
+the control's actions exactly on its 231 successes.
+
+| Probe | Control successes | Association successes | Control return | Association return |
+|---|---:|---:|---:|---:|
+| A, B and C_train | 71/72 | 72/72 | 35.05625 | 35.55000 |
+| E, visual change | 23/24 | 24/24 | 11.35625 | 11.85000 |
+| Three moves, blue left | 23/24 | 24/24 | 11.35625 | 11.85000 |
+| Three moves, blue right | 24/24 | 24/24 | 10.50000 | 10.50000 |
+| Five moves, blue left | 23/24 | 24/24 | 8.76875 | 9.15000 |
+| Five moves, blue right | 22/24 | 24/24 | 8.38750 | 9.15000 |
+| Six moves, blue left | 23/24 | 24/24 | 7.47500 | 7.80000 |
+| Six moves, blue right | 22/24 | 24/24 | 7.15000 | 7.80000 |
+| All fresh probes | 231/240 | 240/240 | 100.05000 | 103.65000 |
+
+Returns are sums of native rewards. Seeds 64–70 and 73–75 solved all
+20 episodes in both groups. Seed 71 improved from 12/20 to 20/20 and
+seed 72 from 19/20 to 20/20.
+
+#### Replication and limits
+
+For seeds 61–63 the control exactly reproduced the earlier balanced
+model's 16 training records, 12 stage fits and 60 probe records. The
+association layer recovered both red-cue misses for seed 62. Success
+rose from 58/60 to 60/60 and summed return from 23.09375 to 25.91250.
+Both groups turned on time in 36/36 delayed episodes.
+
+The fresh comparison varied model initialization in ten deterministic
+development rooms. Only two fresh seeds accounted for every gain.
+The association layer changes both model capacity and how prior features
+are retained, so this comparison cannot separate their contributions.
+Reliability on unfamiliar room geometry and longer delays remains open.
+
+The run closed 616 episodes and used 132 teacher actions, 3,074 control
+actions and 3,030 association actions. The 11,520 updates and live
+episodes took 29.66 seconds with 331,345,920 bytes peak sampled process
+RSS. See the [execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/618#issuecomment-8228797428).
