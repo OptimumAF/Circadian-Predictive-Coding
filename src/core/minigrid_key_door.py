@@ -7,10 +7,32 @@ private target, learner, RNG, role release, orchestration or IO belongs here.
 
 from dataclasses import dataclass
 from math import isfinite
+from types import MappingProxyType
+from typing import NamedTuple
 
 import numpy as np
 
 MISSION = "remember the cue, take its key, unlock the neutral door and reach the goal"
+
+
+class _Spacing(NamedTuple):
+    start_row: int
+    branch_row: int
+    swap_keys: bool
+    wall_color: str
+    role: str
+
+
+# Keep the native corridor and its data role tied to the same fixed declaration.
+_SPACING = MappingProxyType(
+    {
+        "short_train": _Spacing(6, 4, False, "grey", "train"),
+        "long_train": _Spacing(6, 2, False, "grey", "train"),
+        "middle_probe": _Spacing(6, 3, True, "yellow", "probe_test"),
+        "far_probe": _Spacing(7, 2, False, "yellow", "probe_test"),
+        "far_swapped_probe": _Spacing(7, 2, True, "yellow", "probe_test"),
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -32,20 +54,27 @@ class MiniGridKeyDoorLayout:
             "E-red",
             "F-blue",
             "F-red",
+            *_SPACING,
         ):
             raise ValueError(
-                "context must be A, B, C_train, G_train, D, E-blue/E-red or F-blue/F-red"
+                "context must be A, B, C_train, G_train, D, E-blue/E-red, F-blue/F-red "
+                "or a predefined spacing context"
             )
         if type(self.rotation) is not int or not 0 <= self.rotation <= 3:
             raise ValueError("rotation must be a native integer in 0..3")
-        branch_rows = (
-            (5,)
-            if self.context == "G_train"
-            else (2,)
-            if self.context in ("F-blue", "F-red")
-            else (3, 4)
-        )
+        spacing = _SPACING.get(self.context)
+        branch_rows: tuple[int, ...]
+        if spacing is not None:
+            branch_rows = (spacing.branch_row,)
+        elif self.context == "G_train":
+            branch_rows = (5,)
+        elif self.context in ("F-blue", "F-red"):
+            branch_rows = (2,)
+        else:
+            branch_rows = (3, 4)
         if type(self.branch_row) is not int or self.branch_row not in branch_rows:
+            if spacing is not None:
+                raise ValueError(f"branch_row must be {spacing.branch_row} for {self.context}")
             raise ValueError("branch_row must be 5 for G_train, 2 for F probes, otherwise 3 or 4")
         if type(self.swap_keys) is not bool:
             raise ValueError("swap_keys must be a native bool")
@@ -56,6 +85,12 @@ class MiniGridKeyDoorLayout:
             "yellow",
         ):
             raise ValueError("wall_color must be grey, blue, red or yellow")
+        if spacing is not None and (
+            self.rotation != 0
+            or self.swap_keys != spacing.swap_keys
+            or self.wall_color != spacing.wall_color
+        ):
+            raise ValueError("spacing contexts require their fixed unrotated layout")
         if self.context in ("F-blue", "F-red") and (
             self.rotation != 0 or self.swap_keys is not False or self.wall_color != "grey"
         ):
@@ -64,6 +99,31 @@ class MiniGridKeyDoorLayout:
             self.rotation != 0 or self.swap_keys is not False or self.wall_color != "grey"
         ):
             raise ValueError("G_train requires the fixed unrotated, unswapped grey layout")
+
+    @property
+    def start_row(self) -> int:
+        """Return the starting row in the unrotated room."""
+        spacing = _SPACING.get(self.context)
+        return spacing.start_row if spacing is not None else 5
+
+    @property
+    def spacing_role(self) -> str | None:
+        """Only the extended spacing contexts bind an exclusive role here."""
+        spacing = _SPACING.get(self.context)
+        return spacing.role if spacing is not None else None
+
+
+def predefined_spacing_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Two matched TRAIN corridors followed by three development probe rooms."""
+    return tuple(
+        MiniGridKeyDoorLayout(
+            context,
+            branch_row=spec.branch_row,
+            swap_keys=spec.swap_keys,
+            wall_color=spec.wall_color,
+        )
+        for context, spec in _SPACING.items()
+    )
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

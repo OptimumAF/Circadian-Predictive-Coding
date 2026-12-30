@@ -78,7 +78,8 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
             self._required_color = cue
             super().__init__(
                 mission_space=MissionSpace(mission_func=lambda: MISSION),
-                grid_size=7,
+                width=7,
+                height=owned.start_row + 2,
                 max_steps=max_steps,
                 see_through_walls=False,
                 agent_view_size=7,
@@ -92,7 +93,7 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
                 for y in range(height):
                     self.grid.set(x, y, Wall(owned.wall_color))
             for x in range(1, 6):
-                for y in range(2, 6):
+                for y in range(2, height - 1):
                     self.grid.set(*_rotated((x, y), owned.rotation), None)
             left = "red" if owned.swap_keys else "blue"
             right = "blue" if owned.swap_keys else "red"
@@ -100,10 +101,10 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
             self.put_obj(Key(right), *_rotated((4, owned.branch_row), owned.rotation))
             self.put_obj(NeutralDoor(), *_rotated((3, 1), owned.rotation))
             self.put_obj(Goal(), *_rotated((3, 0), owned.rotation))
-            cue_position = (1, 5) if owned.context == "G_train" else (2, 5)
+            cue_position = (1 if owned.context == "G_train" else 2, owned.start_row)
             self._cue_position = _rotated(cue_position, owned.rotation)
             self.put_obj(Ball(cue), *self._cue_position)
-            self.agent_pos = _rotated((3, 5), owned.rotation)
+            self.agent_pos = _rotated((3, owned.start_row), owned.rotation)
             self.agent_dir = (3 + owned.rotation) % 4
             self.mission = MISSION
             self._cue_removed = False
@@ -138,6 +139,8 @@ class MiniGridKeyDoor(_MiniGridEpisode):
         episode_id: str = "minigrid-key-door",
     ) -> None:
         owned, cue = _owned_inputs(layout, cue)
+        if owned.spacing_role is not None and (type(role) is not str or role != owned.spacing_role):
+            raise ValueError(f"{owned.context} requires the {owned.spacing_role} role")
         if owned.context == "G_train" and (type(role) is not str or role != "train"):
             raise ValueError("ordinary G_train requires its original TRAIN role")
         if owned.context in ("E-blue", "E-red", "F-blue", "F-red") and (

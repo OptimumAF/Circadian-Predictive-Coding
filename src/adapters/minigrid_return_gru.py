@@ -60,11 +60,13 @@ def _batch(torch: Any, episodes: tuple[Episode, ...]) -> tuple[Any, Any, Any]:
 class ReturnGRU:
     """Carry learned weights and Adam moments across stages, leaving memory to the caller."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, seed: int = 61) -> None:
+        if type(seed) is not int or not 0 <= seed < 2**63:
+            raise ValueError("expected a nonnegative 63-bit model seed")
         torch = require_torch()
         # Seed only the CPU generator and restore its state on leaving construction.
         with torch.random.fork_rng(devices=[]):
-            torch.random.default_generator.manual_seed(61)
+            torch.random.default_generator.manual_seed(seed)
             self._gru = torch.nn.GRU(
                 FEATURES, 32, batch_first=True, device="cpu", dtype=torch.float32
             )

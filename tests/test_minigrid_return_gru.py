@@ -42,7 +42,8 @@ def torch():
 def test_seeded_cpu_policy_preserves_rng_and_can_drop_memory(torch) -> None:
     before = torch.get_rng_state().clone()
     policy = ReturnGRU()
-    assert policy.digest() == ReturnGRU().digest()
+    assert policy.digest() == ReturnGRU(seed=61).digest()
+    assert policy.digest() != ReturnGRU(seed=62).digest()
     assert torch.equal(torch.get_rng_state(), before)
     assert policy.parameter_count == 4647
     digest = policy.digest()
@@ -110,3 +111,9 @@ def test_bad_batch_fails_before_update(torch, bad) -> None:
     with pytest.raises(ValueError):
         policy.fit(bad, lambda: None)
     assert policy.updates_attempted == 0
+
+
+@pytest.mark.parametrize("seed", [-1, True, 1.5, 2**63])
+def test_invalid_initialization_seed_is_rejected_before_import(seed) -> None:
+    with pytest.raises(ValueError, match="model seed"):
+        ReturnGRU(seed=seed)
