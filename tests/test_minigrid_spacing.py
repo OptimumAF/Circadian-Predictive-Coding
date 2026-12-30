@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from scripts import run_minigrid_exit_vision as vision
 from scripts import run_minigrid_key_balance as balance
 from scripts import run_minigrid_key_reliability as reliability
 from scripts import run_minigrid_matched_transfer as transfer
@@ -445,3 +446,83 @@ def test_post_pickup_orientation_is_separate_from_turn_choice():
         assert row["correct_on_time"] and row["held_key"]
         assert row["realigned"] is realigned
         assert row["feature_masks"] == [36, 0, 256]
+
+
+@pytest.fixture
+def exit_study(models, monkeypatch):
+    heads = []
+
+    class Base(study.ReturnGRU):
+        def __init__(self, *, seed, association=False):
+            assert association
+            super().__init__(seed=seed)
+
+        def fit(self, episodes, guard, *, balance_colors=False):
+            assert balance_colors
+            return super().fit(episodes, guard)
+
+    class Head:
+        updates = updates_attempted = calls = 0
+
+        def __init__(self, policy, *, seed, rich):
+            self.policy = policy
+            self.rich = rich
+            heads.append(self)
+
+        def digest(self):
+            return str((self.policy.digest(), self.updates))
+
+        def fit(self, data, guard):
+            assert len(data) == 24 and all(e[-1][-1] == 0.5 for e in data)
+            assert all(m.updates == 384 for m in models)
+            assert not any(h.calls for h in heads)
+            self.data = data
+            self.updates = self.updates_attempted = 192
+            return dict(updates=192, transitions=sum(map(len, data)))
+
+        def act(self, obs, hidden):
+            assert len(heads) == 24 and all(h.updates == 192 for h in heads)
+            self.calls += 1
+            return 2, None
+
+    monkeypatch.setattr(vision, "ReturnGRU", Base)
+    monkeypatch.setattr(vision, "ExitVision", Head)
+    monkeypatch.setattr(vision, "ProcessRssSampler", study.ProcessRssSampler)
+    monkeypatch.setattr(vision, "require_torch", study.require_torch)
+    return heads
+
+
+def test_exit_replay_is_shared_and_probes_never_use_teacher(exit_study, models, tmp_path):
+    path = tmp_path / "vision.json"
+    assert vision.main(["--describe"]) == 0 and not models
+    assert vision.main(["--output", str(path)]) == 0
+    with pytest.raises(FileExistsError):
+        vision.main(["--output", str(path)])
+    report = json.loads(path.read_bytes())
+    assert (
+        report["train_work"]["closes_confirmed"] == report["shifted_work"]["closes_confirmed"] == 16
+    )
+    assert report["base_updates"] == report["base_attempted"] == 4608
+    assert all(head.data is exit_study[0].data for head in exit_study)
+    assert all(row["role"] == "train" for row in report["shifted"])
+    for arm in report["arms"].values():
+        assert arm["updates"] == arm["updates_attempted"] == 2304
+        assert len(arm["probes"]) == 12
+        for seed, probe in arm["probes"].items():
+            assert probe["work"]["teacher_calls"] == 0
+            assert len(probe["episodes"]) == probe["work"]["closes_confirmed"] == 64
+            assert all(
+                row["role"] == "probe_test" and set(row["actions"]) == {2}
+                for row in probe["episodes"]
+            )
+            assert all(s["on_time"] == 0 for s in arm["scores"][seed].values())
+
+
+def test_exit_probe_mutation_withholds_scores(exit_study, monkeypatch):
+    monkeypatch.setattr(
+        vision.ExitVision, "digest", lambda self: str((self.policy.digest(), self.calls))
+    )
+    report = vision.run()
+    assert report["status"] == "incomplete" and "changed frozen" in report["reason"]
+    assert all("scores" not in arm for arm in report["arms"].values())
+    assert report["arms"]["masked"]["probes"][64]["work"]["closes_confirmed"] == 64

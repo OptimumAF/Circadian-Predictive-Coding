@@ -94,13 +94,15 @@ def _diagnose(trace: base.Trace, row: Row, room: MiniGridKeyDoorLayout) -> None:
     row.update(feature_masks=masks, first_held=held, realigned=aligned)
 
 
-def _scores(rows: list[Row]) -> Row:
+def _scores(
+    rows: list[Row], probes: tuple[tuple[str, MiniGridKeyDoorLayout, str], ...] = PROBES
+) -> Row:
     if [(r["group"], r["context"], r["cue"]) for r in rows] != [
-        (group, room.context, cue) for group, room, cue in PROBES
+        (group, room.context, cue) for group, room, cue in probes
     ]:
         raise ValueError("unexpected probe sequence")
     results: Row = {}
-    for group in ("familiar", "visual", *CONDITIONS):
+    for group in dict.fromkeys(group for group, _, _ in probes):
         batch = [r for r in rows if r["group"] == group]
         pairs = list(zip(batch[::2], batch[1::2], strict=True))
         if any(

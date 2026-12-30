@@ -59,7 +59,29 @@ _TRANSFER_PROBES = MappingProxyType(
         for swapped in (False, True)
     }
 )
-_SPACING = MappingProxyType({**_SPACING_ROOMS, **_COLOR_PROBES, **_TRANSFER_PROBES})
+
+
+def _exit_rooms(
+    role: str, wall_color: str, approaches: tuple[tuple[int, int, int], ...]
+) -> dict[str, _Spacing]:
+    """Declare both exit directions and key orders for each fixed geometry."""
+    return {
+        f"exit_{delay}_{branch}_{offset}_{side}{'_swap' if swapped else ''}_{role}": _Spacing(
+            delay + branch, branch, swapped, wall_color, role, exit_column=3 + direction * offset
+        )
+        for delay, branch, offset in approaches
+        for side, direction in (("left", -1), ("right", 1))
+        for swapped in (False, True)
+    }
+
+
+_EXIT_TRAIN = MappingProxyType(_exit_rooms("train", "grey", ((2, 3, 1), (4, 4, 1))))
+_EXIT_PROBES = MappingProxyType(
+    _exit_rooms("probe_test", "yellow", ((6, 3, 1), (3, 3, 2), (5, 3, 2)))
+)
+_SPACING = MappingProxyType(
+    {**_SPACING_ROOMS, **_COLOR_PROBES, **_TRANSFER_PROBES, **_EXIT_TRAIN, **_EXIT_PROBES}
+)
 
 
 @dataclass(frozen=True)
@@ -175,6 +197,16 @@ def predefined_transfer_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     return tuple(_spacing_layout(context) for context in _TRANSFER_PROBES)
 
 
+def predefined_exit_train_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Return one-column shifted exits for public TRAIN demonstrations."""
+    return tuple(_spacing_layout(context) for context in _EXIT_TRAIN)
+
+
+def predefined_exit_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Reserve longer one-column approaches and wider offsets for development probes."""
+    return tuple(_spacing_layout(context) for context in _EXIT_PROBES)
+
+
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     return (
         MiniGridKeyDoorLayout("A"),
@@ -278,6 +310,21 @@ class CueKeyDoorTeacher:
             if self._phase != "approach_door":
                 raise ValueError("door reached before a matching key was collected")
             return 2 if state == 0 else 5
+        if self._phase == "approach_door" and front_object == 2:
+            # At the end wall, a visible offset door tells us which way to turn.
+            doors = [x for x in (1, 2, 4, 5) if image[x, 5, 0] == 4]
+            if len(doors) != 1:
+                raise ValueError("blocked corridor requires one visible offset door")
+            self._phase = "follow_wall"
+            return 0 if doors[0] < 3 else 1
+        if self._phase == "follow_wall":
+            # Once alongside the door, face it before unlocking with the held key.
+            turns = [turn for turn, x in ((0, 2), (1, 4)) if image[x, 6, 0] == 4]
+            if len(turns) > 1:
+                raise ValueError("adjacent exit must be unique")
+            if turns:
+                self._phase = "approach_door"
+                return turns[0]
         if front_object not in (1, 3, 8):
             raise ValueError("teacher path must expose traversable floor, door or goal")
         return 2

@@ -74,7 +74,7 @@ def _check_work(study: base.Study, resets: int, *, training: bool) -> None:
 
 def _train(
     study: base.Study, models: Models, *, balanced_arms: tuple[str, ...] = ("balanced",)
-) -> None:
+) -> tuple[base.Trace, ...]:
     data: list[base.Trace] = []
     for room in TRAIN:
         stage: Row = dict(context=room.context, fits={})
@@ -100,6 +100,7 @@ def _train(
                 ):
                     raise ValueError("training work differs from matched schedule")
     _check_work(study, 16, training=True)
+    return tuple(data)
 
 
 def _diagnose(trace: base.Trace, row: Row, room: MiniGridKeyDoorLayout) -> None:
