@@ -339,3 +339,92 @@ gain is one recovered episode on a familiar development layout. The rule
 could repeat a poor decision when local features omit a relevant change.
 These probes leave generalization to new geometries and learning the timing
 rule itself open. Final layout D was never played.
+
+### Learning when to turn from varied training layouts
+
+Can a GRU wait for the keys without a rule that repeats an action? The
+[spacing study](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/611)
+changes the **training room** and keeps the inference code identical. Every
+probe starts with zero recurrent state. The GRU sees one public observation
+per step and selects the highest-scoring action. There is no guide, action
+mask, external cue memory or repeated-action shortcut. The runner measures
+the turn and pickup after the episode has closed.
+
+Both groups learn from A, B and C_train, followed by one longer room. In
+that last room the starting row is 6, the door is on row 1, and the blue
+key is on the left. Only the row containing the two keys changes. The
+control turns after two forward moves, a distance it has already seen.
+The varied group has to wait four moves. This lengthens the approach
+and shortens the remaining walk after pickup by the same amount. The
+comparison therefore tests the whole change in key position.
+
+| Layout | Role | Forward moves to the keys | Blue key |
+|---|---|---:|---|
+| short_train | Control training | 2 | Left |
+| long_train | Varied training | 4 | Left |
+| F | Previous development probe | 3 | Left |
+| middle_probe | New development probe | 3 | Right |
+| far_probe | New development probe | 5 | Left |
+| far_swapped_probe | New development probe | 5 | Right |
+
+The extended rooms are seven cells wide and eight or nine cells long.
+The public view stays 7×7. The original rooms keep their existing geometry.
+Each group supplies 16 training episodes to three GRUs initialized with seeds
+61, 62 and 63. Paired models start with identical weights. The runner checks
+that the first three fits match and that the two training sets have matching
+episode lengths and rewards. Each model takes 384 cumulative replay updates
+before any model enters a probe. All probes use both cue colors, seed 23 and
+the original 16-step limit. Final room D stays sealed.
+
+With the same optional dependencies and one-thread settings, inspect the
+[runner](../scripts/run_minigrid_spacing.py) or use a fresh path for a
+separate run.
+
+```powershell
+python -B -m scripts.run_minigrid_spacing --describe
+python -B -m scripts.run_minigrid_spacing --output spacing.json
+```
+
+#### Results with ordinary inference
+
+**Varied training improved success at the unseen three-move spacing from
+5/12 to 11/12.** At five moves, beyond either group's training range,
+success rose from 0/12 to 8/12. The varied group turned on the first frame
+with both keys alongside the agent in all 24 delayed probes. The control
+did so in eight.
+
+| Probe group | Control successes | Varied successes | Control return | Varied return |
+|---|---:|---:|---:|---:|
+| A, B and C_train | 18/18 | 18/18 | 8.8875 | 8.8875 |
+| E, visual change | 6/6 | 6/6 | 2.9625 | 2.9625 |
+| Three moves, F and middle_probe | 5/12 | 11/12 | 1.1875 | 4.1500 |
+| Five moves, both key orders | 0/12 | 8/12 | 0.0000 | 0.0500 |
+| All unassisted episodes | 29/48 | 43/48 | 13.0375 | 16.0500 |
+
+The table uses summed native return. Each seed faced four episodes at each
+new distance. Comparing the same cue, layout and initialization, 14 failures
+became successes and no successes became failures.
+
+| Seed | Three moves, control → varied | Five moves, control → varied |
+|---|---:|---:|
+| 61 | 1/4 → 3/4 | 0/4 → 3/4 |
+| 62 | 1/4 → 4/4 | 0/4 → 3/4 |
+| 63 | 3/4 → 4/4 | 0/4 → 2/4 |
+
+**Choosing the correct side was the remaining problem.** The varied models
+solved all six F episodes and five of six in middle_probe. At five moves
+they solved all six with blue on the left and only two of six with blue on
+the right. All five failures began with an on-time turn toward the wrong
+key. Four ended with a wrong-key penalty and one timed out. At five moves
+the eight successes earned 3.05 in total, almost entirely offset by three
+penalties of −1.
+
+These are paired observations on deterministic development rooms and three
+initializations. The study shows that changing training spacing can improve
+turn timing with ordinary inference. It does not establish a general
+navigation strategy or reliable cue use across key orders.
+
+All 128 episodes closed. The run used 264 teacher actions and 1,021 model
+actions, 2,304 optimizer updates, 7.28 seconds and 327,049,216 bytes of
+peak sampled process RSS. Each model processed 31,104 real training step
+positions including replay. See the [execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/611#issuecomment-8226742205).
