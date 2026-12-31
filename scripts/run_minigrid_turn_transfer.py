@@ -17,10 +17,13 @@ from scripts import run_minigrid_recurrent_transfer as base
 from scripts.minigrid_turn_folds import fold, pattern, split_demos
 from scripts.run_minigrid_cue_reward import CUES
 from scripts.run_minigrid_key_balance import Row
-from src.adapters.minigrid_exit_bend import UPDATES
+from src.adapters.minigrid_exit_bend import UPDATES, bend_view
+from src.adapters.minigrid_exit_coordinates import components
+from src.adapters.minigrid_exit_factors import AlignedRecall, FactorRecall, LocalRecall
 from src.adapters.minigrid_exit_recall import ExitRecall, sequences
 from src.adapters.minigrid_exit_reflection import ReflectedRecall
-from src.adapters.minigrid_exit_switchback import RouteRecall, switch_view
+from src.adapters.minigrid_exit_switchback import RouteRecall, split_route, switch_view
+from src.adapters.minigrid_exit_shutter import _heading
 from src.adapters.minigrid_exit_vision import ExitVision
 from src.adapters.minigrid_return_gru import ReturnGRU
 from src.core.minigrid_key_door import MiniGridKeyDoorLayout
@@ -31,7 +34,12 @@ SEEDS = routes.SEEDS
 TRAIN = tuple((r, c) for r in bend.TRAIN + routes.TRAIN for c in CUES)
 PROBES = routes.schedule(False, 0) + routes.schedule(True, 0)
 SPLITS = ("alternating", "repeated", "left", "right", "coverage")
-HEADS = {"original": RouteRecall, "reflection": ReflectedRecall}
+HEADS: dict[str, type[RouteRecall]] = {"original": RouteRecall, "reflection": ReflectedRecall}
+CROSSED = ("cross_a", "cross_b")
+FACTOR_HEADS: dict[str, type[RouteRecall]] = dict(
+    reflection=ReflectedRecall, separated=FactorRecall, local=LocalRecall, aligned=AlignedRecall
+)
+FACTOR_REPORT = 48 * 1024**2
 MAX_SECONDS = 1200
 MAX_REPORT = 32 * 1024**2
 Models = dict[str, dict[int, RouteRecall]]
@@ -43,6 +51,11 @@ def included(room: MiniGridKeyDoorLayout, split: str) -> bool:
         return fold(room) == split
     if split in ("left", "right"):
         return pattern(room)[0] == split[0].upper()
+    if split in CROSSED:
+        # Each partition sees left and right, far and near, and both signs of
+        # lateral displacement. Every complete order stays in just one set.
+        a = pattern(room) in ("LRL", "LRR", "RRL")
+        return a if split == "cross_a" else not a
     if split == "coverage":
         # Both cues in each of eight route cells, with key order counterbalanced.
         return room.swap_keys == (
@@ -59,29 +72,61 @@ def seen(split: str) -> frozenset[str]:
     return frozenset(pattern(TRAIN[i][0]) for i in selected(split))
 
 
-def describe() -> Row:
+def modes_for(split: str, name: str, *, factors: bool) -> tuple[str, ...]:
+    if factors:
+        controls = name == "aligned" and split in ("alternating", "repeated", *CROSSED)
+    else:
+        controls = name == "reflection" and split != "coverage"
+    return ("intact", "pooled", "swapped") if controls else ("intact",)
+
+
+def describe(*, factors: bool = False) -> Row:
+    splits = SPLITS + CROSSED if factors else SPLITS
+    heads = FACTOR_HEADS if factors else HEADS
     return dict(
-        study="R4.2-648",
+        study="R4.2-651" if factors else "R4.2-648",
         backbone="anchored #638 only",
         seeds=dict(model=SEEDS, train=17, probe_test=23),
         train=[(r.context, c, pattern(r)) for r, c in TRAIN],
         probes=[(r.context, c, pattern(r)) for _, r, c in PROBES],
-        partitions={s: dict(indices=selected(s), seen=sorted(seen(s))) for s in SPLITS},
-        heads=tuple(HEADS),
-        interventions="reflection except coverage: pooled, swapped",
+        partitions={s: dict(indices=selected(s), seen=sorted(seen(s))) for s in splits},
+        heads=tuple(heads),
+        interventions=(
+            "aligned on alternating, repeated and both crossed splits: pooled, swapped"
+            if factors
+            else "reflection except coverage: pooled, swapped"
+        ),
         limits=dict(
-            resets=13896,
-            steps=222336,
+            resets=27720 if factors else 13896,
+            steps=443520 if factors else 222336,
             steps_per_episode=16,
-            updates=32256,
+            updates=73728 if factors else 32256,
             seconds=MAX_SECONDS,
             rss_bytes=base.MAX_RSS,
-            report_bytes=MAX_REPORT,
+            report_bytes=FACTOR_REPORT if factors else MAX_REPORT,
         ),
     )
 
 
-def _collect(single: base.Study, double: base.Study) -> dict[str, tuple[base.Trace, ...]]:
+def _feature_coverage(batch: tuple[base.Trace, ...]) -> Row:
+    """Check the actual sensed TRAIN signals before fitting, without probe data."""
+    torch = require_torch()
+    signals = []
+    for trace in batch:
+        initial = _heading(trace[0][0][-1])
+        bits = [split_route(bend_view(obs), initial)[1] for obs, _, _ in trace]
+        active = [b for b in bits if any(b)]
+        if len(active) != 1 or sum(active[0]) != 1:
+            raise ValueError("expected one unambiguous TRAIN glimpse")
+        signals.append(active[0])
+    data = torch.tensor(signals, dtype=torch.float32, device="cpu")
+    values = components(data)
+    return dict(channels=data.sum(0).tolist(), ranges=[sorted(set(v)) for v in values.T.tolist()])
+
+
+def _collect(
+    single: base.Study, double: base.Study, splits: tuple[str, ...]
+) -> dict[str, tuple[base.Trace, ...]]:
     traces = []
     for room, cue in TRAIN:
         study = double if room.switch_side else single
@@ -92,7 +137,7 @@ def _collect(single: base.Study, double: base.Study) -> dict[str, tuple[base.Tra
     for study in (single, double):
         balance._check_work(study, 16, training=True)
     groups = split_demos(tuple(traces))
-    batches = {s: tuple(traces[i] for i in selected(s)) for s in SPLITS}
+    batches = {s: tuple(traces[i] for i in selected(s)) for s in splits}
     if any(len(batch) != 16 for batch in batches.values()) or any(
         batches[s] != v for s, v in groups.items()
     ):
@@ -110,6 +155,7 @@ def _fit(
     backbones: dict[int, ExitRecall],
     batches: dict[str, tuple[base.Trace, ...]],
     models: Models,
+    heads: dict[str, type[RouteRecall]],
 ) -> None:
     # Do not call #644's full-data route fit. The common policy has only seen
     # straight approaches, with at most two navigation turns after realigning.
@@ -127,13 +173,16 @@ def _fit(
             raise ValueError("unexpected backbone fit")
         frozen = backbone.digest()
         report["backbone"][seed] = dict(fit, weights=frozen)
-        initial = set()
+        initial: dict[tuple[int, int], str] = {}
         for split, batch in batches.items():
-            for name, head in HEADS.items():
+            for name, head in heads.items():
                 train.guard()
                 arm = f"{split}_{name}"
                 model = models[arm][seed] = head(backbone, seed=seed)
-                initial.add(model.digest())
+                shape = (model.write.in_features, model.contexts)
+                digest = model.digest()
+                if initial.setdefault(shape, digest) != digest:
+                    raise ValueError("unmatched initial weights at equal dimensions")
                 result = model.fit_bends(batch, train.guard)
                 if (
                     result["examples"] != 240
@@ -144,8 +193,6 @@ def _fit(
                 ):
                     raise ValueError("mismatched route fit or backbone drift")
                 report["fits"].setdefault(arm, {})[seed] = dict(result, weights=model.digest())
-        if len(initial) != 1:
-            raise ValueError("unmatched initial weights")
 
 
 def _failure(row: Row, double: bool) -> str:
@@ -186,16 +233,18 @@ def _summarize(rows: list[Row]) -> Row:
 
 
 def _probe(
-    train: base.Study, report: Row, split: str, name: str, seed: int, model: RouteRecall
+    train: base.Study,
+    report: Row,
+    split: str,
+    name: str,
+    seed: int,
+    model: RouteRecall,
+    *,
+    factors: bool,
 ) -> None:
     arm = f"{split}_{name}"
     known = seen(split)
-    modes = (
-        ("intact", "pooled", "swapped")
-        if name == "reflection" and split != "coverage"
-        else ("intact",)
-    )
-    for mode in modes:
+    for mode in modes_for(split, name, factors=factors):
         study = base.Study(train.guard)
         study.stages.extend(train.stages)
         record: Row = dict(episodes=study.rows)
@@ -224,7 +273,9 @@ def _probe(
         report["scores"].setdefault(arm, {}).setdefault(seed, {})[mode] = _summarize(study.rows)
 
 
-def run() -> Row:
+def run(*, factors: bool = False) -> Row:
+    splits = SPLITS + CROSSED if factors else SPLITS
+    heads = FACTOR_HEADS if factors else HEADS
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
 
@@ -243,10 +294,10 @@ def run() -> Row:
     policies: dict[int, ReturnGRU] = {}
     rich: dict[int, ExitVision] = {}
     backbones: dict[int, ExitRecall] = {}
-    models: Models = {f"{s}_{n}": {} for s in SPLITS for n in HEADS}
+    models: Models = {f"{s}_{n}": {} for s in splits for n in heads}
     report: Row = dict(
         status="incomplete",
-        protocol=describe(),
+        protocol=describe(factors=factors),
         training=train.rows,
         stages=train.stages,
         shifted=shifted.rows,
@@ -264,14 +315,32 @@ def run() -> Row:
             guard()
             if require_torch().get_num_threads() != 1:
                 raise RuntimeError("expected one CPU thread")
-            if (len(SEEDS), len(models), len(TRAIN), len(PROBES)) != (12, 10, 32, 64):
+            if (len(SEEDS), len(models), len(TRAIN), len(PROBES)) != (
+                12,
+                28 if factors else 10,
+                32,
+                64,
+            ):
                 raise ValueError("unexpected schedule")
-            batches = _collect(single, double)
-            _fit(train, shifted, cap, report, policies, rich, backbones, batches, models)
-            for split in SPLITS:
-                for name in HEADS:
+            batches = _collect(single, double, splits)
+            if factors:
+                coverage = {key: _feature_coverage(batch) for key, batch in batches.items()}
+                report["feature_coverage"] = coverage
+                if any(coverage[s]["ranges"] != coverage["coverage"]["ranges"] for s in CROSSED):
+                    raise ValueError("missing component in crossed TRAIN data")
+            _fit(train, shifted, cap, report, policies, rich, backbones, batches, models, heads)
+            for split in splits:
+                for name in heads:
                     for seed in SEEDS:
-                        _probe(train, report, split, name, seed, models[f"{split}_{name}"][seed])
+                        _probe(
+                            train,
+                            report,
+                            split,
+                            name,
+                            seed,
+                            models[f"{split}_{name}"][seed],
+                            factors=factors,
+                        )
             guard()
         guard()
         report["status"] = "complete"
@@ -304,14 +373,15 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--describe", action="store_true")
     mode.add_argument("--output", type=Path)
+    parser.add_argument("--factors", action="store_true", help="Run the #651 feature comparison")
     args = parser.parse_args(argv)
     if args.describe:
-        print(json.dumps(describe(), indent=2))
+        print(json.dumps(describe(factors=args.factors), indent=2))
         return 0
     with args.output.open("x", encoding="utf8", newline="\n") as output:
-        report = run()
+        report = run(factors=args.factors)
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
-        if len(body.encode()) > MAX_REPORT:
+        if len(body.encode()) > (FACTOR_REPORT if args.factors else MAX_REPORT):
             raise ValueError("transfer report exceeds fixed output budget")
         output.write(body)
     print(json.dumps({"status": report["status"], "output": str(args.output)}))

@@ -80,6 +80,8 @@ class BendRecall(ExitRecall):
     """
 
     channels = 4
+    write_inputs: int | None = None
+    contexts = 64
     demo_limit = 16
     split = staticmethod(split_view)
     intervention = staticmethod(intervene)
@@ -90,10 +92,14 @@ class BendRecall(ExitRecall):
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(seed)
             self.write = torch.nn.Linear(
-                self.channels, WIDTH, bias=False, device="cpu", dtype=torch.float32
+                self.write_inputs or self.channels,
+                WIDTH,
+                bias=False,
+                device="cpu",
+                dtype=torch.float32,
             )
         self.read = torch.nn.Parameter(
-            torch.zeros((64, WIDTH, 7), device="cpu", dtype=torch.float32)
+            torch.zeros((self.contexts, WIDTH, 7), device="cpu", dtype=torch.float32)
         )
         self.extra = [self.write.weight, self.read]
         self.bend_updates = self.bend_attempted = 0
