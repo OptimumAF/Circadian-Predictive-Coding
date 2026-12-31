@@ -1069,3 +1069,28 @@ and rewards in every clear and one-step trial. All 14,432 episodes
 closed. The [run record](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/632#issuecomment-8250737354)
 covers 219,816 actions, 11,520 updates, 258.17 seconds and 372,629,504
 bytes peak sampled process RSS.
+
+### Separating bearings by viewing direction
+
+[Study #634](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/634)
+is a follow-up prompted by the sideways errors in #632. It tests a
+change to how the network stores observations. The four public camera
+headings each get an eight-unit state with the same GRU weights.
+All four advance every step. Only the heading of the preceding image
+receives its preview. Other headings receive zeros, so turning away
+does not pause the delay. The repair network reads the current heading.
+Key choice, timing and action selection use the same frozen policy.
+
+This intervention uses public direction and 32 visual state values
+instead of eight. It increases inference work without adding learned
+parameters. There is no route or action override. All training uses
+the original single-state network. At evaluation the indexed version
+uses those same weights. Reproduce the original 12 fits on TRAIN and
+compare indexed routes to the retained #632 report. For new seeds
+76–87 run both versions with the same weights on the same 400 cases
+per seed. These are fresh initializations in previously studied rooms.
+
+```powershell
+python -B -m scripts.run_minigrid_exit_recall --indexed --describe
+python -B -m scripts.run_minigrid_exit_recall --indexed --output indexed.json
+```

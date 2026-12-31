@@ -26,13 +26,14 @@ from src.adapters.minigrid_exit_recall import (
     sequences,
 )
 from src.adapters.minigrid_exit_sensor import sense_exit
-from src.adapters.minigrid_exit_shutter import pooled_preview, shutter
+from src.adapters.minigrid_exit_shutter import _heading, pooled_preview, shutter
 from src.adapters.minigrid_exit_vision import ExitVision, exit_features
 from src.adapters.minigrid_return_gru import Observation, ReturnGRU
 from src.shared.process_memory import ProcessRssSampler
 from src.shared.torch_runtime import require_torch
 
 ARMS = ("one_frame", "recall", "reset")
+FRESH = tuple(range(76, 88))
 VIEWS = (("clear", 2), *((m, d) for d in range(2, 7) for m in MODES), ("obscured", 7))
 MAX_SECONDS = 900
 MAX_REPORT = 48 * 1024**2
@@ -49,7 +50,13 @@ def schedule(mode: str, distance: int) -> tuple:
     return tuple(p for p in prior.SHIFTED if distance != 6 or p[1].start_row >= 7)
 
 
-def describe() -> Row:
+def cohorts(indexed: bool) -> dict[str, tuple[int, ...]]:
+    if indexed:
+        return {"indexed": (*vision.SEEDS, *FRESH), "recall": FRESH}
+    return {arm: vision.SEEDS for arm in ARMS}
+
+
+def describe(*, indexed: bool = False) -> Row:
     protocol = vision.describe()
     protocol.update(
         study="R4.2-632",
@@ -70,14 +77,25 @@ def describe() -> Row:
         ),
     )
     protocol.pop("masked")
+    if indexed:
+        protocol.update(
+            study="R4.2-634",
+            arms=tuple(cohorts(True)),
+            indexed="Shared GRU weights, four states indexed by public heading",
+        )
+        protocol["seeds"]["model"] = cohorts(True)
+        protocol["limits"]["updates"] = 18432
     return protocol
 
 
 class Camera:
     """A fresh camera per episode keeps sensor settings outside learned state."""
 
-    def __init__(self, model: Model, mode: str, distance: int, *, reset: bool) -> None:
+    def __init__(
+        self, model: Model, mode: str, distance: int, *, reset: bool, indexed: bool = False
+    ) -> None:
         self.model, self.mode, self.distance, self.reset = model, mode, distance, reset
+        self.indexed = indexed
         self.initial: float | None = None
         self.seen: list[bytes] = []
         self.frames: list[int] = []
@@ -89,7 +107,9 @@ class Camera:
             self.initial = observation[-1]
         sensed = sense_exit(shutter(observation, self.initial, self.distance), self.mode)
         if isinstance(self.model, ExitRecall):
-            action, state, frame, inputs = self.model.step(sensed, hidden, reset=self.reset)
+            action, state, frame, inputs = self.model.step(
+                sensed, hidden, reset=self.reset, indexed=self.indexed
+            )
         else:
             action, state, frame, inputs = self.model.step(sensed, hidden)
         self.frames.append(prior._mask(frame))
@@ -109,6 +129,8 @@ class Camera:
         ):
             raise ValueError("incomplete camera receipt")
         row.update(feature_masks=self.frames, repair_inputs=self.inputs, previews=self.previews)
+        if self.indexed:
+            row["headings"] = [_heading(obs[-1]) for obs, _, _ in trace]
         for i, (obs, _, _) in enumerate(trace):
             bits = exit_features(obs, rich=True)
             if bits[-5] and any(bits[-2:]):
@@ -146,21 +168,23 @@ def _fit(
     rich: dict[int, ExitVision],
     models: dict[str, dict[int, Model]],
 ) -> None:
-    views = training_views(data, train.guard)
+    views = training_views(data, train.guard) if "one_frame" in models else ()
     recurrent = sequences(data, train.guard)
     report["training_delays"] = _training_delays(recurrent)
-    if len(views) != 870 or sum(map(len, recurrent)) != 2030:
+    if ("one_frame" in models and len(views) != 870) or sum(map(len, recurrent)) != 2030:
         raise ValueError("unexpected training replay")
     for seed, visual in rich.items():
         train.guard()
-        baseline = models["one_frame"][seed] = ExitMemory(visual, seed=seed, history=True)
+        if "one_frame" in models:
+            baseline = models["one_frame"][seed] = ExitMemory(visual, seed=seed, history=True)
+            report["one_frame"][seed] = dict(
+                baseline.fit(views, train.guard), weights=baseline.digest()
+            )
         memory = models["recall"][seed] = ExitRecall(visual, seed=seed)
-        report["one_frame"][seed] = dict(
-            baseline.fit(views, train.guard), weights=baseline.digest()
-        )
         report["recall"][seed] = dict(memory.fit(recurrent, train.guard), weights=memory.digest())
         if visual.digest() != report["rich"][seed]["weights"] or any(
-            m.updates != UPDATES or m.updates_attempted != UPDATES for m in (baseline, memory)
+            m.updates != UPDATES or m.updates_attempted != UPDATES
+            for m in (group[seed] for group in models.values())
         ):
             raise ValueError("repair changed frozen policy or fit work")
 
@@ -177,7 +201,7 @@ def _probe(
     arm["probes"].setdefault(seed, {})[label] = record
     try:
         for group, room, cue in probes:
-            camera = Camera(model, mode, distance, reset=name == "reset")
+            camera = Camera(model, mode, distance, reset=name == "reset", indexed=name == "indexed")
             trace = study.play(room, cue, "recurrent", group, camera)
             row = study.rows[-1]
             matched._diagnose(trace, row, room)
@@ -185,7 +209,7 @@ def _probe(
     finally:
         record["work"] = asdict(study.work)
     balance._check_work(study, len(probes), training=False)
-    source = "recall" if name == "reset" else name
+    source = "one_frame" if name == "one_frame" else "recall"
     if model.digest() != report[source][seed]["weights"] or any(
         m.updates != n or m.updates_attempted != n
         for m, n in (
@@ -198,7 +222,7 @@ def _probe(
     arm["scores"].setdefault(seed, {})[label] = matched._scores(study.rows, probes)
 
 
-def run() -> Row:
+def run(*, indexed: bool = False) -> Row:
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
 
@@ -215,10 +239,13 @@ def run() -> Row:
     policies: dict[int, ReturnGRU] = {}
     rich: dict[int, ExitVision] = {}
     models: dict[str, dict[int, Model]] = {"one_frame": {}, "recall": {}}
-    arms: dict[str, Row] = {name: dict(probes={}, scores={}) for name in ARMS}
+    if indexed:
+        models.pop("one_frame")
+    groups = cohorts(indexed)
+    arms: dict[str, Row] = {name: dict(probes={}, scores={}) for name in groups}
     report: Row = dict(
         status="incomplete",
-        protocol=describe(),
+        protocol=describe(indexed=indexed),
         training=train.rows,
         stages=train.stages,
         shifted=shifted.rows,
@@ -227,6 +254,8 @@ def run() -> Row:
         recall={},
         arms=arms,
     )
+    if indexed:
+        report.pop("one_frame")
     try:
         with memory:
             guard()
@@ -234,11 +263,13 @@ def run() -> Row:
                 raise RuntimeError("set OMP_NUM_THREADS=MKL_NUM_THREADS=1 before launch")
             if sum(len(schedule(*v)) for v in VIEWS) != 400:
                 raise ValueError("unexpected probe count")
-            data = prior._fit_vision(train, shifted, report, policies, rich)
+            seeds = tuple(sorted(set().union(*groups.values())))
+            data = prior._fit_vision(train, shifted, report, policies, rich, seeds=seeds)
             _fit(train, data, report, rich, models)
-            for name in ARMS:
-                source = "recall" if name == "reset" else name
-                for seed, model in models[source].items():
+            for name, cohort in groups.items():
+                source = "one_frame" if name == "one_frame" else "recall"
+                for seed in cohort:
+                    model = models[source][seed]
                     for mode, distance in VIEWS:
                         _probe(train, report, name, seed, model, mode, distance)
             guard()
@@ -265,15 +296,18 @@ def run() -> Row:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--indexed", action="store_true", help="Run the separate #634 direction study"
+    )
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--describe", action="store_true")
     mode.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
     if args.describe:
-        print(json.dumps(describe(), indent=2))
+        print(json.dumps(describe(indexed=args.indexed), indent=2))
         return 0
     with args.output.open("x", encoding="utf8", newline="\n") as output:
-        report = run()
+        report = run(indexed=args.indexed)
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > MAX_REPORT:
             raise ValueError("exit recall report exceeds fixed output budget")

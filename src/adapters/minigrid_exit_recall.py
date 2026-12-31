@@ -6,7 +6,7 @@ from typing import Any
 
 from src.adapters.minigrid_exit_memory import Bits, EMPTY
 from src.adapters.minigrid_exit_sensor import sense_exit
-from src.adapters.minigrid_exit_shutter import pooled_preview, shutter
+from src.adapters.minigrid_exit_shutter import _heading, pooled_preview, shutter
 from src.adapters.minigrid_exit_vision import EXTRA, ExitVision, exit_features
 from src.adapters.minigrid_return_gru import Episode, Observation
 from src.shared.torch_runtime import require_torch
@@ -126,7 +126,7 @@ class ExitRecall:
         )
 
     def step(
-        self, sensed: Observation, hidden: Any, *, reset: bool = False
+        self, sensed: Observation, hidden: Any, *, reset: bool = False, indexed: bool = False
     ) -> tuple[int, Any, Bits, Bits]:
         """Reset ablation discards only the visual GRU, preserving the last glimpse."""
         torch = require_torch()
@@ -135,9 +135,28 @@ class ExitRecall:
         inputs = frame[-EXTRA:] + previous
         with torch.no_grad():
             x = torch.tensor([[inputs]], dtype=torch.float32, device="cpu")
-            logits, state = self._forward(x, None if reset else visual_state)
+            if indexed:
+                if reset:
+                    raise ValueError("select one visual intervention")
+                heading = _heading(sensed[-1])
+                logits, state = self._indexed(x, visual_state, heading)
+            else:
+                logits, state = self._forward(x, None if reset else visual_state)
             if not torch.isfinite(logits).all() or not torch.isfinite(state).all():
                 raise ValueError("nonfinite visual inference")
             repaired = frame[:-2] + tuple(float(b) for b in (logits[0, 0] >= 0).tolist())
         action, policy_state = self.vision.act_features(repaired, policy_state)
+        if indexed:
+            state = (state, heading)
         return action, (policy_state, state, pooled_preview(sensed)), repaired, inputs
+
+    def _indexed(self, x: Any, visual_state: Any, heading: int) -> tuple[Any, Any]:
+        """Advance four independent views with shared weights and read only the current one."""
+        bank, source = (None, heading) if visual_state is None else visual_state
+        # A turn lies between the preview and this prediction. Write the
+        # preview to its own view, even when the current heading has changed.
+        batch = x.new_zeros((4, 1, EXTRA + 2))
+        batch[source, :, EXTRA:] = x[0, :, EXTRA:]
+        batch[heading, :, :EXTRA] = x[0, :, :EXTRA]
+        logits, bank = self._forward(batch, bank)
+        return logits[heading : heading + 1], bank

@@ -102,6 +102,8 @@ def _fit_vision(
     report: Row,
     policies: dict[int, ReturnGRU],
     rich: dict[int, ExitVision],
+    *,
+    seeds: tuple[int, ...] = vision.SEEDS,
 ) -> tuple[base.Trace, ...]:
     """Recreate the same TRAIN trajectories and frozen rich policies for both studies."""
     if (
@@ -112,7 +114,9 @@ def _fit_vision(
         len(balance.TRAIN),
     ) != (12, 64, 32, 8, 4):
         raise ValueError("unexpected schedule")
-    for seed in vision.SEEDS:
+    if seeds not in (vision.SEEDS, tuple(range(64, 88))):
+        raise ValueError("unexpected fit seeds")
+    for seed in seeds:
         train.guard()
         policies[seed] = ReturnGRU(seed=seed, association=True)
     originals = balance._train(train, {"association": policies}, balanced_arms=("association",))

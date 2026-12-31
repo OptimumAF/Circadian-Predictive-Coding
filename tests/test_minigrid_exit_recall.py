@@ -128,3 +128,58 @@ def test_preserve_existing_receipt(tmp_path):
     with pytest.raises(FileExistsError):
         study.main(["--output", str(output)])
     assert output.read_bytes() == b"keep"
+
+
+def test_indexed_state_writes_previous_view_and_advances_every_direction():
+    torch = pytest.importorskip("torch")
+    model = ExitRecall(ExitVision(ReturnGRU(), seed=64, rich=True), seed=64)
+    before = model.digest()
+    with torch.no_grad():
+        bank = None
+        separate = [None] * 4
+        previous = 3
+        for heading, preview in ((3, (0, 0)), (0, (1, 0)), (0, (0, 0)), (3, (0, 1)), (1, (0, 0))):
+            x = torch.tensor([[[1.0, 0.0, 0.0, 0.0, 1.0, *preview]]])
+            result, states = model._indexed(x, bank, heading)
+            for direction in range(4):
+                other = x.clone()
+                if direction != previous:
+                    other[..., 5:] = 0
+                logits, separate[direction] = model._forward(other, separate[direction])
+                torch.testing.assert_close(
+                    states[:, direction : direction + 1], separate[direction]
+                )
+                if direction == heading:
+                    torch.testing.assert_close(result, logits)
+            previous, bank = heading, (states, heading)
+    assert model.digest() == before
+
+
+def test_indexed_camera_starts_empty_and_keeps_action_memory_separate():
+    torch = pytest.importorskip("torch")
+    vision = ExitVision(ReturnGRU(seed=64, association=True), seed=64, rich=True)
+    model = ExitRecall(vision, seed=64)
+    reference = hidden = None
+    for heading in (3, 0, 1, 2, 3):
+        obs = frame(2, 3)[:-1] + (2 * heading / 3 - 1,)
+        _, hidden, _, _ = model.step(obs, hidden, indexed=True)
+        _, reference = vision.act(obs, reference)
+        assert all(torch.equal(a, b) for a, b in zip(reference, hidden[0], strict=True))
+        assert hidden[1][1] == heading
+    _, fresh, _, inputs = model.step(frame(2, 3), None, indexed=True)
+    assert inputs[-2:] == (0.0, 0.0) and not torch.count_nonzero(fresh[1][0])
+    with pytest.raises(ValueError, match="intervention"):
+        model.step(frame(2, 3), None, indexed=True, reset=True)
+
+
+def test_indexed_schedule_separates_reproduced_and_new_initializations(monkeypatch):
+    plan = study.describe(indexed=True)
+    groups = plan["seeds"]["model"]
+    assert groups == {"indexed": tuple(range(64, 88)), "recall": tuple(range(76, 88))}
+    assert plan["limits"]["updates"] == 24 * (384 + 192 + 192)
+    assert sum(map(len, groups.values())) * 400 + 32 == plan["limits"]["resets"]
+    assert study.describe()["study"] == "R4.2-632"
+    monkeypatch.setattr(study, "require_torch", lambda: SimpleNamespace(get_num_threads=lambda: 2))
+    result = study.run(indexed=True)
+    assert "one_frame" not in result and result["status"] == "incomplete"
+    assert set(result["arms"]) == set(groups) and not result["training"]
