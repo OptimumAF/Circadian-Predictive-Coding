@@ -39,10 +39,10 @@ def _owned_inputs(layout: MiniGridKeyDoorLayout, cue: str) -> tuple[MiniGridKeyD
     return owned, cue
 
 
-def _rotated(position: tuple[int, int], turns: int) -> tuple[int, int]:
+def _rotated(position: tuple[int, int], turns: int, width: int) -> tuple[int, int]:
     x, y = position
     for _ in range(turns):
-        x, y = 6 - y, x
+        x, y = width - 1 - y, x
     return x, y
 
 
@@ -60,15 +60,22 @@ _FLOOR_SPANS = MappingProxyType(
 
 def _floor_cells(layout: MiniGridKeyDoorLayout) -> Iterator[tuple[int, int]]:
     """Carve the approach and space for the cue and keys in unrotated coordinates."""
-    if layout.geometry.startswith("bend_"):
+    if layout.geometry.startswith(("bend_", "switch_")):
         for row in range(3, layout.start_row + 1):
             yield 4, row
-        for row in range(5, layout.branch_row + 1):
+        switchback = layout.switch_side != 0
+        first = layout.branch_row if switchback else 5
+        for row in range(first, layout.branch_row + 1):
             yield 3, row
             yield 5, row
         yield 3, layout.start_row
-        # Keep the elbow identical for both exit rows. The wall alongside
-        # the stem at row 4 forces a turn and a two-step lateral approach.
+        # Row 4 forces the turn. Both door choices share the same corners.
+        if switchback:
+            # A one-step lateral leg leaves room for the extra turn under the
+            # same action cap. Keep row 4 closed to separate it from the keys.
+            for row in (1, 2, 3):
+                yield 4 + layout.switch_side, row
+            return
         side = -1 if layout.exit_column == 1 else 1
         yield 4 + side, 3
         for row in (2, 3, 4):
@@ -103,7 +110,8 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
     from minigrid.core.world_object import Ball, Door, Goal, Key, Wall
 
     bent = owned.geometry.startswith("bend_")
-    width = 9 if bent else 7
+    switchback = owned.switch_side != 0
+    width = 9 if bent or switchback else 7
     center = width // 2
 
     class NeutralDoor(Door):
@@ -139,26 +147,35 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
             self.reward_range = (-1, 1)
 
         def _gen_grid(self, width: int, height: int) -> None:
+            def rotate(cell: tuple[int, int]) -> tuple[int, int]:
+                return _rotated(cell, owned.rotation, width)
+
             self.grid = Grid(width, height)
             for x in range(width):
                 for y in range(height):
                     self.grid.set(x, y, Wall(owned.wall_color))
             for cell in _floor_cells(owned):
-                self.grid.set(*_rotated(cell, owned.rotation), None)
+                self.grid.set(*rotate(cell), None)
             left = "red" if owned.swap_keys else "blue"
             right = "blue" if owned.swap_keys else "red"
-            self.put_obj(Key(left), *_rotated((center - 1, owned.branch_row), owned.rotation))
-            self.put_obj(Key(right), *_rotated((center + 1, owned.branch_row), owned.rotation))
+            self.put_obj(Key(left), *rotate((center - 1, owned.branch_row)))
+            self.put_obj(Key(right), *rotate((center + 1, owned.branch_row)))
             door = (owned.exit_column, owned.exit_row)
             goal = (owned.exit_column, 0)
-            if bent:
-                goal = (0 if owned.exit_column == 1 else width - 1, owned.exit_row)
-            self.put_obj(NeutralDoor(), *_rotated(door, owned.rotation))
-            self.put_obj(Goal(), *_rotated(goal, owned.rotation))
+            if bent or switchback:
+                # The goal always lies one step straight through the door.
+                landing = (
+                    center + owned.switch_side
+                    if switchback
+                    else (2 if owned.exit_column < center else 6)
+                )
+                goal = (2 * owned.exit_column - landing, owned.exit_row)
+            self.put_obj(NeutralDoor(), *rotate(door))
+            self.put_obj(Goal(), *rotate(goal))
             cue_position = (1 if owned.context == "G_train" else center - 1, owned.start_row)
-            self._cue_position = _rotated(cue_position, owned.rotation)
+            self._cue_position = rotate(cue_position)
             self.put_obj(Ball(cue), *self._cue_position)
-            self.agent_pos = _rotated((center, owned.start_row), owned.rotation)
+            self.agent_pos = rotate((center, owned.start_row))
             self.agent_dir = (3 + owned.rotation) % 4
             self.mission = MISSION
             self._cue_removed = False

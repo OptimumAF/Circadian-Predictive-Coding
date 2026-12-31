@@ -25,6 +25,8 @@ class _Spacing(NamedTuple):
     exit_column: int = 3
     geometry: str = "open"
     exit_row: int = 1
+    rotation: int = 0
+    switch_side: int = 0
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
@@ -138,6 +140,44 @@ _BEND_PROBES = MappingProxyType(
         **_bend_rooms("bend_deep", "probe_test", 7, 6),
     }
 )
+
+
+def _switch_rooms(geometry: str, role: str, start: int, branch: int) -> dict[str, _Spacing]:
+    """Hold the two forced turns fixed while varying the door at the last junction."""
+    return {
+        f"{geometry}_{side}_{offset}{'_swap' if swapped else ''}": _Spacing(
+            start,
+            branch,
+            swapped,
+            "grey" if role == "train" else "yellow",
+            role,
+            exit_column=4 + direction * offset,
+            geometry=geometry,
+            switch_side=direction,
+        )
+        for side, direction in (("left", -1), ("right", 1))
+        for offset in (2, 0)
+        for swapped in (False, True)
+    }
+
+
+_SWITCH_TRAIN = MappingProxyType(_switch_rooms("switch_train", "train", 6, 5))
+_SWITCH_PROBES = MappingProxyType(
+    {
+        **_switch_rooms("switch_long", "probe_test", 7, 5),
+        **_switch_rooms("switch_deep", "probe_test", 7, 6),
+    }
+)
+
+# A context names one immutable physical orientation. Only square probe rooms rotate.
+_ORIENTED_PROBES = MappingProxyType(
+    {
+        f"{name}_r{turn}": room._replace(rotation=turn)
+        for rooms in (_BEND_PROBES, _SWITCH_PROBES)
+        for turn in (1, 2, 3)
+        for name, room in rooms.items()
+    }
+)
 _SPACING = MappingProxyType(
     {
         **_SPACING_ROOMS,
@@ -149,6 +189,9 @@ _SPACING = MappingProxyType(
         **_GEOMETRY_PROBES,
         **_BEND_TRAIN,
         **_BEND_PROBES,
+        **_SWITCH_TRAIN,
+        **_SWITCH_PROBES,
+        **_ORIENTED_PROBES,
     }
 )
 
@@ -204,11 +247,11 @@ class MiniGridKeyDoorLayout:
         ):
             raise ValueError("wall_color must be grey, blue, red or yellow")
         if spacing is not None and (
-            self.rotation != 0
+            self.rotation != spacing.rotation
             or self.swap_keys != spacing.swap_keys
             or self.wall_color != spacing.wall_color
         ):
-            raise ValueError("spacing contexts require their fixed unrotated layout")
+            raise ValueError("spacing contexts require their fixed layout")
         if self.context in ("F-blue", "F-red") and (
             self.rotation != 0 or self.swap_keys is not False or self.wall_color != "grey"
         ):
@@ -249,6 +292,12 @@ class MiniGridKeyDoorLayout:
         return spacing.exit_row if spacing is not None else 1
 
     @property
+    def switch_side(self) -> int:
+        """Return the unrotated switchback side (-1 left, +1 right) or 0 elsewhere."""
+        spacing = _SPACING.get(self.context)
+        return spacing.switch_side if spacing is not None else 0
+
+    @property
     def spacing_role(self) -> str | None:
         """Only the extended spacing contexts bind an exclusive role here."""
         spacing = _SPACING.get(self.context)
@@ -259,6 +308,7 @@ def _spacing_layout(context: str) -> MiniGridKeyDoorLayout:
     spec = _SPACING[context]
     return MiniGridKeyDoorLayout(
         context,
+        rotation=spec.rotation,
         branch_row=spec.branch_row,
         swap_keys=spec.swap_keys,
         wall_color=spec.wall_color,
@@ -308,6 +358,30 @@ def predefined_bend_train_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_bend_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Reserve the longer approach and deeper key branch for transfer."""
     return tuple(_spacing_layout(context) for context in _BEND_PROBES)
+
+
+def _oriented_layouts(
+    rooms: MappingProxyType[str, _Spacing], rotation: int
+) -> tuple[MiniGridKeyDoorLayout, ...]:
+    if type(rotation) is not int or not 0 <= rotation <= 3:
+        raise ValueError("rotation must be a native integer in 0..3")
+    suffix = f"_r{rotation}" if rotation else ""
+    return tuple(_spacing_layout(context + suffix) for context in rooms)
+
+
+def predefined_rotated_bend_layouts(rotation: int) -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Replay the bend probes under a specified number of clockwise quarter-turns."""
+    return _oriented_layouts(_BEND_PROBES, rotation)
+
+
+def predefined_switchback_train_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Return short north-facing two-turn demonstrations in both key orders."""
+    return tuple(_spacing_layout(context) for context in _SWITCH_TRAIN)
+
+
+def predefined_switchback_probe_layouts(rotation: int) -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Reserve both longer two-turn approaches under a fixed physical rotation."""
+    return _oriented_layouts(_SWITCH_PROBES, rotation)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

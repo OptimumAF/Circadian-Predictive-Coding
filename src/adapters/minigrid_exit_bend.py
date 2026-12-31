@@ -79,12 +79,19 @@ class BendRecall(ExitRecall):
     No preview means zero correction in every context, including straight rooms.
     """
 
+    channels = 4
+    demo_limit = 16
+    split = staticmethod(split_view)
+    intervention = staticmethod(intervene)
+
     def __init__(self, vision: ExitVision, *, seed: int) -> None:
         super().__init__(vision, seed=seed, anchored=True)
         torch = require_torch()
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(seed)
-            self.write = torch.nn.Linear(4, WIDTH, bias=False, device="cpu", dtype=torch.float32)
+            self.write = torch.nn.Linear(
+                self.channels, WIDTH, bias=False, device="cpu", dtype=torch.float32
+            )
         self.read = torch.nn.Parameter(
             torch.zeros((64, WIDTH, 7), device="cpu", dtype=torch.float32)
         )
@@ -107,7 +114,11 @@ class BendRecall(ExitRecall):
 
     def fit_bends(self, demos: tuple[Episode, ...], guard: Callable[[], None]) -> dict[str, float]:
         """Train on equal length routes. Only scores below a unit action margin need repair."""
-        if self.bend_attempted or not 1 <= len(demos) <= 16 or not 1 <= len(demos[0]) <= 16:
+        if (
+            self.bend_attempted
+            or not 1 <= len(demos) <= self.demo_limit
+            or not 1 <= len(demos[0]) <= 16
+        ):
             raise ValueError("expected one bounded bend fit")
         torch = require_torch()
         frames, contexts, actions, frozen = [], [], [], []
@@ -120,13 +131,15 @@ class BendRecall(ExitRecall):
                 guard()
                 if type(action) is not int or not 0 <= action < 7:
                     raise ValueError("expected native action")
-                central, preview, context = split_view(bend_view(obs), initial)
+                central, preview, context = self.split(bend_view(obs), initial)
                 scores, state, _, _ = self.scores(central, state, indexed=True)
                 frames.append(preview)
                 contexts.append(context)
                 actions.append(action)
                 frozen.append(scores)
-        x = torch.tensor(frames, dtype=torch.float32, device="cpu").view(len(demos), -1, 4)
+        x = torch.tensor(frames, dtype=torch.float32, device="cpu").view(
+            len(demos), -1, self.channels
+        )
         indices = torch.tensor(contexts, device="cpu").view(len(demos), -1)
         targets = torch.tensor(actions, device="cpu")[:, None]
         baseline = torch.stack(frozen)
@@ -170,10 +183,12 @@ class BendRecall(ExitRecall):
             raise ValueError("the frozen policy requires indexed recall")
         torch = require_torch()
         state, memory, initial = (None, None, _heading(sensed[-1])) if hidden is None else hidden
-        center, preview, context = split_view(sensed, initial)
+        center, preview, context = self.split(sensed, initial)
         scores, state, frame, inputs = self.scores(center, state, indexed=True)
         with torch.no_grad():
-            x = torch.tensor([[intervene(preview, mode)]], dtype=torch.float32, device="cpu")
+            x = torch.tensor(
+                [[self.intervention(preview, mode)]], dtype=torch.float32, device="cpu"
+            )
             indices = torch.tensor([[context]], device="cpu")
             correction, memory = self._residual(x, indices, None if mode == "reset" else memory)
             logits = scores + correction[0, 0]

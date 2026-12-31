@@ -183,6 +183,46 @@ def _probe(train: base.Study, report: Row, seed: int, model: BendRecall) -> None
         raise ValueError("bend update budget changed")
 
 
+def _fit_reference(
+    train: base.Study,
+    shifted: base.Study,
+    cap: base.Study,
+    bends: base.Study,
+    report: Row,
+    policies: dict[int, ReturnGRU],
+    rich: dict[int, ExitVision],
+    models: dict[int, BendRecall],
+    seeds: tuple[int, ...],
+) -> tuple[base.Trace, ...]:
+    """Replay the original TRAIN schedule without consulting any probe outcomes."""
+    guard = train.guard
+    data = prior._fit_vision(train, shifted, report, policies, rich, seeds=seeds)
+    expanded = sequences(data, guard) + sequences(geometry._demonstrate(cap), guard)
+    demos = tuple(bends.play(r, c, "teacher", "bend_train") for r in TRAIN for c in CUES)
+    balance._check_work(bends, 16, training=True)
+    if any(len(t) != 15 or sum(r for _, _, r in t) <= 0 for t in demos):
+        raise ValueError("unsuccessful bend demonstration")
+    for seed, visual in rich.items():
+        guard()
+        model = models[seed] = BendRecall(visual, seed=seed)
+        fit = model.fit(expanded, guard, augmented=True)
+        frozen = ExitRecall.digest(model)
+        learned = model.fit_bends(demos, guard)
+        if (
+            fit["examples"] != 2814
+            or learned["examples"] != 240
+            or model.bend_updates != UPDATES
+            or model.bend_attempted != UPDATES
+            or ExitRecall.digest(model) != frozen
+            or visual.digest() != report["rich"][seed]["weights"]
+        ):
+            raise ValueError("unexpected fit work or frozen parameter change")
+        report["straight"]["fits"][seed] = dict(
+            repair=fit, frozen=frozen, bend=learned, weights=model.digest()
+        )
+    return demos
+
+
 def run() -> Row:
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
@@ -228,30 +268,7 @@ def run() -> Row:
                 len(geometry.VIEWS),
             ) != (24, 8, 32, 4, 24, 6):
                 raise ValueError("unexpected bend schedule")
-            data = prior._fit_vision(train, shifted, report, policies, rich, seeds=SEEDS)
-            expanded = sequences(data, guard) + sequences(geometry._demonstrate(cap), guard)
-            demos = tuple(bends.play(r, c, "teacher", "bend_train") for r in TRAIN for c in CUES)
-            balance._check_work(bends, 16, training=True)
-            if any(len(t) != 15 or sum(r for _, _, r in t) <= 0 for t in demos):
-                raise ValueError("unsuccessful bend demonstration")
-            for seed, visual in rich.items():
-                guard()
-                model = models[seed] = BendRecall(visual, seed=seed)
-                fit = model.fit(expanded, guard, augmented=True)
-                frozen = ExitRecall.digest(model)
-                learned = model.fit_bends(demos, guard)
-                if (
-                    fit["examples"] != 2814
-                    or learned["examples"] != 240
-                    or model.bend_updates != UPDATES
-                    or model.bend_attempted != UPDATES
-                    or ExitRecall.digest(model) != frozen
-                    or visual.digest() != report["rich"][seed]["weights"]
-                ):
-                    raise ValueError("unexpected fit work or frozen parameter change")
-                report["straight"]["fits"][seed] = dict(
-                    repair=fit, frozen=frozen, bend=learned, weights=model.digest()
-                )
+            _fit_reference(train, shifted, cap, bends, report, policies, rich, models, SEEDS)
             for seed, model in models.items():
                 _probe(train, report, seed, model)
             guard()
