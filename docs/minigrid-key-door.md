@@ -2060,3 +2060,117 @@ through five actions here. The experiment does not establish that
 the network can learn when to look without the shutter, or retain
 the later signal over longer delays. No final-layout D episodes
 were used.
+
+### Can the network learn when to store the exit?
+
+In [study #663](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/663)
+the network learned when to write from the original seven-by-seven
+camera. **It matched the fixed shutter on every wide route but missed
+96 of 1,536 narrower replays.** Those misses occurred before or at the
+exit decision. The agent still remembered the cue, picked up the
+correct key on time and realigned in every probe.
+
+#### Learning to wait
+
+A small network scores left and right against a wait score of zero.
+It sees closed-door occupancy in all seven columns across all depths,
+including a separate encoding of the agent's row. It also sees the
+positions of keys and the local flanks, carried object and front cell.
+A copy of the previous local scene supplies short-term context.
+Pooling the non-door features across reflections prevents the model
+from using the side of the opening it just passed as a shortcut for
+the exit. The same eight hidden units score each reflection.
+
+The network gets one write. It can spend that write even on the first
+frame or with no door in view. It gets no clock, turn detector, heading,
+action history, route label or shutter signal. The existing navigation
+path still masks remote and side doors to prevent a second route for
+exit information. It keeps front contact for unlocking. The frozen
+cue policy and the #660 action correction retain their original
+pickup and realignment behavior.
+
+**Training supplies timing supervision.** On the short demonstrations,
+the longer of the two forward runs between the last three turns
+leads to the exit decision. We label the first frame of that run
+with the following expert turn and label the other frames wait.
+This annotation uses TRAIN actions only. The experiment tests whether
+a visual policy can transfer that timing to new distances and orders.
+Learning the acquisition objective from reward alone remains open.
+
+The [frozen protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/663#issuecomment-8264143479)
+uses the #660 partitions, with each held order and its mirror absent
+from training. Each arm fits the same 400-parameter visual scorer
+and 3,632-parameter recurrent action correction on 16 demonstrations.
+Both receive 240 frames, 96 scorer updates and 192 correction updates.
+The control uses the #660 shutter to decide **when** to write and
+the network to decide **which side**. All 24 paired fits had identical
+weights, including the action correction. Only the timing decision
+differs at test.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --learn-gate --describe
+python -B -m scripts.run_minigrid_turn_transfer --learn-gate --output gate.json
+python -B -m pytest -q tests/test_minigrid_gate_pixels.py tests/test_minigrid_exit_gate.py
+```
+
+#### Wider passages
+
+Each of the 12 seeds solved all 128 held trials with learned timing.
+The two arms took identical actions on all 3,072 wide trials.
+The learned gate wrote the visible side on the first frame after
+the first corner on one-bend routes and after the second corner on
+switchbacks. That left three or five actions before the one-bend
+choice and two on switchbacks. There were no writes on blank views
+through the decision.
+
+| Acquisition | Held reached choice | Held correct choice | Held solved | Familiar solved | Both exits solved | Held return |
+|---|---:|---:|---:|---:|---:|---:|
+| Learned | 1,536 | 1,536 | 1,536 | 1,536 | 1,536 | 153.6 |
+| Fixed shutter | 1,536 | 1,536 | 1,536 | 1,536 | 1,536 | 153.6 |
+| First unequal side scores | 948 | 682 | 682 | 694 | 504 | 68.2 |
+| Exchanged write | 1,536 | 0 | 0 | 0 | 0 | 0 |
+| Erased trace | 1,536 | 744 | 384 | 384 | 0 | 38.4 |
+
+Counts are out of 1,536. The last three rows intervene on the
+learned model with its weights frozen.
+
+- **Removing wait** forced the first unequal side scores to consume
+  the write. This moved 1,920 writes earlier across both sets. Only
+  224 of those trials succeeded. All 1,152 trials with unchanged
+  timing succeeded. Among held trials, 384 failed at the first
+  corner, 204 at the second and 266 at the exit choice. This test
+  changes which image supplies the side as well as the storage delay.
+- **Exchanging the write** reproduced the opposite exit's input to
+  the recurrent correction through the decision and reversed all
+  3,072 choices. Actions before the decision stayed unchanged.
+- **Erasing the stored signal** between steps preserved the incoming
+  evidence. The agent reached every junction but solved only 384 held
+  trials. Another 360 made the correct choice and then turned away
+  from the lock.
+
+#### Where learned acquisition failed
+
+| Narrow replay | Learned | Fixed shutter |
+|---|---:|---:|
+| One bend, longer start | 384/384 | 384/384 |
+| One bend, deeper approach | 288/384 | 384/384 |
+| Switchback, longer start | 384/384 | 384/384 |
+| Switchback, deeper approach | 384/384 | 384/384 |
+
+Every seed missed the same eight cases. All came from the fit trained
+on repeated turns, in the deeper one-bend room, when the key turn
+opposed the first corner. The fixed control wrote on frame eight
+(counting from zero). The learned gate made no write through the
+choice. All 48 held trials in that subset took the wrong exit.
+The 48 familiar trials chose correctly but turned away from the lock.
+This isolates a missed acquisition. The observation that it tracks
+key direction does not establish which pixel caused it.
+
+The [execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/663#issuecomment-8264477753)
+cover 18,504 closed episodes, 940 teacher actions, 352,512 policy
+actions, 23,040 updates, 643.39 seconds and 417,374,208 bytes of
+peak sampled process RSS. Cue choice, timing, pickup and realignment
+were correct in all 18,432 probe episodes, including interventions.
+All 7,168 failures were timeouts. No final-layout D episodes were
+used. The narrow regression and the short retention intervals limit
+generalization beyond this comparison.
