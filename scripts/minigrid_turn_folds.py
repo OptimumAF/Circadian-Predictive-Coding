@@ -12,14 +12,16 @@ from src.core.minigrid_key_door import (
 def pattern(room: MiniGridKeyDoorLayout) -> str:
     """List the three egocentric turns after key realignment, including facing the door."""
     if room.geometry.startswith("bend_"):
-        first = "L" if room.exit_column < 4 else "R"
+        first = "L" if room.exit_column < room.center_column else "R"
         opposite = "R" if first == "L" else "L"
         # The far exit reverses the first turn. The near exit repeats it.
         return first + (opposite + first if room.exit_row == 2 else first + opposite)
     if room.geometry.startswith("switch_"):
         first = "L" if room.switch_side < 0 else "R"
         opposite = "R" if first == "L" else "L"
-        return first + opposite + (opposite if room.exit_column == 4 else first)
+        lane = room.center_column + room.switch_side * room.lateral_steps
+        outer = (room.exit_column - lane) * room.switch_side > 0
+        return first + opposite + (first if outer else opposite)
     raise ValueError("expected a bend or switchback room")
 
 

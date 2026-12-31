@@ -28,6 +28,7 @@ class _Spacing(NamedTuple):
     rotation: int = 0
     switch_side: int = 0
     corner_row: int = 3
+    lateral_steps: int = 0
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
@@ -192,6 +193,30 @@ def _length_rooms() -> dict[str, _Spacing]:
 
 _LENGTH_PROBES = MappingProxyType(_length_rooms())
 
+
+def _lateral_rooms() -> dict[str, _Spacing]:
+    """Pair each wider crossing with both doors and key orders at two cue delays."""
+    rooms: dict[str, _Spacing] = {}
+    for family, make_rooms, widths in (
+        ("bend", _bend_rooms, (3, 5)),
+        ("switch", _switch_rooms, (2, 5)),
+    ):
+        for steps in widths:
+            for delay in (1, 6):
+                name = f"{family}_w{steps}_d{delay}"
+                group = make_rooms(name, "probe_test", 5 + delay, 5)
+                for context, room in group.items():
+                    side = room.switch_side or (-1 if room.exit_column < 4 else 1)
+                    # The return lane ends between the two switchback exits.
+                    offset = steps - 1 if room.switch_side and room.exit_column == 4 else steps + 1
+                    rooms[context] = room._replace(
+                        exit_column=7 + side * offset, lateral_steps=steps
+                    )
+    return rooms
+
+
+_LATERAL_PROBES = MappingProxyType(_lateral_rooms())
+
 # A context names one immutable physical orientation. Only square probe rooms rotate.
 _ORIENTED_PROBES = MappingProxyType(
     {
@@ -216,6 +241,7 @@ _SPACING = MappingProxyType(
         **_SWITCH_PROBES,
         **_ORIENTED_PROBES,
         **_LENGTH_PROBES,
+        **_LATERAL_PROBES,
     }
 )
 
@@ -328,10 +354,33 @@ class MiniGridKeyDoorLayout:
         return spacing.corner_row if spacing is not None else 3
 
     @property
+    def is_lateral_probe(self) -> bool:
+        return self.context in _LATERAL_PROBES
+
+    @property
+    def center_column(self) -> int:
+        """Locate the start column before rotation."""
+        if self.is_lateral_probe:
+            return 7
+        return 4 if self.geometry.startswith(("bend_", "switch_")) else 3
+
+    @property
+    def lateral_steps(self) -> int:
+        """Count forward moves between the first corner and the next turn."""
+        if self.is_lateral_probe:
+            return _LATERAL_PROBES[self.context].lateral_steps
+        if self.switch_side:
+            return 1
+        return 2 if self.geometry.startswith("bend_") else 0
+
+    @property
     def action_limit(self) -> int:
         """Give each length probe exactly enough actions to complete its shortest route."""
         # Both paths require nine actions beyond their start row count, including
         # pickup, realignment, the three turns, opening the door and reaching the goal.
+        if self.is_lateral_probe:
+            original = 1 if self.switch_side else 2
+            return self.start_row + 9 + self.lateral_steps - original
         return self.start_row + 9 if self.context in _LENGTH_PROBES else 16
 
     @property
@@ -424,6 +473,11 @@ def predefined_switchback_probe_layouts(rotation: int) -> tuple[MiniGridKeyDoorL
 def predefined_length_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Four bend and six switchback lengths, paired across exits and key orders."""
     return tuple(_spacing_layout(context) for context in _LENGTH_PROBES)
+
+
+def predefined_lateral_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Reserve longer lateral crossings with both mirrors, key orders and exit positions."""
+    return tuple(_spacing_layout(context) for context in _LATERAL_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

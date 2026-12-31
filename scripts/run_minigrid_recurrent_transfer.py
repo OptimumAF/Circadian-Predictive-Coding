@@ -128,6 +128,8 @@ class Study:
         controller: str,
         group: str,
         model: RecurrentPolicy | None = None,
+        *,
+        glimpse: str = "original",
     ) -> Trace:
         self.guard()
         if self.work.resets_attempted >= RESETS:
@@ -148,7 +150,12 @@ class Study:
         )
         self.rows.append(row)
         self.work.resets_attempted += 1
-        episode = MiniGridKeyDoor(layout, cue, seed, layout.action_limit, role=role, episode_id=uid)
+        camera: dict[str, Any] = {}
+        if glimpse != "original":
+            camera["glimpse"] = glimpse
+        episode = MiniGridKeyDoor(
+            layout, cue, seed, layout.action_limit, role=role, episode_id=uid, **camera
+        )
         self.work.resets_returned += 1
         try:
             with episode:
@@ -163,6 +170,8 @@ class Study:
                 )
         finally:
             receipt = episode.report
+            if "visible_doors" in receipt:
+                row.update(glimpse=receipt["glimpse"], visible_doors=receipt["visible_doors"])
             for name in (
                 "closed",
                 "terminated",

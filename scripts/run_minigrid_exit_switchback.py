@@ -123,7 +123,7 @@ def _audit(trace: base.Trace, row: Row, room: MiniGridKeyDoorLayout, camera: Cam
     if initial != (3 + room.rotation) % 4:
         raise ValueError("incorrect initial heading")
     double = room.geometry.startswith("switch_")
-    first = int(room.switch_side > 0) if double else int(room.exit_column > 4)
+    first = int(room.switch_side > 0) if double else int(room.exit_column > room.center_column)
     key = row["target"]
     prefix = (
         [2] * (room.start_row - room.branch_row)
@@ -131,11 +131,13 @@ def _audit(trace: base.Trace, row: Row, room: MiniGridKeyDoorLayout, camera: Cam
         + [2] * (room.branch_row - room.corner_row)
     )
     corner = len(prefix)
+    prefix.extend([first] + [2] * room.lateral_steps)
+    second = len(prefix)
     if double:
-        prefix.extend([first, 2, 1 - first] + [2] * (room.corner_row - room.exit_row))
-        target = first if room.exit_column != 4 else 1 - first
+        prefix.extend([1 - first] + [2] * (room.corner_row - room.exit_row))
+        outer = abs(room.exit_column - room.center_column) > room.lateral_steps
+        target = first if outer else 1 - first
     else:
-        prefix.extend([first, 2, 2])
         target = first if room.exit_row == 4 else 1 - first
     decision = len(prefix)
     actions = row["actions"]
@@ -144,7 +146,7 @@ def _audit(trace: base.Trace, row: Row, room: MiniGridKeyDoorLayout, camera: Cam
     row.update(
         initial=initial,
         turned=actions[: corner + 1] == prefix[: corner + 1],
-        second=double and actions[: corner + 3] == prefix[: corner + 3],
+        second=double and actions[: second + 1] == prefix[: second + 1],
         reached=reached,
         choice=chosen,
         target_choice=target,

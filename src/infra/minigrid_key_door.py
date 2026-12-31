@@ -12,6 +12,7 @@ from types import MappingProxyType
 from typing import Any
 
 from src.core.minigrid_key_door import MISSION, MiniGridKeyDoorLayout
+from src.infra.minigrid_lateral_camera import register_glimpse
 from src.infra.minigrid_memory import _MiniGridEpisode, _encode_observation, _require_minigrid
 
 
@@ -62,24 +63,28 @@ def _floor_cells(layout: MiniGridKeyDoorLayout) -> Iterator[tuple[int, int]]:
     """Carve the approach and space for the cue and keys in unrotated coordinates."""
     if layout.geometry.startswith(("bend_", "switch_")):
         corner = layout.corner_row
+        center = layout.center_column
         for row in range(corner, layout.start_row + 1):
-            yield 4, row
+            yield center, row
         switchback = layout.switch_side != 0
         first = layout.branch_row if switchback else 5
         for row in range(first, layout.branch_row + 1):
-            yield 3, row
-            yield 5, row
-        yield 3, layout.start_row
-        # Both door choices share the same corners. A closed row between the
-        # key sockets and the lateral leg prevents a shortcut after pickup.
-        if switchback:
-            for row in range(1, corner + 1):
-                yield 4 + layout.switch_side, row
-            return
-        side = -1 if layout.exit_column == 1 else 1
-        yield 4 + side, corner
-        for row in range(corner - 1, corner + 2):
-            yield 4 + 2 * side, row
+            yield center - 1, row
+            yield center + 1, row
+        yield center - 1, layout.start_row
+        # Widen the key row symmetrically to expose both bend doors. The closed
+        # row ahead of the sockets keeps the first corner on the required path.
+        if not switchback:
+            for offset in range(2, layout.lateral_steps):
+                yield center - offset, layout.branch_row
+                yield center + offset, layout.branch_row
+        side = layout.switch_side or (-1 if layout.exit_column < center else 1)
+        for step in range(1, layout.lateral_steps):
+            yield center + step * side, corner
+        landing = center + layout.lateral_steps * side
+        first_row, last_row = (1, corner) if switchback else (corner - 1, corner + 1)
+        for row in range(first_row, last_row + 1):
+            yield landing, row
         return
     spans = _FLOOR_SPANS.get(layout.geometry)
     if spans is not None:
@@ -98,9 +103,25 @@ def _floor_cells(layout: MiniGridKeyDoorLayout) -> Iterator[tuple[int, int]]:
                 yield x, y
 
 
-def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_steps: int) -> Any:
+def _check_glimpse(layout: MiniGridKeyDoorLayout, glimpse: str) -> None:
+    if type(glimpse) is not str or (
+        glimpse != "original"
+        and (not layout.is_lateral_probe or glimpse not in ("registered7", "registered13"))
+    ):
+        raise ValueError("unexpected glimpse for this layout")
+
+
+def _make_key_door_environment(
+    layout: MiniGridKeyDoorLayout,
+    cue: str,
+    max_steps: int,
+    *,
+    glimpse: str = "original",
+    seen: list[int] | None = None,
+) -> Any:
     """Construct actual pinned native classes lazily; reset is owned by the port."""
     owned, cue = _owned_inputs(layout, cue)
+    _check_glimpse(owned, glimpse)
     if type(max_steps) is not int or not 1 <= max_steps <= owned.action_limit:
         raise ValueError(f"max_steps must be a native integer in 1..{owned.action_limit}")
     _require_minigrid()
@@ -111,8 +132,8 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
 
     bent = owned.geometry.startswith("bend_")
     switchback = owned.switch_side != 0
-    width = 9 if bent or switchback else 7
-    center = width // 2
+    center = owned.center_column
+    width = 2 * center + 1
 
     class NeutralDoor(Door):
         is_locked: bool
@@ -164,11 +185,8 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
             goal = (owned.exit_column, 0)
             if bent or switchback:
                 # The goal always lies one step straight through the door.
-                landing = (
-                    center + owned.switch_side
-                    if switchback
-                    else (2 if owned.exit_column < center else 6)
-                )
+                side = owned.switch_side or (-1 if owned.exit_column < center else 1)
+                landing = center + side * owned.lateral_steps
                 goal = (2 * owned.exit_column - landing, owned.exit_row)
             self.put_obj(NeutralDoor(), *rotate(door))
             self.put_obj(Goal(), *rotate(goal))
@@ -180,6 +198,24 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
             self.mission = MISSION
             self._cue_removed = False
             self._wrong_key = False
+
+        def gen_obs(self) -> Any:
+            # Keep the ordinary native view on every step except the paired-key glimpse.
+            obs = super().gen_obs()
+            if not owned.is_lateral_probe:
+                return obs
+            near = obs["image"]
+            if near[2, 6, 0] == near[4, 6, 0] == 5:
+                field = near
+                if glimpse == "registered13":
+                    # Same pose, same occlusion rules, no additional action or grid lookup.
+                    view, visible = super().gen_obs_grid(13)
+                    field = view.encode(visible)
+                if seen is not None:
+                    seen.append(int((field[:, -7:, 0] == 4).sum()))
+                if glimpse != "original":
+                    obs["image"] = register_glimpse(near, field)
+            return obs
 
         def step(self, action: Any) -> Any:
             if not self._cue_removed:
@@ -208,6 +244,7 @@ class MiniGridKeyDoor(_MiniGridEpisode):
         *,
         role: str = "train",
         episode_id: str = "minigrid-key-door",
+        glimpse: str = "original",
     ) -> None:
         owned, cue = _owned_inputs(layout, cue)
         if owned.spacing_role is not None and (type(role) is not str or role != owned.spacing_role):
@@ -220,6 +257,11 @@ class MiniGridKeyDoor(_MiniGridEpisode):
             raise ValueError("reserved probe contexts require the probe_train or probe_test role")
         if owned.context == "D" and role != "final_test":
             raise ValueError("heldout D requires the final_test role")
+        _check_glimpse(owned, glimpse)
+        seen: list[int] = []
+        camera: dict[str, Any] = {}
+        if owned.is_lateral_probe:
+            camera.update(glimpse=glimpse, seen=seen)
         super().__init__(
             seed,
             max_steps,
@@ -230,8 +272,10 @@ class MiniGridKeyDoor(_MiniGridEpisode):
             mission=MISSION,
             environment_id=ENVIRONMENT_ID,
             encoding_id=ENCODING_ID,
-            factory=lambda maximum: _make_key_door_environment(owned, cue, maximum),
+            factory=lambda maximum: _make_key_door_environment(owned, cue, maximum, **camera),
         )
         # Declared source configuration is audit metadata, never extra learner
         # input. The public first image already contains the visible colored cue.
         self._report.update(layout=asdict(owned), cue=cue)
+        if owned.is_lateral_probe:
+            self._report.update(glimpse=glimpse, visible_doors=seen)
