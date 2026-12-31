@@ -1826,3 +1826,118 @@ within two corridor families and six turn orders. It leaves open
 whether the agent can cross a wider lateral passage, handle another
 bend or remember an exit that falls outside the key-row view.
 No final-layout D episodes were used.
+
+### Can the frozen policy cross a wider lateral passage?
+
+[Study #657](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/657)
+lengthens the sideways crossing after the first corner. A one-bend
+route now crosses three or five cells instead of two. A switchback
+crosses two or five instead of one. The passage stays one cell wide
+along the crossing. The distance to the next turn is what changes.
+
+The 64 new rooms start facing north. The cue precedes the keys by
+one or six forward moves. The stem and the switchback return each
+take two. The one-bend rooms also have a wider, symmetric key alcove
+to keep both possible door positions in sight from the keys when
+the camera is wide enough. A synthetic shortest-path search checked
+that neither key choice gives a shortcut. Each probe allows exactly
+the required 16–24 actions.
+
+The [frozen protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/657#issuecomment-8262736269)
+reuses both strict turn-order splits from #651, including the mirror
+exclusion. Every fit sees both cues, key orders, directions and exit
+positions during testing. Each of 12 seeds contributes 128 held
+and 128 familiar trials per condition across the two fits. All
+crossing distances are new within their room family.
+
+**Why separate visibility from recognition.** A door can fall outside
+the camera or land on a pixel the old detector ignores. Three
+conditions distinguish these failures.
+
+- **Original** uses the unchanged seven-column camera and readout.
+- **Aligned 7** finds the end of the visible floor along the crossing
+  and translates the distant pixels to the columns used in training.
+  It has only the original image and leaves a clipped crossing alone.
+- **Aligned 13** uses the same translation with thirteen columns
+  at the key row. MiniGrid supplies a wider occlusion-masked view
+  from the same pose. Only the nearest seven rows are used. The
+  agent takes no extra action and receives its usual seven-by-seven
+  image. All other frames use the original field of view.
+
+The translation uses visible floor and walls. It moves both candidate
+exit positions together, without access to the route, cue label,
+map or target. It is a hand-designed camera change. The learned
+weights, heading alignment and eight exit channels remain fixed.
+Two further conditions pool or exchange the position signals after
+the wider image is aligned.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --lateral --describe
+python -B -m scripts.run_minigrid_turn_transfer --lateral --output lateral.json
+python -B -m pytest -q tests/test_minigrid_lateral_layouts.py tests/test_minigrid_lateral_transfer.py
+```
+
+#### Visibility and transfer results
+
+**The unchanged policy and camera solved 228 of 1,536 held-out
+trials.** Aligning the original pixels raised this to 516. With
+the wider aligned glimpse the same frozen policy solved all 1,536,
+including every trial with a five-step crossing. The previous 12
+backbone records, 24 strict fits and 1,536 intact replay records
+matched #651 exactly.
+
+| Route | Sideways steps | Original | Aligned 7 | Aligned 13 | Glimpse to choice with aligned 13 |
+|---|---:|---:|---:|---:|---:|
+| One bend | 3 | 88/384 | 88/384 | 384/384 | 9 |
+| One bend | 5 | 44/384 | 44/384 | 384/384 | 11 |
+| Switchback | 2 | 96/384 | 384/384 | 384/384 | 11 |
+| Switchback | 5 | 0/384 | 0/384 | 384/384 | 14 |
+
+The table combines the two cue delays, which had equal success
+counts within each row. On the two-step switchbacks the original
+camera saw both possible exit positions. The old detector treated
+the outer door as a one-bend signal and missed the inner door.
+Aligning those same pixels recovered 288 held trials. On every
+other crossing the original view contained no door at the keys.
+The two seven-column conditions then produced identical action
+sequences. The wider glimpse recovered the remaining 1,020 trials.
+
+| Condition | Held reached choice | Held solved | Familiar solved | Both exits solved | Held return |
+|---|---:|---:|---:|---:|---:|
+| Original | 576 | 228 | 228 | 0 | 22.8 |
+| Aligned 7 | 768 | 516 | 516 | 384 | 51.6 |
+| Aligned 13 | 1,536 | 1,536 | 1,536 | 1,536 | 153.6 |
+| Aligned 13 pooled | 1,536 | 748 | 748 | 0 | 74.8 |
+| Aligned 13 exchanged | 1,536 | 0 | 0 | 0 | 0 |
+
+Each count is out of 1,536. Each pair compares opposite exits under
+one fit, holding cue, key order, passage side and distances fixed.
+Individual seeds solved 8–22 of 128 held trials with the original
+camera, 32–46 with aligned 7 and 128 with aligned 13.
+
+The wider view supplied a single signal at the keys. The central
+histories matched through the choice in every opposite-exit pair.
+Exchanging exit positions reproduced the other room's input history
+and reversed all 3,072 choices. Pooling the positions made each
+pair's inputs identical. In 40 pairs the agent tried to move forward
+at the choice and failed in both rooms. All 40 occurred on five-step
+one-bend crossings, accounting for the pooled score below half.
+Neither intervention changed an earlier action.
+
+In all 15,360 new trials the agent turned toward the correct key on
+time, picked it up and immediately realigned. Changing the cue or
+key order under aligned 13 reversed the key turn and preserved the
+exit choice. All 9,304 failures were timeouts. The first missed
+step was at the first corner in 2,496 trials, the second corner in
+960 and the exit choice in 5,848.
+
+The [execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/657#issuecomment-8263046568)
+cover 16,968 closed episodes including reconstruction and replay,
+940 teacher actions, 327,936 policy actions, 13,824 updates,
+518.03 seconds and 407,089,152 bytes of peak sampled process RSS.
+
+The result establishes transfer of the frozen controller when the
+camera supplies a usable glimpse. The wider sensor and alignment
+were supplied by the experiment. The test leaves open whether the
+agent could find the exit later using only its original field of
+view. It used no final-layout D episodes.
