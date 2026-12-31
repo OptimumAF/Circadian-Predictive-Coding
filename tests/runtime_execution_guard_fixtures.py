@@ -452,9 +452,6 @@ def main(out):
         ]
         consumer = RuntimeExecutionGuard(catalog, run_consumer.__code__)
         for _, _, guard in guards:
-            guard.install_audit()
-        consumer.install_audit()
-        for _, _, guard in guards:
             try:
                 guard.require_complete_admission()
             except RuntimeError as error:
@@ -470,6 +467,13 @@ def main(out):
             )
             catalog_record = save_catalog(out, catalog)
             held_before = [code_record(out, name, "before", code) for name, code in codes.items()]
+            # Why this: CPython delivers even builtins.id to every permanent
+            # audit hook. Keep unused hooks out of the two entry walks and
+            # catalog encoding. All callbacks already exist in the baseline,
+            # and all hooks are installed before the first guarded operation.
+            for _, _, guard in guards:
+                guard.install_audit()
+            consumer.install_audit()
             for name, operation, guard in guards:
                 CURRENT = guard
                 value, first, second = run_case(guard, operation)
