@@ -21,6 +21,8 @@ from src.adapters.minigrid_exit_recall import ExitRecall
 from src.adapters.minigrid_exit_shutter import _heading
 from src.adapters.minigrid_exit_switchback import RouteRecall, switch_view
 from src.adapters.minigrid_exit_vision import ExitVision
+from src.adapters.minigrid_late_exit import LateRecall
+from src.adapters.minigrid_late_view import LateView
 from src.adapters.minigrid_return_gru import Observation, ReturnGRU
 from src.core.minigrid_key_door import (
     CueKeyDoorTeacher,
@@ -108,7 +110,9 @@ class SwitchTeacher(CueKeyDoorTeacher):
 class Camera:
     def __init__(self, model: BendRecall, double: bool, mode: str) -> None:
         self.model = model
-        self.sensor = switch_view if double else bend_view
+        self.sensor = (
+            LateView() if isinstance(model, LateRecall) else (switch_view if double else bend_view)
+        )
         self.mode = mode
 
     def act(self, observation: Observation, hidden: Any) -> tuple[int, Any]:
@@ -156,8 +160,10 @@ def _audit(trace: base.Trace, row: Row, room: MiniGridKeyDoorLayout, camera: Cam
     central, history = sha256(), sha256()
     signals = []
     headings = []
+    # Reconstruct the shutter from a fresh episode state after closing the simulator.
+    sensor = Camera(camera.model, double, camera.mode).sensor
     for i, (obs, _, _) in enumerate(trace[: decision + 1]):
-        frame, bits, _ = camera.model.split(camera.sensor(obs), initial)
+        frame, bits, _ = camera.model.split(sensor(obs), initial)
         heading = (_heading(frame[-1]) - initial) % 4
         headings.append(heading)
         raw = pack("<147dB", *frame[:-1], heading)

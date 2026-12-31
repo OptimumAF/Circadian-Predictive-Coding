@@ -26,6 +26,7 @@ from src.adapters.minigrid_exit_reflection import ReflectedRecall
 from src.adapters.minigrid_exit_switchback import RouteRecall, split_route, switch_view
 from src.adapters.minigrid_exit_shutter import _heading
 from src.adapters.minigrid_exit_vision import ExitVision
+from src.adapters.minigrid_late_exit import LateRecall
 from src.adapters.minigrid_return_gru import ReturnGRU
 from src.core.minigrid_key_door import MiniGridKeyDoorLayout
 from src.shared.process_memory import ProcessRssSampler
@@ -40,6 +41,8 @@ CROSSED = ("cross_a", "cross_b")
 FACTOR_HEADS: dict[str, type[RouteRecall]] = dict(
     reflection=ReflectedRecall, separated=FactorRecall, local=LocalRecall, aligned=AlignedRecall
 )
+AFTER_TURN: dict[str, type[RouteRecall]] = {"aligned": AlignedRecall, "late": LateRecall}
+LATE_MODES = {"aligned": ("intact",), "late": ("intact", "pooled", "swapped", "forget")}
 FACTOR_REPORT = 48 * 1024**2
 MAX_SECONDS = 1200
 MAX_REPORT = 32 * 1024**2
@@ -81,9 +84,28 @@ def modes_for(split: str, name: str, *, factors: bool) -> tuple[str, ...]:
     return ("intact", "pooled", "swapped") if controls else ("intact",)
 
 
-def describe(*, factors: bool = False, lengths: bool = False, lateral: bool = False) -> Row:
-    if sum((factors, lengths, lateral)) > 1:
+def describe(
+    *, factors: bool = False, lengths: bool = False, lateral: bool = False, after_turn: bool = False
+) -> Row:
+    if sum((factors, lengths, lateral, after_turn)) > 1:
         raise ValueError("choose one transfer protocol")
+    if after_turn:
+        protocol = describe(lateral=True)
+        protocol.update(
+            study="R4.2-660",
+            heads=tuple(AFTER_TURN),
+            interventions=LATE_MODES,
+            camera="original 7x7 only, late head receives one post-turn glimpse",
+        )
+        # Five lateral conditions as in #657. Also replay the short crossing
+        # controls on the new head and charge its TRAIN updates.
+        if sum(map(len, LATE_MODES.values())) != len(corridors.LATERAL):
+            raise ValueError("unexpected post-turn schedule")
+        limits = protocol["limits"]
+        limits["resets"] += 24 * len(PROBES)
+        limits["steps"] += 24 * len(PROBES) * 16
+        limits["updates"] += 24 * UPDATES
+        return protocol
     if lengths or lateral:
         protocol = describe()
         protocol.update(
@@ -152,12 +174,18 @@ def _feature_coverage(batch: tuple[base.Trace, ...]) -> Row:
 
 
 def _collect(
-    single: base.Study, double: base.Study, splits: tuple[str, ...]
+    single: base.Study,
+    double: base.Study,
+    splits: tuple[str, ...],
+    *,
+    raw: list[base.Trace] | None = None,
 ) -> dict[str, tuple[base.Trace, ...]]:
     traces = []
     for room, cue in TRAIN:
         study = double if room.switch_side else single
         trace = study.play(room, cue, "teacher", room.geometry)
+        if raw is not None:
+            raw.append(trace)
         if room.switch_side:
             trace = tuple((switch_view(obs), a, r) for obs, a, r in trace)
         traces.append(trace)
@@ -183,6 +211,7 @@ def _fit(
     batches: dict[str, tuple[base.Trace, ...]],
     models: Models,
     heads: dict[str, type[RouteRecall]],
+    raw: list[base.Trace],
 ) -> None:
     # Do not call #644's full-data route fit. The common policy has only seen
     # straight approaches, with at most two navigation turns after realigning.
@@ -210,7 +239,10 @@ def _fit(
                 digest = model.digest()
                 if initial.setdefault(shape, digest) != digest:
                     raise ValueError("unmatched initial weights at equal dimensions")
-                result = model.fit_bends(batch, train.guard)
+                # The earlier switchback shutter destroys later observations.
+                # Reuse exactly the same TRAIN steps before that transformation.
+                demos = tuple(raw[i] for i in selected(split)) if name == "late" else batch
+                result = model.fit_bends(demos, train.guard)
                 if (
                     result["examples"] != 240
                     or model.bend_updates != UPDATES
@@ -270,6 +302,7 @@ def _probe(
     factors: bool,
     lengths: bool = False,
     lateral: bool = False,
+    after_turn: bool = False,
 ) -> None:
     arm = f"{split}_{name}"
     known = seen(split)
@@ -287,6 +320,12 @@ def _probe(
             (f"{group}_{glimpse}_{mode}", mode, glimpse, batch)
             for group, batch in corridors.batches(lateral=True).items()
             for glimpse, mode in corridors.LATERAL
+        )
+    if after_turn:
+        schedule.extend(
+            (f"{group}_original_{mode}", mode, "original", batch)
+            for group, batch in corridors.batches(lateral=True).items()
+            for mode in LATE_MODES[name]
         )
     for key, mode, glimpse, batch in schedule:
         study = base.Study(train.guard)
@@ -332,13 +371,13 @@ def _probe(
         )
 
 
-def run(*, factors: bool = False, lengths: bool = False, lateral: bool = False) -> Row:
-    protocol = describe(factors=factors, lengths=lengths, lateral=lateral)
+def run(
+    *, factors: bool = False, lengths: bool = False, lateral: bool = False, after_turn: bool = False
+) -> Row:
+    protocol = describe(factors=factors, lengths=lengths, lateral=lateral, after_turn=after_turn)
     splits = tuple(protocol["partitions"])
-    heads = {
-        name: (FACTOR_HEADS if factors or lengths or lateral else HEADS)[name]
-        for name in protocol["heads"]
-    }
+    available = {**HEADS, **FACTOR_HEADS, **AFTER_TURN}
+    heads = {name: available[name] for name in protocol["heads"]}
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
 
@@ -380,19 +419,22 @@ def run(*, factors: bool = False, lengths: bool = False, lateral: bool = False) 
                 raise RuntimeError("expected one CPU thread")
             if (len(SEEDS), len(models), len(TRAIN), len(PROBES)) != (
                 12,
-                2 if lengths or lateral else 28 if factors else 10,
+                4 if after_turn else 2 if lengths or lateral else 28 if factors else 10,
                 32,
                 64,
             ):
                 raise ValueError("unexpected schedule")
-            batches = _collect(single, double, splits)
+            raw: list[base.Trace] = []
+            batches = _collect(single, double, splits, raw=raw if after_turn else None)
             if factors:
                 coverage = {key: _feature_coverage(batch) for key, batch in batches.items()}
                 report["feature_coverage"] = coverage
                 if any(coverage[s]["ranges"] != coverage["coverage"]["ranges"] for s in CROSSED):
                     raise ValueError("missing component in crossed TRAIN data")
-            _fit(train, shifted, cap, report, policies, rich, backbones, batches, models, heads)
-            if lengths or lateral:
+            _fit(
+                train, shifted, cap, report, policies, rich, backbones, batches, models, heads, raw
+            )
+            if lengths or lateral or after_turn:
                 corridors.verify_weights(report)
             for split in splits:
                 for name in heads:
@@ -407,6 +449,7 @@ def run(*, factors: bool = False, lengths: bool = False, lateral: bool = False) 
                             factors=factors,
                             lengths=lengths,
                             lateral=lateral,
+                            after_turn=after_turn,
                         )
             guard()
         guard()
@@ -444,16 +487,30 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument("--factors", action="store_true", help="Run the #651 feature comparison")
     study.add_argument("--lengths", action="store_true", help="Run the #654 length probes")
     study.add_argument("--lateral", action="store_true", help="Run the #657 lateral probes")
+    study.add_argument(
+        "--after-turn", action="store_true", help="Run #660 with the original camera"
+    )
     args = parser.parse_args(argv)
     if args.describe:
         print(
             json.dumps(
-                describe(factors=args.factors, lengths=args.lengths, lateral=args.lateral), indent=2
+                describe(
+                    factors=args.factors,
+                    lengths=args.lengths,
+                    lateral=args.lateral,
+                    after_turn=args.after_turn,
+                ),
+                indent=2,
             )
         )
         return 0
     with args.output.open("x", encoding="utf8", newline="\n") as output:
-        report = run(factors=args.factors, lengths=args.lengths, lateral=args.lateral)
+        report = run(
+            factors=args.factors,
+            lengths=args.lengths,
+            lateral=args.lateral,
+            after_turn=args.after_turn,
+        )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > (FACTOR_REPORT if args.factors else MAX_REPORT):
             raise ValueError("transfer report exceeds fixed output budget")

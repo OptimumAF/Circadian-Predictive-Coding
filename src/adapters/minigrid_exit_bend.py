@@ -118,6 +118,13 @@ class BendRecall(ExitRecall):
         scores = torch.einsum("bth,btha->bta", memory, self.read[contexts])
         return scores, memory[:, -1:]
 
+    def training_sensor(self) -> Callable[[Observation], Observation]:
+        return bend_view
+
+    @staticmethod
+    def _prior(memory: Any, mode: str) -> Any:
+        return None if mode == "reset" else memory
+
     def fit_bends(self, demos: tuple[Episode, ...], guard: Callable[[], None]) -> dict[str, float]:
         """Train on equal length routes. Only scores below a unit action margin need repair."""
         if (
@@ -133,11 +140,12 @@ class BendRecall(ExitRecall):
                 raise ValueError("expected equal length successful demonstrations")
             state = None
             initial = _heading(trace[0][0][-1])
+            sensor = self.training_sensor()
             for obs, action, _ in trace:
                 guard()
                 if type(action) is not int or not 0 <= action < 7:
                     raise ValueError("expected native action")
-                central, preview, context = self.split(bend_view(obs), initial)
+                central, preview, context = self.split(sensor(obs), initial)
                 scores, state, _, _ = self.scores(central, state, indexed=True)
                 frames.append(preview)
                 contexts.append(context)
@@ -196,7 +204,7 @@ class BendRecall(ExitRecall):
                 [[self.intervention(preview, mode)]], dtype=torch.float32, device="cpu"
             )
             indices = torch.tensor([[context]], device="cpu")
-            correction, memory = self._residual(x, indices, None if mode == "reset" else memory)
+            correction, memory = self._residual(x, indices, self._prior(memory, mode))
             logits = scores + correction[0, 0]
             if not torch.isfinite(logits).all():
                 raise ValueError("nonfinite bend scores")
