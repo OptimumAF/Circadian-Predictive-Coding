@@ -1371,3 +1371,111 @@ The [execution record and checksum](https://github.com/OptimumAF/Circadian-Predi
 cover all 6,584 closed episodes, 700 teacher actions, 102,336 policy
 actions and 23,040 updates. The run took 189.06 seconds and peaked
 at 358,559,744 bytes of sampled process RSS.
+
+### Does the same policy work from a different heading and after two bends?
+
+[Study #644](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/644)
+rotates the complete 9×9 probe room, including the agent, cue, keys,
+walls, door and goal. Each north-facing route has east-, south- and
+west-facing counterparts. The agent still sees the native egocentric
+image and compass heading. These rotations test whether absolute
+heading interferes with a familiar view. They do not create four
+independent floor plans.
+
+The new route turns left or right, crosses one cell, then turns back
+to its initial heading. After two more forward steps, the agent must
+turn toward a locked door on its left or right. The key-row glimpse
+shows the door beyond the first wall. A centered door can appear
+in either mirrored route, so the side of the visible passage matters.
+To prevent a second look at the decision, the camera covers side
+doors until the agent faces one. Both policies receive this same
+camera on two-bend routes and the original camera on one-bend routes.
+
+The **reference** reconstructs #641 without showing it any two-bend
+demonstrations. The **joint policy** starts from the same frozen
+#638 backbone. Its new readout learns from 16 short north-facing
+demonstrations of each route family. Four additional input channels
+locate the door relative to the visible passage when it lies beyond
+the end wall. The shared 16-unit additive memory, contextual readout,
+squared margin and 192 optimizer steps follow #641. The comparison
+changes both the visual encoding and the training set. It cannot
+isolate their individual effects.
+
+Each condition crosses 12 seeds (64–75), four headings, two spacings,
+two mirrored routes, two exits, two key orders and both cues. The
+long rooms add a step before the keys and the deep rooms add a step
+after pickup. Short demonstrations require 15 actions. Every test
+route needs all 16. The probes use no teacher or action overrides.
+
+With the optional dependencies and single-thread CPU settings,
+inspect the schedule or use an unused report path under resource
+admission.
+
+```powershell
+python -B -m scripts.run_minigrid_exit_switchback --describe
+python -B -m scripts.run_minigrid_exit_switchback --output switchback.json
+python -B -m pytest -q tests/test_minigrid_switchback_layouts.py tests/test_minigrid_exit_switchback.py
+```
+
+#### Heading and two-bend results
+
+**Changing the starting heading preserved every action. Adding
+a second bend exposed a failure.** The original policy solved only
+12 of 1,536 two-bend trials. With the wider glimpse and short
+two-bend training, the joint policy solved all 1,536 and reproduced
+every one-bend action.
+
+Each row below contains 1,536 probes. The corner and junction
+columns count correct shortest paths up to that point. A missed
+corner still counts against the completion rate. Each spacing
+contributes 768 attempts.
+
+| Route and policy | First corner | At exit choice | Long solved | Deep solved | Timeouts | Total return |
+|---|---:|---:|---:|---:|---:|---:|
+| One bend, reference | 1,536 | 1,536 | 768 | 768 | 0 | 153.6 |
+| One bend, joint | 1,536 | 1,536 | 768 | 768 | 0 | 153.6 |
+| Two bends, reference | 1,152 | 372 | 12 | 0 | 1,524 | 1.2 |
+| Two bends, joint | 1,536 | 1,536 | 768 | 768 | 0 | 153.6 |
+| Two bends, exit positions pooled | 1,536 | 1,536 | 384 | 384 | 768 | 76.8 |
+| Two bends, exit positions exchanged | 1,536 | 1,536 | 0 | 0 | 1,536 | 0 |
+| Two bends, memory reset each step | 768 | 0 | 0 | 0 | 1,536 | 0 |
+
+All 12 reference fits matched the saved #641 record. Both policies
+repeated its actions and returns in the 384 north-facing one-bend
+trials. Across all seven conditions, the 8,064 comparisons of a
+rotated trial with its north-facing counterpart matched in actions,
+returns and input history through the scheduled choice after
+expressing headings relative to the start. The original peripheral
+channels never activated on two-bend routes. Only seeds 69 and 72
+finished any of those routes without extra training, with eight
+and four successes respectively.
+
+The joint policy used one exit glimpse **10 or 11 actions before
+the decision**. It turned away from the starting heading and back
+again. All 768 opposite-door pairs had identical central image
+histories through the choice. Pooling the two door positions within
+each side made the full input histories identical. The policy then
+chose the same way in both rooms and solved one per pair. Exchanging
+the evidence recreated the opposite input history and reversed all
+1,536 final choices. Both interventions preserved the preceding
+12 actions. Resetting memory also impaired the earlier turns, so
+that control alone cannot isolate the final decision.
+
+Every one of the 10,752 probes preserved on-time selection of the
+cued key, pickup and immediate realignment. All failures timed out.
+The evidence covers rigid rotations and a fixed two-corner pattern
+with an identity memory connection. Generalization to an unseen
+sequence of bends remains open.
+
+The [study receipt and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/644#issuecomment-8260409520)
+cover 10,824 closed episodes, 940 teacher actions, 172,032 policy
+actions and 13,824 updates. Execution took 233.30 seconds with
+368,197,632 bytes of peak sampled process RSS.
+
+**Separate test scope exception.** A legacy fixture filter
+[ran ten simulator episodes](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/644#issuecomment-8259734526)
+outside the study, including two scripted final-layout D cases.
+No study model saw these observations. The counts above exclude
+those fixtures. For synthetic checks of `tests/test_minigrid_key_door.py`,
+select `-m "not minigrid_native"`. All 17 simulator cases in that
+file now carry the marker. Default test coverage is unchanged.
