@@ -1,0 +1,322 @@
+"""Cross-fit route readouts without any instance of the test turn strings."""
+
+import argparse
+from collections import Counter
+from dataclasses import asdict
+import json
+from pathlib import Path
+from time import monotonic
+
+from scripts import run_minigrid_exit_bend as bend
+from scripts import run_minigrid_exit_geometry as geometry
+from scripts import run_minigrid_exit_memory as prior
+from scripts import run_minigrid_exit_switchback as routes
+from scripts import run_minigrid_key_balance as balance
+from scripts import run_minigrid_matched_transfer as matched
+from scripts import run_minigrid_recurrent_transfer as base
+from scripts.minigrid_turn_folds import fold, pattern, split_demos
+from scripts.run_minigrid_cue_reward import CUES
+from scripts.run_minigrid_key_balance import Row
+from src.adapters.minigrid_exit_bend import UPDATES
+from src.adapters.minigrid_exit_recall import ExitRecall, sequences
+from src.adapters.minigrid_exit_reflection import ReflectedRecall
+from src.adapters.minigrid_exit_switchback import RouteRecall, switch_view
+from src.adapters.minigrid_exit_vision import ExitVision
+from src.adapters.minigrid_return_gru import ReturnGRU
+from src.core.minigrid_key_door import MiniGridKeyDoorLayout
+from src.shared.process_memory import ProcessRssSampler
+from src.shared.torch_runtime import require_torch
+
+SEEDS = routes.SEEDS
+TRAIN = tuple((r, c) for r in bend.TRAIN + routes.TRAIN for c in CUES)
+PROBES = routes.schedule(False, 0) + routes.schedule(True, 0)
+SPLITS = ("alternating", "repeated", "left", "right", "coverage")
+HEADS = {"original": RouteRecall, "reflection": ReflectedRecall}
+MAX_SECONDS = 1200
+MAX_REPORT = 32 * 1024**2
+Models = dict[str, dict[int, RouteRecall]]
+
+
+def included(room: MiniGridKeyDoorLayout, split: str) -> bool:
+    """Select TRAIN examples only. Probe novelty depends on the full turn string."""
+    if split in ("alternating", "repeated"):
+        return fold(room) == split
+    if split in ("left", "right"):
+        return pattern(room)[0] == split[0].upper()
+    if split == "coverage":
+        # Both cues in each of eight route cells, with key order counterbalanced.
+        return room.swap_keys == (
+            (pattern(room)[0] == "R") ^ (fold(room) == "alternating") ^ bool(room.switch_side)
+        )
+    raise ValueError("unknown training partition")
+
+
+def selected(split: str) -> tuple[int, ...]:
+    return tuple(i for i, (room, _) in enumerate(TRAIN) if included(room, split))
+
+
+def seen(split: str) -> frozenset[str]:
+    return frozenset(pattern(TRAIN[i][0]) for i in selected(split))
+
+
+def describe() -> Row:
+    return dict(
+        study="R4.2-648",
+        backbone="anchored #638 only",
+        seeds=dict(model=SEEDS, train=17, probe_test=23),
+        train=[(r.context, c, pattern(r)) for r, c in TRAIN],
+        probes=[(r.context, c, pattern(r)) for _, r, c in PROBES],
+        partitions={s: dict(indices=selected(s), seen=sorted(seen(s))) for s in SPLITS},
+        heads=tuple(HEADS),
+        interventions="reflection except coverage: pooled, swapped",
+        limits=dict(
+            resets=13896,
+            steps=222336,
+            steps_per_episode=16,
+            updates=32256,
+            seconds=MAX_SECONDS,
+            rss_bytes=base.MAX_RSS,
+            report_bytes=MAX_REPORT,
+        ),
+    )
+
+
+def _collect(single: base.Study, double: base.Study) -> dict[str, tuple[base.Trace, ...]]:
+    traces = []
+    for room, cue in TRAIN:
+        study = double if room.switch_side else single
+        trace = study.play(room, cue, "teacher", room.geometry)
+        if room.switch_side:
+            trace = tuple((switch_view(obs), a, r) for obs, a, r in trace)
+        traces.append(trace)
+    for study in (single, double):
+        balance._check_work(study, 16, training=True)
+    groups = split_demos(tuple(traces))
+    batches = {s: tuple(traces[i] for i in selected(s)) for s in SPLITS}
+    if any(len(batch) != 16 for batch in batches.values()) or any(
+        batches[s] != v for s, v in groups.items()
+    ):
+        raise ValueError("unexpected TRAIN selection")
+    return batches
+
+
+def _fit(
+    train: base.Study,
+    shifted: base.Study,
+    cap: base.Study,
+    report: Row,
+    policies: dict[int, ReturnGRU],
+    rich: dict[int, ExitVision],
+    backbones: dict[int, ExitRecall],
+    batches: dict[str, tuple[base.Trace, ...]],
+    models: Models,
+) -> None:
+    # Do not call #644's full-data route fit. The common policy has only seen
+    # straight approaches, with at most two navigation turns after realigning.
+    data = prior._fit_vision(train, shifted, report, policies, rich, seeds=SEEDS)
+    extra = geometry._demonstrate(cap)
+    for row in train.rows + shifted.rows + cap.rows:
+        a = row["actions"]
+        if 3 not in a or sum(t in (0, 1) for t in a[a.index(3) + 2 :]) > 2:
+            raise ValueError("unexpected bend sequence in backbone")
+    expanded = sequences(data, train.guard) + sequences(extra, train.guard)
+    for seed, visual in rich.items():
+        backbone = backbones[seed] = ExitRecall(visual, seed=seed, anchored=True)
+        fit = backbone.fit(expanded, train.guard, augmented=True)
+        if fit["examples"] != 2814 or visual.digest() != report["rich"][seed]["weights"]:
+            raise ValueError("unexpected backbone fit")
+        frozen = backbone.digest()
+        report["backbone"][seed] = dict(fit, weights=frozen)
+        initial = set()
+        for split, batch in batches.items():
+            for name, head in HEADS.items():
+                train.guard()
+                arm = f"{split}_{name}"
+                model = models[arm][seed] = head(backbone, seed=seed)
+                initial.add(model.digest())
+                result = model.fit_bends(batch, train.guard)
+                if (
+                    result["examples"] != 240
+                    or model.bend_updates != UPDATES
+                    or model.bend_attempted != UPDATES
+                    or ExitRecall.digest(model) != frozen
+                    or backbone.digest() != frozen
+                ):
+                    raise ValueError("mismatched route fit or backbone drift")
+                report["fits"].setdefault(arm, {})[seed] = dict(result, weights=model.digest())
+        if len(initial) != 1:
+            raise ValueError("unmatched initial weights")
+
+
+def _failure(row: Row, double: bool) -> str:
+    if not row["correct_on_time"]:
+        return "cue_or_timing"
+    if not row["held_key"] or not row["realigned"]:
+        return "pickup_or_realignment"
+    if not row["turned"]:
+        return "first_corner"
+    if double and not row["second"]:
+        return "second_corner"
+    if not row["reached"]:
+        return "approach"
+    if not row["correct"]:
+        return "exit_choice"
+    return "success" if row["total_return"] > 0 else "after_choice"
+
+
+def _summarize(rows: list[Row]) -> Row:
+    families = matched._scores(rows, PROBES)
+    results: Row = dict(families=families)
+    for label in ("familiar", "held"):
+        batch = [r for r in rows if r["novelty"] == label]
+        results[label] = dict(
+            episodes=len(batch),
+            stages=dict(Counter(r["outcome"] for r in batch)),
+            reached=sum(r["reached"] for r in batch),
+            correct=sum(r["correct"] for r in batch),
+            total_return=sum(r["total_return"] for r in batch),
+        )
+    pairs = [(r, rows[i + 4]) for i, r in enumerate(rows) if i % 8 < 4]
+    results["pairs"] = dict(
+        total=len(pairs),
+        reached=sum(a["reached"] and b["reached"] for a, b in pairs),
+        both_solved=sum(a["total_return"] > 0 and b["total_return"] > 0 for a, b in pairs),
+    )
+    return results
+
+
+def _probe(
+    train: base.Study, report: Row, split: str, name: str, seed: int, model: RouteRecall
+) -> None:
+    arm = f"{split}_{name}"
+    known = seen(split)
+    modes = (
+        ("intact", "pooled", "swapped")
+        if name == "reflection" and split != "coverage"
+        else ("intact",)
+    )
+    for mode in modes:
+        study = base.Study(train.guard)
+        study.stages.extend(train.stages)
+        record: Row = dict(episodes=study.rows)
+        report["probes"].setdefault(arm, {}).setdefault(seed, {})[mode] = record
+        try:
+            for group, room, cue in PROBES:
+                camera = routes.Camera(model, bool(room.switch_side), mode)
+                trace = study.play(room, cue, "recurrent", group, camera)
+                row = study.rows[-1]
+                routes._audit(trace, row, room, camera)
+                order = pattern(room)
+                row.update(
+                    order=order,
+                    novelty="familiar" if order in known else "held",
+                    outcome=_failure(row, bool(room.switch_side)),
+                )
+        finally:
+            record["work"] = asdict(study.work)
+        balance._check_work(study, 64, training=False)
+        if (
+            model.digest() != report["fits"][arm][seed]["weights"]
+            or model.bend_updates != UPDATES
+            or model.bend_attempted != UPDATES
+        ):
+            raise ValueError("probe changed frozen policy")
+        report["scores"].setdefault(arm, {}).setdefault(seed, {})[mode] = _summarize(study.rows)
+
+
+def run() -> Row:
+    started = monotonic()
+    memory = ProcessRssSampler(interval_seconds=0.01)
+
+    def guard() -> None:
+        if (
+            memory.sample() is None
+            or memory.peak_bytes is None
+            or memory.peak_bytes > base.MAX_RSS
+            or monotonic() - started >= MAX_SECONDS
+        ):
+            raise RuntimeError("transfer resources exceeded or RSS unavailable")
+
+    train, shifted, cap = base.Study(guard), base.Study(guard), base.Study(guard)
+    single = base.Study(guard, teacher_factory=bend.BendTeacher)
+    double = base.Study(guard, teacher_factory=routes.SwitchTeacher)
+    policies: dict[int, ReturnGRU] = {}
+    rich: dict[int, ExitVision] = {}
+    backbones: dict[int, ExitRecall] = {}
+    models: Models = {f"{s}_{n}": {} for s in SPLITS for n in HEADS}
+    report: Row = dict(
+        status="incomplete",
+        protocol=describe(),
+        training=train.rows,
+        stages=train.stages,
+        shifted=shifted.rows,
+        cap=cap.rows,
+        single=single.rows,
+        double=double.rows,
+        rich={},
+        backbone={},
+        fits={},
+        probes={},
+        scores={},
+    )
+    try:
+        with memory:
+            guard()
+            if require_torch().get_num_threads() != 1:
+                raise RuntimeError("expected one CPU thread")
+            if (len(SEEDS), len(models), len(TRAIN), len(PROBES)) != (12, 10, 32, 64):
+                raise ValueError("unexpected schedule")
+            batches = _collect(single, double)
+            _fit(train, shifted, cap, report, policies, rich, backbones, batches, models)
+            for split in SPLITS:
+                for name in HEADS:
+                    for seed in SEEDS:
+                        _probe(train, report, split, name, seed, models[f"{split}_{name}"][seed])
+            guard()
+        guard()
+        report["status"] = "complete"
+    except Exception as exc:
+        report["reason"] = f"{type(exc).__name__}: {exc}"[:512]
+    report.update(
+        training_work=[asdict(t.work) for t in (train, shifted, cap, single, double)],
+        base_work=prior._work(policies),
+        rich_work=prior._work(rich),
+        repair_work=prior._work(backbones),
+        route_work={
+            arm: dict(
+                updates=sum(m.bend_updates for m in cohort.values()),
+                attempted=sum(m.bend_attempted for m in cohort.values()),
+            )
+            for arm, cohort in models.items()
+        },
+        process_rss=asdict(memory.snapshot()) if memory.peak_bytes is not None else None,
+        elapsed_seconds=monotonic() - started,
+    )
+    if report["elapsed_seconds"] >= MAX_SECONDS:
+        report.update(status="incomplete", reason="terminal time budget exceeded")
+    if report["status"] != "complete":
+        report.pop("scores")
+    return report
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--describe", action="store_true")
+    mode.add_argument("--output", type=Path)
+    args = parser.parse_args(argv)
+    if args.describe:
+        print(json.dumps(describe(), indent=2))
+        return 0
+    with args.output.open("x", encoding="utf8", newline="\n") as output:
+        report = run()
+        body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
+        if len(body.encode()) > MAX_REPORT:
+            raise ValueError("transfer report exceeds fixed output budget")
+        output.write(body)
+    print(json.dumps({"status": report["status"], "output": str(args.output)}))
+    return 0 if report["status"] == "complete" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

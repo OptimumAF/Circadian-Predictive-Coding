@@ -4,6 +4,7 @@ import numpy as np
 
 from src.adapters.minigrid_exit_bend import BendRecall, bend_view, intervene, split_view
 from src.adapters.minigrid_exit_memory import Bits
+from src.adapters.minigrid_exit_recall import ExitRecall
 from src.adapters.minigrid_exit_sensor import _pixel
 from src.adapters.minigrid_return_gru import Observation
 from src.core.minigrid_key_door import _public_image
@@ -59,7 +60,7 @@ class RouteRecall(BendRecall):
     split = staticmethod(split_route)
     intervention = staticmethod(manipulate)
 
-    def __init__(self, reference: BendRecall, *, seed: int) -> None:
+    def __init__(self, reference: ExitRecall, *, seed: int) -> None:
         super().__init__(reference.vision, seed=seed)
         # Both readouts start from exactly the same frozen visual and action policy.
         self.gru.load_state_dict(reference.gru.state_dict())
