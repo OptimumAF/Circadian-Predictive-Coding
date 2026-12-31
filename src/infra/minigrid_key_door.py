@@ -111,6 +111,25 @@ def _check_glimpse(layout: MiniGridKeyDoorLayout, glimpse: str) -> None:
         raise ValueError("unexpected glimpse for this layout")
 
 
+def _return_floor(cost: int) -> Any:
+    """A visible floor tile with an episode-local entry cost.
+
+    Count only forward attempts into the tile. Reading visibility or testing
+    collision must never advance its state. All costs share the same pixels.
+    """
+    from minigrid.core.world_object import Floor
+
+    class ReturnFloor(Floor):
+        def __init__(self) -> None:
+            super().__init__("grey")
+            self.attempts = 0
+
+        def can_overlap(self) -> bool:
+            return self.attempts >= cost
+
+    return ReturnFloor()
+
+
 def _make_key_door_environment(
     layout: MiniGridKeyDoorLayout,
     cue: str,
@@ -188,6 +207,10 @@ def _make_key_door_environment(
                 side = owned.switch_side or (-1 if owned.exit_column < center else 1)
                 landing = center + side * owned.lateral_steps
                 goal = (2 * owned.exit_column - landing, owned.exit_row)
+            if owned.return_cost:
+                self._tile_cell = rotate((center + owned.switch_side, owned.exit_row + 2))
+                self._tile = _return_floor(owned.return_cost)
+                self.put_obj(self._tile, *self._tile_cell)
             self.put_obj(NeutralDoor(), *rotate(door))
             self.put_obj(Goal(), *rotate(goal))
             cue_position = (1 if owned.context == "G_train" else center - 1, owned.start_row)
@@ -223,6 +246,12 @@ def _make_key_door_environment(
                 # native action. No hidden action or second physics step occurs.
                 self.grid.set(*self._cue_position, None)
                 self._cue_removed = True
+            if (
+                owned.return_cost
+                and action == self.actions.forward
+                and tuple(self.front_pos) == self._tile_cell
+            ):
+                self._tile.attempts += 1
             observation: Any
             observation, reward, terminated, truncated, info = super().step(action)
             if self._wrong_key:

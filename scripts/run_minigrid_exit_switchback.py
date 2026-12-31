@@ -145,7 +145,8 @@ def _audit(trace: base.Trace, row: Row, room: MiniGridKeyDoorLayout, camera: Cam
     prefix.extend([first] + [2] * room.lateral_steps)
     second = len(prefix)
     if double:
-        prefix.extend([1 - first] + [2] * (room.corner_row - room.exit_row))
+        north = room.corner_row - room.exit_row
+        prefix.extend([1 - first] + [2] * (north + max(0, room.return_cost - 1)))
         outer = abs(room.exit_column - room.center_column) > room.lateral_steps
         target = first if outer else 1 - first
     else:

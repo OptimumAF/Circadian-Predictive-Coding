@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from time import monotonic
 
+from scripts import minigrid_delay_probes as delays
 from scripts import minigrid_key_invariance as keys
 from scripts import minigrid_length_probes as corridors
 from scripts import run_minigrid_exit_bend as bend
@@ -99,9 +100,12 @@ def describe(
     after_turn: bool = False,
     learn_gate: bool = False,
     cycle_keys: bool = False,
+    exit_delay: bool = False,
 ) -> Row:
-    if sum((factors, lengths, lateral, after_turn, learn_gate, cycle_keys)) > 1:
+    if sum((factors, lengths, lateral, after_turn, learn_gate, cycle_keys, exit_delay)) > 1:
         raise ValueError("choose one transfer protocol")
+    if exit_delay:
+        return delays.protocol(describe(cycle_keys=True))
     if cycle_keys:
         protocol = describe(learn_gate=True)
         protocol.update(
@@ -379,6 +383,7 @@ def _probe(
     after_turn: bool = False,
     learn_gate: bool = False,
     cycle_keys: bool = False,
+    exit_delay: bool = False,
 ) -> None:
     arm = f"{split}_{name}"
     known = seen(split)
@@ -396,7 +401,13 @@ def _probe(
             for group, batch in corridors.batches(lateral=True).items()
             for glimpse, mode in corridors.LATERAL
         )
-    if after_turn or learn_gate or cycle_keys:
+    if exit_delay:
+        schedule = [
+            (f"{group}_{mode}", mode, "original", batch)
+            for group, batch in delays.batches().items()
+            for mode in delays.MODES[name]
+        ]
+    elif after_turn or learn_gate or cycle_keys:
         interventions = report["protocol"]["interventions"]
         schedule.extend(
             (f"{group}_original_{mode}", mode, "original", batch)
@@ -414,7 +425,9 @@ def _probe(
                 trace = study.play(room, cue, "recurrent", group, camera, glimpse=glimpse)
                 row = study.rows[-1]
                 routes._audit(trace, row, room, camera)
-                if cycle_keys and key == "intact":
+                if exit_delay:
+                    delays.audit(trace, row, room)
+                elif cycle_keys and key == "intact":
                     if not isinstance(model, GatedRecall) or model.fixed:
                         raise ValueError("key replay requires learned acquisition")
                     keys.audit_keys(trace, row, model)
@@ -459,6 +472,7 @@ def run(
     after_turn: bool = False,
     learn_gate: bool = False,
     cycle_keys: bool = False,
+    exit_delay: bool = False,
 ) -> Row:
     protocol = describe(
         factors=factors,
@@ -467,7 +481,10 @@ def run(
         after_turn=after_turn,
         learn_gate=learn_gate,
         cycle_keys=cycle_keys,
+        exit_delay=exit_delay,
     )
+    # The new delay test uses both original #666 fits without any extra training.
+    key_fits = cycle_keys or exit_delay
     splits = tuple(protocol["partitions"])
     available = {**HEADS, **FACTOR_HEADS, **AFTER_TURN, **GATE_HEADS, **keys.HEADS}
     heads = {name: available[name] for name in protocol["heads"]}
@@ -513,7 +530,7 @@ def run(
             expected = 28 if factors else 10
             if lengths or lateral:
                 expected = 2
-            if after_turn or learn_gate or cycle_keys:
+            if after_turn or learn_gate or key_fits:
                 expected = 4
             if (len(SEEDS), len(models), len(TRAIN), len(PROBES)) != (12, expected, 32, 64):
                 raise ValueError("unexpected schedule")
@@ -523,7 +540,7 @@ def run(
                 double,
                 splits,
                 raw=raw if after_turn else None,
-                raw_only=learn_gate or cycle_keys,
+                raw_only=learn_gate or key_fits,
             )
             if factors:
                 coverage = {key: _feature_coverage(batch) for key, batch in batches.items()}
@@ -533,8 +550,10 @@ def run(
             _fit(
                 train, shifted, cap, report, policies, rich, backbones, batches, models, heads, raw
             )
-            if learn_gate or cycle_keys:
-                _verify_gates(report, cycle_keys=cycle_keys)
+            if learn_gate or key_fits:
+                _verify_gates(report, cycle_keys=key_fits)
+            if exit_delay:
+                delays.verify_weights(report)
             if lengths or lateral or after_turn:
                 corridors.verify_weights(report)
             for split in splits:
@@ -553,6 +572,7 @@ def run(
                             after_turn=after_turn,
                             learn_gate=learn_gate,
                             cycle_keys=cycle_keys,
+                            exit_delay=exit_delay,
                         )
             guard()
         guard()
@@ -574,7 +594,7 @@ def run(
         process_rss=asdict(memory.snapshot()) if memory.peak_bytes is not None else None,
         elapsed_seconds=monotonic() - started,
     )
-    if learn_gate or cycle_keys:
+    if learn_gate or key_fits:
         report["gate_work"] = {
             arm: dict(
                 updates=sum(m.gate_updates for m in cohort.values() if isinstance(m, GatedRecall)),
@@ -609,6 +629,7 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument(
         "--cycle-keys", action="store_true", help="Run #666 key invariance comparison"
     )
+    study.add_argument("--exit-delay", action="store_true", help="Run #669 frozen delayed returns")
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -620,6 +641,7 @@ def main(argv: list[str] | None = None) -> int:
                     after_turn=args.after_turn,
                     learn_gate=args.learn_gate,
                     cycle_keys=args.cycle_keys,
+                    exit_delay=args.exit_delay,
                 ),
                 indent=2,
             )
@@ -633,6 +655,7 @@ def main(argv: list[str] | None = None) -> int:
             after_turn=args.after_turn,
             learn_gate=args.learn_gate,
             cycle_keys=args.cycle_keys,
+            exit_delay=args.exit_delay,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > report["protocol"]["limits"]["report_bytes"]:

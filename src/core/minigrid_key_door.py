@@ -29,6 +29,7 @@ class _Spacing(NamedTuple):
     switch_side: int = 0
     corner_row: int = 3
     lateral_steps: int = 0
+    return_cost: int = 0
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
@@ -217,6 +218,27 @@ def _lateral_rooms() -> dict[str, _Spacing]:
 
 _LATERAL_PROBES = MappingProxyType(_lateral_rooms())
 
+
+def _delay_rooms() -> dict[str, _Spacing]:
+    """Cross cue delay and return cost with mirrored switchbacks and paired exits."""
+    rooms: dict[str, _Spacing] = {}
+    for north in (6, 8):
+        corner = 1 + north
+        branch = corner + 2
+        # Six moves puts the door at the far edge of the public camera.
+        # Eight puts it beyond sight on the first frame after the turn.
+        costs = (0, 1, 4, 6) if north == 6 else (0,)
+        for delay in (1, 3):
+            for cost in costs:
+                name = f"switch_r{north}_d{delay}_f{cost}"
+                group = _switch_rooms(name, "probe_test", branch + delay, branch)
+                for context, room in group.items():
+                    rooms[context] = room._replace(corner_row=corner, return_cost=cost)
+    return rooms
+
+
+_DELAY_PROBES = MappingProxyType(_delay_rooms())
+
 # A context names one immutable physical orientation. Only square probe rooms rotate.
 _ORIENTED_PROBES = MappingProxyType(
     {
@@ -242,6 +264,7 @@ _SPACING = MappingProxyType(
         **_ORIENTED_PROBES,
         **_LENGTH_PROBES,
         **_LATERAL_PROBES,
+        **_DELAY_PROBES,
     }
 )
 
@@ -374,10 +397,19 @@ class MiniGridKeyDoorLayout:
         return 2 if self.geometry.startswith("bend_") else 0
 
     @property
+    def return_cost(self) -> int:
+        """Count attempts to enter the single return tile, or zero for a bare corridor."""
+        spacing = _SPACING.get(self.context)
+        return spacing.return_cost if spacing is not None else 0
+
+    @property
     def action_limit(self) -> int:
         """Give each length probe exactly enough actions to complete its shortest route."""
         # Both paths require nine actions beyond their start row count, including
         # pickup, realignment, the three turns, opening the door and reaching the goal.
+        if self.context in _DELAY_PROBES:
+            # The ordinary forward move already costs one action.
+            return self.start_row + 9 + max(self.return_cost - 1, 0)
         if self.is_lateral_probe:
             original = 1 if self.switch_side else 2
             return self.start_row + 9 + self.lateral_steps - original
@@ -478,6 +510,11 @@ def predefined_length_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_lateral_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Reserve longer lateral crossings with both mirrors, key orders and exit positions."""
     return tuple(_spacing_layout(context) for context in _LATERAL_PROBES)
+
+
+def predefined_delay_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Reserve longer returns and paired tile costs for transfer probes."""
+    return tuple(_spacing_layout(context) for context in _DELAY_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
