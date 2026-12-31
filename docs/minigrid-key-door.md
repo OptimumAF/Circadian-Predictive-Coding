@@ -1026,3 +1026,46 @@ python -B -m scripts.run_minigrid_exit_recall --describe
 python -B -m scripts.run_minigrid_exit_recall --output exit-recall.json
 python -B -m pytest -q tests/test_minigrid_exit_shutter.py tests/test_minigrid_exit_recall.py
 ```
+
+#### Delayed recall results
+
+The visual GRU turned toward the exit on **2,880/2,880 delayed
+decisions** and finished 2,796 routes (97.1%). Both controls finished
+1,440. At each delay the obscured and ambiguous versions gave the same
+success counts. Every delayed trial contained one preview. For every
+one of the 1,440 opposite-exit pairs per arm, the images after the
+glimpse through the decision matched exactly by hash.
+
+| View or measured gap | One frame | Reset | GRU | Return per control | GRU return |
+|---|---:|---:|---:|---:|---:|
+| Clear | 768/768 | 768/768 | 756/768 | 171.30 | 169.425 |
+| 1 action | 768/768 | 768/768 | 744/768 | 109.20 | 105.45 |
+| 5 actions | 384/768 | 384/768 | 744/768 | 54.60 | 105.45 |
+| 6 actions | 384/768 | 384/768 | 744/768 | 54.60 | 105.45 |
+| 7 actions | 384/768 | 384/768 | 744/768 | 54.60 | 105.45 |
+| 8 actions | 288/576 | 288/576 | 564/576 | 34.20 | 67.20 |
+| No preview | 192/384 | 192/384 | 192/384 | 27.30 | 27.30 |
+
+Returns sum native rewards. TRAIN contained 32, 16, 16 and 32
+corrupted decisions at gaps of 1, 2, 5 and 6 actions respectively.
+At the two longer gaps absent from TRAIN the GRU completed 1,308/1,344
+routes. Over all delayed trials it gained 1,426 successes and lost 70
+relative to one frame, and gained 1,398 and lost 42 relative to reset.
+It finished 1,536/1,536 one-cell shifts and 1,260/1,344 two-cell shifts.
+Of those 2,796 successes, 1,488 needed the final action.
+
+Ten seeds solved all 240 delayed trials each. Seeds 74 and 75 solved
+184 and 212. The same seeds also lost 12 clear and 24 one-step routes.
+In all 120 failures with a usable signal, the first wrong action came
+three steps after the correct exit turn. Facing sideways with a door
+beside the agent and a wall ahead, the model predicted an extra
+diagonal door in the old direction. All failed trials timed out.
+Every arm retained correct on-time key choice, pickup and realignment
+in all 4,800 of its probes.
+
+All #628 training episodes, base and visual fits and one-frame weights
+matched. The one-frame policy reproduced the previous actions, features
+and rewards in every clear and one-step trial. All 14,432 episodes
+closed. The [run record](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/632#issuecomment-8250737354)
+covers 219,816 actions, 11,520 updates, 258.17 seconds and 372,629,504
+bytes peak sampled process RSS.
