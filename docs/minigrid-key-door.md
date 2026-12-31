@@ -1601,3 +1601,129 @@ All 6,562 failures were timeouts. The
 cover 13,896 closed episodes, 940 teacher actions, 221,184 policy
 actions, 32,256 updates, 355.26 seconds and 397,561,856 bytes of
 peak sampled process RSS. The study used no final-layout D episodes.
+
+### Does separating passage side from door position help on new turn orders?
+
+[Study #651](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/651)
+reuses the 64 north-facing probes, both key orders, both cues and
+12 seeds from #648. Each model learns from 16 short demonstrations
+(240 actions and 192 updates). All models finish training before
+the first probe. The [frozen protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/651#issuecomment-8261286418)
+defines the bounds and controls.
+
+The original eight camera channels each describe a combination of
+passage side and door position. The new encoding represents a glimpse
+with five numbers. Two indicate whether the door is at or beyond the
+end wall. One gives the passage side. The last two describe the
+horizontal offset from the visible lane and the depth relative to
+the wall. A blank frame contributes five zeros.
+
+| Correction | What changes | Trainable parameters |
+|---|---|---:|
+| Reflection | Replays the eight-channel model from #648 | 7,296 |
+| Separated | Replaces only the eight inputs with the five components | 7,248 |
+| Local | Stores the components directly, selects features using the side pixels and shares the readout across headings | 1,872 |
+| Aligned | Rotates the remembered offset into the current view before the same local readout | 1,872 |
+
+**Why this comparison.** A door that was ahead of the agent before
+a right turn is to its left after the turn.
+The two smaller models use a fixed visual prior. When only one flank
+shows empty floor, they compare that side with the remembered passage
+side. When both flank indicators agree, they use the door offset
+instead. Both retain the two wall indicators. Only the aligned model
+uses the change in public heading to rotate the offset. This pair
+isolates the rotation at equal capacity and initialization. The
+comparison with the larger models changes several things at once.
+
+All four average reflected action scores, learn seven score
+corrections and leave the underlying cue and timing policy frozen.
+The feature selection and rotation are hand-designed. Neither
+supplies an action, route label, step count or map to the policy.
+
+The strict split again withholds a turn order and its mirror,
+which also removes an exit position in each room family. A second
+split trains on LRL, LRR and RRL or on the complementary RLR, RLL
+and LLR. In this **crossed split** every individual feature value
+occurs during training. Every missing order has a mirror in training,
+so reflection can help. The first-direction and full-coverage
+controls from #648 are unchanged.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --factors --describe
+python -B -m scripts.run_minigrid_turn_transfer --factors --output factors.json
+python -B -m pytest -q tests/test_minigrid_exit_coordinates.py tests/test_minigrid_exit_factors.py
+```
+
+#### Results with the visual components separated
+
+**All 12 seeds solved all 64 strict holdouts with heading alignment.**
+The previous model solved 89 of those 768 trials. Changing only
+the input encoding brought that to 144. The largest gains came
+with the shared local readout and the change of coordinates.
+
+| Correction | One bend / 384 | Two bends / 384 | Strict total / 768 | Strict return | Familiar / 768 |
+|---|---:|---:|---:|---:|---:|
+| Reflection | 89 | 0 | 89 | 8.9 | 768 |
+| Separated | 15 | 129 | 144 | 14.4 | 768 |
+| Local | 184 | 384 | 568 | 56.8 | 576 |
+| Aligned | 384 | 384 | 768 | 76.8 | 768 |
+
+The separated encoding helped the agent reach the choice on 647
+trials, up from 192. It recovered 129 two-bend trials but lost 74
+previously successful one-bend trials. Of its 624 failures, 17 came
+at the first corner, 104 at the second, 489 at the exit choice and
+14 after a correct choice. Individual seeds solved 8 to 23 of 64.
+
+Both smaller models reached all 768 choices. Without rotation, all
+200 errors were one-bend exit choices. Eleven seeds solved 48 trials
+and seed 75 solved 40. This model also missed familiar routes and
+had positive final training loss in all 84 fits. Alignment allowed
+the model to fit the demonstrations and transfer. The 200-trial
+difference therefore includes an advantage during fitting.
+
+| Correction | Crossed / 768 | First direction / 768 | Full coverage / 768 |
+|---|---:|---:|---:|
+| Reflection | 768 | 764 | 768 |
+| Separated | 764 | 754 | 768 |
+| Local | 576 | 576 | 576 |
+| Aligned | 768 | 768 | 768 |
+
+The original reflection model already solved the crossed split,
+where a mirror was available for every missing order. Its difficulty
+on the strict split depends on which combinations were missing.
+The aligned model matched the action sequences of the #648
+full-coverage model on all 5,376 intact probes across the seven fits
+per seed. The 12 backbone records, 60 shared reflection fits and
+3,840 corresponding intact probe records reproduced #648 exactly.
+
+#### Did the agent use the remembered exit?
+
+Each strict pair contains one held-out and one familiar exit in
+the same fitted model. The rooms differ in exit position. Their
+central camera histories matched through the choice. The single
+glimpse came 8 or 9 actions earlier in one-bend rooms and 10 or
+11 earlier in two-bend rooms.
+
+| Aligned evidence | Strict held / 768 | Both strict exits solved / 768 pairs | Crossed held / 768 |
+|---|---:|---:|---:|
+| Intact | 768 | 768 | 768 |
+| Positions pooled | 384 | 0 | 384 |
+| Positions exchanged | 0 | 0 | 0 |
+
+Every intervention reached the choice. Pooling preserved passage
+side and erased displacement, making the two input histories
+identical. Exchanging positions reproduced the other room's history
+and reversed every choice, including on familiar routes.
+
+All 27,648 probes preserved the correct cue-based key turn, timing,
+pickup and immediate realignment. The 7,285 failures across all
+models and interventions were timeouts. The
+[execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/651#issuecomment-8261647244)
+cover 27,720 closed episodes, 940 teacher actions, 442,368 policy
+actions, 73,728 updates, 787.52 seconds and 461,156,352 bytes of
+peak sampled process RSS.
+
+These are repeated trials on the same north-facing room families
+and six three-turn orders. Longer sequences, new floor plans and
+learning the coordinate transformation itself remain untested.
+The study used no final-layout D episodes.
