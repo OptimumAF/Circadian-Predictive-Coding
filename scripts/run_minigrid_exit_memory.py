@@ -96,14 +96,14 @@ def _audit(trace: base.Trace, row: Row, mode: str) -> None:
         raise ValueError("incomplete visual trace")
 
 
-def _fit(
+def _fit_vision(
     train: base.Study,
     shifted: base.Study,
     report: Row,
     policies: dict[int, ReturnGRU],
     rich: dict[int, ExitVision],
-    heads: Heads,
-) -> None:
+) -> tuple[base.Trace, ...]:
+    """Recreate the same TRAIN trajectories and frozen rich policies for both studies."""
     if (
         len(vision.SEEDS),
         len(vision.PROBES),
@@ -117,9 +117,6 @@ def _fit(
         policies[seed] = ReturnGRU(seed=seed, association=True)
     originals = balance._train(train, {"association": policies}, balanced_arms=("association",))
     data = vision._demonstrate(shifted, originals)
-    views = training_views(data, train.guard)
-    if len(views) != 290 * len(REPLAY):
-        raise ValueError("unexpected TRAIN replay")
     for seed, policy in policies.items():
         train.guard()
         visual = rich[seed] = ExitVision(policy, seed=seed, rich=True)
@@ -131,6 +128,22 @@ def _fit(
         ):
             raise ValueError("unmatched visual fit")
         report["rich"][seed] = dict(fit, weights=visual.digest())
+    return data
+
+
+def _fit(
+    train: base.Study,
+    shifted: base.Study,
+    report: Row,
+    policies: dict[int, ReturnGRU],
+    rich: dict[int, ExitVision],
+    heads: Heads,
+) -> None:
+    data = _fit_vision(train, shifted, report, policies, rich)
+    views = training_views(data, train.guard)
+    if len(views) != 290 * len(REPLAY):
+        raise ValueError("unexpected TRAIN replay")
+    for seed, visual in rich.items():
         for name in ARMS:
             head = heads[name][seed] = ExitMemory(visual, seed=seed, history=name == "history")
             arm = report["arms"][name]

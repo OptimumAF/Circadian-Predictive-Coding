@@ -964,3 +964,65 @@ uncertain previews and choosing between two physically usable doors.
 The preview buffer and its viewing distance were fixed by design.
 The network learned how to use those bits. It had no way to retain
 them for another step.
+
+### Retaining an exit bearing through a key pickup
+
+[Study #632](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/632)
+varies the number of native actions between a glimpse and the end-wall
+decision. The agent walks, turns to the cued key, picks it up and turns
+back. No actions or repeated frames are inserted to extend the delay.
+
+The camera in `src/adapters/minigrid_exit_shutter.py` uses public
+pixels and the first public heading. For a delayed trial it exposes a
+distant door only when aligned at one chosen distance. During turns
+the camera projects the door position onto the original approach
+axis so that a side view cannot refresh the glimpse. A door two or
+more cells away along that axis is covered with wall pixels outside
+the allowed view. At the end wall the #628 obscured or ambiguous
+sensor still applies. Nothing changes in the physical room.
+
+The distance setting 2 preserves the original #628 camera. Settings
+3 through 6 specify the viewing distance in cells. Setting 7 removes
+all distant views. A distance can recur after turning back at the key.
+The observed delay starts at the **last** preview. After closure the
+runner hashes all sensed frames after that preview through the decision
+to compare opposite exits. With no preview the hash starts at reset.
+
+The new visual GRU has eight units, no bias and two inputs. Each input
+flags a closed door on one side of a wall-centered row two to six
+cells ahead. Only past previews enter the GRU before each prediction.
+Its state and the five current exit features feed a 32-unit ReLU layer
+and two logits. A skip adds +3 for a visible bit and −3 for an absent
+bit. This favors preserving clear images while allowing either bit to
+change on every frame. A nonnegative logit sets the corresponding bit.
+The memory model never sees a clock, delay, cue label, layout or sensor
+setting. The separate #625 action and cue networks remain frozen.
+
+Train the 754 visual parameters on 24 successful TRAIN episodes
+replayed under seven conditions. These cover clear views and both
+interventions with settings 2, 3 and 4. Targets are the diagonal bits
+after the distance restriction and before end-wall corruption. This
+avoids teaching reconstruction of hidden side views during pickup.
+Use all 2,030 real positions in each of 192 Adam updates at 0.03 with
+binary cross entropy. Padding contributes no loss. Complete every
+fit before live evaluation.
+
+Compare against the 322-parameter #628 one-frame model and a reset
+control using the exact new weights. Resetting only the visual GRU
+before processing the preceding preview preserves one-step information
+and leaves the cue network untouched. The older model has different
+inputs, capacity and training exposure. The reset comparison isolates
+the contribution of the longer state in the trained model.
+
+For each of 12 seeds per arm use 64 clear cases, 32 shifted cases per
+intervention at each setting 2–5, 24 per intervention at 6 and 32
+obscured cases without a preview. The shortest approach starts too
+close for distance 6. Settings 5 and 6 are held out from training.
+Rooms are reused from #625. D remains sealed. Use the single-thread
+settings, optional dependencies and resource admission described above.
+
+```powershell
+python -B -m scripts.run_minigrid_exit_recall --describe
+python -B -m scripts.run_minigrid_exit_recall --output exit-recall.json
+python -B -m pytest -q tests/test_minigrid_exit_shutter.py tests/test_minigrid_exit_recall.py
+```
