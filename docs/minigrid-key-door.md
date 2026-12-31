@@ -910,3 +910,57 @@ python -B -m scripts.run_minigrid_exit_memory --describe
 python -B -m scripts.run_minigrid_exit_memory --output exit-memory.json
 python -B -m pytest -q tests/test_minigrid_exit_sensor.py tests/test_minigrid_exit_memory.py
 ```
+
+#### What one glimpse recovered
+
+**The history model reproduced the clear route in all 768 trials
+with a missing door or a false second door.** Without the earlier
+glimpse it solved exactly one member of each left/right pair.
+All 12 seeds showed the same pattern.
+
+| Public view | Frame successes | History successes | Frame return | History return |
+|---|---:|---:|---:|---:|
+| Clear, all rooms | 768/768 | 768/768 | 171.30 | 171.30 |
+| Obscured, shifted | 192/384 | 384/384 | 27.30 | 54.60 |
+| Ambiguous, shifted | 192/384 | 384/384 | 27.30 | 54.60 |
+| Obscured without preview, shifted | 192/384 | 192/384 | 27.30 | 27.30 |
+
+Returns are sums of native rewards. Under each of the two main
+interventions, the history model solved 192/192 one-cell shifts
+and 192/192 two-cell shifts. The frame control solved 96/192 at
+each width. Each intervention yielded 192 paired gains and no losses.
+A model with the preview solved 32/32 cases per seed in each condition.
+The frame control solved 16/32.
+
+For each intervention, all 192 pairs of opposite exits had identical
+sensed images at the decision, verified by hashing the entire frame.
+With the preview, the history model restored the correct two bits in
+384/384 obscured and 384/384 ambiguous decisions. It reproduced the
+earlier clear-view policy's full feature stream, actions and rewards
+in every case. The frame control restored the exact bearing in 0/384
+obscured and 32/384 ambiguous decisions. It turned the same way in
+both members of every pair, so it could succeed without reconstructing
+the door. Removing the preview made both groups take identical actions
+on all 384 stress episodes. All failed episodes timed out.
+
+Both groups reproduced #625's action inputs, actions and rewards on
+every clear episode. Across all 3,840 probes, the first turn was on
+time toward the correct key, followed by pickup and realignment.
+In each group 240 clear successes used the final permitted action.
+The history model also used all 16 actions for 192 successes in each
+main intervention. The frame control had 96 such successes in each.
+Both had 96 in the stress test.
+
+All training episodes, the 48 recurrent fit records and the 12 rich
+action head fits matched #625. All 3,872 episodes closed. The study
+used 348 teacher actions, 28,608 frame actions, 28,320 history actions
+and 11,520 optimizer updates. Elapsed time was 63.12 seconds with
+340,201,472 bytes peak sampled process RSS. See the
+[execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/628#issuecomment-8250203754).
+
+These results establish recovery from a visual interruption after a
+useful glimpse in deterministic rooms. They leave open longer gaps,
+uncertain previews and choosing between two physically usable doors.
+The preview buffer and its viewing distance were fixed by design.
+The network learned how to use those bits. It had no way to retain
+them for another step.
