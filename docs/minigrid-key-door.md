@@ -1206,3 +1206,69 @@ python -B -m scripts.run_minigrid_exit_geometry --describe
 python -B -m scripts.run_minigrid_exit_geometry --output geometry.json
 python -B -m pytest -q tests/test_minigrid_exit_geometry.py tests/test_minigrid_exit_predictions.py
 ```
+
+#### Geometry transfer and false door results
+
+**The anchored model made no false diagonal predictions in 224,736
+action frames.** With usable evidence it also missed no door bits.
+It completed all 4,320 transfer trials and 8,832 familiar trials
+with a clear view or a preview. Without a glimpse it completed
+816/1,632, exactly half.
+
+Each new floor plan contributed 1,440 transfer trials with evidence.
+These cover 36 seeds, both shifts, both key orders, both cue colors
+and five camera settings. The table separates route completion from
+visual accuracy. False and missed counts refer to individual bits.
+
+| Model | T | Flare | Wing | False bits | Missed bits | Total return |
+|---|---:|---:|---:|---:|---:|---:|
+| Indexed | 1,440 | 1,430 | 1,430 | 70 | 0 | 592.0 |
+| Expanded | 1,440 | 1,440 | 1,440 | 0 | 84 | 594.0 |
+| Anchored | 1,440 | 1,440 | 1,440 | 0 | 0 | 594.0 |
+
+All 20 indexed failures were on seed 79. The indexed model made 60
+of its 70 false predictions while a door was visibly alongside the
+agent. Even in the T, where it finished every route, it invented 20
+door bits. The additional demonstrations alone recovered all 20
+failed routes. Anchoring eliminated the expanded model's 84 misses
+with exactly the same actions on all 4,320 trials. All three models
+solved the 1,440 trials on the 12 new seeds with usable views.
+
+The anchored model took the correct exit turn on all 1,728 new
+seven-action delay trials. The intervening images through the turn
+matched by hash in all 864 opposite-exit pairs. Every successful
+flare and wing route used all 16 actions. The T took 14.
+
+On familiar rooms the anchored model recovered all 40 prior failures
+with evidence. It repeated the actions of all 8,792 previous successes.
+On the full familiar schedule, including no-preview trials, the saved
+#634 model made 88 false diagonal predictions in 9,024 frames with a
+visible adjacent door. The anchored model made zero in 9,024 such
+frames. Across familiar and transfer trials it saw 13,776 adjacent
+frames. The original 24 seeds' base, action and indexed visual fits
+matched the retained #634 record.
+
+#### When the camera supplies no clue
+
+| Model | New-room successes | False bits | Missed bits | Total return |
+|---|---:|---:|---:|---:|
+| Indexed | 428/864 | 761 | 652 | 59.0 |
+| Expanded | 430/864 | 1,034 | 578 | 59.2 |
+| Anchored | 432/864 | 0 | 886 | 59.4 |
+
+With no preview the anchored model left both bits off at all 864
+new and 768 familiar exit decisions. The action policy still turned,
+solving one side of each balanced pair. Repeated views along failed
+routes brought the total to 1,654 missed bits. Relative to the indexed
+model, 118 failures became successes and 114 successes became failures
+in new rooms. The corresponding counts in familiar rooms were 84 and
+80. These changes provide no evidence of reliable navigation without
+a signal. The rooms contain one real door and still share a straight
+approach and a lateral path along the end wall.
+
+All 25,152 live probes across the three models preserved on-time
+choice of the cued key, pickup and immediate realignment. All 25,192
+episodes closed, including 40 TRAIN episodes. The
+[execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/638#issuecomment-8258453329)
+cover 460 teacher actions, 384,288 policy actions, 41,472 updates,
+508.56 seconds and 420,540,416 bytes peak sampled process RSS.
