@@ -1479,3 +1479,125 @@ No study model saw these observations. The counts above exclude
 those fixtures. For synthetic checks of `tests/test_minigrid_key_door.py`,
 select `-m "not minigrid_native"`. All 17 simulator cases in that
 file now carry the marker. Default test coverage is unchanged.
+
+### What transfers when a turn sequence is missing from training?
+
+[Study #648](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/648)
+counts the three left or right turns after the agent picks up the key
+and faces down the corridor again. In a one-bend room these are the
+corner, the exit choice and the turn toward the lock. In a two-bend
+room they are the two corners and the exit choice. The same order
+can occur in both families. The split therefore applies to the whole
+order across both families, even when the turns serve different roles.
+
+The #644 policy had seen all six orders. To test zero-shot transfer,
+start each fit from the frozen #638 backbone, which had seen at most
+two turns after realignment. Fit a fresh route head on 16 of the 32
+short demonstrations. Freeze it before testing on the longer
+north-facing rooms. The unit of novelty is a complete three-turn
+order within that fit. The floor plans and camera come from #644.
+
+| Comparison | Training group A | Training group B | What is withheld |
+|---|---|---|---|
+| Turn order | LRL, RLR | LLR, RRL, LRR, RLL | Each test order and its mirror |
+| First direction | LLR, LRL, LRR | RLL, RLR, RRL | Every route starting on one side |
+
+Train separately on A and B, testing each on all 64 probes. Each
+probe counts once as familiar and once as held out per comparison
+and seed. In the turn-order split, alternating turns coincide with
+the far exit in one-bend rooms and the outer exit in two-bend rooms.
+Holding out that group also withholds those exit positions. The
+first-direction split keeps both positions. A separate coverage
+control shows all six orders within the same budget by keeping
+both cues and one counterbalanced key order per route.
+
+Compare the original #644 action correction with one that shares
+weights across reflections. The latter evaluates the same head on
+the observed geometry and its horizontal reflection. It swaps the
+reflected left and right scores back and averages both corrections.
+The frozen cue and action policy runs once. Both corrections have
+7,296 trainable parameters and use the same 240 TRAIN actions and
+192 optimizer steps per fit. Reflection doubles the correction's
+state and evaluation work. It supplies a symmetry assumption.
+The model never receives a target order or a map.
+
+Use the optional packages, single-thread CPU settings and resource
+admission. Supply an unused output path for a fresh measurement.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --describe
+python -B -m scripts.run_minigrid_turn_transfer --output transfer.json
+python -B -m pytest -q tests/test_minigrid_turn_folds.py tests/test_minigrid_turn_transfer.py
+```
+
+#### Zero-shot results
+
+**Reflection helped when the first bend changed sides. Neither model
+reliably transferred when both the order and its mirror were
+missing.** All 12 seeds solved every familiar-order probe in the
+two holdout comparisons. Each row below covers 768 held-out
+attempts, including failures before the exit choice.
+
+| Held out | Correction | One bend / 384 | Two bends / 384 | Solved / 768 | Total return |
+|---|---|---:|---:|---:|---:|
+| Order and mirror | Original | 89 | 0 | 89 | 8.9 |
+| Order and mirror | Reflection | 89 | 0 | 89 | 8.9 |
+| First direction | Original | 89 | 0 | 89 | 8.9 |
+| First direction | Reflection | 384 | 380 | 764 | 76.4 |
+
+All three 89-success results came on the same trials. The full
+action traces differed. The successes were 45 LLR and 44 RRL
+routes. Seed 75 solved one, each other seed eight.
+
+**When the order and mirror were absent**, each model missed
+384 first corners, 192 second corners and 103 exit choices. None
+of the 384 two-bend probes reached the choice on time. Training on
+alternating turns yielded all 89 successes on repeated turns.
+Training on repeated turns yielded zero successes on alternating
+turns. Each failed trial still contained a key-row signal.
+
+The signal is a one-hot input to a learned linear write. With both
+mirrors held out, a whole set of exit-position channels is inactive
+throughout training. Reflection exchanges sides while preserving
+position, so it cannot train those missing input columns. Pooling
+the two positions made the reflection model reach every junction,
+but it solved the familiar member of every opposite-exit pair and
+none of the held-out members. The split exposes a gap in visual
+coverage as well as in the order of actions. It cannot establish
+that the memory faded during the delay.
+
+**When the first direction was absent**, reflection recovered 675
+failures and lost no previous successes. Eleven seeds completed
+64/64 held-out trials. Seed 72 completed 60/64. Its four failures
+came after left-first training, on right-first two-bend routes
+with the outer exit and the key on the right. It turned left at
+the first corner. The model trained only on right-first routes
+solved all 384 left-first probes.
+
+| Held-out side, reflection | Reached choice | Solved | Both exits solved / 384 pairs |
+|---|---:|---:|---:|
+| Intact evidence | 764 | 764 | 380 |
+| Exit positions pooled | 768 | 384 | 0 |
+| Exit positions exchanged | 764 | 0 | 0 |
+
+On each successful trial one glimpse preceded the choice by 8 or
+9 actions for one bend and 10 or 11 for two. The 380 pairs reaching
+the choice in both rooms had matching central image histories.
+Exchanging the signal reproduced the opposite room's input history
+in all 768 trials and reversed the choice in all 760 cases that
+reached the junction under both conditions.
+
+**Coverage control.** With all six orders represented in the same
+16-demonstration budget, the original correction solved 765/768
+and the reflection correction solved 768/768. The three misses
+were exit choices in deep one-bend rooms. The latter policy matched
+all 768 north-facing action traces of the 32-demonstration #644
+model. All 12 frozen backbone digests also matched.
+
+Across all 13,824 probes, including interventions, the agent chose
+the correct key on time, picked it up and immediately realigned.
+All 6,562 failures were timeouts. The
+[execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/648#issuecomment-8261040534)
+cover 13,896 closed episodes, 940 teacher actions, 221,184 policy
+actions, 32,256 updates, 355.26 seconds and 397,561,856 bytes of
+peak sampled process RSS. The study used no final-layout D episodes.
