@@ -27,6 +27,7 @@ class _Spacing(NamedTuple):
     exit_row: int = 1
     rotation: int = 0
     switch_side: int = 0
+    corner_row: int = 3
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
@@ -169,6 +170,28 @@ _SWITCH_PROBES = MappingProxyType(
     }
 )
 
+
+def _length_rooms() -> dict[str, _Spacing]:
+    """Vary the approach, stem and northbound return independently of both exit options."""
+    rooms: dict[str, _Spacing] = {}
+    for family, make_rooms in (("bend", _bend_rooms), ("switch", _switch_rooms)):
+        lengths: tuple[tuple[int, int, int], ...] = ((4, 2, 2), (10, 2, 2), (1, 4, 2), (10, 4, 2))
+        if family == "switch":
+            lengths += ((1, 2, 3), (1, 2, 4))
+        for delay, stem, north in lengths:
+            corner = 1 + north
+            branch = corner + stem
+            name = f"{family}_d{delay}_s{stem}"
+            if family == "switch":
+                name += f"_r{north}"
+            group = make_rooms(name, "probe_test", branch + delay, branch)
+            for context, room in group.items():
+                rooms[context] = room._replace(corner_row=corner)
+    return rooms
+
+
+_LENGTH_PROBES = MappingProxyType(_length_rooms())
+
 # A context names one immutable physical orientation. Only square probe rooms rotate.
 _ORIENTED_PROBES = MappingProxyType(
     {
@@ -192,6 +215,7 @@ _SPACING = MappingProxyType(
         **_SWITCH_TRAIN,
         **_SWITCH_PROBES,
         **_ORIENTED_PROBES,
+        **_LENGTH_PROBES,
     }
 )
 
@@ -298,6 +322,19 @@ class MiniGridKeyDoorLayout:
         return spacing.switch_side if spacing is not None else 0
 
     @property
+    def corner_row(self) -> int:
+        """Locate the first forced turn in unrotated bend and switchback rooms."""
+        spacing = _SPACING.get(self.context)
+        return spacing.corner_row if spacing is not None else 3
+
+    @property
+    def action_limit(self) -> int:
+        """Give each length probe exactly enough actions to complete its shortest route."""
+        # Both paths require nine actions beyond their start row count, including
+        # pickup, realignment, the three turns, opening the door and reaching the goal.
+        return self.start_row + 9 if self.context in _LENGTH_PROBES else 16
+
+    @property
     def spacing_role(self) -> str | None:
         """Only the extended spacing contexts bind an exclusive role here."""
         spacing = _SPACING.get(self.context)
@@ -382,6 +419,11 @@ def predefined_switchback_train_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_switchback_probe_layouts(rotation: int) -> tuple[MiniGridKeyDoorLayout, ...]:
     """Reserve both longer two-turn approaches under a fixed physical rotation."""
     return _oriented_layouts(_SWITCH_PROBES, rotation)
+
+
+def predefined_length_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Four bend and six switchback lengths, paired across exits and key orders."""
+    return tuple(_spacing_layout(context) for context in _LENGTH_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

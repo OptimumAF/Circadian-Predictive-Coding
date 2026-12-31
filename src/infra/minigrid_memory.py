@@ -104,11 +104,19 @@ class _MiniGridEpisode:
         environment_id: str,
         encoding_id: str,
         factory: Callable[[int], Any],
+        step_ceiling: int = 16,
     ) -> None:
         if type(seed) is not int or not 0 <= seed < 2**31:
             raise ValueError("seed must be a native integer in 0..2**31-1")
-        if type(max_steps) is not int or not 1 <= max_steps <= 16:
-            raise ValueError("max_steps must be a native integer in 1..16")
+        # Only the extended key-door probes supply a larger, layout-specific ceiling.
+        if (
+            type(step_ceiling) is not int
+            or not 1 <= step_ceiling <= 26
+            or (step_ceiling > 16 and role != "probe_test")
+        ):
+            raise ValueError("invalid episode step ceiling")
+        if type(max_steps) is not int or not 1 <= max_steps <= step_ceiling:
+            raise ValueError(f"max_steps must be a native integer in 1..{step_ceiling}")
         if type(role) is not str or role not in (
             "train",
             "final_test",

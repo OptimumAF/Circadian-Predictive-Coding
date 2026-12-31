@@ -77,13 +77,14 @@ def _rollout(
     work: Work,
     guard: Callable[[], None],
     teacher_factory: Callable[[], CueKeyDoorTeacher],
+    step_limit: int = MAX_STEPS,
 ) -> Trace:
     teacher = teacher_factory() if model is None else None
     hidden = None
     trace: list[tuple[tuple[float, ...], int, float]] = []
     while not episode.terminal:
         guard()
-        if len(trace) >= MAX_STEPS or work.steps_attempted >= RESETS * MAX_STEPS:
+        if len(trace) >= step_limit or work.steps_attempted >= RESETS * MAX_STEPS:
             raise ValueError("native step limit exhausted")
         frame = episode.observation
         if model is None:
@@ -147,11 +148,19 @@ class Study:
         )
         self.rows.append(row)
         self.work.resets_attempted += 1
-        episode = MiniGridKeyDoor(layout, cue, seed, MAX_STEPS, role=role, episode_id=uid)
+        episode = MiniGridKeyDoor(layout, cue, seed, layout.action_limit, role=role, episode_id=uid)
         self.work.resets_returned += 1
         try:
             with episode:
-                trace = _rollout(episode, row, model, self.work, self.guard, self.teacher_factory)
+                trace = _rollout(
+                    episode,
+                    row,
+                    model,
+                    self.work,
+                    self.guard,
+                    self.teacher_factory,
+                    layout.action_limit,
+                )
         finally:
             receipt = episode.report
             for name in (

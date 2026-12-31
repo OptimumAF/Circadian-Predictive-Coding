@@ -61,7 +61,8 @@ _FLOOR_SPANS = MappingProxyType(
 def _floor_cells(layout: MiniGridKeyDoorLayout) -> Iterator[tuple[int, int]]:
     """Carve the approach and space for the cue and keys in unrotated coordinates."""
     if layout.geometry.startswith(("bend_", "switch_")):
-        for row in range(3, layout.start_row + 1):
+        corner = layout.corner_row
+        for row in range(corner, layout.start_row + 1):
             yield 4, row
         switchback = layout.switch_side != 0
         first = layout.branch_row if switchback else 5
@@ -69,16 +70,15 @@ def _floor_cells(layout: MiniGridKeyDoorLayout) -> Iterator[tuple[int, int]]:
             yield 3, row
             yield 5, row
         yield 3, layout.start_row
-        # Row 4 forces the turn. Both door choices share the same corners.
+        # Both door choices share the same corners. A closed row between the
+        # key sockets and the lateral leg prevents a shortcut after pickup.
         if switchback:
-            # A one-step lateral leg leaves room for the extra turn under the
-            # same action cap. Keep row 4 closed to separate it from the keys.
-            for row in (1, 2, 3):
+            for row in range(1, corner + 1):
                 yield 4 + layout.switch_side, row
             return
         side = -1 if layout.exit_column == 1 else 1
-        yield 4 + side, 3
-        for row in (2, 3, 4):
+        yield 4 + side, corner
+        for row in range(corner - 1, corner + 2):
             yield 4 + 2 * side, row
         return
     spans = _FLOOR_SPANS.get(layout.geometry)
@@ -101,8 +101,8 @@ def _floor_cells(layout: MiniGridKeyDoorLayout) -> Iterator[tuple[int, int]]:
 def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_steps: int) -> Any:
     """Construct actual pinned native classes lazily; reset is owned by the port."""
     owned, cue = _owned_inputs(layout, cue)
-    if type(max_steps) is not int or not 1 <= max_steps <= 16:
-        raise ValueError("max_steps must be a native integer in 1..16")
+    if type(max_steps) is not int or not 1 <= max_steps <= owned.action_limit:
+        raise ValueError(f"max_steps must be a native integer in 1..{owned.action_limit}")
     _require_minigrid()
     from minigrid.minigrid_env import MiniGridEnv
     from minigrid.core.grid import Grid
@@ -223,6 +223,7 @@ class MiniGridKeyDoor(_MiniGridEpisode):
         super().__init__(
             seed,
             max_steps,
+            step_ceiling=owned.action_limit,
             role=role,
             episode_id=episode_id,
             context=owned.context,

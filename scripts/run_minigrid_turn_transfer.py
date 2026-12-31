@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 from time import monotonic
 
+from scripts import minigrid_length_probes as corridors
 from scripts import run_minigrid_exit_bend as bend
 from scripts import run_minigrid_exit_geometry as geometry
 from scripts import run_minigrid_exit_memory as prior
@@ -80,7 +81,22 @@ def modes_for(split: str, name: str, *, factors: bool) -> tuple[str, ...]:
     return ("intact", "pooled", "swapped") if controls else ("intact",)
 
 
-def describe(*, factors: bool = False) -> Row:
+def describe(*, factors: bool = False, lengths: bool = False) -> Row:
+    if lengths:
+        if factors:
+            raise ValueError("choose one transfer protocol")
+        protocol = describe()
+        protocol.update(
+            study="R4.2-654",
+            partitions={s: protocol["partitions"][s] for s in corridors.SPLITS},
+            heads=("aligned",),
+            reference=corridors.REFERENCE,
+            lengths=corridors.describe(),
+            interventions="intact replay, then intact, pooled and swapped at each new length",
+        )
+        # 72 TRAIN resets, then 24 frozen policies with 64 replays and 3 x 160 new probes.
+        protocol["limits"].update(resets=13128, steps=259584, steps_per_episode=26, updates=13824)
+        return protocol
     splits = SPLITS + CROSSED if factors else SPLITS
     heads = FACTOR_HEADS if factors else HEADS
     return dict(
@@ -211,8 +227,8 @@ def _failure(row: Row, double: bool) -> str:
     return "success" if row["total_return"] > 0 else "after_choice"
 
 
-def _summarize(rows: list[Row]) -> Row:
-    families = matched._scores(rows, PROBES)
+def _summarize(rows: list[Row], probes: corridors.Schedule = PROBES) -> Row:
+    families = matched._scores(rows, probes)
     results: Row = dict(families=families)
     for label in ("familiar", "held"):
         batch = [r for r in rows if r["novelty"] == label]
@@ -241,16 +257,24 @@ def _probe(
     model: RouteRecall,
     *,
     factors: bool,
+    lengths: bool = False,
 ) -> None:
     arm = f"{split}_{name}"
     known = seen(split)
-    for mode in modes_for(split, name, factors=factors):
+    schedule = [(mode, mode, PROBES) for mode in modes_for(split, name, factors=factors)]
+    if lengths:
+        schedule.extend(
+            (f"{group}_{mode}", mode, batch)
+            for group, batch in corridors.batches().items()
+            for mode in corridors.MODES
+        )
+    for key, mode, batch in schedule:
         study = base.Study(train.guard)
         study.stages.extend(train.stages)
         record: Row = dict(episodes=study.rows)
-        report["probes"].setdefault(arm, {}).setdefault(seed, {})[mode] = record
+        report["probes"].setdefault(arm, {}).setdefault(seed, {})[key] = record
         try:
-            for group, room, cue in PROBES:
+            for group, room, cue in batch:
                 camera = routes.Camera(model, bool(room.switch_side), mode)
                 trace = study.play(room, cue, "recurrent", group, camera)
                 row = study.rows[-1]
@@ -263,19 +287,37 @@ def _probe(
                 )
         finally:
             record["work"] = asdict(study.work)
-        balance._check_work(study, 64, training=False)
+        # Per-room caps are enforced before each native step. Reconcile exact
+        # action counts here as well, including episodes ending before timeout.
+        work = study.work
+        steps = sum(len(r["actions"]) for r in study.rows)
+        if not (
+            work.resets_attempted == work.resets_returned == work.closes_confirmed == len(batch)
+            and work.steps_attempted == work.steps_returned == work.policy_calls == steps
+            and work.teacher_calls == 0
+            and all(
+                0 < len(row["actions"]) <= room.action_limit
+                for row, (_, room, _) in zip(study.rows, batch, strict=True)
+            )
+        ):
+            raise ValueError("incomplete native probe work")
         if (
             model.digest() != report["fits"][arm][seed]["weights"]
             or model.bend_updates != UPDATES
             or model.bend_attempted != UPDATES
         ):
             raise ValueError("probe changed frozen policy")
-        report["scores"].setdefault(arm, {}).setdefault(seed, {})[mode] = _summarize(study.rows)
+        report["scores"].setdefault(arm, {}).setdefault(seed, {})[key] = _summarize(
+            study.rows, batch
+        )
 
 
-def run(*, factors: bool = False) -> Row:
-    splits = SPLITS + CROSSED if factors else SPLITS
-    heads = FACTOR_HEADS if factors else HEADS
+def run(*, factors: bool = False, lengths: bool = False) -> Row:
+    protocol = describe(factors=factors, lengths=lengths)
+    splits = tuple(protocol["partitions"])
+    heads = {
+        name: (FACTOR_HEADS if factors or lengths else HEADS)[name] for name in protocol["heads"]
+    }
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
 
@@ -297,7 +339,7 @@ def run(*, factors: bool = False) -> Row:
     models: Models = {f"{s}_{n}": {} for s in splits for n in heads}
     report: Row = dict(
         status="incomplete",
-        protocol=describe(factors=factors),
+        protocol=protocol,
         training=train.rows,
         stages=train.stages,
         shifted=shifted.rows,
@@ -317,7 +359,7 @@ def run(*, factors: bool = False) -> Row:
                 raise RuntimeError("expected one CPU thread")
             if (len(SEEDS), len(models), len(TRAIN), len(PROBES)) != (
                 12,
-                28 if factors else 10,
+                2 if lengths else 28 if factors else 10,
                 32,
                 64,
             ):
@@ -329,6 +371,8 @@ def run(*, factors: bool = False) -> Row:
                 if any(coverage[s]["ranges"] != coverage["coverage"]["ranges"] for s in CROSSED):
                     raise ValueError("missing component in crossed TRAIN data")
             _fit(train, shifted, cap, report, policies, rich, backbones, batches, models, heads)
+            if lengths:
+                corridors.verify_weights(report)
             for split in splits:
                 for name in heads:
                     for seed in SEEDS:
@@ -340,6 +384,7 @@ def run(*, factors: bool = False) -> Row:
                             seed,
                             models[f"{split}_{name}"][seed],
                             factors=factors,
+                            lengths=lengths,
                         )
             guard()
         guard()
@@ -373,13 +418,15 @@ def main(argv: list[str] | None = None) -> int:
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--describe", action="store_true")
     mode.add_argument("--output", type=Path)
-    parser.add_argument("--factors", action="store_true", help="Run the #651 feature comparison")
+    study = parser.add_mutually_exclusive_group()
+    study.add_argument("--factors", action="store_true", help="Run the #651 feature comparison")
+    study.add_argument("--lengths", action="store_true", help="Run the #654 length probes")
     args = parser.parse_args(argv)
     if args.describe:
-        print(json.dumps(describe(factors=args.factors), indent=2))
+        print(json.dumps(describe(factors=args.factors, lengths=args.lengths), indent=2))
         return 0
     with args.output.open("x", encoding="utf8", newline="\n") as output:
-        report = run(factors=args.factors)
+        report = run(factors=args.factors, lengths=args.lengths)
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > (FACTOR_REPORT if args.factors else MAX_REPORT):
             raise ValueError("transfer report exceeds fixed output budget")

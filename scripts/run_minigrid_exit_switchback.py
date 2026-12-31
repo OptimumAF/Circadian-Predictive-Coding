@@ -126,11 +126,13 @@ def _audit(trace: base.Trace, row: Row, room: MiniGridKeyDoorLayout, camera: Cam
     first = int(room.switch_side > 0) if double else int(room.exit_column > 4)
     key = row["target"]
     prefix = (
-        [2] * (room.start_row - room.branch_row) + [key, 3, 1 - key] + [2] * (room.branch_row - 3)
+        [2] * (room.start_row - room.branch_row)
+        + [key, 3, 1 - key]
+        + [2] * (room.branch_row - room.corner_row)
     )
     corner = len(prefix)
     if double:
-        prefix.extend([first, 2, 1 - first, 2, 2])
+        prefix.extend([first, 2, 1 - first] + [2] * (room.corner_row - room.exit_row))
         target = first if room.exit_column != 4 else 1 - first
     else:
         prefix.extend([first, 2, 2])
