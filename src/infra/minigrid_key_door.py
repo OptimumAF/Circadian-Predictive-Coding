@@ -8,6 +8,7 @@ post-cue policy inputs. No teacher, learner, training or experiment runner lives
 
 from collections.abc import Iterator
 from dataclasses import asdict, fields, replace
+from types import MappingProxyType
 from typing import Any
 
 from src.core.minigrid_key_door import MISSION, MiniGridKeyDoorLayout
@@ -45,8 +46,26 @@ def _rotated(position: tuple[int, int], turns: int) -> tuple[int, int]:
     return x, y
 
 
+# Inclusive walkable spans from the exit apron (row 2) to the cue.
+# A shared footprint for both door sides prevents side walls leaking the target.
+_FLOOR_SPANS = MappingProxyType(
+    {
+        "cap": ((2, 4), (1, 5), (1, 5), (1, 5), (1, 5), (1, 5)),
+        "tee": ((2, 4), (2, 4), (3, 3), (3, 3), (3, 3), (2, 3)),
+        "flare": ((1, 5), (1, 5), (2, 4), (2, 4), (3, 3), (3, 3), (2, 3)),
+        "wing": ((1, 4), (1, 4), (2, 5), (2, 5), (2, 4), (2, 4), (3, 3), (2, 3)),
+    }
+)
+
+
 def _floor_cells(layout: MiniGridKeyDoorLayout) -> Iterator[tuple[int, int]]:
     """Carve the approach and space for the cue and keys in unrotated coordinates."""
+    spans = _FLOOR_SPANS.get(layout.geometry)
+    if spans is not None:
+        for row, (left, right) in enumerate(spans, start=2):
+            for column in range(left, right + 1):
+                yield column, row
+        return
     for x in range(1, 6):
         for y in range(2, layout.start_row + 1):
             if (

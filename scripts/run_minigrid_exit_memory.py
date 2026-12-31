@@ -114,7 +114,7 @@ def _fit_vision(
         len(balance.TRAIN),
     ) != (12, 64, 32, 8, 4):
         raise ValueError("unexpected schedule")
-    if seeds not in (vision.SEEDS, tuple(range(64, 88))):
+    if seeds not in (vision.SEEDS, tuple(range(64, 88)), tuple(range(64, 100))):
         raise ValueError("unexpected fit seeds")
     for seed in seeds:
         train.guard()

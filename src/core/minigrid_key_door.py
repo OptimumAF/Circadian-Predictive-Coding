@@ -23,6 +23,7 @@ class _Spacing(NamedTuple):
     role: str
     narrow: bool = False
     exit_column: int = 3
+    geometry: str = "open"
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
@@ -79,8 +80,45 @@ _EXIT_TRAIN = MappingProxyType(_exit_rooms("train", "grey", ((2, 3, 1), (4, 4, 1
 _EXIT_PROBES = MappingProxyType(
     _exit_rooms("probe_test", "yellow", ((6, 3, 1), (3, 3, 2), (5, 3, 2)))
 )
+
+
+def _geometry_rooms(
+    geometry: str, role: str, approach: int, branch: int, offset: int
+) -> dict[str, _Spacing]:
+    """Pair identical wall shapes with both exit directions and key orders."""
+    return {
+        f"{geometry}_{side}{'_swap' if swapped else ''}_{role}": _Spacing(
+            approach + branch,
+            branch,
+            swapped,
+            "grey" if role == "train" else "yellow",
+            role,
+            exit_column=3 + direction * offset,
+            geometry=geometry,
+        )
+        for side, direction in (("left", -1), ("right", 1))
+        for swapped in (False, True)
+    }
+
+
+_GEOMETRY_TRAIN = MappingProxyType(_geometry_rooms("cap", "train", 3, 4, 1))
+_GEOMETRY_PROBES = MappingProxyType(
+    {
+        **_geometry_rooms("tee", "probe_test", 4, 3, 1),
+        **_geometry_rooms("flare", "probe_test", 3, 5, 2),
+        **_geometry_rooms("wing", "probe_test", 5, 4, 1),
+    }
+)
 _SPACING = MappingProxyType(
-    {**_SPACING_ROOMS, **_COLOR_PROBES, **_TRANSFER_PROBES, **_EXIT_TRAIN, **_EXIT_PROBES}
+    {
+        **_SPACING_ROOMS,
+        **_COLOR_PROBES,
+        **_TRANSFER_PROBES,
+        **_EXIT_TRAIN,
+        **_EXIT_PROBES,
+        **_GEOMETRY_TRAIN,
+        **_GEOMETRY_PROBES,
+    }
 )
 
 
@@ -161,6 +199,14 @@ class MiniGridKeyDoorLayout:
         return spacing.narrow if spacing is not None else False
 
     @property
+    def geometry(self) -> str:
+        """Describe the wall footprint without adding a policy input or record field."""
+        spacing = _SPACING.get(self.context)
+        if spacing is None:
+            return "open"
+        return "alcove" if spacing.narrow else spacing.geometry
+
+    @property
     def exit_column(self) -> int:
         spacing = _SPACING.get(self.context)
         return spacing.exit_column if spacing is not None else 3
@@ -205,6 +251,16 @@ def predefined_exit_train_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_exit_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Reserve longer one-column approaches and wider offsets for development probes."""
     return tuple(_spacing_layout(context) for context in _EXIT_PROBES)
+
+
+def predefined_geometry_train_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Collect TRAIN views with a short end wall beside the locked door."""
+    return tuple(_spacing_layout(context) for context in _GEOMETRY_TRAIN)
+
+
+def predefined_geometry_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Reserve the T, flared hall and asymmetric wing for transfer probes."""
+    return tuple(_spacing_layout(context) for context in _GEOMETRY_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

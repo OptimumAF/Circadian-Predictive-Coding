@@ -1140,3 +1140,69 @@ the 32 TRAIN episodes. There were 348 teacher, 145,000 indexed and
 72,592 single-state actions. The [run record](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/634#issuecomment-8251209720)
 covers 18,432 training updates, 275.90 seconds and 375,881,728 bytes
 peak sampled process RSS.
+
+### Can a wall beside a door create a second door?
+
+[Study #638](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/638)
+tests the spurious diagonal predictions seen after turning sideways.
+The #634 indexed GRU has zero state in a direction with no prior
+preview. Its biased readout can still predict a door from a wall and
+an adjacent door alone. The new model evaluates the same readout
+twice, once with the actual memory and once with zero memory. It
+adds their difference to the signed logits for the visible pixels.
+For current features x, visual state h and readout f, the correction
+is `f(x, h) − f(x, 0)`.
+
+With no remembered evidence this difference is exactly zero. With
+evidence the network can still reconstruct a missing door or remove
+a mirror image. This constraint is on visual predictions. The policy
+receives no instructions about when or where to turn. The extra
+readout increases computation without adding parameters.
+
+The three arms start with the same visual parameters in each seed.
+All use four heading states and the same frozen cue and action policy.
+
+| Arm | Successful TRAIN episodes for visual repair | Readout |
+|---|---:|---|
+| Indexed | 24 | #634 |
+| Expanded | 32 | #634 |
+| Anchored | 32 | Correction relative to empty memory |
+
+The eight extra demonstrations put the exit one column off center in
+a room with a three-cell end wall. The agent faces a wall just as the
+door comes alongside. Only the repair network trains on these extra
+examples. Each arm uses 192 full-batch Adam updates at 0.03 and the
+same seven TRAIN views as #632. No tuning follows the probes.
+
+Three new floor plans are reserved for transfer. Each has both door
+directions, key orders and cue colors. Walls are identical across
+opposite exits within each shape.
+
+| Probe | Floor plan | Approach | Key row | Shift | Shortest route |
+|---|---|---:|---:|---:|---:|
+| T | Single-file stem opening at the keys | 4 | 3 | 1 | 14 |
+| Flare | Narrow approach widening to five cells | 3 | 5 | 2 | 16 |
+| Wing | Asymmetric stepped walls | 5 | 4 | 1 | 16 |
+
+For seeds 64–99 test all three arms on the 24 cases under six views.
+Use clear images, obscured and mirrored doors at camera settings 2 and
+5, and obscured doors with no preview at setting 7. Seeds 88–99 are
+new. Also test the anchored version on every #634 case for seeds
+64–87 and compare against that retained report. Keep D sealed.
+
+After each episode compare both predicted diagonal bits on every
+action frame with the public image after the distance shutter and
+before the end-wall edit. A wrong side incurs both a false positive
+and a miss. Count frames with a visible adjacent door separately.
+A hidden real door with no glimpse still counts as a miss if the
+network predicts neither side. Report navigation separately because
+a correct guess can finish the route without a correct prediction.
+
+With the optional dependencies, single-thread settings and required
+resource admission, inspect or run the protocol with an unused path.
+
+```powershell
+python -B -m scripts.run_minigrid_exit_geometry --describe
+python -B -m scripts.run_minigrid_exit_geometry --output geometry.json
+python -B -m pytest -q tests/test_minigrid_exit_geometry.py tests/test_minigrid_exit_predictions.py
+```

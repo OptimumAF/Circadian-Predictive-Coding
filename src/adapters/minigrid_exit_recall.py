@@ -41,9 +41,12 @@ def sequences(episodes: tuple[Episode, ...], guard: Callable[[], None]) -> tuple
     return tuple(examples)
 
 
-def _batch(torch: Any, examples: tuple[Sequence, ...]) -> tuple[Any, Any]:
+def _batch(
+    torch: Any, examples: tuple[Sequence, ...], *, augmented: bool = False
+) -> tuple[Any, Any]:
     """Independent right-padded rows. No padding contributes to the loss."""
-    if not 1 <= len(examples) <= 24 * len(TRAIN_VIEWS) or any(
+    limit = 32 if augmented else 24
+    if not 1 <= len(examples) <= limit * len(TRAIN_VIEWS) or any(
         not 1 <= len(seq) <= 16 for seq in examples
     ):
         raise ValueError("expected bounded visual sequences")
@@ -63,9 +66,12 @@ def _batch(torch: Any, examples: tuple[Sequence, ...]) -> tuple[Any, Any]:
 class ExitRecall:
     """A GRU remembers previews. The frozen action policy keeps its own separate state."""
 
-    def __init__(self, vision: ExitVision, *, seed: int) -> None:
+    def __init__(self, vision: ExitVision, *, seed: int, anchored: bool = False) -> None:
         if not vision.rich or type(seed) is not int or not 0 <= seed < 2**63:
             raise ValueError("expected rich policy and nonnegative 63-bit seed")
+        if type(anchored) is not bool:
+            raise ValueError("expected a boolean correction mode")
+        self.anchored = anchored
         self.vision = vision
         torch = require_torch()
         with torch.random.fork_rng(devices=[]):
@@ -95,13 +101,21 @@ class ExitRecall:
         # A visual skip favors copying unambiguous pixels. Learned logits can
         # overturn either bit on any frame, without a turn or mode gate.
         logits = self.head(torch.cat((current, memory), dim=-1))
+        if self.anchored:
+            # Subtract the same readout at empty memory. The bias-free GRU
+            # stays at zero without previews, so no new bit can appear from
+            # the wall and adjacent-door channels alone.
+            empty = torch.cat((current, torch.zeros_like(memory)), dim=-1)
+            logits = logits - self.head(empty)
         return logits + 3.0 * (2.0 * current[..., -2:] - 1.0), state
 
-    def fit(self, examples: tuple[Sequence, ...], guard: Callable[[], None]) -> dict[str, float]:
+    def fit(
+        self, examples: tuple[Sequence, ...], guard: Callable[[], None], *, augmented: bool = False
+    ) -> dict[str, float]:
         if self.updates_attempted:
             raise ValueError("expected one fit")
         torch = require_torch()
-        data, mask = _batch(torch, examples)
+        data, mask = _batch(torch, examples, augmented=augmented)
         targets = data[..., -2:][mask]
         optimizer = torch.optim.Adam(self.parameters, lr=0.03)
         losses = []
