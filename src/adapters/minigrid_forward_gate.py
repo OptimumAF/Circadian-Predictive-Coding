@@ -1,0 +1,45 @@
+"""TRAIN-only visibility changes for the existing one-write gate."""
+
+from typing import Any
+
+from src.adapters.minigrid_exit_gate import CycledRecall, WAIT
+
+
+class ForwardRecall(CycledRecall):
+    """Vary the scene where the exit first appears. Online inference is unchanged."""
+
+    @staticmethod
+    def training_batches(x: Any, y: Any) -> tuple[tuple[Any, Any], ...]:
+        """Reuse two approach slots per short demonstration without adding updates.
+
+        At inference the second slot is unreachable if the gate already wrote.
+        Training it to wait even when the door is visible penalizes acquisition
+        during forward travel. Pair each positive with its door-free counterpart
+        instead. The four variants cross evenly with the three key positions.
+        """
+        starts = (y != WAIT).nonzero().flatten()
+        if len(starts) * 15 != len(y) or any(
+            i - 15 * j not in (7, 9) for j, i in enumerate(starts.tolist())
+        ):
+            raise ValueError("expected one annotated approach per short TRAIN trace")
+        variants = []
+        for variant in range(4):
+            features, labels = x.clone(), y.clone()
+            # Alternate turn views with views one or more moves into a straight.
+            visible = starts + variant % 2
+            hidden = starts + 1 - variant % 2
+            if variant == 3:
+                # Repeat the previous local corridor scene. Remote door bits
+                # are never part of the gate's previous-frame context.
+                features[visible, :, 33:] = x[visible, :, 18:33]
+            features[hidden] = features[visible]
+            features[hidden, :, :14] = 0
+            labels[visible] = y[starts]
+            labels[hidden] = WAIT
+            if variant >= 2:
+                # The same distant side cue can appear at the keys or on the
+                # first step away. Preserve those scenes and their wait labels.
+                before = starts - starts % 15 + (4 if variant == 2 else 5)
+                features[before, :, :14] = x[starts, :, :14]
+            variants.append((features, labels))
+        return tuple(variants)

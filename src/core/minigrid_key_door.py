@@ -219,25 +219,32 @@ def _lateral_rooms() -> dict[str, _Spacing]:
 _LATERAL_PROBES = MappingProxyType(_lateral_rooms())
 
 
-def _delay_rooms() -> dict[str, _Spacing]:
-    """Cross cue delay and return cost with mirrored switchbacks and paired exits."""
+def _delay_rooms(dimensions: tuple[tuple[int, int, int], ...]) -> dict[str, _Spacing]:
+    """Pair mirrored exits and key orders for each return length, cue delay and tile cost."""
     rooms: dict[str, _Spacing] = {}
-    for north in (6, 8):
+    for north, delay, cost in dimensions:
         corner = 1 + north
         branch = corner + 2
-        # Six moves puts the door at the far edge of the public camera.
-        # Eight puts it beyond sight on the first frame after the turn.
-        costs = (0, 1, 4, 6) if north == 6 else (0,)
-        for delay in (1, 3):
-            for cost in costs:
-                name = f"switch_r{north}_d{delay}_f{cost}"
-                group = _switch_rooms(name, "probe_test", branch + delay, branch)
-                for context, room in group.items():
-                    rooms[context] = room._replace(corner_row=corner, return_cost=cost)
+        name = f"switch_r{north}_d{delay}_f{cost}"
+        group = _switch_rooms(name, "probe_test", branch + delay, branch)
+        for context, room in group.items():
+            rooms[context] = room._replace(corner_row=corner, return_cost=cost)
     return rooms
 
 
-_DELAY_PROBES = MappingProxyType(_delay_rooms())
+# Keep the previous immediate and delayed camera conditions in their original order.
+_DELAY_PROBES = MappingProxyType(
+    _delay_rooms(
+        tuple(
+            (north, delay, cost)
+            for north in (6, 8)
+            for delay in (1, 3)
+            for cost in ((0, 1, 4, 6) if north == 6 else (0,))
+        )
+    )
+)
+# The seven-cell camera first sees the door after one, four or six forward moves.
+_FORWARD_PROBES = MappingProxyType(_delay_rooms(((7, 2, 0), (7, 2, 6), (10, 4, 0), (12, 2, 0))))
 
 # A context names one immutable physical orientation. Only square probe rooms rotate.
 _ORIENTED_PROBES = MappingProxyType(
@@ -265,6 +272,7 @@ _SPACING = MappingProxyType(
         **_LENGTH_PROBES,
         **_LATERAL_PROBES,
         **_DELAY_PROBES,
+        **_FORWARD_PROBES,
     }
 )
 
@@ -407,7 +415,7 @@ class MiniGridKeyDoorLayout:
         """Give each length probe exactly enough actions to complete its shortest route."""
         # Both paths require nine actions beyond their start row count, including
         # pickup, realignment, the three turns, opening the door and reaching the goal.
-        if self.context in _DELAY_PROBES:
+        if self.context in _DELAY_PROBES or self.context in _FORWARD_PROBES:
             # The ordinary forward move already costs one action.
             return self.start_row + 9 + max(self.return_cost - 1, 0)
         if self.is_lateral_probe:
@@ -515,6 +523,11 @@ def predefined_lateral_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_delay_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Reserve longer returns and paired tile costs for transfer probes."""
     return tuple(_spacing_layout(context) for context in _DELAY_PROBES)
+
+
+def predefined_forward_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Reserve new return lanes where the exit first appears during forward travel."""
+    return tuple(_spacing_layout(context) for context in _FORWARD_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

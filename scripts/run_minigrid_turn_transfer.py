@@ -9,6 +9,7 @@ from pathlib import Path
 from time import monotonic
 
 from scripts import minigrid_delay_probes as delays
+from scripts import minigrid_forward_probes as movement
 from scripts import minigrid_key_invariance as keys
 from scripts import minigrid_length_probes as corridors
 from scripts import run_minigrid_exit_bend as bend
@@ -101,9 +102,15 @@ def describe(
     learn_gate: bool = False,
     cycle_keys: bool = False,
     exit_delay: bool = False,
+    forward: bool = False,
 ) -> Row:
-    if sum((factors, lengths, lateral, after_turn, learn_gate, cycle_keys, exit_delay)) > 1:
+    if (
+        sum((factors, lengths, lateral, after_turn, learn_gate, cycle_keys, exit_delay, forward))
+        > 1
+    ):
         raise ValueError("choose one transfer protocol")
+    if forward:
+        return movement.protocol(describe(exit_delay=True), PROBES)
     if exit_delay:
         return delays.protocol(describe(cycle_keys=True))
     if cycle_keys:
@@ -313,17 +320,19 @@ def _fit(
                 report["fits"].setdefault(arm, {})[seed] = receipt
 
 
-def _verify_gates(report: Row, *, cycle_keys: bool = False) -> None:
+def _verify_gates(report: Row, *, cycle_keys: bool = False, forward: bool = False) -> None:
     hashes = "".join(report["backbone"][i]["weights"] for i in SEEDS)
     report["reconstructed"] = sha256(hashes.encode("ascii")).hexdigest()
     if report["reconstructed"] != GATE_REFERENCE:
         raise ValueError("backbones differ from #660")
     fields: tuple[str, ...] = ("parameters", "examples", "gate_examples", "gate_updates", "updates")
-    if cycle_keys:
+    if forward:
+        delays.verify_weights(report)
+    elif cycle_keys:
         keys.verify_control(report)
     else:
         fields += ("gate_weights",)
-    heads = keys.HEADS if cycle_keys else GATE_HEADS
+    heads = report["protocol"]["heads"]
     for split in corridors.SPLITS:
         for seed in SEEDS:
             control, candidate = (report["fits"][f"{split}_{name}"][seed] for name in heads)
@@ -384,6 +393,7 @@ def _probe(
     learn_gate: bool = False,
     cycle_keys: bool = False,
     exit_delay: bool = False,
+    forward: bool = False,
 ) -> None:
     arm = f"{split}_{name}"
     known = seen(split)
@@ -401,7 +411,13 @@ def _probe(
             for group, batch in corridors.batches(lateral=True).items()
             for glimpse, mode in corridors.LATERAL
         )
-    if exit_delay:
+    if forward:
+        schedule = [
+            (f"{group}_{mode}", mode, "original", batch)
+            for group, batch in movement.batches(PROBES).items()
+            for mode in movement.modes(name, batch)
+        ]
+    elif exit_delay:
         schedule = [
             (f"{group}_{mode}", mode, "original", batch)
             for group, batch in delays.batches().items()
@@ -425,7 +441,7 @@ def _probe(
                 trace = study.play(room, cue, "recurrent", group, camera, glimpse=glimpse)
                 row = study.rows[-1]
                 routes._audit(trace, row, room, camera)
-                if exit_delay:
+                if exit_delay or (forward and movement.is_return(group)):
                     delays.audit(trace, row, room)
                 elif cycle_keys and key == "intact":
                     if not isinstance(model, GatedRecall) or model.fixed:
@@ -473,6 +489,7 @@ def run(
     learn_gate: bool = False,
     cycle_keys: bool = False,
     exit_delay: bool = False,
+    forward: bool = False,
 ) -> Row:
     protocol = describe(
         factors=factors,
@@ -482,11 +499,19 @@ def run(
         learn_gate=learn_gate,
         cycle_keys=cycle_keys,
         exit_delay=exit_delay,
+        forward=forward,
     )
-    # The new delay test uses both original #666 fits without any extra training.
-    key_fits = cycle_keys or exit_delay
+    key_fits = cycle_keys or exit_delay or forward
+    seconds = protocol["limits"]["seconds"]
     splits = tuple(protocol["partitions"])
-    available = {**HEADS, **FACTOR_HEADS, **AFTER_TURN, **GATE_HEADS, **keys.HEADS}
+    available = {
+        **HEADS,
+        **FACTOR_HEADS,
+        **AFTER_TURN,
+        **GATE_HEADS,
+        **keys.HEADS,
+        **movement.HEADS,
+    }
     heads = {name: available[name] for name in protocol["heads"]}
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
@@ -496,7 +521,7 @@ def run(
             memory.sample() is None
             or memory.peak_bytes is None
             or memory.peak_bytes > base.MAX_RSS
-            or monotonic() - started >= MAX_SECONDS
+            or monotonic() - started >= seconds
         ):
             raise RuntimeError("transfer resources exceeded or RSS unavailable")
 
@@ -551,7 +576,7 @@ def run(
                 train, shifted, cap, report, policies, rich, backbones, batches, models, heads, raw
             )
             if learn_gate or key_fits:
-                _verify_gates(report, cycle_keys=key_fits)
+                _verify_gates(report, cycle_keys=key_fits, forward=forward)
             if exit_delay:
                 delays.verify_weights(report)
             if lengths or lateral or after_turn:
@@ -573,6 +598,7 @@ def run(
                             learn_gate=learn_gate,
                             cycle_keys=cycle_keys,
                             exit_delay=exit_delay,
+                            forward=forward,
                         )
             guard()
         guard()
@@ -604,7 +630,7 @@ def run(
             )
             for arm, cohort in models.items()
         }
-    if report["elapsed_seconds"] >= MAX_SECONDS:
+    if report["elapsed_seconds"] >= seconds:
         report.update(status="incomplete", reason="terminal time budget exceeded")
     if report["status"] != "complete":
         report.pop("scores")
@@ -630,6 +656,7 @@ def main(argv: list[str] | None = None) -> int:
         "--cycle-keys", action="store_true", help="Run #666 key invariance comparison"
     )
     study.add_argument("--exit-delay", action="store_true", help="Run #669 frozen delayed returns")
+    study.add_argument("--forward", action="store_true", help="Run #672 forward acquisition")
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -642,6 +669,7 @@ def main(argv: list[str] | None = None) -> int:
                     learn_gate=args.learn_gate,
                     cycle_keys=args.cycle_keys,
                     exit_delay=args.exit_delay,
+                    forward=args.forward,
                 ),
                 indent=2,
             )
@@ -656,6 +684,7 @@ def main(argv: list[str] | None = None) -> int:
             learn_gate=args.learn_gate,
             cycle_keys=args.cycle_keys,
             exit_delay=args.exit_delay,
+            forward=args.forward,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > report["protocol"]["limits"]["report_bytes"]:

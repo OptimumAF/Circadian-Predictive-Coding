@@ -133,6 +133,10 @@ class GatedRecall(LateRecall):
     def training_sensor(self) -> GateView:
         return GateView(self.gate, fixed=self.fixed)
 
+    @staticmethod
+    def training_batches(x: Any, y: Any) -> tuple[tuple[Any, Any], ...]:
+        return ((x, y),)
+
     def fit_bends(self, demos: tuple[Episode, ...], guard: Callable[[], None]) -> dict[str, float]:
         if (
             self.gate_attempted
@@ -150,16 +154,19 @@ class GatedRecall(LateRecall):
             features.extend(frames(obs) for obs, _, _ in trace)
         x = torch.tensor(features, device="cpu", dtype=torch.float32)
         y = torch.tensor(labels, device="cpu")
+        batches = self.training_batches(x, y)
         optimizer = torch.optim.Adam(self.gate.parameters(), lr=0.04)
         for update in range(GATE_UPDATES):
             guard()
             optimizer.zero_grad(set_to_none=True)
             # Start from the original batch each time so every key distance
             # gets equal exposure without adding demonstrations or updates.
-            batch = cycle_keys(x, update % 3) if self.cycle_training_keys else x
+            batch, labels_for_update = batches[update % len(batches)]
+            if self.cycle_training_keys:
+                batch = cycle_keys(batch, update % 3)
             sides = self.gate(batch).squeeze(-1)
             logits = torch.cat((sides, torch.zeros_like(sides[:, :1])), dim=1)
-            loss = torch.nn.functional.cross_entropy(logits, y)
+            loss = torch.nn.functional.cross_entropy(logits, labels_for_update)
             loss.backward()
             if not torch.isfinite(loss) or any(
                 not torch.isfinite(p.grad).all() for p in self.gate.parameters()
