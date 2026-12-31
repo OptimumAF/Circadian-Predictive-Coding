@@ -119,9 +119,13 @@ class ExitVision:
         )
 
     def act(self, observation: Observation, hidden: Any) -> tuple[int, Any]:
+        return self.act_features(exit_features(observation, rich=self.rich), hidden)
+
+    def act_features(self, features: tuple[float, ...], hidden: Any) -> tuple[int, Any]:
+        """Apply the same policy to a public frame after optional visual repair."""
         torch = require_torch()
         with torch.no_grad():
-            frame = self._frames([observation])
+            frame = torch.tensor([features], dtype=torch.float32, device="cpu")
             scores, state = self.policy._forward(frame[None, :, :FEATURES], hidden)
             logits = scores[0] + self.head(frame)
             states = state if isinstance(state, tuple) else (state,)

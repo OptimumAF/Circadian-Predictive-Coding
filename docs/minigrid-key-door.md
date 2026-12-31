@@ -856,3 +856,57 @@ All 1,568 episodes closed. The run used 348 teacher actions, 11,160
 masked actions, 10,608 rich actions and 9,216 optimizer updates in 30.97
 seconds. Peak sampled process RSS was 333,717,504 bytes. See the
 [execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/625#issuecomment-8235946245).
+
+### Remembering a door when the last view is misleading
+
+[Study #628](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/628)
+asks whether a single previous glimpse can resolve a missing door or a
+false second door. The real room still has one exit. The sensor edits
+only the public 7×7 image, before either network sees it. When a wall
+faces the agent one cell ahead, the obscured view copies the center
+wall over closed side doors on that row. The ambiguous view copies a
+single closed door onto the opposite wall at the same distance from
+center. The stress test hides doors on both the one-cell and two-cell
+rows wherever their center is a wall. It tests loss of the preview,
+without claiming that every earlier view is uninformative.
+
+The adapter in `src/adapters/minigrid_exit_memory.py` predicts the two
+diagonal door bits on every frame. Its inputs are the five current exit
+features and the preceding frame's two closed-door bearings two cells
+ahead. The frame control gets zeros in those last two channels. Both
+groups keep the same recurrent cue memory, timing model and action head
+from #625, reproduced on TRAIN and then frozen. Only the repair network
+has access to the preview. It gets no condition label, time, key color,
+reward, action or layout identifier. Each episode starts with an empty
+preview and a fresh recurrent state.
+
+Both repair networks have 322 parameters and the same initialization
+within each of 12 seeds. The history model has two more active inputs.
+A 32-unit ReLU layer feeds two independent logits. A nonnegative logit
+sets its bit. All other features pass through unchanged. Why this
+design? A clean TRAIN frame supplies both targets without requiring a
+teacher to choose an action from a deliberately misleading image.
+Replay the 290 successful TRAIN positions in order under clear,
+obscured and ambiguous sensing. Fit on all 870 examples for 192 Adam
+updates at 0.03 with binary cross entropy. Finish all fits before any
+probe. No-preview sensing appears only in evaluation.
+
+Each model gets the 64 clear cases from #625, then the 32 shifted
+cases under each of the three interventions. Compare the same model
+seeds, cue colors, key orders, offsets and delays. These are reused
+probe rooms. The new challenge is the sensor. D remains sealed.
+The runner records the seven repair inputs and 17 action inputs as
+bit masks with the first feature in the least significant bit. After
+closure it records clean targets and a hash of the sensed image on
+the first frame with a wall ahead and a side door. These allow checks
+for indistinguishable observations and exact clear-route retention.
+
+With the optional dependencies and single-thread settings above, use
+`--describe` to inspect the schedule without executing it. A new run
+requires an unused output path and the applicable resource admission.
+
+```powershell
+python -B -m scripts.run_minigrid_exit_memory --describe
+python -B -m scripts.run_minigrid_exit_memory --output exit-memory.json
+python -B -m pytest -q tests/test_minigrid_exit_sensor.py tests/test_minigrid_exit_memory.py
+```
