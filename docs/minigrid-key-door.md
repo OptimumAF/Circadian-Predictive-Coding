@@ -2267,3 +2267,96 @@ bytes peak sampled process RSS.
 This is a targeted regression test on the existing #663 routes.
 The one-write budget, TRAIN timing labels and short memory intervals
 remain. No final-layout D episodes were used.
+
+### Does exit memory transfer to longer delays?
+
+In [study #669](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/669),
+both frozen networks used exit information correctly **up to 11 actions
+after acquisition**. Each solved all 3,072 trials where the door was
+visible immediately after the second turn. When the door first came
+into view two moves later, neither gate stored it. Each policy then
+solved only 376 of 768 trials.
+
+#### Separating elapsed actions from distance
+
+The [frozen protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/669#issuecomment-8267968200)
+uses ten new switchback groups. The agent sees the cue one or three
+moves before the keys. Each group crosses left and right approaches,
+both exit positions, both key orders and both cues. The training split
+excludes every instance of the held turn orders and their mirrors.
+
+Both policies use the original seven-by-seven camera and one learned
+write. We reconstructed the #666 fits for both training splits and
+12 seeds and verified all 48 policy hashes before testing. The
+control has the same 4,032 trainable parameters beyond the frozen cue
+policy and the same training budget. Only the other policy had its
+off-axis key features cycled during training. Neither policy received
+any new training on the test layouts.
+
+In the six-cell returns the door is at the far edge of the camera
+after the second turn. We compared bare floor with a grey tile two
+cells before the decision. The tile looks the same whether it takes
+one, four or six forward attempts to enter. Each blocked attempt
+consumes a native action and another policy decision with an unchanged
+view. The agent chooses every action itself. Removing only those
+blocked attempts reproduced the normal-speed action sequence on
+all 1,536 delayed trials per intact arm.
+
+The eight-cell return uses ordinary floor. The door starts beyond
+camera range. We recorded the first visible frame on the return,
+the actual write and the decision separately.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --exit-delay --describe
+python -B -m scripts.run_minigrid_turn_transfer --exit-delay --output delay.json
+python -B -m pytest -q tests/test_minigrid_delay_layouts.py tests/test_minigrid_delay_transfer.py
+```
+
+#### Transfer and memory interventions
+
+| Return | Actions from write to choice | Key cycling | Matched control | Exchanged write | Erased trace |
+|---|---:|---:|---:|---:|---:|
+| Six cells, bare | 6 | 768 | 768 | 0 | 384 |
+| Six cells, normal tile | 6 | 768 | 768 | 0 | 384 |
+| Six cells, four attempts | 9 | 768 | 768 | 0 | 320 |
+| Six cells, six attempts | 11 | 768 | 768 | 0 | 152 |
+| Eight cells, bare | No write | 376 | 376 | 376 | 376 |
+
+Each count is out of 768, split evenly between held and familiar
+orders. **The two intact models produced identical episode records.**
+Each solved 1,724/1,920 held trials and 1,724/1,920 familiar trials.
+Eleven seeds solved 144/160 held trials each. Seed 71 solved 140.
+There was no measurable advantage for key cycling on these layouts.
+
+Both interventions used the frozen key-cycled model. On six-cell
+returns the gate wrote the correct side on the first frame after
+the second turn. Exchanging that write reversed every exit choice
+without changing earlier actions. Erasing the stored trace between
+steps left the incoming evidence intact. At the junction, the agent
+attempted to move forward into the wall on 128 trials at nine actions
+and 464 at eleven. This explains why erasure fell below half success
+as the delay grew.
+
+#### What failed when the door appeared later?
+
+In all 768 eight-cell trials per intact model the door came into
+view two moves into the return. The gate made no write through
+the choice, even with six moves still to go when the door appeared.
+The two exits in each pair produced identical inputs to the recurrent
+correction and the same junction action. The agent solved one room
+in 376 pairs. In the remaining eight pairs, all from seed 71, the
+agent tried to go straight and solved neither. Swapping or erasing
+the absent signal had no effect.
+
+This is a failure to acquire evidence during forward motion. There
+is no eight-action memory measurement in those rooms. The longest
+successful delay included five blocked moves on a six-cell path.
+Transfer over eleven distinct cells remains untested.
+
+Across all 15,360 evaluation episodes, the agent chose the correct
+key on time, picked it up, realigned and reached the exit junction.
+All 6,472 failures were timeouts after an incorrect junction action.
+The [execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/669#issuecomment-8268211250)
+cover 15,432 closed episodes, 940 teacher actions, 337,920 policy
+actions, 23,040 optimizer updates, 610.17 seconds and 409,645,056
+bytes of peak sampled process RSS. No final-layout D episodes were used.
