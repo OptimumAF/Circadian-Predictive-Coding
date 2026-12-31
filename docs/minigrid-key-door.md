@@ -1272,3 +1272,102 @@ episodes closed, including 40 TRAIN episodes. The
 [execution record and report checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/638#issuecomment-8258453329)
 cover 460 teacher actions, 384,288 policy actions, 41,472 updates,
 508.56 seconds and 420,540,416 bytes peak sampled process RSS.
+
+### Remembering which way to turn after a bend
+
+In [#641](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/641)
+the agent starts facing north. An opening on one side forces it to
+turn east or west and walk two steps to a second junction. Both
+paths there are open. The locked door is one step north or south
+of the junction and one more step along the hallway. The correct
+turn therefore depends on the new heading as well as the remembered
+door position. For example, the northern door requires a right turn
+after a left bend and a left turn after a right bend.
+
+The camera exposes the distant door when both keys are alongside
+the agent. Otherwise a wall covers it until contact. At the keys,
+the network gets the peripheral door as four bits encoding left
+or right and depth relative to the visible end wall. The original
+#638 policy gets the central image with that peripheral door covered.
+This separation keeps the early signal out of the old visual memory.
+The camera uses public pixels. It receives no map, clock or target.
+
+A learned bias-free write projects the four bits to 16 tanh units.
+An identity recurrent connection preserves the sum across turns.
+The readout uses the current heading relative to the start, the
+front object category and the two lateral floor indicators to map
+that memory to seven action scores. These add to the frozen policy
+scores before a single greedy choice. With no peripheral signal,
+the correction is exactly zero. The write and readout are learned.
+The memory retention mechanism and visual categories are fixed.
+
+Train on 16 successful 15-action demonstrations crossing both bend
+directions, exit rows, key orders and cues. A teacher sees the clean
+TRAIN image. Fit the additional weights to the camera-limited replay
+with 192 full-batch Adam updates at 0.08 and a squared unit margin.
+Test on yellow rooms with an extra step before the keys (long) or
+between the keys and the bend (deep). Both require all 16 actions.
+Use the same 24 initializations (64–87) in all conditions. At test
+time, pool the depths within each side, exchange the depth inputs,
+or reset only the added memory before each action as controls.
+No teacher acts during testing.
+
+With the optional packages, single-thread settings and resource
+admission, use an unused path for the private report.
+
+```powershell
+python -B -m scripts.run_minigrid_exit_bend --describe
+python -B -m scripts.run_minigrid_exit_bend --output bend.json
+python -B -m pytest -q tests/test_minigrid_bend_layouts.py tests/test_minigrid_exit_bend.py
+```
+
+#### Bent corridor results
+
+**Every seed finished all 32 bent probes.** The agent saw the exit
+once, selected the key, returned to its original heading and turned
+into the hallway. It made the final choice eight actions after the
+glimpse in the long rooms and nine in the deep rooms. Every success
+used the full 16 actions.
+
+| Memory input | Reached junction on time | Long solved / 384 | Deep solved / 384 | Timeouts | Total return |
+|---|---:|---:|---:|---:|---:|
+| Intact | 768 | 384 | 384 | 0 | 76.8 |
+| Depth pooled | 768 | 192 | 192 | 384 | 38.4 |
+| Depth exchanged | 768 | 0 | 0 | 768 | 0.0 |
+| Memory reset each step | 384 | 93 | 92 | 583 | 18.5 |
+
+For each condition, count a junction arrival only if the agent
+follows the correct shortest prefix through the corner and both
+hallway steps. Every correct junction choice led to completion.
+All failures timed out. Resetting memory also impaired the first
+turn. Among the 384 on-time reset arrivals, the agent chose the
+wrong way 185 times and tried to walk into the wall 14 times.
+Seed 75 finished just one reset trial. Each other seed finished eight.
+
+**The earlier depth signal controlled the later choice.** Across
+384 pairs differing only in exit row, hashes of the entire central
+view history, including heading, matched through the junction.
+Pooling depth made the full input histories identical within each
+pair. The agent then made the same choice for both doors and solved
+one per pair. Exchanging depth recreated the opposite trial's input
+history through the junction and reversed the turn in all 768 cases.
+Neither intervention disturbed the first corner.
+
+All 6,528 probes, including the controls and straight routes,
+preserved on-time choice of the cued key, pickup and immediate
+realignment. All 24 frozen policy digests and 3,456 straight episode
+records matched the saved #638 results exactly. Those include
+2,880/2,880 successes with evidence and 288/576 without a preview.
+Across 53,184 straight action frames there were no false diagonal
+bits and 589 misses, all in the no-preview condition.
+
+These results cover one forced bend from a north-facing start,
+two mirrored directions and two held-out spacings. They leave open
+whether the policy can handle multiple bends or new starting
+headings. The experiment tests a learned use of retained information
+with a fixed carry mechanism and a structured camera.
+
+The [execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/641#issuecomment-8259470193)
+cover all 6,584 closed episodes, 700 teacher actions, 102,336 policy
+actions and 23,040 updates. The run took 189.06 seconds and peaked
+at 358,559,744 bytes of sampled process RSS.
