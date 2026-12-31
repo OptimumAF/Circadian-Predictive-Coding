@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter
 from dataclasses import asdict
+from hashlib import sha256
 import json
 from pathlib import Path
 from time import monotonic
@@ -21,6 +22,7 @@ from scripts.run_minigrid_key_balance import Row
 from src.adapters.minigrid_exit_bend import UPDATES, bend_view
 from src.adapters.minigrid_exit_coordinates import components
 from src.adapters.minigrid_exit_factors import AlignedRecall, FactorRecall, LocalRecall
+from src.adapters.minigrid_exit_gate import GATE_UPDATES, FixedRecall, GatedRecall
 from src.adapters.minigrid_exit_recall import ExitRecall, sequences
 from src.adapters.minigrid_exit_reflection import ReflectedRecall
 from src.adapters.minigrid_exit_switchback import RouteRecall, split_route, switch_view
@@ -43,6 +45,10 @@ FACTOR_HEADS: dict[str, type[RouteRecall]] = dict(
 )
 AFTER_TURN: dict[str, type[RouteRecall]] = {"aligned": AlignedRecall, "late": LateRecall}
 LATE_MODES = {"aligned": ("intact",), "late": ("intact", "pooled", "swapped", "forget")}
+GATE_HEADS: dict[str, type[GatedRecall]] = {"learned": GatedRecall, "fixed": FixedRecall}
+GATE_MODES = {"learned": ("intact", "early", "swapped", "forget"), "fixed": ("intact",)}
+# #660 backbone digests in seed order. No probe data is loaded.
+GATE_REFERENCE = "ad6cd62de485bf7b1cc7fb864479bd1f296fa2a603f942698c4da4bf97af18b5"
 FACTOR_REPORT = 48 * 1024**2
 MAX_SECONDS = 1200
 MAX_REPORT = 32 * 1024**2
@@ -85,10 +91,29 @@ def modes_for(split: str, name: str, *, factors: bool) -> tuple[str, ...]:
 
 
 def describe(
-    *, factors: bool = False, lengths: bool = False, lateral: bool = False, after_turn: bool = False
+    *,
+    factors: bool = False,
+    lengths: bool = False,
+    lateral: bool = False,
+    after_turn: bool = False,
+    learn_gate: bool = False,
 ) -> Row:
-    if sum((factors, lengths, lateral, after_turn)) > 1:
+    if sum((factors, lengths, lateral, after_turn, learn_gate)) > 1:
         raise ValueError("choose one transfer protocol")
+    if learn_gate:
+        protocol = describe(after_turn=True)
+        protocol.update(
+            study="R4.2-663",
+            heads=tuple(GATE_HEADS),
+            interventions=GATE_MODES,
+            camera="original 7x7 only, learned wait/left/right vs fixed timing",
+            reference=GATE_REFERENCE,
+            gate_updates_per_fit=GATE_UPDATES,
+        )
+        if sum(map(len, GATE_MODES.values())) != len(corridors.LATERAL):
+            raise ValueError("unexpected acquisition schedule")
+        protocol["limits"]["updates"] += 48 * GATE_UPDATES
+        return protocol
     if after_turn:
         protocol = describe(lateral=True)
         protocol.update(
@@ -179,6 +204,7 @@ def _collect(
     splits: tuple[str, ...],
     *,
     raw: list[base.Trace] | None = None,
+    raw_only: bool = False,
 ) -> dict[str, tuple[base.Trace, ...]]:
     traces = []
     for room, cue in TRAIN:
@@ -186,7 +212,7 @@ def _collect(
         trace = study.play(room, cue, "teacher", room.geometry)
         if raw is not None:
             raw.append(trace)
-        if room.switch_side:
+        if room.switch_side and not raw_only:
             trace = tuple((switch_view(obs), a, r) for obs, a, r in trace)
         traces.append(trace)
     for study in (single, double):
@@ -251,7 +277,27 @@ def _fit(
                     or backbone.digest() != frozen
                 ):
                     raise ValueError("mismatched route fit or backbone drift")
-                report["fits"].setdefault(arm, {})[seed] = dict(result, weights=model.digest())
+                receipt = dict(result, weights=model.digest())
+                if isinstance(model, GatedRecall):
+                    if model.gate_updates != GATE_UPDATES or model.gate_attempted != GATE_UPDATES:
+                        raise ValueError("unexpected gate fit")
+                    receipt.update(
+                        gate_weights=model.gate_digest(), route_weights=LateRecall.digest(model)
+                    )
+                report["fits"].setdefault(arm, {})[seed] = receipt
+
+
+def _verify_gates(report: Row) -> None:
+    hashes = "".join(report["backbone"][i]["weights"] for i in SEEDS)
+    report["reconstructed"] = sha256(hashes.encode("ascii")).hexdigest()
+    if report["reconstructed"] != GATE_REFERENCE:
+        raise ValueError("backbones differ from #660")
+    for split in corridors.SPLITS:
+        for seed in SEEDS:
+            learned, fixed = (report["fits"][f"{split}_{name}"][seed] for name in GATE_HEADS)
+            for field in ("gate_weights", "parameters", "gate_examples", "gate_updates", "updates"):
+                if learned[field] != fixed[field]:
+                    raise ValueError(f"unmatched acquisition fit: {field}")
 
 
 def _failure(row: Row, double: bool) -> str:
@@ -303,6 +349,7 @@ def _probe(
     lengths: bool = False,
     lateral: bool = False,
     after_turn: bool = False,
+    learn_gate: bool = False,
 ) -> None:
     arm = f"{split}_{name}"
     known = seen(split)
@@ -321,11 +368,12 @@ def _probe(
             for group, batch in corridors.batches(lateral=True).items()
             for glimpse, mode in corridors.LATERAL
         )
-    if after_turn:
+    if after_turn or learn_gate:
+        interventions = GATE_MODES if learn_gate else LATE_MODES
         schedule.extend(
             (f"{group}_original_{mode}", mode, "original", batch)
             for group, batch in corridors.batches(lateral=True).items()
-            for mode in LATE_MODES[name]
+            for mode in interventions[name]
         )
     for key, mode, glimpse, batch in schedule:
         study = base.Study(train.guard)
@@ -372,11 +420,22 @@ def _probe(
 
 
 def run(
-    *, factors: bool = False, lengths: bool = False, lateral: bool = False, after_turn: bool = False
+    *,
+    factors: bool = False,
+    lengths: bool = False,
+    lateral: bool = False,
+    after_turn: bool = False,
+    learn_gate: bool = False,
 ) -> Row:
-    protocol = describe(factors=factors, lengths=lengths, lateral=lateral, after_turn=after_turn)
+    protocol = describe(
+        factors=factors,
+        lengths=lengths,
+        lateral=lateral,
+        after_turn=after_turn,
+        learn_gate=learn_gate,
+    )
     splits = tuple(protocol["partitions"])
-    available = {**HEADS, **FACTOR_HEADS, **AFTER_TURN}
+    available = {**HEADS, **FACTOR_HEADS, **AFTER_TURN, **GATE_HEADS}
     heads = {name: available[name] for name in protocol["heads"]}
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
@@ -417,15 +476,17 @@ def run(
             guard()
             if require_torch().get_num_threads() != 1:
                 raise RuntimeError("expected one CPU thread")
-            if (len(SEEDS), len(models), len(TRAIN), len(PROBES)) != (
-                12,
-                4 if after_turn else 2 if lengths or lateral else 28 if factors else 10,
-                32,
-                64,
-            ):
+            expected = 28 if factors else 10
+            if lengths or lateral:
+                expected = 2
+            if after_turn or learn_gate:
+                expected = 4
+            if (len(SEEDS), len(models), len(TRAIN), len(PROBES)) != (12, expected, 32, 64):
                 raise ValueError("unexpected schedule")
             raw: list[base.Trace] = []
-            batches = _collect(single, double, splits, raw=raw if after_turn else None)
+            batches = _collect(
+                single, double, splits, raw=raw if after_turn else None, raw_only=learn_gate
+            )
             if factors:
                 coverage = {key: _feature_coverage(batch) for key, batch in batches.items()}
                 report["feature_coverage"] = coverage
@@ -434,6 +495,8 @@ def run(
             _fit(
                 train, shifted, cap, report, policies, rich, backbones, batches, models, heads, raw
             )
+            if learn_gate:
+                _verify_gates(report)
             if lengths or lateral or after_turn:
                 corridors.verify_weights(report)
             for split in splits:
@@ -450,6 +513,7 @@ def run(
                             lengths=lengths,
                             lateral=lateral,
                             after_turn=after_turn,
+                            learn_gate=learn_gate,
                         )
             guard()
         guard()
@@ -471,6 +535,16 @@ def run(
         process_rss=asdict(memory.snapshot()) if memory.peak_bytes is not None else None,
         elapsed_seconds=monotonic() - started,
     )
+    if learn_gate:
+        report["gate_work"] = {
+            arm: dict(
+                updates=sum(m.gate_updates for m in cohort.values() if isinstance(m, GatedRecall)),
+                attempted=sum(
+                    m.gate_attempted for m in cohort.values() if isinstance(m, GatedRecall)
+                ),
+            )
+            for arm, cohort in models.items()
+        }
     if report["elapsed_seconds"] >= MAX_SECONDS:
         report.update(status="incomplete", reason="terminal time budget exceeded")
     if report["status"] != "complete":
@@ -490,6 +564,9 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument(
         "--after-turn", action="store_true", help="Run #660 with the original camera"
     )
+    study.add_argument(
+        "--learn-gate", action="store_true", help="Run #663 with matched gate capacity"
+    )
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -499,6 +576,7 @@ def main(argv: list[str] | None = None) -> int:
                     lengths=args.lengths,
                     lateral=args.lateral,
                     after_turn=args.after_turn,
+                    learn_gate=args.learn_gate,
                 ),
                 indent=2,
             )
@@ -510,6 +588,7 @@ def main(argv: list[str] | None = None) -> int:
             lengths=args.lengths,
             lateral=args.lateral,
             after_turn=args.after_turn,
+            learn_gate=args.learn_gate,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > (FACTOR_REPORT if args.factors else MAX_REPORT):

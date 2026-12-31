@@ -1,11 +1,13 @@
 """Learn to navigate before a door is visible and retain its later public glimpse."""
 
+from collections.abc import Callable
 from typing import Any
 
 from src.adapters.minigrid_exit_memory import Bits
 from src.adapters.minigrid_exit_reflection import reflect_context
 from src.adapters.minigrid_exit_switchback import RouteRecall
 from src.adapters.minigrid_late_view import LateView, split_late
+from src.adapters.minigrid_return_gru import Observation
 from src.shared.torch_runtime import require_torch
 
 
@@ -22,7 +24,7 @@ class LateRecall(RouteRecall):
     contexts = 32
     split = staticmethod(split_late)
 
-    def training_sensor(self) -> LateView:
+    def training_sensor(self) -> Callable[[Observation], Observation]:
         return LateView()
 
     @staticmethod

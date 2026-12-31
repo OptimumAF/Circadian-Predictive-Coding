@@ -17,12 +17,13 @@ from scripts import run_minigrid_recurrent_transfer as base
 from scripts.run_minigrid_cue_reward import CUES
 from scripts.run_minigrid_key_balance import Row
 from src.adapters.minigrid_exit_bend import BendRecall, MODES, UPDATES, bend_view
+from src.adapters.minigrid_exit_gate import GatedRecall, GateView
 from src.adapters.minigrid_exit_recall import ExitRecall
 from src.adapters.minigrid_exit_shutter import _heading
 from src.adapters.minigrid_exit_switchback import RouteRecall, switch_view
 from src.adapters.minigrid_exit_vision import ExitVision
+from src.adapters.minigrid_gate_pixels import gate_pixels
 from src.adapters.minigrid_late_exit import LateRecall
-from src.adapters.minigrid_late_view import LateView
 from src.adapters.minigrid_return_gru import Observation, ReturnGRU
 from src.core.minigrid_key_door import (
     CueKeyDoorTeacher,
@@ -111,8 +112,14 @@ class Camera:
     def __init__(self, model: BendRecall, double: bool, mode: str) -> None:
         self.model = model
         self.sensor = (
-            LateView() if isinstance(model, LateRecall) else (switch_view if double else bend_view)
+            model.training_sensor()
+            if isinstance(model, LateRecall)
+            else (switch_view if double else bend_view)
         )
+        if mode == "early":
+            if not isinstance(model, GatedRecall) or model.fixed:
+                raise ValueError("early write requires the learned gate")
+            self.sensor = GateView(model.gate, fixed=False, early=True)
         self.mode = mode
 
     def act(self, observation: Observation, hidden: Any) -> tuple[int, Any]:
@@ -172,6 +179,9 @@ def _audit(trace: base.Trace, row: Row, room: MiniGridKeyDoorLayout, camera: Cam
         history.update(bytes(round(2 * b) for b in camera.model.intervention(bits, camera.mode)))
         if any(bits):
             signals.append((i, prior._mask(bits)))
+            if isinstance(camera.model, GatedRecall):
+                # Audit the actual raw evidence, including writes on blank frames.
+                row["write_columns"] = prior._mask(gate_pixels(obs)[0][:7])
     row.update(
         headings=headings,
         signals=signals,
