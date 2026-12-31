@@ -1094,3 +1094,49 @@ per seed. These are fresh initializations in previously studied rooms.
 python -B -m scripts.run_minigrid_exit_recall --indexed --describe
 python -B -m scripts.run_minigrid_exit_recall --indexed --output indexed.json
 ```
+
+#### Results by viewing direction
+
+**The indexed model recovered all 120 failures with a usable signal
+on the original seeds.** Its clear and one-step actions matched all
+1,536 corresponding #628 routes. The reproduced TRAIN trajectories,
+48 original base fits, 12 action heads and 12 recurrent repair fits
+matched #632. The single-state numbers for seeds 64–75 below are
+from that frozen run. Both versions ran live on seeds 76–87.
+
+| Public view | Original single | Original indexed | Fresh single | Fresh indexed |
+|---|---:|---:|---:|---:|
+| Clear | 756/768 | 768/768 | 758/768 | 764/768 |
+| 1 action | 744/768 | 768/768 | 748/768 | 760/768 |
+| 5–6 actions | 1,488/1,536 | 1,536/1,536 | 1,488/1,536 | 1,520/1,536 |
+| 7–8 actions | 1,308/1,344 | 1,344/1,344 | 1,308/1,344 | 1,332/1,344 |
+| No preview | 192/384 | 192/384 | 188/384 | 188/384 |
+| Sum of native returns | 685.725 | 703.800 | 685.700 | 697.150 |
+
+On the fresh seeds indexing gained 56 delayed successes and lost
+none. It gained 24 clear or one-step successes and lost six. Those
+six losses followed selection of the left key on a five-move approach
+with the exit two cells right. All 40 indexed timeouts with usable
+evidence occurred on seed 79. In each, the first wrong turn came three
+steps after the correct exit decision. The camera showed a wall ahead
+and a door to the left. The network added a false diagonal door to
+the right. This also occurred with no earlier preview in the sideways
+view. A stale bearing alone cannot explain every error.
+
+Across all 24 indexed seeds the network reconstructed the bearing
+and turned correctly on **5,760/5,760 delayed trials**. It completed
+5,732 (99.5%), including 2,676/2,688 at the two delays absent from
+TRAIN. It solved all 3,072 one-cell shifts and 2,660/2,688 two-cell
+shifts in this delayed set. Of the successes, 3,056 used the last
+action. Twenty-three seeds solved 240/240 delayed trials and seed 79
+solved 212. Without any glimpse the indexed model solved 380/768.
+Opposite exits yielded identical intervening image hashes in every
+delayed pair. The result concerns these deterministic rooms, a
+single real door and public heading information.
+
+All 14,400 live probes in this follow-up retained correct on-time cue
+choice, pickup and realignment. All 14,432 episodes closed, including
+the 32 TRAIN episodes. There were 348 teacher, 145,000 indexed and
+72,592 single-state actions. The [run record](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/634#issuecomment-8251209720)
+covers 18,432 training updates, 275.90 seconds and 375,881,728 bytes
+peak sampled process RSS.
