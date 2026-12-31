@@ -24,6 +24,7 @@ class _Spacing(NamedTuple):
     narrow: bool = False
     exit_column: int = 3
     geometry: str = "open"
+    exit_row: int = 1
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
@@ -109,6 +110,34 @@ _GEOMETRY_PROBES = MappingProxyType(
         **_geometry_rooms("wing", "probe_test", 5, 4, 1),
     }
 )
+
+
+def _bend_rooms(geometry: str, role: str, start: int, branch: int) -> dict[str, _Spacing]:
+    """Vary the locked door independently of the elbow, key order and approach."""
+    return {
+        f"{geometry}_{side}_{row}{'_swap' if swapped else ''}": _Spacing(
+            start,
+            branch,
+            swapped,
+            "grey" if role == "train" else "yellow",
+            role,
+            exit_column=column,
+            geometry=geometry,
+            exit_row=row,
+        )
+        for side, column in (("left", 1), ("right", 7))
+        for row in (2, 4)
+        for swapped in (False, True)
+    }
+
+
+_BEND_TRAIN = MappingProxyType(_bend_rooms("bend_train", "train", 6, 5))
+_BEND_PROBES = MappingProxyType(
+    {
+        **_bend_rooms("bend_long", "probe_test", 7, 5),
+        **_bend_rooms("bend_deep", "probe_test", 7, 6),
+    }
+)
 _SPACING = MappingProxyType(
     {
         **_SPACING_ROOMS,
@@ -118,6 +147,8 @@ _SPACING = MappingProxyType(
         **_EXIT_PROBES,
         **_GEOMETRY_TRAIN,
         **_GEOMETRY_PROBES,
+        **_BEND_TRAIN,
+        **_BEND_PROBES,
     }
 )
 
@@ -212,6 +243,12 @@ class MiniGridKeyDoorLayout:
         return spacing.exit_column if spacing is not None else 3
 
     @property
+    def exit_row(self) -> int:
+        """Locate the neutral door in unrotated room coordinates."""
+        spacing = _SPACING.get(self.context)
+        return spacing.exit_row if spacing is not None else 1
+
+    @property
     def spacing_role(self) -> str | None:
         """Only the extended spacing contexts bind an exclusive role here."""
         spacing = _SPACING.get(self.context)
@@ -261,6 +298,16 @@ def predefined_geometry_train_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_geometry_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Reserve the T, flared hall and asymmetric wing for transfer probes."""
     return tuple(_spacing_layout(context) for context in _GEOMETRY_PROBES)
+
+
+def predefined_bend_train_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Return paired TRAIN bends with the keys one step from the start."""
+    return tuple(_spacing_layout(context) for context in _BEND_TRAIN)
+
+
+def predefined_bend_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Reserve the longer approach and deeper key branch for transfer."""
+    return tuple(_spacing_layout(context) for context in _BEND_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

@@ -142,6 +142,12 @@ class ExitRecall:
     def step(
         self, sensed: Observation, hidden: Any, *, reset: bool = False, indexed: bool = False
     ) -> tuple[int, Any, Bits, Bits]:
+        scores, state, frame, inputs = self.scores(sensed, hidden, reset=reset, indexed=indexed)
+        return int(scores.argmax().item()), state, frame, inputs
+
+    def scores(
+        self, sensed: Observation, hidden: Any, *, reset: bool = False, indexed: bool = False
+    ) -> tuple[Any, Any, Bits, Bits]:
         """Reset ablation discards only the visual GRU, preserving the last glimpse."""
         torch = require_torch()
         policy_state, visual_state, previous = (None, None, EMPTY) if hidden is None else hidden
@@ -159,10 +165,10 @@ class ExitRecall:
             if not torch.isfinite(logits).all() or not torch.isfinite(state).all():
                 raise ValueError("nonfinite visual inference")
             repaired = frame[:-2] + tuple(float(b) for b in (logits[0, 0] >= 0).tolist())
-        action, policy_state = self.vision.act_features(repaired, policy_state)
+        scores, policy_state = self.vision.score_features(repaired, policy_state)
         if indexed:
             state = (state, heading)
-        return action, (policy_state, state, pooled_preview(sensed)), repaired, inputs
+        return scores, (policy_state, state, pooled_preview(sensed)), repaired, inputs
 
     def _indexed(self, x: Any, visual_state: Any, heading: int) -> tuple[Any, Any]:
         """Advance four independent views with shared weights and read only the current one."""

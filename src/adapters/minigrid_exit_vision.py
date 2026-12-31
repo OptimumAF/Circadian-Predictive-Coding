@@ -122,7 +122,11 @@ class ExitVision:
         return self.act_features(exit_features(observation, rich=self.rich), hidden)
 
     def act_features(self, features: tuple[float, ...], hidden: Any) -> tuple[int, Any]:
-        """Apply the same policy to a public frame after optional visual repair."""
+        logits, state = self.score_features(features, hidden)
+        return int(logits.argmax(-1).item()), state
+
+    def score_features(self, features: tuple[float, ...], hidden: Any) -> tuple[Any, Any]:
+        """Expose the seven frozen action scores for additive learning."""
         torch = require_torch()
         with torch.no_grad():
             frame = torch.tensor([features], dtype=torch.float32, device="cpu")
@@ -131,4 +135,4 @@ class ExitVision:
             states = state if isinstance(state, tuple) else (state,)
             if not torch.isfinite(logits).all() or any(not torch.isfinite(t).all() for t in states):
                 raise ValueError("nonfinite exit policy")
-            return int(logits.argmax(-1).item()), state
+            return logits[0], state

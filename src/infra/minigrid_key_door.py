@@ -60,6 +60,20 @@ _FLOOR_SPANS = MappingProxyType(
 
 def _floor_cells(layout: MiniGridKeyDoorLayout) -> Iterator[tuple[int, int]]:
     """Carve the approach and space for the cue and keys in unrotated coordinates."""
+    if layout.geometry.startswith("bend_"):
+        for row in range(3, layout.start_row + 1):
+            yield 4, row
+        for row in range(5, layout.branch_row + 1):
+            yield 3, row
+            yield 5, row
+        yield 3, layout.start_row
+        # Keep the elbow identical for both exit rows. The wall alongside
+        # the stem at row 4 forces a turn and a two-step lateral approach.
+        side = -1 if layout.exit_column == 1 else 1
+        yield 4 + side, 3
+        for row in (2, 3, 4):
+            yield 4 + 2 * side, row
+        return
     spans = _FLOOR_SPANS.get(layout.geometry)
     if spans is not None:
         for row, (left, right) in enumerate(spans, start=2):
@@ -88,6 +102,10 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
     from minigrid.core.mission import MissionSpace
     from minigrid.core.world_object import Ball, Door, Goal, Key, Wall
 
+    bent = owned.geometry.startswith("bend_")
+    width = 9 if bent else 7
+    center = width // 2
+
     class NeutralDoor(Door):
         is_locked: bool
 
@@ -111,7 +129,7 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
             self._required_color = cue
             super().__init__(
                 mission_space=MissionSpace(mission_func=lambda: MISSION),
-                width=7,
+                width=width,
                 height=owned.start_row + 2,
                 max_steps=max_steps,
                 see_through_walls=False,
@@ -129,14 +147,18 @@ def _make_key_door_environment(layout: MiniGridKeyDoorLayout, cue: str, max_step
                 self.grid.set(*_rotated(cell, owned.rotation), None)
             left = "red" if owned.swap_keys else "blue"
             right = "blue" if owned.swap_keys else "red"
-            self.put_obj(Key(left), *_rotated((2, owned.branch_row), owned.rotation))
-            self.put_obj(Key(right), *_rotated((4, owned.branch_row), owned.rotation))
-            self.put_obj(NeutralDoor(), *_rotated((owned.exit_column, 1), owned.rotation))
-            self.put_obj(Goal(), *_rotated((owned.exit_column, 0), owned.rotation))
-            cue_position = (1 if owned.context == "G_train" else 2, owned.start_row)
+            self.put_obj(Key(left), *_rotated((center - 1, owned.branch_row), owned.rotation))
+            self.put_obj(Key(right), *_rotated((center + 1, owned.branch_row), owned.rotation))
+            door = (owned.exit_column, owned.exit_row)
+            goal = (owned.exit_column, 0)
+            if bent:
+                goal = (0 if owned.exit_column == 1 else width - 1, owned.exit_row)
+            self.put_obj(NeutralDoor(), *_rotated(door, owned.rotation))
+            self.put_obj(Goal(), *_rotated(goal, owned.rotation))
+            cue_position = (1 if owned.context == "G_train" else center - 1, owned.start_row)
             self._cue_position = _rotated(cue_position, owned.rotation)
             self.put_obj(Ball(cue), *self._cue_position)
-            self.agent_pos = _rotated((3, owned.start_row), owned.rotation)
+            self.agent_pos = _rotated((center, owned.start_row), owned.rotation)
             self.agent_dir = (3 + owned.rotation) % 4
             self.mission = MISSION
             self._cue_removed = False

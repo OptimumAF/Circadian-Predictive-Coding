@@ -76,8 +76,9 @@ def _rollout(
     model: RecurrentPolicy | None,
     work: Work,
     guard: Callable[[], None],
+    teacher_factory: Callable[[], CueKeyDoorTeacher],
 ) -> Trace:
-    teacher = CueKeyDoorTeacher() if model is None else None
+    teacher = teacher_factory() if model is None else None
     hidden = None
     trace: list[tuple[tuple[float, ...], int, float]] = []
     while not episode.terminal:
@@ -107,7 +108,13 @@ def _rollout(
 
 
 class Study:
-    def __init__(self, guard: Callable[[], None]) -> None:
+    def __init__(
+        self,
+        guard: Callable[[], None],
+        *,
+        teacher_factory: Callable[[], CueKeyDoorTeacher] | None = None,
+    ) -> None:
+        self.teacher_factory = teacher_factory or CueKeyDoorTeacher
         self.guard = guard
         self.work = Work()
         self.rows: list[Row] = []
@@ -144,7 +151,7 @@ class Study:
         self.work.resets_returned += 1
         try:
             with episode:
-                trace = _rollout(episode, row, model, self.work, self.guard)
+                trace = _rollout(episode, row, model, self.work, self.guard, self.teacher_factory)
         finally:
             receipt = episode.report
             for name in (
