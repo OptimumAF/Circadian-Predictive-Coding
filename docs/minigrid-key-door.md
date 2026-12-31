@@ -1727,3 +1727,102 @@ These are repeated trials on the same north-facing room families
 and six three-turn orders. Longer sequences, new floor plans and
 learning the coordinate transformation itself remain untested.
 The study used no final-layout D episodes.
+
+### How far does the frozen turn policy transfer along a corridor?
+
+[Study #654](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/654)
+changes the number of forward moves along three parts of the route.
+The approach runs from the cue to the keys. The stem runs from the
+keys to the first corner. In a two-bend room the return leg runs
+from the second corner to the exit choice. The lateral crossing
+stays fixed so the same camera can still see the door at the keys.
+
+The bend demonstrations used one approach step, two stem steps
+and, where applicable, two return steps. Earlier probes added one
+step to either the approach or the stem. The new rooms test longer
+segments individually and in combination. Some approach delays
+have precedents in straight rooms. Novelty refers to these lengths
+in bent rooms and to the missing turn orders within each fit.
+
+**Why vary the action cap.** The original probes already needed all
+16 actions. Each new room allows exactly the shortest solution,
+including turning, pickup, unlocking and entry into the goal.
+A search on synthetic copies of the grids checked both key choices
+in all 80 rooms. Existing layouts retain their original limits.
+The policy receives no length, step count, deadline or map.
+
+The [frozen protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/654#issuecomment-8262004280)
+reconstructs the two strict aligned fits from #651 for each of
+12 seeds. The runner checks a combined digest of all 12 backbones
+and 24 readouts before it opens any probe. Each fit replays the
+64 original room and cue combinations, then attempts 160 new
+combinations with intact, pooled and exchanged exit positions.
+No probe supplies a demonstration or changes a weight.
+
+Each length condition has two sides, two exit positions, two key
+orders and two cues. Each combination is familiar to one fit in
+turn order and missing, along with its mirror, from the other.
+Both fits see the new physical length for the first time during
+evaluation. Each condition therefore has 192 trials per novelty
+group across seeds. All failures count, even before the choice.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --lengths --describe
+python -B -m scripts.run_minigrid_turn_transfer --lengths --output lengths.json
+python -B -m pytest -q tests/test_minigrid_length_layouts.py tests/test_minigrid_length_transfer.py
+```
+
+#### Results on longer routes
+
+**The frozen policies solved all 1,920 held-out trials and all 1,920
+familiar-order trials at the new lengths.** Each seed solved 160/160
+held-out trials. Each direction of transfer contributed 960 successes.
+The 12 backbone records, 24 aligned fits and 1,536 original probe
+records matched #651 exactly.
+
+| Bends | Approach | Stem | Return leg | Total actions | Glimpse to choice | Held solved |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 4 | 2 | — | 18 | 8 | 192/192 |
+| 1 | 10 | 2 | — | 24 | 8 | 192/192 |
+| 1 | 1 | 4 | — | 17 | 10 | 192/192 |
+| 1 | 10 | 4 | — | 26 | 10 | 192/192 |
+| 2 | 4 | 2 | 2 | 18 | 10 | 192/192 |
+| 2 | 10 | 2 | 2 | 24 | 10 | 192/192 |
+| 2 | 1 | 4 | 2 | 17 | 12 | 192/192 |
+| 2 | 10 | 4 | 2 | 26 | 12 | 192/192 |
+| 2 | 1 | 2 | 3 | 16 | 11 | 192/192 |
+| 2 | 1 | 2 | 4 | 17 | 12 | 192/192 |
+
+The longest two-bend route tested two delays in one episode. The
+agent moved forward ten times before turning to the correct key.
+It then used the glimpse from the key row twelve actions later to
+choose the exit. Changing the cue or swapping the keys reversed
+the key turn and preserved the exit choice on every intact trial.
+
+| Exit evidence | Held solved | Familiar solved | Both exits solved | Held total return |
+|---|---:|---:|---:|---:|
+| Intact | 1,920/1,920 | 1,920/1,920 | 1,920/1,920 | 192 |
+| Positions pooled | 960/1,920 | 960/1,920 | 0/1,920 | 96 |
+| Positions exchanged | 0/1,920 | 0/1,920 | 0/1,920 | 0 |
+
+Opposite exits produced identical central camera histories through
+the choice. Pooling the position signals made the entire input
+histories identical and the agent took the same turn in both rooms.
+Exchanging positions reproduced the opposite room's history and
+reversed all 3,840 choices. Neither intervention changed any action
+before that choice.
+
+Across all 11,520 new trials the agent picked the correct key on
+time, immediately realigned and reached the exit choice. All 5,760
+failures were timeouts following an incorrect exit choice during
+the interventions. The [execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/654#issuecomment-8262217339)
+cover 13,128 closed episodes including reconstruction and replay,
+940 teacher actions, 258,432 policy actions, 13,824 updates,
+413.58 seconds and 390,619,136 bytes of peak sampled process RSS.
+
+The agent still starts facing north and uses #651's fixed feature
+selection and coordinate rotation. The test varies travel distance
+within two corridor families and six turn orders. It leaves open
+whether the agent can cross a wider lateral passage, handle another
+bend or remember an exit that falls outside the key-row view.
+No final-layout D episodes were used.
