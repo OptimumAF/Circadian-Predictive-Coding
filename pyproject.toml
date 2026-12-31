@@ -68,6 +68,7 @@ testpaths = ["tests"]
 pythonpath = ["tools/pytest_recorded_drivers"]
 python_files = ["test_*.py"]
 markers = [
+  "minigrid_native: key-door fixture that starts the optional MiniGrid simulator",
   "prospective_native: case requires a separately declared native execution allowance",
 ]
 addopts = "-q -m 'not prospective_native'"

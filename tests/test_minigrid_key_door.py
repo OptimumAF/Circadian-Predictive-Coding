@@ -211,6 +211,7 @@ def test_should_refuse_malformed_normalized_teacher_inputs(fault):
 
 @pytest.mark.parametrize("context", ["A", "B", "C_train", "D"])
 @pytest.mark.parametrize("cue", ["blue", "red"])
+@pytest.mark.minigrid_native
 def test_should_finish_actual_rotated_swapped_game_using_only_public_teacher_inputs(context, cue):
     # Eight independent episodes consume at most128 actual steps in total.
     actual_dependencies()
@@ -280,6 +281,7 @@ def test_should_finish_actual_rotated_swapped_game_using_only_public_teacher_inp
 
 
 @pytest.mark.parametrize("action", list(range(7)))
+@pytest.mark.minigrid_native
 def test_should_remove_initial_cue_on_every_first_native_action_and_require_history(action):
     # Two one-step episodes per action:14 actual steps, including ineffective actions.
     actual_dependencies()
@@ -298,6 +300,7 @@ def test_should_remove_initial_cue_on_every_first_native_action_and_require_hist
                 assert not np.any(image[:, :, 0] == 6)
 
 
+@pytest.mark.minigrid_native
 def test_should_fail_actual_wrong_key_toggle_without_repair_or_success_relabeling():
     actual_dependencies()
     teacher = CueKeyDoorTeacher()
@@ -325,6 +328,7 @@ def test_should_fail_actual_wrong_key_toggle_without_repair_or_success_relabelin
         assert len(episode.transitions) == report["environment_steps"] <= 16
 
 
+@pytest.mark.minigrid_native
 def test_should_preserve_actual_timeout_and_refuse_terminal_demonstration():
     actual_dependencies()
     with MiniGridKeyDoor(layout("A"), "blue", seed=17, max_steps=1) as game:
