@@ -2174,3 +2174,96 @@ were correct in all 18,432 probe episodes, including interventions.
 All 7,168 failures were timeouts. No final-layout D episodes were
 used. The narrow regression and the short retention intervals limit
 generalization beyond this comparison.
+
+### Can the gate ignore where the other key appears?
+
+[Study #666](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/666)
+recovered all 96 missed acquisitions from #663. **Each of the 12 seeds
+solved all 128 narrow and 256 wide replays.** The new policy took the
+same actions as the previous learned policy on all 4,512 routes the
+previous policy solved.
+
+#### What changed during training
+
+The original gate sees three features for keys one, two or three
+columns away from the center of the camera. Their values pool the
+left and right views. At a corner the key left behind can still be
+visible. Its distance from the center can change even when the door
+appears in the same place.
+
+We cycled those three features across the 96 gate updates. Each
+update starts from the same 240 TRAIN frames. Each of the three
+arrangements occurs 32 times. The center key, local scene, door
+pixels, previous scene and labels stay unchanged. At test time the
+frozen gate uses the ordinary seven-by-seven view to wait or
+write a side without a shutter.
+
+The [matched control](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/666#issuecomment-8265788856)
+is the learned gate from #663. Both arms have 400 gate parameters,
+3,632 recurrent correction parameters and the same frozen cue policy.
+They share seeds, initialization, 16 demonstrations per fit,
+action-derived supervision and 192 correction updates. All 24
+control fits reproduced their previous weights. Only the gate
+weights differed between the two arms in each paired fit.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --cycle-keys --describe
+python -B -m scripts.run_minigrid_turn_transfer --cycle-keys --output key-cycle.json
+python -B -m pytest -q tests/test_minigrid_key_cycle.py tests/test_minigrid_key_invariance.py
+```
+
+#### Recovering the missed writes
+
+| Replay | Previous learned gate | With key cycling | Recovered |
+|---|---:|---:|---:|
+| Deep one-bend, narrow | 288/384 | 384/384 | 96 |
+| Other narrow routes | 1,152/1,152 | 1,152/1,152 | 0 |
+| Wide routes | 3,072/3,072 | 3,072/3,072 | 0 |
+
+All 96 misses occurred after training on repeated turns, when the
+key turn opposed the first corner. In the old policy the gate
+waited through the decision. In the new policy it wrote the visible
+side on frame eight, two actions before the choice. This recovered
+48 held trials that took the wrong exit and 48 familiar trials
+that turned away from the lock after choosing correctly.
+
+**Was key position enough to change the decision?** After closing
+each intact narrow episode, we scored the gate on the first view
+of the final straight, holding all other features fixed. In 384
+of 1,536 views an off-axis key was visible. Cycling the key features
+changed the previous gate's decision in 192 of those 384 views and
+the new gate's decision in zero. On all 96 misses, moving only the
+outer key feature to the middle position made the old gate switch
+from waiting to the correct side. This checks a decision on recorded
+features. It does not establish invariance to every physical key
+placement or to changes elsewhere in the scene.
+
+#### Does the policy still use timing and memory?
+
+| Condition | Narrow held /768 | Narrow familiar /768 | Wide held /1,536 | Wide familiar /1,536 | Total return |
+|---|---:|---:|---:|---:|---:|
+| Previous learned gate | 720 | 720 | 1,536 | 1,536 | 451.2 |
+| Key cycling | 768 | 768 | 1,536 | 1,536 | 460.8 |
+| First unequal side scores | 321 | 321 | 690 | 702 | 203.4 |
+| Exchanged write | 0 | 0 | 0 | 0 | 0 |
+| Erased trace | 192 | 192 | 384 | 384 | 115.2 |
+
+The last three conditions intervene on the new model with weights
+frozen. Forcing the first unequal side scores moved 3,072 writes
+earlier. Only 498 of those episodes succeeded. Exchanging the side
+reversed all 4,608 choices. Erasing the stored signal between steps
+preserved the incoming evidence and reduced success to 25%.
+With intact memory every write matched a visible door immediately
+after the relevant turn, two to five actions before the choice.
+
+The correct cue turn, timing, pickup and realignment were preserved
+in all 23,040 evaluation episodes. All 10,734 failures across the
+control and interventions were timeouts. The
+[execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/666#issuecomment-8266389236)
+cover 23,112 closed episodes, 940 teacher actions, 426,240 policy
+actions, 23,040 optimizer updates, 731.31 seconds and 436,023,296
+bytes peak sampled process RSS.
+
+This is a targeted regression test on the existing #663 routes.
+The one-write budget, TRAIN timing labels and short memory intervals
+remain. No final-layout D episodes were used.
