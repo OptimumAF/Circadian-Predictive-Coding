@@ -57,6 +57,13 @@ class Frames:
         return left[:14] + context, right[:14] + context
 
 
+def cycle_keys(x: Any, shift: int) -> Any:
+    """Rotate the three reflected key distances while preserving the carried key and scene."""
+    torch = require_torch()
+    shifted = x[..., 14:17].roll(shift, dims=-1)
+    return torch.cat((x[..., :14], shifted, x[..., 17:]), dim=-1)
+
+
 class GateView:
     """A fresh, one-write memory port per episode. Only the control has a shutter."""
 
@@ -94,6 +101,7 @@ def split_gate(obs: Observation, initial: int) -> tuple[Observation, Bits, int]:
 
 class GatedRecall(LateRecall):
     fixed = False
+    cycle_training_keys = False
     split = staticmethod(split_gate)
 
     def __init__(self, reference: ExitRecall, *, seed: int) -> None:
@@ -143,10 +151,13 @@ class GatedRecall(LateRecall):
         x = torch.tensor(features, device="cpu", dtype=torch.float32)
         y = torch.tensor(labels, device="cpu")
         optimizer = torch.optim.Adam(self.gate.parameters(), lr=0.04)
-        for _ in range(GATE_UPDATES):
+        for update in range(GATE_UPDATES):
             guard()
             optimizer.zero_grad(set_to_none=True)
-            sides = self.gate(x).squeeze(-1)
+            # Start from the original batch each time so every key distance
+            # gets equal exposure without adding demonstrations or updates.
+            batch = cycle_keys(x, update % 3) if self.cycle_training_keys else x
+            sides = self.gate(batch).squeeze(-1)
             logits = torch.cat((sides, torch.zeros_like(sides[:, :1])), dim=1)
             loss = torch.nn.functional.cross_entropy(logits, y)
             loss.backward()
@@ -167,6 +178,12 @@ class GatedRecall(LateRecall):
             parameters=sum(p.numel() for p in (*self.extra, *self.gate.parameters())),
         )
         return result
+
+
+class CycledRecall(GatedRecall):
+    """Break the key-distance shortcut during fitting. Read ordinary frames at inference."""
+
+    cycle_training_keys = True
 
 
 class FixedRecall(GatedRecall):

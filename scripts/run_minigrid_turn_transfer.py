@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from time import monotonic
 
+from scripts import minigrid_key_invariance as keys
 from scripts import minigrid_length_probes as corridors
 from scripts import run_minigrid_exit_bend as bend
 from scripts import run_minigrid_exit_geometry as geometry
@@ -97,9 +98,30 @@ def describe(
     lateral: bool = False,
     after_turn: bool = False,
     learn_gate: bool = False,
+    cycle_keys: bool = False,
 ) -> Row:
-    if sum((factors, lengths, lateral, after_turn, learn_gate)) > 1:
+    if sum((factors, lengths, lateral, after_turn, learn_gate, cycle_keys)) > 1:
         raise ValueError("choose one transfer protocol")
+    if cycle_keys:
+        protocol = describe(learn_gate=True)
+        protocol.update(
+            study="R4.2-666",
+            heads=tuple(keys.HEADS),
+            interventions=keys.MODES,
+            camera="original 7x7 only, two learned gates, TRAIN-only key cycling",
+            control_reference=keys.CONTROL,
+            narrow_interventions=keys.MODES,
+        )
+        # Same five wide conditions as #663 by count. Also intervene on
+        # the narrow approaches where acquisition previously failed.
+        if sum(map(len, keys.MODES.values())) != 5:
+            raise ValueError("unexpected key schedule")
+        limits = protocol["limits"]
+        extra = 24 * 3 * len(PROBES)
+        limits["resets"] += extra
+        limits["steps"] += extra * 16
+        limits["report_bytes"] = FACTOR_REPORT
+        return protocol
     if learn_gate:
         protocol = describe(after_turn=True)
         protocol.update(
@@ -287,16 +309,22 @@ def _fit(
                 report["fits"].setdefault(arm, {})[seed] = receipt
 
 
-def _verify_gates(report: Row) -> None:
+def _verify_gates(report: Row, *, cycle_keys: bool = False) -> None:
     hashes = "".join(report["backbone"][i]["weights"] for i in SEEDS)
     report["reconstructed"] = sha256(hashes.encode("ascii")).hexdigest()
     if report["reconstructed"] != GATE_REFERENCE:
         raise ValueError("backbones differ from #660")
+    fields: tuple[str, ...] = ("parameters", "examples", "gate_examples", "gate_updates", "updates")
+    if cycle_keys:
+        keys.verify_control(report)
+    else:
+        fields += ("gate_weights",)
+    heads = keys.HEADS if cycle_keys else GATE_HEADS
     for split in corridors.SPLITS:
         for seed in SEEDS:
-            learned, fixed = (report["fits"][f"{split}_{name}"][seed] for name in GATE_HEADS)
-            for field in ("gate_weights", "parameters", "gate_examples", "gate_updates", "updates"):
-                if learned[field] != fixed[field]:
+            control, candidate = (report["fits"][f"{split}_{name}"][seed] for name in heads)
+            for field in fields:
+                if control[field] != candidate[field]:
                     raise ValueError(f"unmatched acquisition fit: {field}")
 
 
@@ -350,12 +378,12 @@ def _probe(
     lateral: bool = False,
     after_turn: bool = False,
     learn_gate: bool = False,
+    cycle_keys: bool = False,
 ) -> None:
     arm = f"{split}_{name}"
     known = seen(split)
-    schedule = [
-        (mode, mode, "original", PROBES) for mode in modes_for(split, name, factors=factors)
-    ]
+    narrow_modes = keys.MODES[name] if cycle_keys else modes_for(split, name, factors=factors)
+    schedule = [(mode, mode, "original", PROBES) for mode in narrow_modes]
     if lengths:
         schedule.extend(
             (f"{group}_{mode}", mode, "original", batch)
@@ -368,8 +396,8 @@ def _probe(
             for group, batch in corridors.batches(lateral=True).items()
             for glimpse, mode in corridors.LATERAL
         )
-    if after_turn or learn_gate:
-        interventions = GATE_MODES if learn_gate else LATE_MODES
+    if after_turn or learn_gate or cycle_keys:
+        interventions = report["protocol"]["interventions"]
         schedule.extend(
             (f"{group}_original_{mode}", mode, "original", batch)
             for group, batch in corridors.batches(lateral=True).items()
@@ -386,6 +414,10 @@ def _probe(
                 trace = study.play(room, cue, "recurrent", group, camera, glimpse=glimpse)
                 row = study.rows[-1]
                 routes._audit(trace, row, room, camera)
+                if cycle_keys and key == "intact":
+                    if not isinstance(model, GatedRecall) or model.fixed:
+                        raise ValueError("key replay requires learned acquisition")
+                    keys.audit_keys(trace, row, model)
                 order = pattern(room)
                 row.update(
                     order=order,
@@ -426,6 +458,7 @@ def run(
     lateral: bool = False,
     after_turn: bool = False,
     learn_gate: bool = False,
+    cycle_keys: bool = False,
 ) -> Row:
     protocol = describe(
         factors=factors,
@@ -433,9 +466,10 @@ def run(
         lateral=lateral,
         after_turn=after_turn,
         learn_gate=learn_gate,
+        cycle_keys=cycle_keys,
     )
     splits = tuple(protocol["partitions"])
-    available = {**HEADS, **FACTOR_HEADS, **AFTER_TURN, **GATE_HEADS}
+    available = {**HEADS, **FACTOR_HEADS, **AFTER_TURN, **GATE_HEADS, **keys.HEADS}
     heads = {name: available[name] for name in protocol["heads"]}
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
@@ -479,13 +513,17 @@ def run(
             expected = 28 if factors else 10
             if lengths or lateral:
                 expected = 2
-            if after_turn or learn_gate:
+            if after_turn or learn_gate or cycle_keys:
                 expected = 4
             if (len(SEEDS), len(models), len(TRAIN), len(PROBES)) != (12, expected, 32, 64):
                 raise ValueError("unexpected schedule")
             raw: list[base.Trace] = []
             batches = _collect(
-                single, double, splits, raw=raw if after_turn else None, raw_only=learn_gate
+                single,
+                double,
+                splits,
+                raw=raw if after_turn else None,
+                raw_only=learn_gate or cycle_keys,
             )
             if factors:
                 coverage = {key: _feature_coverage(batch) for key, batch in batches.items()}
@@ -495,8 +533,8 @@ def run(
             _fit(
                 train, shifted, cap, report, policies, rich, backbones, batches, models, heads, raw
             )
-            if learn_gate:
-                _verify_gates(report)
+            if learn_gate or cycle_keys:
+                _verify_gates(report, cycle_keys=cycle_keys)
             if lengths or lateral or after_turn:
                 corridors.verify_weights(report)
             for split in splits:
@@ -514,6 +552,7 @@ def run(
                             lateral=lateral,
                             after_turn=after_turn,
                             learn_gate=learn_gate,
+                            cycle_keys=cycle_keys,
                         )
             guard()
         guard()
@@ -535,7 +574,7 @@ def run(
         process_rss=asdict(memory.snapshot()) if memory.peak_bytes is not None else None,
         elapsed_seconds=monotonic() - started,
     )
-    if learn_gate:
+    if learn_gate or cycle_keys:
         report["gate_work"] = {
             arm: dict(
                 updates=sum(m.gate_updates for m in cohort.values() if isinstance(m, GatedRecall)),
@@ -567,6 +606,9 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument(
         "--learn-gate", action="store_true", help="Run #663 with matched gate capacity"
     )
+    study.add_argument(
+        "--cycle-keys", action="store_true", help="Run #666 key invariance comparison"
+    )
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -577,6 +619,7 @@ def main(argv: list[str] | None = None) -> int:
                     lateral=args.lateral,
                     after_turn=args.after_turn,
                     learn_gate=args.learn_gate,
+                    cycle_keys=args.cycle_keys,
                 ),
                 indent=2,
             )
@@ -589,9 +632,10 @@ def main(argv: list[str] | None = None) -> int:
             lateral=args.lateral,
             after_turn=args.after_turn,
             learn_gate=args.learn_gate,
+            cycle_keys=args.cycle_keys,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
-        if len(body.encode()) > (FACTOR_REPORT if args.factors else MAX_REPORT):
+        if len(body.encode()) > report["protocol"]["limits"]["report_bytes"]:
             raise ValueError("transfer report exceeds fixed output budget")
         output.write(body)
     print(json.dumps({"status": report["status"], "output": str(args.output)}))
