@@ -1941,3 +1941,122 @@ camera supplies a usable glimpse. The wider sensor and alignment
 were supplied by the experiment. The test leaves open whether the
 agent could find the exit later using only its original field of
 view. It used no final-layout D episodes.
+
+### Can the agent find the exit after turning with the original camera?
+
+[Study #660](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/660)
+uses only the original seven-by-seven observations in the wider
+passages from #657. A door outside that view at the keys can come
+into sight after a turn. On the one-bend routes both possible exits
+are visible after the first turn. On switchbacks only the outer door
+can be seen from that angle. Both are visible after the second turn.
+
+**When evidence is available.** A fixed shutter hides closed doors
+from the new model at the keys and through pickup. Once the agent
+is carrying a key and has regained its initial heading, the shutter
+allows one glimpse on a subsequent heading change. It samples the
+two columns immediately beside the forward axis, ahead of the agent.
+An empty view leaves the shutter available for a later turn. A door
+directly in front at contact stays visible for unlocking.
+
+The shutter uses only public pixels and heading history. It receives
+no action, clock, map, family label or target. There is no extra
+camera exposure or pixel alignment. This experiment supplies the
+glimpse opportunity. The network learns how to navigate before the
+glimpse, encode the visible side and act on it later.
+
+**What changes in the network.** The cue and timing policy stays
+frozen. A new correction to its seven action scores stays at zero
+until the agent has picked up the key and realigned. A learned
+offset lets the readout influence the first corner even with no
+door in memory.
+Two learned writes map the left and right door channels into
+16 units. An identity recurrent connection preserves that state
+when the shutter closes. The readout uses the local front and side
+pixels and whether the current view is perpendicular to the view
+at acquisition. Mirrored views share weights. No rule selects a
+turn or overrides an action.
+
+The [frozen comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/660#issuecomment-8263484516)
+uses the same 16 short demonstrations, 240 action labels and 192
+updates per fit as #657. The two models use the same raw episodes
+with different shutters. Each of 12 seeds has separate fits for
+alternating and repeated turns. A held order and its mirror are
+absent from that fit. The earlier correction has 1,872 trainable
+parameters and the new one has 3,632. The comparison changes both
+the observation schedule and the readout. The interventions below
+isolate the role of the new memory within a single frozen fit.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --after-turn --describe
+python -B -m scripts.run_minigrid_turn_transfer --after-turn --output late.json
+python -B -m pytest -q tests/test_minigrid_late_view.py tests/test_minigrid_late_exit.py
+```
+
+#### Wider routes with later evidence
+
+**All 12 seeds solved every held-out trial with the original camera.**
+The new model recovered 1,308 of the previous model's failures
+without losing a success. Each seed solved 128/128 held trials.
+The previous model solved 8–22 per seed.
+
+| Route | Crossing | Previous held | Late held | Glimpse arrives | Actions until choice |
+|---|---:|---:|---:|---|---:|
+| One bend | 3 | 88/384 | 384/384 | After first turn | 3 |
+| One bend | 5 | 44/384 | 384/384 | After first turn | 5 |
+| Switchback | 2 | 96/384 | 384/384 | After second turn | 2 |
+| Switchback | 5 | 0/384 | 384/384 | After second turn | 2 |
+
+Every wider trial with the new model supplied exactly one signal.
+It arrived on the first frame after the indicated turn, even when
+the door had been visible at the keys. On the five-step switchback
+the agent had to navigate the entire crossing and turn again before
+receiving any exit information.
+
+#### Does the new policy need the stored signal?
+
+Pooling replaces the two side channels with their mean. Exchange
+swaps them. Erasure preserves the actual glimpse and clears only
+the learned visual trace before the next step. The cue state,
+navigation offset and axis of acquisition remain available.
+
+| Original camera | Held reached choice | Held correct choice | Held solved | Familiar solved | Both exits solved | Held return |
+|---|---:|---:|---:|---:|---:|---:|
+| Previous | 576 | 228 | 228 | 228 | 0 | 22.8 |
+| Late, intact | 1,536 | 1,536 | 1,536 | 1,536 | 1,536 | 153.6 |
+| Late, pooled | 1,536 | 744 | 384 | 384 | 0 | 38.4 |
+| Late, exchanged | 1,536 | 0 | 0 | 0 | 0 | 0 |
+| Late, erased | 1,536 | 744 | 384 | 384 | 0 | 38.4 |
+
+All counts are out of 1,536. The two rooms in each pair differ in
+exit position. Their masked central histories matched through the
+choice. Exchanging the signal reproduced the other room's input
+history and reversed all 3,072 choices. None of the interventions
+changed an action before the decision.
+
+**Why erasure reduced success to 25%.** The agent still reached
+every junction. It chose correctly on 744 held trials but completed
+only 384, all on switchbacks. The other 360 correct choices were
+in one-bend rooms. After turning and moving one step, the agent
+turned away from the lock. The signal mattered for that second
+decision too. Pooling and erasure produced identical action
+sequences in all 3,072 trials despite different input histories.
+
+All 15,360 wide trials preserved the correct cue-based turn on
+time, pickup and immediate realignment. Changing the cue or key
+order under the intact late model reversed the key turn while
+preserving the exit choice. All 10,296 failures across the earlier
+model and the interventions were timeouts.
+
+The 12 backbones, 24 earlier fits and 4,608 original-camera replay
+records matched #657 exactly. Both models solved all 1,536 narrower
+probes with identical actions. The [execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/660#issuecomment-8263831924)
+cover 18,504 closed episodes, 940 teacher actions, 352,512 policy
+actions, 18,432 updates, 547.24 seconds and 415,367,168 bytes of
+peak sampled process RSS.
+
+Later acquisition shortens the required memory interval to two
+through five actions here. The experiment does not establish that
+the network can learn when to look without the shutter, or retain
+the later signal over longer delays. No final-layout D episodes
+were used.
