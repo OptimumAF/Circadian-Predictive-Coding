@@ -50,7 +50,7 @@ explicit saved-protocol validation in the app layer, with evidence/unknown and
 exclusive-publication tests before changing the shared template.
 
 Scoped tests: `python -m pytest -o addopts= -q tests/test_minigrid_saved_fifo_inspector.py tests/test_minigrid_saved_fifo_inspector_files.py`.
-Full commands, failures and review: [increment results](../artifacts/runs/saved-fifo-inspector-20261019/RESULTS.md).
+Full commands, failures and review: increment results (local `../artifacts/runs/saved-fifo-inspector-20261019/RESULTS.md`).
 Interactive desktop/mobile/filter/source-dialog QA remains open: browser policy
 refused the local file URL; no alternate route was attempted.
 
@@ -93,7 +93,7 @@ CLI and MiniGrid HTML handle publication. Extend only by adding a tested explici
 saved protocol contract; keep learning and IO out of app projection code.
 Focused command: `python -m pytest tests/test_minigrid_learnability_inspector.py -q`.
 Final executed evidence and interactive-QA scope are recorded in
-[the increment results](../artifacts/runs/learnability-inspector-20261018/RESULTS.md).
+the increment results (local `../artifacts/runs/learnability-inspector-20261018/RESULTS.md`).
 
 
 ## Public-history and bounded memory reports
@@ -140,7 +140,7 @@ includes the memory view (`memory-live.html`), probes (`memory-probes.html`),
 four negative controls (`matched-live.html`) and the explicitly labeled
 engineering partial fixture (`engineering-partial.html`). Null and missing
 states and console errors still require observation. Acceptance remains pending.
-[Commands, failures, scope and costs](../artifacts/runs/r47-public-history-inspector-20261017/RESULTS.md).
+Commands, failures, scope and costs (local `../artifacts/runs/r47-public-history-inspector-20261017/RESULTS.md`).
 
 Tests: `python -m pytest tests/test_public_history_inspector.py -q`.
 Run Ruff `check`/`format --check` and scoped mypy on the four Python paths above,
@@ -181,8 +181,8 @@ added. Full R4.7 remains open.
 
 The accepted local comparison was named `learning-comparison.html`.
 The example writes `artifacts/coherent-stream-inspector.html`. The original
-[commands, failures, limits and next action](../artifacts/runs/r47-coherent-stream-inspector-20261017/RESULTS.md)
-and [independent review](../artifacts/runs/r47-coherent-stream-inspector-20261017/REVIEW.md)
+commands, failures, limits and next action (local `../artifacts/runs/r47-coherent-stream-inspector-20261017/RESULTS.md`)
+and independent review (local `../artifacts/runs/r47-coherent-stream-inspector-20261017/REVIEW.md`)
 refer to the accepted build.
 
 ## Recorded game reports
@@ -259,8 +259,8 @@ Its cumulative active duration was not recorded, so the original five-minute
 engineering ceiling is unverified; no further browser work is authorized here.
 
 The final paired view used `inspector-v3.html`. See the recorded
-[commands/outcomes/failures](../artifacts/runs/r47-key-door-inspector-20261016/RESULTS.md)
-and [independent review](../artifacts/runs/r47-key-door-inspector-20261016/REVIEW.md).
+commands/outcomes/failures (local `../artifacts/runs/r47-key-door-inspector-20261016/RESULTS.md`)
+and independent review (local `../artifacts/runs/r47-key-door-inspector-20261016/REVIEW.md`).
 No new training or comparative experiment ran. Existing negative learning
 results stand; interface correctness establishes no circadian advantage.
 
@@ -295,7 +295,7 @@ The historical browser ceiling described above remains unverified and closed.
 The new acquired-task presentation has a separate prospective240seconds of
 active browser-command work, documented in its scope; no training, scientific
 budget renewal or further comparative experiment is involved.
-[Current scope and evidence](../artifacts/runs/r47-acquired-task-inspector-20261016/RESULTS.md).
+Current scope and evidence (local `../artifacts/runs/r47-acquired-task-inspector-20261016/RESULTS.md`).
 
 Current acquired-task verification:187focused tests/0skips, six-path Ruff/format/
 Windows+Linux mypy and final JavaScript syntax checks pass. The real file CLI
@@ -419,7 +419,7 @@ Inactive deployment/topology/sleep controls and missing actual work are explicit
 Full R4.7 cross-environment, structural and sleep coverage remains open.
 
 277 focused passes, scoped static gates, six final saved-report CLI builds and
-independently reviewed browser QA are recorded in [RESULTS](../artifacts/runs/r47-sensor-inspector-20261017/RESULTS.md).
+independently reviewed browser QA are recorded in RESULTS (local `../artifacts/runs/r47-sensor-inspector-20261017/RESULTS.md`).
 The initial four test failures, typing errors and narrow chart defect are preserved. No new scientific observations are made.
 
 ### Stationary sensor controls
@@ -437,5 +437,5 @@ wake receipts, replay charges and incident skips. Stationary heldout/probe modes
 are currently unsupported and refused. Optional separate resources may aggregate
 multiple cases; their association is unverified and totals are not assigned to
 this learner. Original brightness views remain unchanged. No new learner calls.
-[329 scoped tests and browser evidence](../artifacts/runs/r47-stationary-inspector-20261017/RESULTS.md)
+329 scoped tests and browser evidence (local `../artifacts/runs/r47-stationary-inspector-20261017/RESULTS.md`)
 cover this compatibility slice; full R4.7 remains unfinished.
