@@ -96,8 +96,9 @@ The optimizer and tensors are staged on independent storage. Check the
 cumulative paid examples and remaining allowance immediately after debit and
 again after the final budget check. The latter alone clamps overspend to zero.
 After validating the candidate, check the budget boundary, revalidate the input,
-compare a second snapshot with the complete original learned state, and require
-the same payload owner and policy. Only then replace the live payload in one
+and compare a second snapshot with the complete original learned state.
+Check time, memory and the debit again to include that work. Require the
+same payload owner and policy. Only then replace the live payload in one
 assignment. A concurrent external write is an ownership violation. Refusal
 preserves its evidence rather than restoring over another writer.
 

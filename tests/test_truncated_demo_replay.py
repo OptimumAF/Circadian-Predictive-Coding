@@ -33,6 +33,9 @@ class Budget:
     def before_sleep(self):
         self.log.append("budget")
 
+    def before_final(self):
+        self.log.append("final budget")
+
     def stop_replay(self):
         raise ShortBudget
 
@@ -223,6 +226,7 @@ def test_one_presentation_one_mean_and_one_publication(ports, span, body):
         "capture",
         "budget",
         "snapshot",
+        "final budget",
         "publish",
     ]
     ports.opt.zero_grad.assert_called_once_with(set_to_none=True)

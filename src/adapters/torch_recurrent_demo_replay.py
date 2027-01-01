@@ -178,6 +178,9 @@ def train_truncated_replay_episode(
         work["recheck_attempted"] = 1
         unchanged = _same_snapshot(saved, learner.snapshot_state())
         work["recheck_returned"] = 1
+        # Revalidation and the detached snapshot can exhaust the original session.
+        replay_budget.before_final()
+        _check_debit(replay_budget, debit)
         if not unchanged or learner._payload is not owner or learner.policy != policy:
             raise ValueError("original recurrent owner changed before publication")
     except Exception as error:
