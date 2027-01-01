@@ -794,6 +794,11 @@ def _require_training_packet_evidence(
             raise RuntimeError("stage-balanced exposure or selection work changed")
 
 
+def _validate_replay_timing(profile_replay: bool, replay_plan: ContinuousReplayPlan | None) -> None:
+    if type(profile_replay) is not bool or (profile_replay and replay_plan is None):
+        raise ValueError("profile_replay requires an exact bool and a replay plan when enabled")
+
+
 def run_continuous_learnability(
     warm_episode,
     new_episode,
@@ -812,6 +817,7 @@ def run_continuous_learnability(
     stage_balanced_packets: bool = False,
     head_gauss_newton: bool = False,
     checkpoint_observer: PhaseReadoutObserver | None = None,
+    profile_replay: bool = False,
 ) -> ContinuousLearnabilityResult:
     """Run bounded A/B/A (default8 each); release only after complete checks.
 
@@ -820,6 +826,7 @@ def run_continuous_learnability(
     a_only_control changes update information, while B labels remain available
     only to the same read-only diagnostics. Both inputs must remain TRAIN data.
     """
+    _validate_replay_timing(profile_replay, replay_plan)
     if type(head_gauss_newton) is not bool:
         raise ValueError("head_gauss_newton must be an exact bool")
     phase_readouts = PhaseReadouts(checkpoint_observer) if checkpoint_observer is not None else None
@@ -1026,6 +1033,7 @@ def run_continuous_learnability(
             total_updates=total_updates,
             fixed_training_episodes=replay_bank,
             states_equal=_same_state,
+            profile_replay=profile_replay,
             expected_definition=(
                 CONTINUOUS_PC_ENERGY_ID
                 if learner_family != "bp"
@@ -1532,6 +1540,8 @@ def run_continuous_learnability(
         except (KeyError, TypeError, ValueError, RuntimeError) as error:
             report["complete"] = False
             report.setdefault("error", f"{type(error).__name__}: {error}")
+    if profile_replay and rehearsal is not None:
+        report["replay_timing"] = rehearsal.replay_timing
     return ContinuousLearnabilityResult(report, readout if report["complete"] else None)
 
 
@@ -1553,8 +1563,10 @@ def run_continuous_learnability_demo(
     stage_balanced_packets: bool = False,
     head_gauss_newton: bool = False,
     checkpoint_observer: PhaseReadoutObserver | None = None,
+    profile_replay: bool = False,
 ) -> dict[str, Any]:
     """Existing JSON-only entry point; native callers can retain the owned result."""
+    _validate_replay_timing(profile_replay, replay_plan)
     if type(head_gauss_newton) is not bool:
         raise ValueError("head_gauss_newton must be an exact bool")
     if type(a_only_control) is not bool:
@@ -1578,6 +1590,8 @@ def run_continuous_learnability_demo(
         options["diagnostic_stage_bindings"] = diagnostic_stage_bindings
     if replay_plan is not None:
         options["replay_plan"] = replay_plan
+    if profile_replay:
+        options["profile_replay"] = True
     if probe_plan is not None:
         options["probe_plan"] = probe_plan
     if learner_family != "bp":

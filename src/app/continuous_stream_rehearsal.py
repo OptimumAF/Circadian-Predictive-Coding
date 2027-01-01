@@ -10,6 +10,7 @@ from copy import deepcopy
 from dataclasses import asdict, dataclass, replace
 from math import isfinite
 import pickle
+from time import perf_counter_ns
 from typing import Any, Callable
 
 import numpy as np
@@ -171,7 +172,10 @@ class ContinuousStreamRehearsal:
         states_equal: Callable[[Any, Any], bool],
         expected_definition,
         native_return_observer=None,
+        profile_replay: bool = False,
     ):
+        if type(profile_replay) is not bool or (profile_replay and plan is None):
+            raise ValueError("profile_replay requires an exact bool and a replay plan when enabled")
         self._plan, self._bank, self._rows, self._bytes = prepare_replay_bank(
             plan, fixed_training_episodes
         )
@@ -249,6 +253,11 @@ class ContinuousStreamRehearsal:
                 self._plan.every_updates, total_updates + 1, self._plan.every_updates
             )
         ]
+        # Keep timing out of the replay receipts and the two budget clocks.
+        self._intervals: list[tuple[bool | None, int | None]] | None = (
+            [(None, None)] * len(self._events) if profile_replay else None
+        )
+        self._last_profile_ns = 0
         self._check_source()
         self._budgets(0)
 
@@ -478,6 +487,16 @@ class ContinuousStreamRehearsal:
             raise ValueError("continuous replay native operation lacks its consumed event ID")
         self._same(expected, self._runtime._candidate.snapshot_state())
 
+    def _replay_tick(self) -> int | None:
+        try:
+            stamp = perf_counter_ns()
+        except Exception:
+            return None
+        if type(stamp) is not int or not self._last_profile_ns <= stamp < 2**63:
+            return None
+        self._last_profile_ns = stamp
+        return stamp
+
     def _operation(self, state, expected, row):
         self._same(expected, state)
         self._before_native()
@@ -497,9 +516,21 @@ class ContinuousStreamRehearsal:
         targets = np.asarray([value for _, outputs in pairs for value in outputs], dtype=np.float64)
         self._before_native()
         self._admitted_candidate(expected)
+        intervals = self._intervals
+        # Pin the scheduled position before the charged learner can return or raise.
+        index = self._observed // self._plan.every_updates - 1 if intervals is not None else 0
         self._charge(row)
         row["attempted_updates"] = 1
-        diagnostic = learner.train_batch(features, targets)
+        raised = True
+        started = self._replay_tick() if intervals is not None else None
+        try:
+            diagnostic = learner.train_batch(features, targets)
+            raised = False
+        finally:
+            if intervals is not None:
+                ended = self._replay_tick()
+                elapsed = None if started is None or ended is None else ended - started
+                intervals[index] = (raised, elapsed)
         row["returned_updates"] = 1
         # Preserve richer adapter-owned native work before later source/clock
         # observers can rewrite a shared sink. This hook grants no model access.
@@ -693,6 +724,24 @@ class ContinuousStreamRehearsal:
         except BaseException as error:
             self._stopped, self._reason = True, _error(error)
             raise
+
+    @property
+    def replay_timing(self) -> dict[str, Any] | None:
+        """Detached scheduled TRAIN intervals. A returned call may still fail publication."""
+        if self._intervals is None:
+            return None
+        return {
+            "clock": "perf_counter_ns",
+            "scope": "train_batch",
+            "attempted_calls": sum(raised is not None for raised, _ in self._intervals),
+            "missing_intervals": sum(
+                raised is not None and elapsed is None for raised, elapsed in self._intervals
+            ),
+            "intervals": [
+                {"attempted": raised is not None, "raised": raised, "elapsed_ns": elapsed}
+                for raised, elapsed in self._intervals
+            ],
+        }
 
     @property
     def report(self):
