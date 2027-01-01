@@ -284,6 +284,25 @@ class _CheckpointScorer(Protocol):
     def fork(self) -> _CheckpointPredictor: ...
 
 
+@dataclass(slots=True)
+class ScoreCalls:
+    """One final evaluation's dispatches and normal returns, including unusable returns."""
+
+    attempted: int = 0
+    returned: int = 0
+
+
+def _require_fresh_calls(calls: ScoreCalls) -> None:
+    if (
+        type(calls) is not ScoreCalls
+        or type(calls.attempted) is not int
+        or type(calls.returned) is not int
+        or calls.attempted != 0
+        or calls.returned != 0
+    ):
+        raise ValueError("score_calls requires a fresh exact ScoreCalls counter")
+
+
 def _score_checkpoints(
     learner: _CheckpointScorer,
     states: list[tuple[int, Any]],
@@ -295,11 +314,16 @@ def _score_checkpoints(
     verify_state: bool = False,
     check_boundary: Callable[[], None] | None = None,
     score_progress: dict[str, Any] | None = None,
+    score_calls: ScoreCalls | None = None,
 ) -> list[dict[str, Any]]:
     if type(verify_state) is not bool:
         raise ValueError("verify_state must be an exact bool")
     if check_boundary is not None and not callable(check_boundary):
         raise ValueError("check_boundary must be callable or None")
+    if score_calls is not None:
+        _require_fresh_calls(score_calls)
+        if score_progress is not None:
+            raise ValueError("score_calls cannot be combined with score_progress")
     if score_progress is not None:
         if type(score_progress) is not dict or score_progress:
             raise ValueError("score_progress must be a fresh empty exact dict")
@@ -379,7 +403,17 @@ def _score_checkpoints(
                 if score_progress is not None:
                     score_progress["prediction_calls_attempted"] += 1
                     score_progress["prediction_rows_attempted"] += len(batch.features)
-                predictions = scorer.predict(batch.features.copy())
+                if score_calls is None:
+                    predictions = scorer.predict(batch.features.copy())
+                else:
+                    # Lookup and copy can fail before dispatch. Charge the actual
+                    # port, then retain its return even if the next guard stops.
+                    predict = scorer.predict
+                    features = batch.features.copy()
+                    score_calls.attempted += 1
+                    predictions = predict(features)
+                    score_calls.returned += 1
+                    del predict, features
                 if score_progress is not None:
                     score_progress["prediction_calls_completed"] += 1
                     score_progress["prediction_rows_completed"] += len(batch.features)
@@ -1722,10 +1756,19 @@ class AttributionStream:
                 self._failed = True
                 raise
 
-    def finish(self, *, score_progress: dict[str, Any] | None = None) -> dict[str, Any]:
+    def finish(
+        self,
+        *,
+        score_progress: dict[str, Any] | None = None,
+        score_calls: ScoreCalls | None = None,
+    ) -> dict[str, Any]:
         """Seal the complete stream, scoring only its admitted heldout evaluation."""
         with self._exclusive():
             self._require_open()
+            if score_calls is not None:
+                _require_fresh_calls(score_calls)
+                if self._training_only or score_progress is not None:
+                    raise ValueError("score_calls requires ordinary heldout scoring alone")
             if score_progress is not None and (
                 self._training_only or type(score_progress) is not dict or score_progress
             ):
@@ -1747,7 +1790,16 @@ class AttributionStream:
                     raise RuntimeError("attribution stream has incomplete receipts or checkpoints")
                 checkpoints = []
                 if not self._training_only:
-                    if score_progress is None:
+                    if score_calls is not None:
+                        checkpoints = _score_checkpoints(
+                            self._learner,
+                            self._states,
+                            self._training,
+                            self._heldout,
+                            self._budget,
+                            score_calls=score_calls,
+                        )
+                    elif score_progress is None:
                         checkpoints = _score_checkpoints(
                             self._learner, self._states, self._training, self._heldout, self._budget
                         )
@@ -1817,6 +1869,7 @@ def run_attribution_stream(
     capacity: StreamCapacity | None = None,
     training_only: bool = False,
     replay_consent: bool = False,
+    score_calls: ScoreCalls | None = None,
 ) -> dict[str, Any]:
     """Train all delayed batches, then score fixed detached checkpoint states.
 
@@ -1836,7 +1889,13 @@ def run_attribution_stream(
     Joint shared-head and recurrent rehearsal require explicit replay consent.
     Explicit training_only requires an empty heldout tuple and seals receipts
     without scoring or returning checkpoint states; observers remain train-only.
+    An optional fresh score_calls counter observes only final prediction calls
+    and returns. It retains no inputs, checkpoint state, predictions or scores.
     """
+    if score_calls is not None:
+        _require_fresh_calls(score_calls)
+        if training_only is not False:
+            raise ValueError("score_calls requires heldout scoring")
     stream = AttributionStream(
         learner,
         training,
@@ -1853,4 +1912,6 @@ def run_attribution_stream(
         replay_consent=replay_consent,
     )
     stream.run_until(len(training))
+    if score_calls is not None:
+        return stream.finish(score_calls=score_calls)
     return stream.finish()

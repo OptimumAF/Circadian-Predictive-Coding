@@ -13,7 +13,7 @@ from typing import Any
 
 from src.adapters import learnability_pilot as learnability
 from src.adapters.coupled_attribution_pilot import build_learner, build_stream
-from src.app.coupled_attribution import run_attribution_stream
+from src.app.coupled_attribution import ScoreCalls, run_attribution_stream
 from src.app.coupled_attribution_summary import METHODS, PLANNED_SEEDS
 from src.app.stream_rehearsal import RecentStreamReplayPolicy, StreamReplayPolicy, StreamRehearsal
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
@@ -295,6 +295,7 @@ def _run_one(
         )
     )
     rehearsal = None
+    final_calls = ScoreCalls()
     started = monotonic()
     try:
         wake.attach_memory(sampler)
@@ -351,7 +352,9 @@ def _run_one(
         )
         if diagnose_learnability:
             options["observe_checkpoint"] = observer
-        result = run_attribution_stream(learner, training, final, **options)
+        result = run_attribution_stream(
+            learner, training, final, score_calls=final_calls, **options
+        )
         if pickle.dumps(learner.snapshot_state()) != before:
             raise RuntimeError("rehearsal changed the source learner")
         if diagnose_learnability:
@@ -367,6 +370,10 @@ def _run_one(
         )
     except Exception as error:
         row.update(status="failed", reason=f"{type(error).__name__}: {error}")
+        # Count paid prediction work even when a later guard withholds the
+        # entire arm. No heldout scores or predictions belong in this receipt.
+        if final_calls.attempted:
+            row["failed_score_calls"] = asdict(final_calls)
     row.update(
         wake_updates=wake.updates_completed,
         replay_charged_examples=0 if replay is None else replay.replay_examples_completed,
@@ -776,6 +783,13 @@ def _paired_totals(rows: list[dict[str, Any]]) -> dict[str, Any]:
     committed = sum(report["committed_updates"] for report in reports)
     forwards = sum(
         row["stream_result"]["score_forward_calls"] for row in rows if row["status"] == "complete"
+    )
+    # Each returned checkpoint prediction is known work, even when its
+    # metric was never valid. Leave unobserved failed work and full totals open.
+    forwards += sum(
+        row["failed_score_calls"]["returned"]
+        for row in rows
+        if row["status"] == "failed" and "failed_score_calls" in row
     )
     complete = all(row["status"] == "complete" for row in rows)
     return dict(
