@@ -10,6 +10,21 @@
 - Validate NumPy binary training batches before any model state changes
 - Validate immutable, JSON-safe sleep-attempt fact records without reading data or writing logs
 
+## A/B development intake
+
+[Phase intake](../../src/core/phase_intake.py) accepts a read-only plan,
+a factory and a split operation. It requests A then B for each declared
+seed and immediately hands each opaque source to the splitter. A uses
+`10 * seed + 1` and B uses `10 * seed + 2`. The provider receives the
+original guard and selection fractions and expected final count. The
+ordered grid contains the exact objects it returns.
+
+The port has no operation to inspect rows, construct a stream, authorize
+release or score a trial. The caller validates the protocol and controls
+the concrete providers. The [import firewall and command controls](../../tests/test_phase_intake.py)
+exercise ordering and refusal with opaque tokens. A provider error propagates
+before any later phase request.
+
 ## Inputs / Outputs
 
 - Inputs: numeric arrays, model hyperparameters

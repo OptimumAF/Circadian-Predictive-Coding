@@ -5266,6 +5266,15 @@ imports. V10 still reaches the role provider through v9. Core has no direct
 import of app, infra, adapters or config. Static counts cannot establish
 dynamic or native isolation across the project.
 
+The [phase intake port](src/core/phase_intake.py) owns the v11 to v13
+A/B request order. The [v13 command](scripts/run_sleep_trigger_comparison.py)
+injects the existing condition-aware factory on both paths. The v11
+application owner passes each phase handle and the original splitter
+through that port. The core cannot request final fields through its
+contract. Application callers retain release authority and the concrete
+Python source defaults. This increment leaves the 33 direct imports above
+in place. Further inversion must respect identity, pins and default callers.
+
 The [training contract](src/core/training_roles.py) accepts original roles
 and batches by reference. The [assessment contract](src/core/assessment_roles.py)
 exposes only the input and target arrays of a batch passed to a scorer.

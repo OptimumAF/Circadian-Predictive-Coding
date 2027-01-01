@@ -14,6 +14,7 @@ from src.app.sleep_trigger_comparison import (
     train_unscored_trigger_study,
 )
 from src.app.sleep_trigger_trial import PROTOCOL_ID, fixed_trigger_manifest
+from src.infra.trigger_streams import TriggerPhaseSource
 
 
 def main() -> None:
@@ -26,7 +27,7 @@ def main() -> None:
         raise FileExistsError(f"v13 trigger result already exists: {args.result}")
     manifest = fixed_trigger_manifest()
     if args.train_only:
-        study = train_unscored_trigger_study(manifest)
+        study = train_unscored_trigger_study(manifest, source_factory=TriggerPhaseSource)
         report = {
             "protocol_id": PROTOCOL_ID,
             "manifest": asdict(manifest),
@@ -35,7 +36,7 @@ def main() -> None:
             "final_released": False,
         }
     else:
-        report = asdict(run_trigger_comparison(manifest))
+        report = asdict(run_trigger_comparison(manifest, source_factory=TriggerPhaseSource))
     payload = json.dumps(report, sort_keys=True, indent=2, allow_nan=False) + "\n"
     with args.result.open("x", encoding="utf-8", newline="\n") as output:
         output.write(payload)

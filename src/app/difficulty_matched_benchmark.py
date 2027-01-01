@@ -15,6 +15,7 @@ from typing import Any, Callable, ParamSpec, Protocol, TypeAlias, TypeVar
 
 import numpy as np
 
+from src.core import phase_intake
 from src.core.circadian_predictive_coding import CircadianConfig, CircadianPredictiveCodingNetwork
 from src.core.difficulty_diagnostics import measure_train_batch
 from src.core.resnet50_variants import CircadianHeadConfig, CircadianPredictiveCodingHead
@@ -39,20 +40,8 @@ DifficultyPhases: TypeAlias = dict[str, PhaseDecisionRoles]
 DifficultyRoleGrid: TypeAlias = dict[int, DifficultyPhases]
 
 
-class DifficultySplitPlan(Protocol):
-    """Only the fixed source-split fields shared by the v11, v12 and v13 manifests."""
-
-    @property
-    def seeds(self) -> tuple[int, ...]: ...
-
-    @property
-    def inner_guard_fraction(self) -> float: ...
-
-    @property
-    def outer_selection_fraction(self) -> float: ...
-
-    @property
-    def final_count(self) -> int: ...
+class DifficultySplitPlan(phase_intake.PhaseSplitPlan, Protocol):
+    """Application name for the development split settings used by v11, v12 and v13."""
 
 
 @dataclass(frozen=True)
@@ -464,21 +453,7 @@ def prepare_difficulty_roles(
     manifest: DifficultySplitPlan, source_factory: DifficultySourceFactory
 ) -> DifficultyRoleGrid:
     """Bind A then B for each seed, leaving final fields unopened."""
-    roles_by_seed: DifficultyRoleGrid = {}
-    for seed in manifest.seeds:
-        roles_by_seed[seed] = {}
-        for phase in ("a", "b"):
-            source = source_factory(seed, phase)
-            roles_by_seed[seed][phase] = split_phase_decision_roles(
-                source,
-                phase=phase,
-                seed=seed,
-                split_seed=seed * 10 + (1 if phase == "a" else 2),
-                inner_guard_fraction=manifest.inner_guard_fraction,
-                outer_selection_fraction=manifest.outer_selection_fraction,
-                expected_final_count=manifest.final_count,
-            )
-    return roles_by_seed
+    return phase_intake.prepare_phase_pairs(manifest, source_factory, split_phase_decision_roles)
 
 
 def release_difficulty_roles(

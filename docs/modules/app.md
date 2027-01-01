@@ -419,14 +419,17 @@ opening final source fields. It does not tune settings, choose a heuristic,
 checkpoint, or write files; the `scripts` adapter writes local JSON
 (ADR-0112).
 
-The v11 owner prepares phase pairs for v11, v12 and v13. It calls
-the supplied factory in manifest seed order, A before B, and immediately
-partitions each development source using the original split seed, fractions
-and final count. Each study checks its own complete grid. V12 and v13
-repeat that check after the unscored handoff. Only then does the shared
-operation pass the original phase objects to the release provider in mapping
-order. A provider error stops the operation before scoring. The caller
-enforces the seal. The split plan exposes four read-only settings.
+For v11 to v13, the v11 owner validates its own manifest or receives
+the current study's validated split plan. It passes that plan, the supplied
+source factory and the original development splitter to the
+[phase intake port](../../src/core/phase_intake.py). The inner loop processes
+each seed in manifest order and splits A immediately before requesting B.
+The implementation of each split remains in the concrete provider.
+
+Each study checks its entire grid. V12 and v13 check it a second time after
+the unscored handoff. Only then does the shared release operation pass the
+original phase objects to the provider in mapping order. A provider error
+stops the operation before scoring. Each caller enforces the seal.
 
 V11 and v12 still default to the original
 `DifficultyPhaseSource`. The [role provider](../../src/infra/continual_roles.py)
@@ -467,8 +470,13 @@ The condition/seed key keeps those requests distinct during final release.
 The three arms share each pair. The
 [ordering controls](../../tests/test_trigger_role_schedule.py) use sealed
 tokens to exercise both global gates and partial release failure.
-The default remains `TriggerPhaseSource`. Import role types and provider
-functions from the [role module](../../src/infra/continual_roles.py).
+After refusing an occupied destination, the [v13 CLI](../../scripts/run_sleep_trigger_comparison.py)
+supplies the existing [source class](../../src/infra/trigger_streams.py)
+to either the train-only or scored entry point. Both retain that same
+class as their Python default. For each condition the app binds the third
+argument so the inner port can request a source by seed and phase.
+Import role types and provider functions from the
+[role module](../../src/infra/continual_roles.py).
 V13 removes their incidental names from the comparison module.
 
 The v13 batch planner and v14 phase comparison share
