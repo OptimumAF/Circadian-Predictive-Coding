@@ -103,6 +103,11 @@ CHECKPOINT_MEMORY_SCOPE = "committed_head_training_segments_absolute_process_rss
 CHECKPOINT_CUDA_MEMORY_SCOPE = "committed_head_training_segments_absolute_rss_cuda_allocator"
 FROZEN_SHARED_REPRESENTATION_TRACK = "frozen_shared_representation"
 PROCESS_RSS_SAMPLE_INTERVAL_SECONDS = 0.005
+HEAD_TYPES_BY_NAME = {
+    "BackpropMLPHead": "backprop_mlp",
+    "PredictiveCodingHead": "predictive_coding",
+    "CircadianPredictiveCodingHead": "circadian_predictive_coding",
+}
 _HEAD_TENSOR_NAMES = (
     "weight_feature_hidden",
     "bias_hidden",
@@ -1664,14 +1669,9 @@ def _finalize_head(
         else trained.head.predict_logits
     )
     test_accuracy, test_cross_entropy = _evaluate_head(torch, device, forward, test, None)
-    head_types = {
-        "BackpropMLPHead": "backprop_mlp",
-        "PredictiveCodingHead": "predictive_coding",
-        "CircadianPredictiveCodingHead": "circadian_predictive_coding",
-    }
     return FixedFeatureHeadReport(
         head_name=trained.name,
-        head_type=head_types[trained.name],
+        head_type=HEAD_TYPES_BY_NAME[trained.name],
         benchmark_track=FROZEN_SHARED_REPRESENTATION_TRACK,
         backbone_trainable=False,
         backbone_pretraining=backbone_pretraining,

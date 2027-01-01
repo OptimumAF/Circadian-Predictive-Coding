@@ -414,18 +414,29 @@ def _verify_wall_time_pair(
         or report.split_hashes["test"] != confirmation.test_split_hash
     ):
         raise AssertionError("Wall-time final test differs from fixed-data scope.")
-    if any(value != reference.initial_head_hash for value in report.initial_head_hashes.values()):
-        raise AssertionError("Wall-time heads differ at initialization.")
-    if any(
-        getattr(report, _report_field(name)).trainable_parameters
-        != reference.initial_trainable_parameters
-        for name in tuning.HEAD_NAMES
-    ):
-        raise AssertionError("Wall-time head capacity differs from fixed-data scope.")
-    if any(
-        getattr(report, _report_field(name)).stop_reason != "deadline" for name in tuning.HEAD_NAMES
-    ):
-        raise AssertionError("Wall-time head stopped before its declared deadline.")
+    expected = set(tuning.HEAD_NAMES)
+    if len(report.training_order) != len(expected) or set(report.training_order) != expected:
+        raise AssertionError("Wall-time head roster differs from fixed-data scope.")
+    for hashes in (report.initial_head_hashes, report.trained_head_hashes):
+        if not isinstance(hashes, dict) or hashes.keys() != expected:
+            raise AssertionError("Wall-time head hash roster differs from fixed-data scope.")
+    for name in tuning.HEAD_NAMES:
+        # Shared initial tensors and capacity do not identify the method that earned a score.
+        head = getattr(report, _report_field(name))
+        if head.head_type != name or matched.HEAD_TYPES_BY_NAME.get(head.head_name) != name:
+            raise AssertionError("Wall-time head identity differs from its report slot.")
+        _require_head_hashes(report.initial_head_hashes[name], report.trained_head_hashes[name])
+        if report.initial_head_hashes[name] != reference.initial_head_hash:
+            raise AssertionError("Wall-time heads differ at initialization.")
+        if head.trainable_parameters != reference.initial_trainable_parameters:
+            raise AssertionError("Wall-time head capacity differs from fixed-data scope.")
+        if head.stop_reason != "deadline":
+            raise AssertionError("Wall-time head stopped before its declared deadline.")
+
+
+def _require_head_hashes(initial: str, trained: str) -> None:
+    if any(not isinstance(value, str) or not value.strip() for value in (initial, trained)):
+        raise AssertionError("Paired scope needs nonempty initial and trained head hashes.")
 
 
 def _verify_memory_pair(
@@ -437,7 +448,12 @@ def _verify_memory_pair(
     expected_protocol = isolated.memory_protocol_for_dataset(report.config)
     if report.protocol_id != expected_protocol:
         raise AssertionError("Capacity-memory scope used the wrong protocol.")
-    for head in report.reports.values():
+    if not isinstance(report.reports, dict) or report.reports.keys() != set(tuning.HEAD_NAMES):
+        raise AssertionError("Capacity-memory head roster differs from fixed-data scope.")
+    for name, head in report.reports.items():
+        if head.head_name != name:
+            raise AssertionError("Capacity-memory head identity differs from its report key.")
+        _require_head_hashes(head.initial_head_hash, head.trained_head_hash)
         if head.backbone_hash != reference.backbone_hash:
             raise AssertionError("Capacity-memory backbone differs from fixed-data scope.")
         if head.feature_hashes != reference.feature_hashes:
