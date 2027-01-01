@@ -114,6 +114,55 @@ closed-loop goals and returns, and workload per arm. Evaluation outputs
 are kept outside learning and replay. This is a matched conventional
 control for future circadian adaptation work.
 
+### Which two-step forecasts can be checked?
+
+An actuator trial can plan *left, left* and then switch to *right* at
+the next observation. That second observation tells us what happened
+after *left, right*. Scoring the earlier forecast against it would credit
+the wrong command sequence.
+
+The [development trace reader](../src/app/line_control_forecast_audit.py)
+accepts a caller-supplied complete public-cue replay or matched native
+wake report. Call it on a dictionary already in memory or decoded from
+JSON. It uses recorded outcomes and never steps an environment or fits a
+model. The hidden and routed variants discard the required plan states.
+
+```python
+from src.app.line_control_forecast_audit import audit_actuator_forecasts
+
+rows = audit_actuator_forecasts(report)
+for row in rows:
+    print(row["phase"], row["method"], row["cue"], row["active"])
+    print(row["one_step"], row["two_step"], row["successes"], row["return_total"])
+```
+
+Each row covers both development goals for one method, phase and tested
+cue. Active means the cue matches the current phase. Phases 2 and 3 revisit
+the original settings. Each horizon reports the number of scored endpoints,
+mean Euclidean error in normalized coordinates and false imagined goal count.
+The second error compares the **original** endpoint to the observation
+after both commands were executed in the same trial. With no eligible
+observations the mean is `None` (JSON `null`).
+
+Each real first step contributes to exactly one of four groups.
+
+| Group | What happened |
+| --- | --- |
+| `short_plans` | The model predicted the goal after one command. |
+| `two_step["count"]` | The next executed command matched the forecast suffix. |
+| `replanned` | The next command changed. |
+| `second_unexecuted` | The goal, a refused plan or the step limit prevented a second command. |
+
+Report coverage with the errors. A policy that replans more frequently
+may leave fewer comparable endpoints. Real returns and successes include
+all trials, even a refusal before the first step. `no_plan` counts refused
+decisions and `planning_ns` includes their time. Forecast attempts and
+refused nodes include unchosen branches. The reader reconciles these with
+the shared counters, counting two additional direction checks in the
+development step total per row. TRAIN receipts and fitted state are outside
+this audit. [Literal controls](../tests/test_line_control_forecast_audit.py)
+check both report shapes. The existing scientific budgets and results stand.
+
 ### Observed recurring actuator result
 
 | Endpoint | Frozen A/B goals | Current twice A/B goals | Replay A/B goals |
