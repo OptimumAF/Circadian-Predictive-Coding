@@ -30,6 +30,15 @@ assets. Reading them in the inspector does not reconstruct or execute models.
 Original provenance, charges, failures and limitations are retained in their
 resource README; this grant does not replace separately installed library terms.
 
+The contextual CPU demo installs `examples/context_head_source/source.json` as
+`src.infra.context_head_data/source.json`. This project-generated MIT resource
+contains synthetic ticket templates, two locally trained perceptron heads
+and their saved checkpoints, outcomes and costs. It contains no third-party
+pretrained weights, user records or simulator assets. The accompanying resource
+`README.md` records provenance, the source digest and prior training. The guarded
+demo uses this state for fresh learning. The file transfers no consent, runtime
+budget or authority to repeat historical studies. Separate library terms apply.
+
 ## Separately installed components
 
 The project's sole runtime dependency is NumPy. Its distribution includes its own

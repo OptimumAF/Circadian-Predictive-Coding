@@ -1,13 +1,25 @@
 # Arrived shift feedback before wake selection
 
-The contextual live command has an explicit diagnostic-driven reference option:
+The live drift controller reads a qualified file through `--source`. From the
+checkout root, the tracked CPU example supplies that exact file. With an
+installed wheel, replace the relative path with the path to a qualified copy.
+The loader checks its SHA-256 before using it. An installation alone does not
+put an `examples/` directory in your working directory.
+
+This command starts a fresh, bounded learning case. It needs a separate
+work allowance. The original #100 allowance is spent.
 
 ```powershell
-python -m scripts.run_bp_ticket_serving --example-context-source --context-head-serving-live --context-live-reference drift --context-arrived-shift --output NEW.json
+python -m scripts.run_bp_ticket_serving --source examples/context_head_source/source.json --context-head-serving-live --context-live-reference drift --context-arrived-shift --output NEW.json
 ```
 
-The output must be new. This is separate from candidate-mistake feedback, task
-feedback and correct-example acknowledgement. Those options cannot be combined.
+The [bundled CPU shortcut](context-example.md) `--example-context-source` works
+only with synchronous `--context-head-serving`. That mode offers a separate
+[after-update shift diagnostic](context-shift-serving.md). Live serving rejects
+the shortcut before looking up the resource or creating the output.
+
+Choose a new output path. This mode excludes candidate-mistake feedback, task
+feedback and correct-example acknowledgement.
 The short default contains only two packets, so it remains reference-only and
 does not establish alarm detection or useful adaptation.
 
