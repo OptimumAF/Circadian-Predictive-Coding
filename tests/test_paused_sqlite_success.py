@@ -19,9 +19,9 @@ def test_real_paid_handoff_leaves_a_stopped_record_and_two_isolated_pauses(
     journal = lane.journal
     initial, receipt = lane.initial, lane.receipt
     anchor, worker, successor = lane.anchor, lane.worker, lane.replacement
-    assert initial.anchor == RecoveryProcessIdentity(10, 100)
-    assert initial.worker == RecoveryProcessIdentity(20, 200)
-    assert successor.identity == RecoveryProcessIdentity(30, 300)
+    assert initial.anchor == RecoveryProcessIdentity(13, 103)
+    assert initial.worker == RecoveryProcessIdentity(23, 203)
+    assert successor.identity == RecoveryProcessIdentity(33, 303)
     assert initial.metadata.manifest.payload_sha256 == lane.digest
     assert initial.metadata.usage == RecoveryUsage(0, 0, 589_968, 0, 1, 512)
 

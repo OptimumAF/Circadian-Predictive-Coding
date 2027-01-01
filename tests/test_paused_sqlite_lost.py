@@ -25,7 +25,7 @@ def test_lost_paid_return_stops_from_witness_without_refunding_or_preparing(
     handoff = AuthorityChange(lane.receipt, lane.handoff, exit_seen)
     debit = AuthorityChange(last, lane.paid, observed)
 
-    committed = []
+    committed: list[AuthorityChange] = []
     advance = lane.journal.advance
     lost = RuntimeError("lost preparation debit reply")
 

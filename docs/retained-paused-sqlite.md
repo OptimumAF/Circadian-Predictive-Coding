@@ -32,7 +32,8 @@ one attempt. [Preparation](paused-gate-recovery.md) prepays two 144-byte
 copies and the last attempt before touching the paused gate. The two
 subsequent reports advance the sequence without another charge. These
 counters measure logical work. SQLite storage, locks and live memory have
-separate costs.
+separate costs. The independent 144-byte manifest check adds test scratch
+beyond the production codec calls.
 
 ## Distinguish three exits
 
@@ -43,8 +44,8 @@ separate costs.
   and anchor on exit. Reopen against the expected stopped record at 7.
 - **Writer busy.** A second connection holds `BEGIN IMMEDIATE` after
   initialization. The handoff gets `SQLITE_BUSY`. The failed adapter refuses
-  the terminal write. All three registrations close on coordinator exit.
-  Roll back the empty blocking transaction and close its connection.
+  the terminal write. Roll back the empty blocking transaction and close
+  its connection. All three registrations close on coordinator exit.
   Expect sequence 1 with the original worker, then a witnessed stop at
   **2** retaining one attempt and 589,968 bytes. Sequence 2 here records
   a stop under the original owner. A successful handoff at 2 would have
