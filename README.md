@@ -5144,6 +5144,10 @@ Toy baseline:
 python predictive_coding_experiment.py
 ```
 
+For a breakdown of data preparation, training, wake and sleep, see the
+[component timing guide](docs/component-timing.md). It also links to the
+separate timers for feature extraction, guard checks and JSON output.
+
 The NumPy toy API can record and reverse model execution order for a small
 reproducibility check:
 
