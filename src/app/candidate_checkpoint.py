@@ -460,6 +460,9 @@ class CandidateCheckpointController(Generic[Features, Targets, Prediction, State
                     raise ValueError(
                         "checkpoint prepared model state/policy changed before publication"
                     )
+                # The final state and policy callbacks can consume time or RSS.
+                # Sample the original session before entering publication locks.
+                pending.budget.before_final()
                 authority = (prepared, gate, pending.budget)
                 with owner.actor._read_gate:
                     if _actor_stamp(owner.actor) != (
