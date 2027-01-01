@@ -15,7 +15,7 @@ from scripts.feedback_train_blocks import (
     RestorationWork,
     Train,
 )
-from scripts.long_feedback_schedule import SCHEDULE
+from scripts.long_feedback_schedule import SCHEDULE, Packet
 from src.app.experience_inbox import ExperienceInbox
 from src.app.resource_sharing import ServingPriorityGate
 from src.app.toy_execution_budget import ToyBudgetSession
@@ -33,11 +33,19 @@ from src.core.experience import (
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.resource_sharing import DeferReason, SharingLimits, TrainingPoll
 
-_PACKET = SCHEDULE.packets[0]
 _SOURCE = "pilot-base"
 _CANDIDATE = "pilot-new"
-_KEY = ("pilot", "packet-1")
-_EVENT = "label-1"
+
+
+def _identity(number: int) -> tuple[Packet, tuple[str, str], str]:
+    """Bind the pilot source names to the first three global schedule entries."""
+    if type(number) is not int or not 1 <= number <= 3:
+        raise ValueError("expected packet number 1, 2 or 3")
+    packet = SCHEDULE.packets[number - 1]
+    return packet, ("pilot", f"packet-{packet.number}"), f"label-{packet.number}"
+
+
+_PACKET, _KEY, _EVENT = _identity(1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,15 +149,16 @@ class _TrainOnly:
         raise RuntimeError("no restore authority")
 
 
-def _observation(source: Experience[Matrix]) -> Experience[ObservedRows]:
+def _observation(source: Experience[Matrix], number: int = 1) -> Experience[ObservedRows]:
+    packet, key, _ = _identity(number)
     if type(source) is not Experience:
         raise ValueError("expected a TRAIN observation")
     validate_experience(source)
     validate_experience_permissions(source.permissions)
     if (
-        source.key != _KEY
+        source.key != key
         or source.model_version != _SOURCE
-        or source.observed_at != _PACKET.observation_tick
+        or source.observed_at != packet.observation_tick
         or source.role != "train"
         or source.permissions != ExperiencePermissions(training=True)
         or source.candidate_ids
@@ -168,15 +177,16 @@ def _observation(source: Experience[Matrix]) -> Experience[ObservedRows]:
     )
 
 
-def _arrival(label: LabelArrival[Matrix]) -> LabelArrival[ArrivedRows]:
+def _arrival(label: LabelArrival[Matrix], number: int = 1) -> LabelArrival[ArrivedRows]:
+    packet, key, event = _identity(number)
     if type(label) is not LabelArrival:
         raise ValueError("expected a TRAIN arrival")
     validate_label_arrival(label)
     if (
-        label.key != _KEY
-        or label.event_id != _EVENT
+        label.key != key
+        or label.event_id != event
         or label.model_version != _SOURCE
-        or label.arrived_at != _PACKET.label_tick
+        or label.arrived_at != packet.label_tick
         or label.role != "train"
     ):
         raise ValueError("arrival identity, source, TRAIN role or logical tick differs")
