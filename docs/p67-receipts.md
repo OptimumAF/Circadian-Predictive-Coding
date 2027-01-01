@@ -90,4 +90,93 @@ validation and result serialization. It could miss
 brief peaks. Output framing and parent publication fall outside that sample.
 Per-arm runtime, peak memory and FLOPs remain unknown.
 
+## Verified export
+
+The January 1 check matched all twelve file identities twice. A separate
+readback checked the eight small records, both training references per
+scored process, all four public rows and all 24 displayed table entries.
+Result bodies received byte checks only. The [verification record](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1088)
+identifies the checked revision and local output. The original workers
+recorded the measurements below.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `receipts.json` | 4,931 | `4080e1e596a80cad4b99e055b692b7efe4872822415995defa7e878a1232ccaf` |
+| `receipts.md` | 3,307 | `1865c2d926c7f256f37edfa3e52ea8a233d635d192bac879ee4700671fcea50d` |
+| `manifest.json` | 2,311 | `8e3b86741ff41495d4301743f11c86156b44211bb7b960f03a98bef25931c815` |
+
 ## Verified process receipts
+
+### Process costs
+
+| Phase | Attempt | Child (s) | Parent (s) | Start RSS (bytes) | Peak RSS (bytes) | Samples | Interval (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Training | Original | 32.50460129999556 | 44.24597899999935 | 44978176 | 462479360 | 32315 | 0.005 |
+| Training | Repeat | 32.650750799999514 | 44.65887279999879 | 44769280 | 462348288 | 32319 | 0.005 |
+| Scoring | Original | 68.52210030000424 | 71.07376859999204 | 47513600 | 234356736 | 45855 | 0.005 |
+| Scoring | Repeat | 68.2845621999877 | 70.66888240000117 | 47288320 | 234295296 | 45838 | 0.005 |
+
+Parent and child clocks overlap. The sampled child peak can miss brief
+spikes. Per-arm elapsed time and RSS remain unknown.
+
+### Training work
+
+| Phase | Attempt | Cells | Wake | Applied replay | Rejected replay | Executed updates |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Training | Original | 560 | 13440 | 1724 | 46 | 15210 |
+| Training | Repeat | 560 | 13440 | 1724 | 46 | 15210 |
+| Scoring | Original | 560 | 13440 | 1724 | 46 | 15210 |
+| Scoring | Repeat | 560 | 13440 | 1724 | 46 | 15210 |
+
+Scoring includes training. Executed updates include replay that the
+guard later rejected. The optimizer observer counted those calls.
+
+### Optimizer observations
+
+| Phase | Attempt | Attempted | Executed | Backprop | PC | Circadian |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Training | Original | 15210 | 15210 | 3708 | 3948 | 7554 |
+| Training | Repeat | 15210 | 15210 | 3708 | 3948 | 7554 |
+| Scoring | Original | 15210 | 15210 | 3708 | 3948 | 7554 |
+| Scoring | Repeat | 15210 | 15210 | 3708 | 3948 | 7554 |
+
+### Guard and storage
+
+| Phase | Attempt | Attempts | Evaluations | Examples | Retained arrays (bytes) | Peak width |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Training | Original | 770 | 1540 | 28320 | 46080 | 14 |
+| Training | Repeat | 770 | 1540 | 28320 | 46080 | 14 |
+| Scoring | Original | 770 | 1540 | 28320 | 46080 | 14 |
+| Scoring | Repeat | 770 | 1540 | 28320 | 46080 | 14 |
+
+Retained array bytes cover labeled rows before copying. Width includes
+temporary growth. Repeats reuse the same seeds.
+
+### Access and release
+
+| Phase | Attempt | Outer selection scored | Final released |
+| --- | --- | ---: | ---: |
+| Training | Original | no | no |
+| Training | Repeat | no | no |
+| Scoring | Original | no | yes |
+| Scoring | Repeat | no | yes |
+
+Each scoring request binds both training receipts. Only scoring
+recorded final observations. Count field reads separately from views.
+
+### Final observations
+
+| Phase | Attempt | Release attempts | Views released | Input attempts | Input reads | Target attempts | Target reads |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scoring | Original | 120 | 120 | 120 | 120 | 120 | 120 |
+| Scoring | Repeat | 120 | 120 | 120 | 120 | 120 | 120 |
+
+### Predictions
+
+| Phase | Attempt | Attempts | Returns | Examples | Numerical errors | Unexpected errors | Blocked calls | Source verified |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Scoring | Original | 1680 | 1680 | 67200 | 0 | 0 | 0 | no |
+| Scoring | Repeat | 1680 | 1680 | 67200 | 0 | 0 | 0 | no |
+
+Source verified refers to the final-call observer. It recorded calls
+against the supplied inventory. The separate file checks bind saved bytes.
