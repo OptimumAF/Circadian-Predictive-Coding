@@ -17,6 +17,11 @@ REPEAT = "p69-confirmation-matrix-repeat/confirmation-matrix.result.json"
 def test_public_pair_is_the_accepted_declaration():
     identity = (1973394, "a1e968677a7ff98ee0c8b43b3ed3945aef34547d3f7c835edccc9f564d06a086")
     assert matrix.PINS == {ORIGINAL: identity, REPEAT: identity}
+    # Public 112-source binding from docs/p69-confirmation-matrix.md.
+    assert (
+        matrix.SOURCE_MAP_SHA256
+        == "4885420a055a3d23f852baddcd32fcc23416c614d33cd30091ac5f543cca7f92"
+    )
     # Accepted counts are independent of the row placeholders.
     assert matrix._DECLARATIONS["coverage"] == {
         "rows": 560,
@@ -50,13 +55,35 @@ def received(monkeypatch):
     return calls
 
 
+def _source_digest(sources: dict[str, str]) -> str:
+    canonical = json.dumps(sources, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return sha256(canonical.encode("ascii")).hexdigest()
+
+
 @pytest.fixture
-def declaration() -> Row:
+def declaration(monkeypatch) -> Row:
     # Empty row markers supply cardinality only. Ends distinguish reversal or truncation.
     rows: list[Row] = [{} for _ in range(560)]
     rows[0] = {"synthetic": "first", "unavailable": None}
     rows[-1] = {"synthetic": "last", "labels": ["z", "a"]}
-    return {**deepcopy(matrix._DECLARATIONS), "rows": rows}
+    # Bind the synthetic map before any mutations or whole-body repinning.
+    sources = {f"src/synthetic/declared_{i:03}.py": f"{i:064x}" for i in range(112, 0, -1)}
+    digest = _source_digest(sources)
+    monkeypatch.setattr(matrix, "SOURCE_MAP_SHA256", digest)
+    provenance = {
+        "validation_scope": "current_source_bound_complete_original_report_readback_and_stored_matrix",
+        "source_sha256": sources,
+        "source_map_sha256": digest,
+        "inputs": {
+            "report_files": deepcopy(matrix.REPORT_FILES),
+            "original_inputs": {"invented.json": {"byte_count": 2, "sha256": "d" * 64}},
+            "scope_identity": deepcopy(matrix.SCOPE_ID),
+            "scoring_manifest_sha256": matrix.SCORING_MANIFEST_SHA256,
+            "analysis_contract_sha256": matrix._DECLARATIONS["analysis_contract_sha256"],
+        },
+        "new_training_or_final_source_access": False,
+    }
+    return {**deepcopy(matrix._DECLARATIONS), "provenance": provenance, "rows": rows}
 
 
 def _pin(raw: bytes) -> tuple[int, str]:
@@ -175,6 +202,36 @@ def test_rebinding_both_copies_cannot_override_original_contract(
         owner = owner[key]
     assert leaf in owner
     owner[leaf] = value
+    bodies = _admit(monkeypatch, declaration)
+    with pytest.raises(ValueError):
+        matrix.build_view(bodies)
+    assert received == []
+
+
+@pytest.mark.parametrize(
+    "fault", ["omitted", "integer_seal", "stale_map", "rehashed_map", "analysis", "repeat_result"]
+)
+def test_provenance_must_survive_repinning_before_any_row_admission(
+    monkeypatch, declaration, received, fault
+):
+    provenance = declaration["provenance"]
+    inputs = provenance["inputs"]
+    if fault == "omitted":
+        del declaration["provenance"]
+    elif fault == "integer_seal":
+        provenance["new_training_or_final_source_access"] = 0
+    elif fault in ("stale_map", "rehashed_map"):
+        sources = provenance["source_sha256"]
+        sources[next(iter(sources))] = "f" * 64
+        if fault == "rehashed_map":
+            provenance["source_map_sha256"] = _source_digest(sources)
+            assert provenance["source_map_sha256"] != matrix.SOURCE_MAP_SHA256
+    elif fault == "analysis":
+        inputs["analysis_contract_sha256"] = "b" * 64
+    else:
+        repeat = inputs["report_files"][1]["files"]
+        repeat["result"] = {**repeat["result"], "sha256": "a" * 64}
+        assert inputs["report_files"][0]["files"]["result"] == declaration["report_identity"]
     bodies = _admit(monkeypatch, declaration)
     with pytest.raises(ValueError):
         matrix.build_view(bodies)
