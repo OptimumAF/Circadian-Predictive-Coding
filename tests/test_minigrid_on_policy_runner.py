@@ -154,3 +154,83 @@ def test_actual_policy_and_collector_share_one_synthetic_trajectory(torch, monke
     study._collect(model, study.predefined_layouts()[0], row, lambda: None)
     assert model.updates == 1 and row["closed"] and row["update"]["grad_norm"] > 0
     assert len(row["probabilities"]) == len(row["actions"]) == len(row["rewards"]) == 2
+
+
+def test_color_schedule_pairs_every_seed_and_reuses_only_validated_a(scripted, monkeypatch):
+    fits = []
+    checked = []
+
+    def validate(rows, demos):
+        assert len(rows) == len(demos) == 4
+        assert all(r["context"] == "A" and r["role"] == "train" for r in rows)
+        checked.append(demos)
+        return {"episodes": 4}
+
+    class ColorWarm(Warm):
+        def fit(self, episodes, guard, *, balance_colors=False):
+            assert len(checked) == 1 and episodes is checked[0]
+            fits.append((self.seed, balance_colors))
+            self.exchanged = balance_colors
+            return super().fit(episodes, guard)
+
+        def digest(self):
+            return super().digest() + ("-exchanged" if getattr(self, "exchanged", False) else "")
+
+    monkeypatch.setattr(study, "ReturnGRU", ColorWarm)
+    monkeypatch.setattr(study, "validate_sources", validate)
+    result = study.run(color_exchange=True)
+    assert result["status"] == "complete", result.get("reason")
+    assert result["sources"] == {"episodes": 4}
+    assert len(json.dumps(result, allow_nan=False)) < study.MAX_REPORT
+    info = result["protocol"]
+    assert info["study"] == "R4.2-713" and info["models"] == (80, 81, 82, 83)
+    assert info["limits"]["resets"] == 4 + 16 * 98 == 1572
+    assert info["limits"]["steps"] == 1572 * 16
+    assert info["limits"]["warm_updates"] == 8 * 96
+    assert info["limits"]["reward_steps"] == len(scripted["environments"]) == 1024
+    assert fits == [(s, b) for s in info["models"] for b in (False, True)]
+    ids = set()
+    for plain, other in zip(result["runs"][::2], result["runs"][1::2], strict=True):
+        assert plain["initial"] == other["initial"]
+        assert plain["warm"] != other["warm"]
+        assert (plain["warmup"], other["warmup"]) == ("ordinary", "exchanged")
+        for rec in (plain, other):
+            assert rec["warm_updates"] == rec["warm_attempted"] == 96
+            for name, arm in rec["arms"].items():
+                assert arm["initial"] == rec["warm"]
+                assert arm["updates"] == arm["updates_attempted"] == 64
+                assert len(arm["probes"]) == 34
+                ref = plain["arms"]["frozen"]["train"]
+                for row, control in zip(arm["train"], ref, strict=True):
+                    assert row["uniforms"] == control["uniforms"]
+                    ids.add(row["episode_id"])
+                score = result["scores"][rec["warmup"]][name]
+                assert score["probes"]["old"]["episodes"] == 40
+                assert [s["episodes"] for s in score["train"]] == [64] * 4
+    assert len(ids) == 1024
+
+
+def test_crossed_rejects_invalid_sources_before_fitting(scripted):
+    result = study.run(color_exchange=True)
+    assert result["status"] == "incomplete" and "scores" not in result
+    assert "receipt" in result["reason"]
+    assert not result["runs"] and "environments" not in scripted
+
+
+def test_interruption_in_second_fit_retains_first_control(scripted, monkeypatch):
+    class Broken(Warm):
+        def fit(self, episodes, guard, *, balance_colors=False):
+            if balance_colors:
+                self.updates_attempted += 1
+                raise ValueError("exchange failure")
+            return super().fit(episodes, guard)
+
+    monkeypatch.setattr(study, "ReturnGRU", Broken)
+    monkeypatch.setattr(study, "validate_sources", lambda *_: {})
+    result = study.run(color_exchange=True)
+    assert result["status"] == "incomplete" and "scores" not in result
+    assert "exchange failure" in result["reason"]
+    first, second = result["runs"]
+    assert first["arms"]["reinforce"]["updates"] == 64
+    assert second["warm_attempted"] == 1 and second["warm_updates"] == 0
+    assert not second["arms"] and len(scripted["environments"]) == 128

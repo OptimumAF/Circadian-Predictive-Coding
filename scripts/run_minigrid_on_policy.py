@@ -10,6 +10,7 @@ from time import monotonic
 import numpy as np
 
 from scripts import run_minigrid_recurrent_transfer as base
+from scripts.minigrid_color_source import validate_sources
 from scripts.run_minigrid_cue_reward import CUES, STAGE_ORDER
 from scripts.run_minigrid_recurrent_transfer import Row, Study, Trace
 from src.adapters.minigrid_on_policy import OnPolicyGRU
@@ -28,6 +29,8 @@ from src.shared.process_memory import ProcessRssSampler
 from src.shared.torch_runtime import require_torch
 
 SEEDS = (76, 77, 78, 79)
+COLOR_SEEDS = (80, 81, 82, 83)
+WARMUPS = ("ordinary", "exchanged")
 ARMS = ("frozen", "reinforce")
 PER_STAGE = 16
 MAX_REPORT = 8 * 1024**2
@@ -35,8 +38,10 @@ MAX_SECONDS = 600
 Guard = Callable[[], None]
 
 
-def describe() -> Row:
-    return dict(
+def describe(*, color_exchange: bool = False) -> Row:
+    if type(color_exchange) is not bool:
+        raise ValueError("color_exchange must be boolean")
+    info: Row = dict(
         study="R4.2-705",
         warm="A only, blue then red each true and flipped teacher, #605 96 Adam updates",
         models=SEEDS,
@@ -58,6 +63,20 @@ def describe() -> Row:
             report_bytes=MAX_REPORT,
         ),
     )
+
+    if color_exchange:
+        info.update(
+            study="R4.2-713",
+            models=COLOR_SEEDS,
+            warmups={
+                "ordinary": "96 ordinary batches",
+                "exchanged": "48 pairs of ordinary and globally relabeled A batches",
+            },
+            primary="B and C_train successes and returns before and after their own stage",
+            exposure="Each warm fit uses 96 x 32 real positions. Exchange only during warm fit.",
+        )
+        info["limits"].update(resets=1572, steps=25152, warm_updates=768, reward_steps=1024)
+    return info
 
 
 def _collect(model: OnPolicyGRU, room: MiniGridKeyDoorLayout, row: Row, guard: Guard) -> None:
@@ -155,6 +174,7 @@ def _probe(study: Study, model: OnPolicyGRU, stage: int) -> None:
 def _arm(seed: int, name: str, model: OnPolicyGRU, record: Row, guard: Guard) -> None:
     probes = Study(guard)
     initial = model.digest()
+    tag = f"{record['warmup']}-" if "warmup" in record else ""
     train: list[Row] = []
     record.update(initial=initial, train=train, probes=probes.rows)
     try:
@@ -164,7 +184,7 @@ def _arm(seed: int, name: str, model: OnPolicyGRU, record: Row, guard: Guard) ->
             for i in range(PER_STAGE):
                 row = dict(
                     seed=seed,
-                    episode_id=f"pg-{seed}-{name}-{stage}-{i}",
+                    episode_id=f"pg-{seed}-{tag}{name}-{stage}-{i}",
                     index=i,
                     stage=stage,
                     context=room.context,
@@ -199,32 +219,55 @@ def _arm(seed: int, name: str, model: OnPolicyGRU, record: Row, guard: Guard) ->
 
 
 def _execute(report: Row, demos: tuple[Trace, ...], guard: Guard) -> None:
-    for seed in SEEDS:
-        guard()
-        warm = ReturnGRU(seed=seed)
-        record: Row = dict(seed=seed, initial=warm.digest(), arms={})
-        report["runs"].append(record)
-        try:
-            record["fit"] = warm.fit(demos, guard)
-        finally:
-            record.update(warm_updates=warm.updates, warm_attempted=warm.updates_attempted)
-        record["warm"] = warm.digest()
-        if (
-            warm.parameter_count != report["protocol"]["parameters"]
-            or warm.updates != 96
-            or warm.updates_attempted != 96
-            or record["fit"]["transitions"] != sum(map(len, demos))
-        ):
-            raise ValueError("unexpected demonstration fit")
-        for name in ARMS:
-            model = OnPolicyGRU(warm, learn=name == "reinforce")
-            if model.digest() != record["warm"]:
-                raise ValueError("reward fork changed warm weights")
-            arm: Row = {}
-            record["arms"][name] = arm
-            _arm(seed, name, model, arm, guard)
-            if warm.digest() != record["warm"]:
-                raise ValueError("reward work changed warm source")
+    crossed = "warmups" in report["protocol"]
+    for seed in COLOR_SEEDS if crossed else SEEDS:
+        initial = None
+        for condition in WARMUPS if crossed else ("ordinary",):
+            guard()
+            warm = ReturnGRU(seed=seed)
+            if initial is not None and warm.digest() != initial:
+                raise ValueError("paired initial weights differ")
+            initial = warm.digest()
+            _fit_and_evaluate(report, demos, guard, seed, warm, condition if crossed else None)
+
+
+def _fit_and_evaluate(
+    report: Row,
+    demos: tuple[Trace, ...],
+    guard: Guard,
+    seed: int,
+    warm: ReturnGRU,
+    condition: str | None,
+) -> None:
+    record: Row = dict(seed=seed, initial=warm.digest(), arms={})
+    if condition is not None:
+        record["warmup"] = condition
+    report["runs"].append(record)
+    try:
+        record["fit"] = (
+            warm.fit(demos, guard, balance_colors=True)
+            if condition == "exchanged"
+            else warm.fit(demos, guard)
+        )
+    finally:
+        record.update(warm_updates=warm.updates, warm_attempted=warm.updates_attempted)
+    record["warm"] = warm.digest()
+    if (
+        warm.parameter_count != report["protocol"]["parameters"]
+        or warm.updates != 96
+        or warm.updates_attempted != 96
+        or record["fit"]["transitions"] != sum(map(len, demos))
+    ):
+        raise ValueError("unexpected demonstration fit")
+    for name in ARMS:
+        model = OnPolicyGRU(warm, learn=name == "reinforce")
+        if model.digest() != record["warm"]:
+            raise ValueError("reward fork changed warm weights")
+        arm: Row = {} if condition is None else {"warmup": condition}
+        record["arms"][name] = arm
+        _arm(seed, name, model, arm, guard)
+        if warm.digest() != record["warm"]:
+            raise ValueError("reward work changed warm source")
 
 
 def _scores(runs: list[Row]) -> Row:
@@ -251,7 +294,7 @@ def _scores(runs: list[Row]) -> Row:
     return scores
 
 
-def run() -> Row:
+def run(*, color_exchange: bool = False) -> Row:
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
 
@@ -265,7 +308,12 @@ def run() -> Row:
             raise RuntimeError("resource limit or unavailable RSS")
 
     warm = Study(guard)
-    report: Row = dict(protocol=describe(), status="incomplete", demos=warm.rows, runs=[])
+    report: Row = dict(
+        protocol=describe(color_exchange=color_exchange),
+        status="incomplete",
+        demos=warm.rows,
+        runs=[],
+    )
     try:
         with memory:
             guard()
@@ -283,8 +331,16 @@ def run() -> Row:
                 and not w.policy_calls
             ):
                 raise ValueError("incomplete demonstration work")
+            if color_exchange:
+                report["sources"] = validate_sources(warm.rows, demos)
             _execute(report, demos, guard)
-            scores = _scores(report["runs"])
+            if color_exchange:
+                scores = {
+                    condition: _scores([r for r in report["runs"] if r["warmup"] == condition])
+                    for condition in WARMUPS
+                }
+            else:
+                scores = _scores(report["runs"])
             guard()
         guard()
         report.update(status="complete", scores=scores)
@@ -306,12 +362,17 @@ def main(argv: list[str] | None = None) -> int:
     selected = parser.add_mutually_exclusive_group(required=True)
     selected.add_argument("--describe", action="store_true")
     selected.add_argument("--output", type=Path)
+    parser.add_argument(
+        "--color-exchange",
+        action="store_true",
+        help="Cross TRAIN color exchange with reward updates (#713)",
+    )
     args = parser.parse_args(argv)
     if args.describe:
-        print(json.dumps(describe(), indent=2))
+        print(json.dumps(describe(color_exchange=args.color_exchange), indent=2))
         return 0
     with args.output.open("xb") as stream:
-        report = run()
+        report = run(color_exchange=args.color_exchange)
         raw = (json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n").encode()
         if len(raw) > MAX_REPORT:
             raise ValueError("report exceeds output limit")

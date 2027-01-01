@@ -15,6 +15,7 @@ from src.shared.torch_runtime import require_torch
 Observation = tuple[float, ...]
 Episode = tuple[tuple[Observation, int, float], ...]
 FEATURES = 12
+COLOR_EXCHANGE = (1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 10, 11)
 UPDATES_PER_STAGE = 96
 
 
@@ -152,9 +153,7 @@ class ReturnGRU:
         frames, labels, weights = _batch(torch, episodes)
         # A global relabeling preserves which key matches the cue on either side.
         # Alternate entire batches so the number of optimizer steps and frames is fixed.
-        exchanged = (
-            frames[..., [1, 0, 3, 2, 5, 4, 7, 6, 9, 8, 10, 11]] if balance_colors else frames
-        )
+        exchanged = frames[..., list(COLOR_EXCHANGE)] if balance_colors else frames
         losses: list[float] = []
         for step in range(UPDATES_PER_STAGE):
             self._optimizer.zero_grad(set_to_none=True)
