@@ -5,6 +5,10 @@ per hidden unit from a prior relaxation. On a later call the offset moves
 the starting point before the first energy evaluation. The ordinary path
 still starts from the model's target-free feedforward pass.
 
+For two authorized parameter updates, use the [paired TRAIN call](coupled-train-pair.md)
+to publish directly from each trace. Calling `train_epoch` after a trace
+runs inference again and discards the trace's gradients.
+
 This option belongs to a prospectively authorized pair of ordinary TRAIN
 calls. The caller must keep both batches in the same permitted training
 stream, in causal order, with the same hidden-unit identities. Equal shapes
