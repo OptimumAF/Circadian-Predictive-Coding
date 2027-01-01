@@ -58,8 +58,32 @@ The case is marked `prospective_native`. Routine pytest excludes it. The
 and [pinned command](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/852#issuecomment-8276995298)
 govern its single allowed attempt. A test report covers only the isolated
 CPU fixture at those pins. The [first admission request](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/852#issuecomment-8277177990)
-expired in the host queue before pytest launched. Native qualification remains
-open at handoff. No parameters are updated. A learning comparison
+expired in the host queue before pytest launched. The
+[second admission request](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/852#issuecomment-8277822575)
+used the same fixture and guard, allowing more queue time. That child ran once
+and passed. The allowance is spent.
+
+## Result on the five-row packet
+
+At revision `7558420e`, both schedules and the original implementation gave
+loss **0.1513646543**. The cuts preserved all forward values. They reduced
+reachable state and score pairs from 15 to 7 while retaining the four
+cross-cut reward contributions. For the last score alone the first input
+derivative changed from −0.00107271 to exactly zero. All four earlier
+derivatives vanished after the cuts. The last stayed at −0.01013406.
+For the whole objective the first input still contributed (−0.01254523
+with cuts). The recurrent weight derivative changed from −0.06436852 to
+−0.04313330. The output head derivatives matched.
+
+Windows Python 3.14.7 with Torch 2.14.0+cpu ran float32 on one Torch thread
+under an 8 GiB DevGuard reservation. Eleven forward calls covered 15 rows,
+with five gradient calls and zero optimizer steps. Pytest reported one pass
+in 1.98 s. The child exited 0 in 2.660415 s against 45 s, with a peak working
+set of 230,940,672 bytes. The guard and log retained 4,867 bytes against
+4 MiB. Peak temporary storage was not sampled. The 3,360-byte log has SHA-256
+`fa57992a2e8ab7170943f7a836fc3eacfe455f56ac2133d1e20d1ddd904ef863`.
+
+No parameters were updated. A learning comparison
 would require a separate protocol covering behavior provenance, data access,
 initial conditions, backward cost, optimizer clocks and task-level retention.
 The [prior retention loss](reports/recurrent-context-stream-20261025.md) and
