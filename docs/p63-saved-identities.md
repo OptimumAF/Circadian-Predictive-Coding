@@ -43,6 +43,35 @@ Equal result bytes add no independent seeds. The first mismatch stops the
 check with exit code 1 and a diagnostic on stderr. Keep the failure record.
 There is no partial success receipt or search for a substitute.
 
+## Retained files checked on January 1, 2027
+
+The [offline check](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1018#issuecomment-8279847381)
+at `db5ba2c5` matched **60 of 60 files**. Each row covers six files.
+The two result digests agree within every row. The two requests differ,
+as do the two audits. The check did not parse their contents.
+
+| P6.3 family | Matched bytes |
+| --- | ---: |
+| `p63-combined-factor-development` | 9,942,471 |
+| `p63-combined-factor-preflight` | 9,364,994 |
+| `p63-gating-pilot` | 45,222 |
+| `p63-parent-factor-development` | 6,538,508 |
+| `p63-parent-factor-preflight` | 6,140,169 |
+| `p63-replay-factor-pilot` | 145,724 |
+| `p63-schedule-factor-development` | 1,022,033 |
+| `p63-schedule-factor-preflight` | 939,184 |
+| `p63-sleep-factor-development` | 133,950 |
+| `p63-sleep-factor-preflight` | 105,888 |
+| **Total** | **34,378,143** |
+
+A separate comparison matched each receipt entry to its registered path,
+size and digest. The local receipt at
+`artifacts/runs/p63-original-identities-1018/stdout.log` is 7,010 bytes.
+Its SHA-256 is
+`e1decf7593f4fee1acc9c33e7d07ccab60c036847f32e1edf22875a2bfd2c501`.
+The receipt describes the retained copy at inspection time. A checkout
+without the original files cannot reproduce this check on its own.
+
 ## What still needs review
 
 The ten [presentation entries](presentation-evidence-routes.md) stay in
