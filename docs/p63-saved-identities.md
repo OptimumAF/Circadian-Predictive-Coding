@@ -76,7 +76,8 @@ without the original files cannot reproduce this check on its own.
 
 The ten [presentation entries](presentation-evidence-routes.md) stay in
 **Review**. Even a full match leaves each audit's internal links to its own
-request and result unchecked. Before regenerating a table, verify the protocol,
+request and result unchecked. The [audit link check](p63-audit-links.md)
+addresses that separate question. Before regenerating a table, verify the protocol,
 source versions, seeds, controls, failures, paid work, memory scope and recorded
 uncertainty. Mark missing versions and unmeasured costs as unknown.
 
