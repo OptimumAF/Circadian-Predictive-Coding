@@ -16,6 +16,11 @@ the expected direction in every pair, but never changed the action.
 Both recurrent arms matched the accuracy of the memoryless and constant
 controls. The ideal one-bit control chose all eight directions correctly.
 
+The [dense and serial sparse comparison](dense-cue-readout.md) measured
+update costs at the same two widths in a separate run. Both readouts
+still moved toward the center on every development case. The recorder
+timed sparse updates first on each tick.
+
 ### Direction and endpoint
 
 These counts apply **separately at each width**. Each row covers the

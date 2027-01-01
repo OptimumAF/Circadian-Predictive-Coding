@@ -45,6 +45,11 @@ and its fixed local protocol/artifacts. Unchanged native math evidence and the
 saved no-replay result are reused. No circadian advantage, generalization or
 release readiness follows from this integration.
 
+For a scripted example of joint rehearsal, see the
+[synthetic two-cue bank](two-cue-bank.md). When A returns after B and C,
+each cue gets a separate request with three whole episodes in A, C, B order.
+The ledger counts the requested rows even though the callbacks fit no learner.
+
 For extensions, keep whole-episode boundaries, both clocks and matched per-head
 exposures explicit; add a new fixed protocol before changing selection or dose.
 
