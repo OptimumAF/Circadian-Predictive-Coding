@@ -4,6 +4,7 @@ from collections.abc import Callable
 from threading import Lock
 from typing import Any
 
+from scripts.feedback_completion import checked_completion
 from scripts.feedback_guard_prefix import checked_prefix
 from scripts.feedback_guard_probes import GuardProbes
 from scripts.feedback_packet_cycle import GuardedCycle
@@ -14,6 +15,7 @@ from scripts.scheduled_feedback_window import _guard
 from src.adapters.native_wake_publication import POLICY
 from src.adapters.promotion_rejection_demo import _digest
 from src.core.actor_ports import CandidateState, VersionedState
+from src.core.experience import AppliedExperience
 from src.core.learner_ports import NativeLearner
 from src.core.promotion_guard import PromotionGuardReport
 
@@ -89,6 +91,32 @@ class FeedbackAssessment:
     @property
     def returned(self) -> int:
         return self._probes.returned
+
+    def require_completion(
+        self, cycle: GuardedCycle, receipts: tuple[AppliedExperience, ...]
+    ) -> bool:
+        """Check the original return against settled evidence without calling any ports."""
+        with self._lock:
+            if self._active or self._failed:
+                raise RuntimeError("assessment active or failed")
+            owner = self._owner
+            if owner is None or cycle is not owner or len(self._reports) != len(_DUE):
+                raise ValueError("expected the original completed assessment cycle")
+            # A wrapper can change the last verdict after the final report.
+            # Check the actual writer return as well as all recorded verdicts.
+            if owner.returned(receipts) is not True:
+                raise ValueError("expected the original cycle return")
+            owner._check_owner()
+            return checked_completion(
+                work=owner.work,
+                guards=owner.guards,
+                reports=self.reports,
+                origin_ns=owner._origin,
+                deadline_ns=owner._clock._deadline,
+                actor_digest=self._original,
+                attempted=self.attempted,
+                returned=self.returned,
+            )
 
     def __call__(self, number: int) -> bool:
         with self._lock:
