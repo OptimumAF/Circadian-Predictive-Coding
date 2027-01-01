@@ -47,8 +47,17 @@ scientific restrictions in force.
 
 ## Interpret a mention
 
-Only the family's claim document and the guide links in its route row enter
-the search. The categories describe literal text visible in that snapshot.
+The inventory searches the family's claim document first. It then follows
+the guide links in the scope and action columns from left to right. A guide
+linked twice, even at different headings, appears once in `guides`. The
+search covers the whole page. It stops if a linked guide is missing from
+the commit.
+
+For example, the sleep preflight row links to the
+[guarded attempts](p63-sleep-preflight-view.md) in its action column.
+That page now contributes to the citation search. Its presence leaves the
+family in Review because the page covers a particular set of checks.
+The categories below describe literal text in the selected commit.
 
 | Field | Criterion |
 | --- | --- |
