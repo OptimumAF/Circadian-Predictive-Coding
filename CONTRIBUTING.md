@@ -66,14 +66,9 @@ For changed Python files, also run `python -m ruff format --check` followed by
 their actual paths. Keep existing global formatting debt separate from the patch;
 do not claim a whole-repository format pass from a changed-file check.
 
-[The CI workflow](.github/workflows/ci.yml) runs on manual dispatch. It includes
-general Linux checks on Python 3.11/3.12/3.14, a CPU Torch job and a Windows-native
-job. Each Linux shard starts a fresh pytest process per module so unrelated imports cannot
-inflate absolute RSS measurements. Keep Torch-dependent tests collectable
-without Torch by guarding imports before loading adapters. Include them in
-the CPU job. Its coverage check requires 30 modules across nine nonempty JUnit
-reports with zero skips. The six recurrent modules each run in a fresh process
-and produce their own report.
+[Full CI](.github/workflows/ci.yml) requires manual dispatch. Match the run's
+commit to the revision under review. The general Linux checks use Python 3.11,
+3.12 and 3.14. The workflow also has a Torch CPU job and a Windows-native job.
 
 Native boundary changes require both mypy
 platform targets (`--platform win32` and `--platform linux`) and the appropriate
@@ -81,6 +76,48 @@ platform tests. Unsupported-platform skips must remain visible; they do not coun
 as required CPU coverage. Workflow definitions and focused local passes are not
 evidence that the complete baseline or current remote jobs passed. Record exact
 source/environment, commands, outcomes and skips in the owning GitHub issue.
+
+### Linux test shards
+
+The [Linux shards](.github/workflows/python-test.yml) run each eligible file in
+a fresh process to isolate absolute RSS limits. Every nonzero pytest exit fails
+the shard, including exit 5 when no tests are selected. The
+[router](tools/route_python_shards.py) verifies both files below by hash and
+leaves their slots empty. Each contains only `prospective_native` cases.
+
+- `tests/test_reward_graph_cuts.py`
+- `tests/test_truncated_reward_momentum.py`
+
+A missing file or changed hash stops routing. If a file gains ordinary tests,
+remove its exception so they run. Marked cases still require
+[separate admission](docs/github-issue-tracking.md#historical-records-and-evidence).
+
+### Reproduce the Torch CPU report check
+
+Keep Torch-dependent modules collectable without Torch by guarding imports
+before loading adapters. Include required cases in the
+[`torch-cpu` job](.github/workflows/ci.yml#L122-L174). For an authorized local
+check, use a clean Linux Python 3.11 environment and a checkout free of old
+JUnit files. Install `requirements.txt`, then install `requirements-resnet.txt`
+with `--index-url https://download.pytorch.org/whl/cpu`. Import both Torch and
+torchvision and verify `torch.version.cuda is None`.
+
+Export all four space-separated file lists from the same workflow revision.
+Use the job's pytest commands from the repository root, stopping on any failure.
+
+| Selection | Files | JUnit output |
+| --- | ---: | --- |
+| Job `env.TORCH_CPU_TESTS` | 15 | `torch-cpu.xml` |
+| Workflow `env.TORCH_REFERENCES` | 8 | `torch-references.xml` |
+| Workflow `env.TORCH_TICKETS` | 1 | `torch-tickets.xml` in its own process for the RSS limit |
+| Workflow `env.RECURRENT_TESTS` | 6 | One process per file, replacing `.py` with `.xml` in its basename |
+
+With all four variables still exported, run
+[`python tools/check_torch_junit.py`](tools/check_torch_junit.py) from the same
+directory. It checks that each of the 30 modules appears in its assigned
+report. All nine reports must have passing cases, with zero skips, errors,
+failures or unexpected modules. The job checks legacy state readers and
+the installed wheel separately.
 
 Keep the checkout and Git identity stable during provenance-sensitive runs: the
 v14 source digest includes tracked diffs and nonignored untracked files, including

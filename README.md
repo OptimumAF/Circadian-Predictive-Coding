@@ -5089,7 +5089,8 @@ Torch 2.14.0+cpu and torchvision 0.29.0+cpu. Original Python 3.11
 environments remain in ignored `*-py311-snapshot` folders. Python 3.11
 is the minimum syntax and type-check target.
 
-[Full CI](.github/workflows/ci.yml) runs on manual dispatch.
+[Full CI](.github/workflows/ci.yml) runs on manual dispatch. Check the run's
+commit before using it as evidence for a change.
 [Run 52938039253](https://github.com/OptimumAF/Circadian-Predictive-Coding/actions/runs/52938039253)
 passed all 18 jobs on `62a2d5cf`, including Linux 3.11, 3.12 and 3.14,
 Windows native ownership checks and Linux wheel installs. The Linux
@@ -6876,6 +6877,15 @@ group makes the command fail, and later groups still run unless interrupted.
 Explicit paths, additional arguments, `PYTEST_ADDOPTS` and `PYTEST_PLUGINS`
 use normal pytest execution. For an isolated failure, run the affected
 file directly, for example `python -m pytest -q tests/test_continuous_bc.py`.
+If every case in the file is marked `prospective_native`, routine selection
+leaves no tests and pytest exits 5. To check discovery only, substitute the
+file path for `PATH` in `python -m pytest --collect-only -m prospective_native PATH`.
+Running a marked case requires
+[separate admission](docs/github-issue-tracking.md#historical-records-and-evidence).
+
+See the [Linux shard rules](CONTRIBUTING.md#linux-test-shards) for the two
+guarded exceptions and the [Torch CPU report check](CONTRIBUTING.md#reproduce-the-torch-cpu-report-check)
+for the required suites and zero-skip verification.
 
 ## Open Source Standards
 
