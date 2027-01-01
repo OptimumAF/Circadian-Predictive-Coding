@@ -196,6 +196,12 @@ class PacketWriter:
         if (
             type(budget) is not ToyBudgetSession
             or budget.budget.max_training_updates != 1
+            or budget.budget.max_hidden_width is not None
+            or budget.budget.max_replay_examples is not None
+            or (
+                budget.budget.max_process_rss_bytes is not None
+                and budget.process_rss_sampler is None
+            )
             or budget.updates_completed
             or budget.replay_examples_completed
             or type(gate) is not ServingPriorityGate

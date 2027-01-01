@@ -209,6 +209,8 @@ def test_one_delayed_training_identity_and_its_final_cost(
         assert work.terminal and work.decisions == decisions and work.deferrals == refusals
         assert gate.deferrals == (((reason, refusals),) if reason is not None else ())
         assert gate.admitted_updates == work.admitted == len(script.sinks) == charged
+        assert work.sink_attempted == charged
+        assert work.sink_returned == completed
         assert not gate.training_active
         assert work.completed == script.budget.updates_completed == completed
         assert script.budget.replay_examples_completed == 0

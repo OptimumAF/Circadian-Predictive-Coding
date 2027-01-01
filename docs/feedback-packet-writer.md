@@ -17,6 +17,9 @@ and report its actual return on the same clock. Clock readings cannot move
 backwards. The guard is cooperative. It cannot interrupt an already running
 callback. Keep all of these bindings exclusive to this writer for TRAIN.
 The same gate may have a serving request active.
+As in the [learner step](../src/app/learner_step.py), width and replay caps
+are unsupported here. Attach the sampler before construction when limiting
+RSS. The constructor rejects incompatible budgets before any scheduled wait.
 
 Call `writer.run(observe, arrive)` once. The source and arrival are separate
 trusted callbacks. Both must use the exact existing event records. The writer
