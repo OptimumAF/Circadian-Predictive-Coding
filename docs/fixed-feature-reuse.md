@@ -65,6 +65,48 @@ other hardware. The [saved V-JEPA 2 check](https://github.com/OptimumAF/Circadia
 measured a separate persistent report reader with pinned clips and encoder
 provenance. This fixture exercises only same-process reuse of fixed views.
 
+## Observed costs for three fixed views
+
+The single [CPU observation](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/745#issuecomment-8276803180)
+returned identical ordered features and labels for all nine reads in each arm.
+Reuse cut the number of forward passes from nine to three and retained **576
+bytes** of tensors. That is three sets of 128 feature bytes and 64 label bytes.
+
+| Cost in milliseconds | Recompute | Reuse |
+| --- | ---: | ---: |
+| Whole arm | 9.2921 | 2.3718 |
+| Check input and model identity | 2.2914 | 1.2344 |
+| Materialize features | 5.8870 | 0.1558 |
+| Read and check outputs | 0.8606 | 0.6499 |
+| Insert and compare | 0.0058 | 0.2379 |
+
+The whole arm includes loop and observation overhead. The following intervals
+are nested inside materialization. The role interval includes the stages below
+it. Adding them to the first table would double-count work.
+
+| Inclusive milliseconds summed across calls | Recompute | Reuse |
+| --- | ---: | ---: |
+| Role | 5.7123 | 0.1113 |
+| Create iterator | 0.0063 | 0.0014 |
+| Load and detect exhaustion | 0.0084 | 0.0023 |
+| Transfer | 0.0152 | 0.0045 |
+| Forward | 5.5194 | 0.0638 |
+| Return to CPU | 0.0356 | 0.0083 |
+
+**The first forward took 5.3349 ms.** Recompute always ran first without
+warmup. That call alone accounts for most of the elapsed difference. Reuse
+spent more time checking identities than extracting features. The work counts
+and retained bytes are the useful comparison here. A speed estimate would
+need repeated, order-balanced measurements on the intended workload.
+
+The run used Windows, Python 3.14 and Torch 2.14.0+cpu with one reported
+thread at [the frozen revision](https://github.com/OptimumAF/Circadian-Predictive-Coding/tree/f616961edc71bc4e05b329a1e4ddd80c4d46fb82).
+The 18,750-byte JSON has SHA-256
+`8fe34725fea1c2dae63ef93c788746a95a75c7163a7873b65193f53e5f4172da`.
+All twelve extractions used one eight-row batch, a single forward and one
+end-of-iterator observation. The stage records have zero timing errors.
+This observation leaves online augmentation and benchmark defaults unchanged.
+
 ## Check the protocol
 
 ```powershell
