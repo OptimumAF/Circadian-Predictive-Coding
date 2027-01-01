@@ -6,6 +6,7 @@ import pytest
 
 from src.app import promotion_guard_evaluation as guard
 from src.core.actor_ports import CandidateState, VersionedState
+from src.core.experience import ExperienceRole
 from src.core.promotion_guard import GuardBatch, PromotionPolicy
 
 
@@ -45,7 +46,7 @@ def evaluate(monkeypatch, wall, *, limit=1, denied=None, fault=None, **options):
             "_build _utility _actions _state_valid _prediction_valid _resource _digest _clock".split()
         )
     payload = "new" if denied is None else Sealed()
-    role = "inner_guard" if denied is None else "train"
+    role: ExperienceRole = "inner_guard" if denied is None else "train"
     report = evaluator.evaluate(
         PromotionPolicy("gain", "size", 1, 1, 0, limit, 1, ("ok",)),
         VersionedState("base", 0),
