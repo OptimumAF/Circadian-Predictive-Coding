@@ -41,3 +41,33 @@ The [prospective controls](../tests/test_feedback_release_floor.py) specify
 including failures. They use integer literals without a runtime or real
 clock. Any future integration needs its own source freeze, ledger of due
 and realized times, admission and work limits.
+
+## Read the first packet's timing record
+
+After [the writer](feedback-packet-writer.md) returns or raises, read
+[`writer.work.timing`](../scripts/feedback_packet_writer.py). This frozen
+`PacketTiming` record reuses the writer's existing clock checks. All stamps
+are absolute integer nanoseconds on the caller's clock.
+
+| Fields | What the writer checked |
+| --- | --- |
+| `observation_wake_ns`, `label_wake_ns`, `deferred_wake_ns` | The clock after a wait passed its target check, before entering the next phase. |
+| `observation_return_ns` | The clock after the inbox took ownership of the observation. |
+| `first_poll_return_ns`, `second_poll_return_ns` | The clock after the corresponding poll reconciled its work, before the next decision or final receipt check. |
+| `first_deferred_reason`, `second_deferred_reason` | The gate's reason at each refusal, even if the next clock check fails. |
+
+For this first packet, `label_wake_ns` must be at least 50 ms after
+`observation_return_ns`. A deferred wake must be at least 100 ms after
+`first_poll_return_ns`. Compare only present stamps. These differences
+are lower bounds on the gaps from observation return to label entry and
+from first poll return to the second poll. The clock check can occur after
+the wait callback returns. Neither difference measures an individual
+callback or establishes the exact instant a label became available.
+
+`None` marks an unavailable stamp or no recorded refusal. A failed check
+can leave a missing return time even after the inbox committed an update.
+A successful first poll also leaves the second poll fields empty. Only
+`serving_active` permits the deferred wait. A missing reason alone cannot
+prove success. Reconcile the charges and completions using the
+[work counters and receipts](feedback-packet-writer.md#read-work-even-when-the-call-raises).
+Partial timing never grants a retry.
