@@ -111,7 +111,9 @@ passed 52/52 with the corrected fixture. The 3.11 attempt remains spent.
 These checks cover accounting on supplied traces. Native policy performance
 remains unmeasured.
 
-Review an official small implementation and pin its code, weights, processor,
+The [SmolVLA source review](smolvla-source-review.md) found mismatched
+action dimensions, episode padding keys and Torch requirements. Verify
+the implementation and pin its code, weights, processor,
 action encoding, units, bounds, stopping rule and native loss. Verify the source,
 weight, observation, language and demonstration terms separately. The
 [component notices](../../THIRD_PARTY_NOTICES.md) leave Panda and table
