@@ -2745,3 +2745,56 @@ used 9,288 closed episodes, 940 teacher actions, 236,544 policy
 actions, 23,040 updates, 431.29 seconds and 393,039,872 bytes peak
 sampled process RSS. Its exclusive output invocation is in the frozen
 schedule. A new invocation would repeat the work.
+
+### Learning to wait at a crossing (#692)
+
+On the same 1,152 lateral-lock trials as #683, a learned gate with
+more visual context stored **zero decoys**. It first stored the correct
+side on frame 15 or 16 during forward travel, six actions before the
+decision. This restored 572 successes without losing a previous success.
+
+The [comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/692#issuecomment-8273710340)
+kept the 7×7 camera, initial weights, 400 acquisition parameters, 3,632
+route parameters, cue policy, examples and optimizer steps matched.
+The new gate pools visible floor two or three columns from the center,
+on and just beyond rows containing a lock. Those four features replace
+four outer contact bits. Three existing TRAIN slots per demonstration
+now contrast a write with similar views beside an open passage. The
+network chooses whether to write. This comparison changes both the
+features and the training examples, so it cannot isolate either effect.
+
+| Lateral lock | #677 balanced | Junction |
+|---|---:|---:|
+| Premature writes | 1,152 | 0 |
+| Correct writes at first true view | 0 | 1,152 |
+| Success on held turn orders | 286/576 | 572/576 |
+| Success on familiar turn orders | 286/576 | 572/576 |
+| Pairs solving both opposite exits | 0/576 | 568/576 |
+
+Each pair had identical public observations and actions until the true
+door appeared. Replacing locks with walls left every junction write
+and action unchanged. Both policies solved 1,144/1,152 wall trials.
+Eleven seeds solved every junction trial. Seed 71 scored 88/96 in
+each condition, going straight eight times despite the correct write.
+
+Across the 2,304 lock and wall trials, exchanging the stored side
+reduced successes from 2,288 to zero. Erasing memory left 56 successes
+and 2,192 straight choices. Both intact policies solved all 1,152
+early controls and 1,536 narrow trials with identical actions and
+signals. All 14,592 probes preserved timed key selection, pickup,
+realignment and required turns. The 5,156 failures, including the
+interventions, timed out after an incorrect exit choice.
+
+These were **known regression rooms**. All 4,992 intact balanced
+trials reproduced their earlier records. The 24 paired route weight
+hashes matched. No final D layout was used.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --junction --describe
+python -B -m pytest -q tests/test_minigrid_junction_protocol.py tests/test_minigrid_junction_gate.py
+```
+
+The [recorded run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/692#issuecomment-8274086186)
+closed 14,664 episodes, including 72 TRAIN demonstrations. It used
+940 teacher actions, 338,688 policy actions and 23,040 updates in
+563.69 seconds. Peak sampled process RSS was 417,280,000 bytes.
