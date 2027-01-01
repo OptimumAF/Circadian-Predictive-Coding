@@ -1,4 +1,4 @@
-# Observe one paused managed gate
+# Observe paused sharing and managed records
 
 Use `observe_managed_pause` when a caller needs the paid work and deferrals
 of one ordinary managed TRAIN gate. Retain the installation inputs at composition
@@ -48,3 +48,67 @@ ledgers, external provider state, sampler and replay ledgers lie outside the
 observation. It grants no recovery, update or restore rights and constructs no
 owner. An application requiring more state must validate all relevant sources
 together inside the same interval.
+
+## When admission costs and consent history must agree
+
+Use `observe_managed_paused_records` for a point-in-time view of both paid
+admissions and the [managed record fields](managed-record-checkpoints.md).
+It takes the same inputs as the gate-only call. Select one call for the
+question at hand. Between two public calls, a gate reservation can spend
+attempts while the learner completes zero updates. A later opt-out can
+change the revocation history while every admission counter stays fixed.
+
+```python
+from src.app.managed_sharing_observation import observe_managed_paused_records
+from src.core.managed_lifecycle_state import LifecycleCaptureLimits
+
+# Same installed sources and explicit caller-owned pause as above.
+observation = observe_managed_paused_records(
+    owner,
+    lifecycle=lifecycle,
+    shared=shared,
+    gate=gate,
+    resource_available=probe,
+    policy=declared_limits,
+    limits=LifecycleCaptureLimits(max_records=64, max_identifier_bytes=128),
+)
+admissions = observation.sharing.admitted_updates
+completed = observation.records.owner.budget_updates
+withdrawals = observation.records.lifecycle.owner.opted_out
+```
+
+Both projections use one nonblocking acquisition of the original source
+leases. The paused gate stays locked through the consolidated history read,
+validation, one detached metadata copy and validation of that copy. A
+second public call under those locks would reacquire non-reentrant gates.
+The gate projection builds fresh limits and immutable reason/count pairs.
+The single record copy preserves internal metadata aliases. Original
+authority references support validation inside the interval only.
+The frozen result exposes `sharing` and `records`. A rejected
+read, copy or validation releases the leases without returning either field.
+
+For the combined call, reserve one record slot for the gate and one for
+each distinct recorded deferral reason. Apply the remainder of
+`limits.max_records` to the usual joint runtime, consolidation and lifecycle
+histories. For example, three holder enrollments and one paused reason with
+empty histories need six slots (three holders, one owner observation, one
+gate and one reason). More deferrals for the same reason increase its
+counter in place. All sharing limits, admissions and recorded counts in the
+combined view must fit a nonnegative signed 64-bit integer. The existing
+gate-only policy and standalone record format keep their original bounds.
+
+Treat the result as sensitive diagnostic metadata. It can include subject
+identifiers, consent, provenance, revocations and logical time anchors. A
+later opt-out leaves previously detached caller copies intact. Recheck
+current consent and expiry through the original owner before any permitted
+use. Equality of old observations cannot authenticate a later owner or
+prove fresh access. No checkpoint installation, retention renewal, label
+access or process restart follows from this operation.
+
+The [paired controls](../tests/test_managed_paused_records.py) use inert
+ports, metadata declarations without experience rows and paid reservations
+without learner calls. They check the common lease interval, count and
+identity bounds, a pending probe, retention and service conflicts, release
+after a rejected projection and fresh reads after withdrawal. Durable
+managed continuation still requires independent current consent, clock,
+process and budget evidence.

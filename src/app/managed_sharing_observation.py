@@ -1,11 +1,14 @@
 """Observe the explicitly paused gate during one original managed source interval.
 
 Inputs are independently retained installation references and collection limits.
-Only a detached sharing snapshot escapes. No payload reads, port calls, copy
-reservations, owner reconstruction, checkpoint handoff or retained permissions.
+Return a detached gate view alone or alongside managed records. No payload
+reads, port calls, copy reservations, owner reconstruction, checkpoint
+handoff or retained permissions.
 """
 
-from typing import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
 from weakref import ReferenceType
 
 from src.app.actor_shadow import _RuntimeLineage
@@ -16,12 +19,14 @@ from src.app.managed_composite_sources import SCHEMAS
 from src.app.managed_data_lifecycle import ManagedDataLifecycle
 from src.app.managed_experience import ManagedExperienceOwner
 from src.app.managed_lifecycle_capture import _lease_lifecycle_sources
+from src.app.managed_record_capture import _capture_managed_records_leased
 from src.app.resource_sharing import ResourceSharedRuntime, ServingPriorityGate
-from src.core.managed_lifecycle_state import LifecycleCaptureLimits
+from src.core.managed_lifecycle_state import LifecycleCaptureLimits, OwnershipEnrollment
 from src.core.managed_lifecycle_validation import (
     require_lifecycle_capture_limits,
     require_state_record,
 )
+from src.core.managed_record_state import ManagedRecordMetadata
 from src.core.resource_sharing import SharingLimits, SharingSnapshot
 
 
@@ -74,17 +79,17 @@ def _require_source(
     require_expiry_birth_source(lifecycle)
 
 
-def observe_managed_pause(
+@contextmanager
+def _lease_managed_pause(
     owner: ManagedExperienceOwner,
-    *,
     lifecycle: ManagedDataLifecycle,
     shared: ResourceSharedRuntime,
     gate: ServingPriorityGate,
     resource_available: Callable[[], bool],
     policy: SharingLimits,
     limits: LifecycleCaptureLimits,
-) -> SharingSnapshot:
-    """Check trusted installation inputs and detach one gate-local observation."""
+) -> Iterator[tuple[SharingSnapshot, tuple[OwnershipEnrollment, ...]]]:
+    """Hold the original leases through both internal projections and detachment."""
     require_lifecycle_capture_limits(limits)
     require_state_record(policy, SharingLimits)
     SharingLimits.__post_init__(policy)
@@ -95,7 +100,7 @@ def observe_managed_pause(
     if type(holders) is not dict or len(holders) > limits.max_records:
         raise ValueError("managed sharing holder inventory exceeds capture bound")
     require_cleanup_release_dispatch(lifecycle)
-    with _lease_lifecycle_sources(owner, limits=limits) as (life, _, _):
+    with _lease_lifecycle_sources(owner, limits=limits) as (life, retained, _):
         if life is not lifecycle:
             raise ValueError("managed sharing lifecycle changed during acquisition")
         _require_source(owner, life, shared, gate, resource_available)
@@ -145,4 +150,62 @@ def observe_managed_pause(
             or view.limits != pinned[0]
         ):
             raise ValueError("managed sharing policy differs from the independent limits")
+        yield view, retained
+
+
+def observe_managed_pause(
+    owner: ManagedExperienceOwner,
+    *,
+    lifecycle: ManagedDataLifecycle,
+    shared: ResourceSharedRuntime,
+    gate: ServingPriorityGate,
+    resource_available: Callable[[], bool],
+    policy: SharingLimits,
+    limits: LifecycleCaptureLimits,
+) -> SharingSnapshot:
+    """Check trusted installation inputs and detach one gate-local observation."""
+    with _lease_managed_pause(
+        owner, lifecycle, shared, gate, resource_available, policy, limits
+    ) as (view, _):
         return view
+
+
+@dataclass(frozen=True)
+class ManagedPausedRecords:
+    """Detached diagnostic values only. No authority, source handle or resume grant."""
+
+    sharing: SharingSnapshot
+    records: ManagedRecordMetadata
+
+
+def observe_managed_paused_records(
+    owner: ManagedExperienceOwner,
+    *,
+    lifecycle: ManagedDataLifecycle,
+    shared: ResourceSharedRuntime,
+    gate: ServingPriorityGate,
+    resource_available: Callable[[], bool],
+    policy: SharingLimits,
+    limits: LifecycleCaptureLimits,
+) -> ManagedPausedRecords:
+    """Pair paid admissions and managed metadata at one explicitly paused instant."""
+    with _lease_managed_pause(
+        owner, lifecycle, shared, gate, resource_available, policy, limits
+    ) as (view, retained):
+        # Charge the gate and each recorded deferral reason to the same history
+        # cap before the cursor read or copy. The gate alone has a fixed reason set.
+        counts = (
+            view.limits.max_serving_requests,
+            view.limits.max_admitted_updates,
+            view.limits.max_updates_per_poll,
+            view.admitted_updates,
+            *(count for _, count in view.deferrals),
+        )
+        if any(count >= 2**63 for count in counts):
+            raise ValueError("combined observation requires bounded sharing counters")
+        remaining = limits.max_records - 1 - len(view.deferrals)
+        if remaining < 1:
+            raise ValueError("combined managed pause exceeds capture capacity")
+        bounded = LifecycleCaptureLimits(remaining, limits.max_identifier_bytes)
+        metadata = _capture_managed_records_leased(owner, lifecycle, retained, bounded).metadata
+        return ManagedPausedRecords(view, metadata)

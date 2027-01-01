@@ -9,12 +9,18 @@ from copy import deepcopy
 
 from src.app.actor_shadow import ActorShadowRuntime
 from src.app.experience_inbox import ExperienceInbox
+from src.app.managed_data_lifecycle import ManagedDataLifecycle
 from src.app.managed_experience import ManagedExperienceOwner
-from src.app.managed_lifecycle_capture import _lease_managed_lifecycle
+from src.app.managed_lifecycle_capture import _authority as _lifecycle_authority
+from src.app.managed_lifecycle_capture import _lease_lifecycle_sources, _metadata
 from src.app.resource_sharing import ResourceSharedRuntime
 from src.app.serving_promotion import PromotableActor
 from src.app.toy_execution_budget import ToyBudgetSession
-from src.core.managed_lifecycle_state import AuthorityReference, LifecycleCaptureLimits
+from src.core.managed_lifecycle_state import (
+    AuthorityReference,
+    LifecycleCaptureLimits,
+    OwnershipEnrollment,
+)
 from src.core.managed_record_state import (
     ManagedRecordCapture,
     ManagedRecordMetadata,
@@ -173,21 +179,38 @@ def capture_managed_records(
     ):
         raise ValueError("paired capture requires original installed shared owner")
     _runtime_schema(owner._shared._runtime)
-    with _lease_managed_lifecycle(owner, limits=limits) as life:
-        runtime = owner._shared._runtime
-        _source(runtime, limits, life.metadata)
-        result = ManagedRecordCapture(
-            ManagedRecordMetadata(
-                1,
-                _observation(runtime, owner._lifecycle._registry),
-                runtime._read_consolidation_cursor(),
-                life.metadata,
-            ),
-            tuple(sorted(life.authority + _authority(runtime), key=lambda item: item.path)),
-        )
-        validate_managed_record_capture(result, limits)
-        # Why: a single copy preserves aliases across both metadata components;
-        # original locks, ports, clocks, models and owners never enter deepcopy.
-        detached = ManagedRecordCapture(deepcopy(result.metadata), result.authority)
-        validate_managed_record_capture(detached, limits)
-        return detached
+    with _lease_lifecycle_sources(owner, limits=limits) as (lifecycle, holders, _):
+        return _capture_managed_records_leased(owner, lifecycle, holders, limits)
+
+
+def _capture_managed_records_leased(
+    owner: ManagedExperienceOwner,
+    lifecycle: ManagedDataLifecycle,
+    holders: tuple[OwnershipEnrollment, ...],
+    limits: LifecycleCaptureLimits,
+) -> ManagedRecordCapture:
+    """The original lifecycle interval pins every enrolled holder until detachment."""
+    metadata = _metadata(owner, lifecycle, holders)
+    authority = _lifecycle_authority(owner, lifecycle)
+    runtime = owner._shared._runtime
+    _source(runtime, limits, metadata)
+    result = ManagedRecordCapture(
+        ManagedRecordMetadata(
+            1,
+            _observation(runtime, lifecycle._registry),
+            runtime._read_consolidation_cursor(),
+            metadata,
+        ),
+        tuple(
+            sorted(
+                authority + _authority(runtime),
+                key=lambda item: item.path,
+            )
+        ),
+    )
+    validate_managed_record_capture(result, limits)
+    # Why: a single copy preserves aliases across both metadata components;
+    # original locks, ports, clocks, models and owners never enter deepcopy.
+    detached = ManagedRecordCapture(deepcopy(result.metadata), result.authority)
+    validate_managed_record_capture(detached, limits)
+    return detached
