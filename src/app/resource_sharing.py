@@ -76,54 +76,55 @@ class ServingPriorityGate:
     def observe_paused(self) -> SharingSnapshot:
         """Observe one explicitly paused, idle instant without reserving future access."""
         with lease_payload_lock(self._gate, "paused sharing observation"):
-            _require_idle_probes(self)
-            if (
-                type(self._paused) is not bool
-                or type(self._training) is not bool
-                or type(self._checkpointing) is not bool
-                or type(self._serving) is not int
-                or self._serving < 0
-            ):
-                raise ValueError("invalid sharing status")
-            if (
-                self._training
-                or self._serving
-                or self._checkpointing
-                or self._retention_hold is not None
-            ):
-                raise PayloadOwnershipBusy(
-                    "sharing observation requires idle work and no retention hold"
-                )
-            if not self._paused:
-                raise ValueError("sharing observation requires manual pause")
-            if type(self._limits) is not SharingLimits:
-                raise ValueError("invalid sharing limits")
-            limits = SharingLimits(
-                self._limits.max_serving_requests,
-                self._limits.max_admitted_updates,
-                self._limits.max_updates_per_poll,
+            return self._observe_paused_locked()
+
+    def _observe_paused_locked(self) -> SharingSnapshot:
+        """The original sharing mutex is already held by the source coordinator."""
+        _require_idle_probes(self)
+        if (
+            type(self._paused) is not bool
+            or type(self._training) is not bool
+            or type(self._checkpointing) is not bool
+            or type(self._serving) is not int
+            or self._serving < 0
+        ):
+            raise ValueError("invalid sharing status")
+        if (
+            self._training
+            or self._serving
+            or self._checkpointing
+            or self._retention_hold is not None
+        ):
+            raise PayloadOwnershipBusy(
+                "sharing observation requires idle work and no retention hold"
             )
-            if (
-                type(self._admitted) is not int
-                or not 0 <= self._admitted <= limits.max_admitted_updates
-            ):
-                raise ValueError("invalid sharing admissions")
-            reasons = get_args(DeferReason)
-            if (
-                type(self._deferrals) is not dict
-                or len(self._deferrals) > len(reasons)
-                or any(
-                    type(key) is not str
-                    or key not in reasons
-                    or type(count) is not int
-                    or count <= 0
-                    for key, count in self._deferrals.items()
-                )
-            ):
-                raise ValueError("invalid sharing deferrals")
-            return SharingSnapshot(
-                limits, 0, False, True, self._admitted, tuple(sorted(self._deferrals.items()))
+        if not self._paused:
+            raise ValueError("sharing observation requires manual pause")
+        if type(self._limits) is not SharingLimits:
+            raise ValueError("invalid sharing limits")
+        limits = SharingLimits(
+            self._limits.max_serving_requests,
+            self._limits.max_admitted_updates,
+            self._limits.max_updates_per_poll,
+        )
+        if (
+            type(self._admitted) is not int
+            or not 0 <= self._admitted <= limits.max_admitted_updates
+        ):
+            raise ValueError("invalid sharing admissions")
+        reasons = get_args(DeferReason)
+        if (
+            type(self._deferrals) is not dict
+            or len(self._deferrals) > len(reasons)
+            or any(
+                type(key) is not str or key not in reasons or type(count) is not int or count <= 0
+                for key, count in self._deferrals.items()
             )
+        ):
+            raise ValueError("invalid sharing deferrals")
+        return SharingSnapshot(
+            limits, 0, False, True, self._admitted, tuple(sorted(self._deferrals.items()))
+        )
 
     def pause(self) -> None:
         with self._gate:
