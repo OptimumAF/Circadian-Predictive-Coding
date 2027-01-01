@@ -1,5 +1,48 @@
 # Native rehearsal on a delayed stream
 
+## Which control to carry forward
+
+For a delayed-stream demo with a tight update budget, **prefer ordinary
+backpropagation (BP) on arrived labels with replay off**. BP supplies the
+ordinary-gradient reference. Omitting replay minimizes scheduled updates
+and uses zero replay storage for any of the four methods. The
+[work per arm](../src/adapters/stream_removal_confirmation.py#L48-L65)
+explains this engineering choice. CLI defaults and frozen settings still apply.
+
+| Policy | Wake updates | Replay updates | Training row exposures | Replay array cap |
+| --- | ---: | ---: | ---: | ---: |
+| None | 18 | 0 | 144 | 0 B |
+| Rotating | 18 | 12 | 156 | 16 rows / 384 B |
+
+If the question is whether retaining old examples helps while learning B,
+keep the same learner and include rotating rehearsal as a separate comparison.
+Show A loss before and after B, the change when A returns, and B gain
+separately. Count the extra 12 updates and 12 row exposures per arm. Report
+storage and runtime separately because update counts alone cannot rank speed
+or establish equal compute. The [single-case control](#explicit-no-replay-control)
+uses `--no-replay` for all four methods. The
+[fixed removal family](#independent-data-removal-family) includes both policies
+and rejects that flag.
+
+The historical results explain why retention deserves a separate comparison:
+
+- In the fixed removal family, rotating improved B gain and retention locally,
+  but BP regained less on A's return than it did without replay. In the
+  [paired policy study](reports/paired-retention-initializations-20261016.md),
+  recent-only finished with lower A loss but higher B loss in all eight pairs.
+  Lower final loss and less forgetting can point in different directions.
+- Keep the [slow teacher](reports/slow-teacher-replay-20261016.md) and
+  [unit renewal](reports/full-capacity-comparison-20261016.md) optional. All
+  four teacher arms forgot more and gained less on return than replay alone.
+  Renewal selected zero eligible units across nine events, so the run measured
+  its overhead and left the effect of replacing a unit unknown.
+
+The [R2.8 study](adr/ADR-0373-independent-data-replay-removal.md) left the
+minimal successful bundle unresolved. This [G2 decision](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/858)
+sets an engineering reference on workload grounds. Equivalence, scientific
+advantage and reliable transfer remain unproved. Final scores cannot guide
+subsequent learner settings.
+
 ## Independent-data removal family
 
 ```powershell
@@ -61,7 +104,8 @@ These tests use fake native math with the real stream. Compatible native baselin
 and replay results are reused under their original source assumptions; there was
 no new native wrapper run. The 36-arm historical readback is retrospective and
 unequal work, with negative tradeoffs preserved; no minimal bundle, equivalence
-or circadian advantage follows. Full R2.8 remains open.
+or circadian advantage follows. This retrospective step left R2.8 open until
+the [independent-data removal family](#independent-data-removal-family).
 
 Extend through the existing stream and explicit fixed protocols. Preserve the
 absence of replay allocations, original defaults, independent probes and all
