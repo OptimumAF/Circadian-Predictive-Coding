@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+The base wheel adds `circadian-reward-replay` for the
+[recorded MiniGrid comparison](docs/minigrid-key-door.md#learning-from-sampled-rewards-after-four-demonstrations-705).
+It checks rewards and episode endings for 10,100 recorded actions across
+788 episodes, including failures. Use `--episode 788 --json` to inspect
+the final probe offline. See the [candidate checkout instructions](docs/reward-replay-candidate.md)
+and [model card](docs/model-card.md#recorded-minigrid-reward-comparison) for the evidence limits.
+
 ## Native final endpoint for bounded adaptation — 2026-11-02
 
 The existing memory command permits explicit `--adaptation-probe ... --native`.

@@ -30,6 +30,28 @@ source and environment scopes in the [publication register](published-experiment
 | Outperform conventional baselines through circadian mechanisms | Research hypothesis. All 105 available primary simultaneous intervals include zero. Eleven primary intervals were ineligible because observed differences had zero variance. | The original primary evidence leaves H1–H4 unresolved. Superiority, equivalence and a broad efficiency advantage remain unestablished. [Primary confirmation findings](p612-confirmation-findings.md) |
 | Generalize across devices, tasks and deployment conditions | Unsupported as a general product claim. The repository contains bounded task, dataset, controller and runtime demonstrations. | Broader reliability, external deployment and release qualification require their own evidence. [Evaluation protocols](evaluation-protocols.md), [current acceptance tracker](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/18) |
 
+### Recorded MiniGrid reward comparison
+
+The [#705 study](minigrid-key-door.md#learning-from-sampled-rewards-after-four-demonstrations-705)
+compared two copies of a GRU trained on four A demonstrations. One stayed
+frozen and the other used game returns for REINFORCE updates. Each policy
+solved 0/64 sampled B episodes and 0/64 sampled C_train episodes across
+seeds 76–79. The original circadian networks use supervised error for their
+optional reward scale. Circadian predictive coding was outside this study.
+
+The [offline replay](reward-replay-candidate.md) checks all 788 episodes
+from #705 using recorded actions. It reconstructs outcomes without running
+the policy or training. The data includes development probes and failures.
+Use it only for inspection. Training, model selection and final room D
+evaluation are excluded.
+
+Two later studies have separate records. With
+[color exchange in #713](minigrid-key-door.md#does-exchanging-all-colors-during-demonstration-training-help-713),
+both exchanged policies finished at 2/8 on A. With
+[GRU context in #733](minigrid-key-door.md#can-the-network-use-the-cue-without-sacrificing-turn-timing-733),
+both frozen and updating policies solved A and C_train together for all
+four seeds on return to A. The swapped associations appeared in training.
+
 ## Intended Use
 
 - Research and educational experimentation with biologically inspired learning dynamics.

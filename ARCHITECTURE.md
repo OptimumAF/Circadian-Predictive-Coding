@@ -160,6 +160,20 @@ the original probe_test layouts and admits no fits or labels. Existing state,
 budget, RNG, cleanup and paid-prefix guards remain responsible for execution.
 See [usage/limits](docs/affine-fresh-task-games.md) and ADR-0628.
 
+## Offline MiniGrid reward replay
+
+`circadian-reward-replay` runs `scripts/replay_minigrid_on_policy.py`. The CLI
+reads the [#705 projection](examples/minigrid_reward_replay/README.md) from
+the checkout or the installed `src.infra.minigrid_reward_data` resource.
+It verifies the file digest, source identifier and episode schedule.
+`src/core/minigrid_action_replay.py` applies recorded actions to public room
+layouts using only Python and the project's core rules. The CLI checks every
+reward, return and episode boundary before showing scores or a selected trace.
+
+The record includes development probes. Keep it out of training and model
+selection. See [ADR-0642](docs/adr/ADR-0642-offline-reward-replay.md) and
+the [candidate checks](docs/reward-replay-candidate.md).
+
 ## Affine runtime prerequisite
 
 Normal `scripts/minigrid_affine_workflow.run_workflow` reuses the existing infra
