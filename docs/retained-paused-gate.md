@@ -8,6 +8,9 @@ with the original owner graph and independently known registrations still
 available. The sole output of preparation is an unpublished, manually paused
 gate with its own mutex.
 
+If the journal uses SQLite, [trace the durable charge](retained-paused-sqlite.md)
+through a normal stop, writer contention or a lost acknowledgement.
+
 ## Before losing the worker
 
 1. Keep the original anchor and worker registration objects, gate, original
