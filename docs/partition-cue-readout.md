@@ -148,7 +148,7 @@ per tick. The partition arm reads one full detached copy per tick and
 keeps its final read for the readout. Each comparison converts both vectors to bytes
 outside the tick timer. Setup includes copying the graph and, for the
 partition, the drives and initial state. Separately timed trace copies
-and state reads each move 66 � 8N bytes per width. These are local copies.
+and state reads each move 66 × 8N bytes per width. These are local copies.
 Accounting, feature digests and report assembly also consume elapsed
 time outside measured calls. Retain first calls and report serial-first order.
 
