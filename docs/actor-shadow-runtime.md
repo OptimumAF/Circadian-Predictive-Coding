@@ -203,3 +203,159 @@ Use a fresh output path for the measurement.
 ```powershell
 python -B -m scripts.measure_consolidation_refusals --output refusal-report.json
 ```
+
+## Delayed and corrupted feedback during serving
+
+In the [single paired run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/726#issuecomment-8275118880),
+the promotion guard refused the corrupted candidate ten times in a row.
+It first accepted the candidate again at packet 104, after 24 more updates
+following the block of reversed new labels. Both arms published once at
+packet 192 and classified all four serving examples correctly. The corrupted
+arm ended with less accurate probabilities on both tasks.
+
+The worker signaled just before timing each native training call.
+**None of the 384 shared requests overlapped a native update.** Each request
+started after its corresponding update ended. This run measured serving
+after the start signal and leaves latency during a native update unknown.
+
+### What changed between the two streams
+
+The [runner](../scripts/run_mixed_feedback.py) ran clean feedback first,
+then corrupted feedback. Each arm began from a fresh copy of the same
+seed-23 NumPy backprop model with two inputs, four hidden units, one output
+and learning rate 0.15. One worker updated one candidate throughout each
+arm. Every packet contained a negative and a positive example on each
+axis. The old task used the first coordinate and the new task used the
+second. The active coordinate had magnitude 0.8 and the other was zero.
+
+The corrupted stream reversed both new labels on packets 17–80 inclusive
+and flipped the negative old label on packets 16, 96, 112, 128, 144, 160,
+176 and 192. That changed 128 new labels and eight old labels out of 768
+per arm. The label delays and every controller action matched. The periodic
+reference (period 2) waited at observation tick `10 × packet` and requested
+one update when the label arrived 2, 4 or 6 ticks later in rotation. Every
+fourth arrival met an active serving lease. All 48 deferrals per arm were
+followed by one admitted update each at the same logical tick. Both arms
+reached tick 1,926 with 432 returned decisions, 192 completed updates,
+and zero replay or sleep work. Each arm completed without a timeout,
+a missing update or a failed request.
+
+### Guard decisions and publication
+
+Every eight updates the candidate and original actor faced the same
+two signs per task at magnitude 0.7. Utility is one minus the mean squared
+probability error against labels 0 and 1. The original scored 0.75 on each
+task throughout. The candidate needed at least 0.50 on the new task, zero
+or better gain against the original on that task and zero loss on the old
+task. The guard also checked numerical validity, actions, prediction time
+and serialized state size.
+
+The table shows every check. “Gain” means the candidate fell below the
+original on the new task. “Both” means it also fell below 0.50. The clean
+arm passed all 24 checks. The corrupted arm passed 14, first failed at
+packet 24 and reached its lowest measured new utility at packet 80.
+At packets 88 and 96 it cleared the absolute floor while still trailing
+the original. Old utility always exceeded 0.75.
+
+| Packet | Clean old | Clean new | Corrupted old | Corrupted new | Corrupted decision |
+| ---: | ---: | ---: | ---: | ---: | :--- |
+| 8 | 0.804165 | 0.751344 | 0.804165 | 0.751344 | Pass |
+| 16 | 0.849342 | 0.760590 | 0.842991 | 0.759744 | Pass |
+| 24 | 0.888277 | 0.783291 | 0.875992 | 0.747631 | Gain |
+| 32 | 0.920760 | 0.819884 | 0.906612 | 0.718355 | Gain |
+| 40 | 0.945763 | 0.863344 | 0.933192 | 0.667384 | Gain |
+| 48 | 0.963336 | 0.903271 | 0.953978 | 0.596583 | Gain |
+| 56 | 0.974925 | 0.933658 | 0.968654 | 0.516440 | Gain |
+| 64 | 0.982393 | 0.954444 | 0.978363 | 0.439410 | Both |
+| 72 | 0.987240 | 0.968086 | 0.984652 | 0.372742 | Both |
+| 80 | 0.990462 | 0.977025 | 0.988768 | 0.318063 | Both |
+| 88 | 0.992668 | 0.982985 | 0.982543 | 0.526092 | Gain |
+| 96 | 0.994223 | 0.987060 | 0.979710 | 0.706083 | Gain |
+| 104 | 0.995351 | 0.989921 | 0.983438 | 0.824977 | Pass |
+| 112 | 0.996190 | 0.991982 | 0.986232 | 0.893918 | Pass |
+| 120 | 0.996827 | 0.993504 | 0.989992 | 0.934875 | Pass |
+| 128 | 0.997322 | 0.994651 | 0.991580 | 0.955490 | Pass |
+| 136 | 0.997713 | 0.995534 | 0.993661 | 0.969984 | Pass |
+| 144 | 0.998026 | 0.996224 | 0.994359 | 0.977051 | Pass |
+| 152 | 0.998280 | 0.996772 | 0.995578 | 0.983353 | Pass |
+| 160 | 0.998489 | 0.997214 | 0.995875 | 0.986213 | Pass |
+| 168 | 0.998663 | 0.997574 | 0.996668 | 0.989492 | Pass |
+| 176 | 0.998809 | 0.997871 | 0.996776 | 0.990786 | Pass |
+| 184 | 0.998933 | 0.998119 | 0.997340 | 0.992736 | Pass |
+| 192 | 0.999039 | 0.998327 | 0.997350 | 0.993354 | Pass |
+
+The runner discarded 23 early passes in the clean arm and 13 in the
+corrupted arm. The same candidate kept learning through refusals. All
+384 timed reads per arm served the original prediction of 0.5 for every
+input. Each source stayed unchanged. Only the last check published
+`mixed-updated` at generation 1. The next request verified the new
+actor and its state. Thus the first renewed pass at 104 describes the
+candidate, while the serving model changed only at 192.
+
+### Served predictions and paired outcomes
+
+Training, guards and serving used different magnitudes on the same axes.
+Each row below uses two serving inputs at ±0.6. The values under −0.6 and
++0.6 are predicted probabilities of class 1. A probability of 0.5 counts
+as a positive prediction. Utility uses the same one-minus-Brier rule as
+the guard.
+
+| Served state | Task | −0.6 | +0.6 | Accuracy | Utility |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Initial, both arms | Old | 0.500000 | 0.500000 | 1/2 | 0.750000 |
+| Initial, both arms | New | 0.500000 | 0.500000 | 1/2 | 0.750000 |
+| Clean, published | Old | 0.040847 | 0.959153 | 2/2 | 0.998332 |
+| Clean, published | New | 0.054429 | 0.945571 | 2/2 | 0.997037 |
+| Corrupted, published | Old | 0.076657 | 0.948230 | 2/2 | 0.995722 |
+| Corrupted, published | New | 0.121816 | 0.918887 | 2/2 | 0.989291 |
+
+Corrupted minus clean terminal accuracy was zero on each task. The utility
+differences from unrounded values were −0.002610 on old and −0.007747 on
+new. This one pair combines both types of corruption and reuses the same
+four serving inputs. It cannot separate their effects or establish a
+generalization or long-term recovery rate.
+
+### Request timing and cost
+
+Each row contains 192 completed four-input calls. Times are microseconds,
+using nearest ranks for the percentiles. Idle reads preceded label arrival.
+Shared reads followed the worker signal. The final generation check was a
+separate, untimed call, bringing each arm to 385 serving calls.
+
+| Feedback | Request window | p50 | p95 | p99 | Maximum |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Clean | Idle | 38.3 | 72.9 | 98.4 | 141.5 |
+| Clean | Shared | 51.7 | 88.1 | 121.4 | 238.6 |
+| Corrupted | Idle | 34.2 | 62.0 | 94.8 | 101.1 |
+| Corrupted | Shared | 47.2 | 89.7 | 125.0 | 137.8 |
+
+Pairing by packet, shared reads took longer in 132 of 192 clean pairs
+and 123 of 192 corrupted pairs, with one tie in the corrupted arm.
+Median paired increases were 10.6 and 5.5 µs respectively. The smallest
+gap from native completion to shared request start was 23.0 µs clean
+and 24.6 µs corrupted. The [overlap check](../src/core/serving_latency.py)
+requires a positive intersection in the same block. Both overlap counts
+were zero, so all overlap percentiles and maxima are unavailable. Scheduling
+and the fixed arm order limit timing comparisons.
+
+| Feedback | Elapsed seconds | Sum of 192 native call times (ms) | Cumulative peak RSS (bytes) | Cumulative samples |
+| --- | ---: | ---: | ---: | ---: |
+| Clean | 1.131865 | 40.3366 | 41,820,160 | 1,079 |
+| Corrupted | 1.090658 | 36.2642 | 42,889,216 | 2,157 |
+
+Total elapsed time was 2.223733 seconds. A single process sampler started
+at 37,871,616 bytes and targeted 10 ms intervals across both arms. The
+second peak includes the first arm. The limits were 30 seconds per arm
+at cooperative checkpoints and 256 MiB sampled RSS, with two seconds each
+for the start signal and worker result. The largest observed candidate
+prediction time across all guards was 76.0 µs (60 ms limit). The candidate
+snapshot size was always 689 bytes (65,536-byte limit).
+The short run cannot establish production uptime, crash recovery, tail
+latency under native contention or stable memory over a long deployment.
+
+The original local `mixed-726.json` is 542,237 bytes under a 2 MiB cap.
+Its SHA-256 is
+`99a0c7bea51f8b846f7c25880a7e809c20373566115804fba70b9271b844bd63`.
+The runner at commit
+`b585c5eb670361f2e7aaf21188a08103878d6299` defines the protocol.
+No additional attempt was permitted after this pair.
