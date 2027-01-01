@@ -178,3 +178,28 @@ Default `StableActor` behavior remains fixed. Optionally pass a `PromotableActor
 ## Compatible R3.5a admission
 
 `train_ready()` retains full default drain behavior. Optional `max_updates=` bounds a poll; `before_each_update=` leases an exact-bool context around each eligible native update before copying its payload. Denial retains remaining ready pairs and committed receipts, and original failure poisoning/late-stop identity rules remain. Compose the runtime with [cooperative resource sharing](resource-sharing.md) for bounded actual serving calls and per-update priority/pause/resource/quota checks. These gates do not persist/restore complete cursor state or establish live latency; R3.5b/c remain required.
+
+## Memory after the quota is full
+
+A separate [bounded measurement](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/699#issuecomment-8274524551)
+used a two-feature, three-class perceptron. Of 256 proposed operations,
+192 failed and 64 committed unchanged state. The next 8,192 requests
+alternated duplicate and fresh identifiers. Each was refused before a
+new proposal ran. At every 256-request boundary the candidate cursor
+matched the full-quota snapshot except for the expected revision.
+All 8,449 actor reads returned the original prediction. A final ordinary
+TRAIN example still updated the candidate.
+
+Process RSS was 34,152,448 bytes at the first full boundary and
+34,279,424 at the last. Across 414 samples, including the initial fill,
+the peak was 34,336,768 bytes. That was 180 KiB above the first boundary,
+within the 8 MiB allowance and 128 MiB absolute limit. The run took
+0.625 seconds against a 30-second cap. This covers short, sequential
+refusals with a fixed learner. It leaves long-duration memory growth
+and recovery across process restarts untested.
+
+Use a fresh output path for the measurement.
+
+```powershell
+python -B -m scripts.measure_consolidation_refusals --output refusal-report.json
+```

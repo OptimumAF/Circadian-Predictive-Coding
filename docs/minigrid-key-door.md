@@ -2798,3 +2798,92 @@ The [recorded run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issu
 closed 14,664 episodes, including 72 TRAIN demonstrations. It used
 940 teacher actions, 338,688 policy actions and 23,040 updates in
 563.69 seconds. Peak sampled process RSS was 417,280,000 bytes.
+
+### Two distractors in unfamiliar rooms (#702)
+
+The junction policy solved **768 of 768** trials with both an early
+lock and a crossing lock. The capacity-matched balanced policy solved
+384. Every seed scored 64/64 versus 32/64. Both policies had 4,032
+parameters in the gate and route heads together. All 48 reconstructed
+models matched the #692 weights before evaluation.
+
+In 48 new switchbacks, the first lock appeared before key selection
+on frame 0 and could reappear when the agent faced the key. The
+second appeared after pickup on frames 10–14. The true exit first
+appeared on frame 16, after a forward step along the return passage.
+The agent had to use that information six actions later.
+
+| Probe condition | Balanced successes | Junction successes |
+|---|---:|---:|
+| Both locks, held turn orders | 192/384 | 384/384 |
+| Both locks, familiar turn orders | 192/384 | 384/384 |
+| Crossing lock alone | 192/384 | 384/384 |
+| Early lock alone | 768/768 | 768/768 |
+| Neither lock | 384/384 | 384/384 |
+
+With both locks, the control stored the crossing lock on every trial.
+It made the same choice for both exits in each pair, solving every
+held order after training on alternating turns and none after training
+on repeated turns. The junction gate waited until frame 16 and stored
+the correct side in every condition. Replacing either distractor with
+a wall left every junction action and write unchanged.
+
+Across all six groups, swapping the stored side reversed all 2,304
+junction decisions and left zero successes. Erasure left 120 successes,
+including no pairs with both exits solved. All 9,216 probes preserved
+cue-dependent key choice, pickup timing, realignment and both bends.
+All 5,064 failures timed out after an incorrect exit decision.
+
+This tests a new combination of geometry and distractors with the
+same 12 model seeds. The earlier seed 71 errors in #692 stand.
+The [frozen comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/702#issuecomment-8274171986)
+excluded final D. The [run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/702#issuecomment-8274486505)
+took 424.35 seconds and peaked at 394,866,688 bytes sampled process RSS.
+It closed 9,288 episodes with 940 teacher actions, 239,616 policy actions
+and 23,040 updates.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --two-decoys --describe
+python -B -m pytest -q tests/test_minigrid_two_decoy_layouts.py tests/test_minigrid_two_decoy_transfer.py
+```
+
+### Learning from sampled rewards after four demonstrations (#705)
+
+Neither recurrent policy solved B or C_train. **All 64 sampled B
+episodes and 63 of 64 C_train episodes returned zero** for the learning
+policy. Its one remaining C_train attempt earned a penalty. That left
+only one gradient update across those two stages.
+
+For each seed from 76 through 79, a 4,647-parameter GRU received 96
+Adam updates on four A demonstrations, two successful and two negative.
+Both arms started from those weights. They sampled from all seven
+actions with paired random draws and no subsequent demonstrations or
+replay. REINFORCE used discounted returns with gamma 0.95 and SGD at
+0.05. The frozen control took the same steps at rate zero.
+
+| TRAIN stage | Frozen successes | REINFORCE successes | Frozen return | REINFORCE return |
+|---|---:|---:|---:|---:|
+| First A | 61/64 | 57/64 | 27.11875 | 24.14375 |
+| B | 0/64 | 0/64 | 0 | 0 |
+| C_train | 0/64 | 0/64 | −2 | −1 |
+| Return to A | 60/64 | 60/64 | 28.625 | 27.56875 |
+
+On greedy evaluation, both arms solved A on all eight trials before
+training and after every stage. Both scored 16/32 on the current room,
+16/40 on old rooms and 0/24 on upcoming rooms. The successes all came
+from A. Final E and F were excluded from fitting but familiar from
+earlier development. Each arm solved 8/8 E and 2/8 F. On F, REINFORCE
+gained one success at seed 78 and lost one at seed 77, with one penalty.
+Total greedy returns were 24.575 frozen versus 23.575 learning across
+136 probes each. The study found no benefit from reward updates.
+
+The [protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/705#issuecomment-8274289222)
+kept D sealed. The [recorded run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/705#issuecomment-8274514349)
+closed all 788 episodes. It used 32 teacher actions, 6,420 sampled actions,
+3,648 greedy actions, 384 warm updates and 512 SGD steps in 14.31 seconds.
+Peak sampled process RSS was 342,142,976 bytes.
+
+```powershell
+python -B -m scripts.run_minigrid_on_policy --describe
+python -B -m pytest -q tests/test_minigrid_on_policy.py tests/test_minigrid_on_policy_runner.py
+```
