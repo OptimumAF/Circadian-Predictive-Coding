@@ -801,9 +801,18 @@ third-party dataset implementation could still inspect files on disk.
 
 The offline check pairs supplied per-seed reports to the fixed-data ledger,
 including split, feature, backbone and initial-head identities, fixed capacity
-and separate process and allocator observations. It cannot establish the
-origin of supplied records, a real timeout or cache integrity. A manifest
-digest detects drift. Before any execution or publication, a new study needs
+and separate process and allocator observations. Each seed and head must
+report the same untimed training work in both records. Count the last short
+batch each epoch. Backprop has zero latent steps. Each predictive head uses
+its selected inference steps per wake batch. A zero training subset means
+all remaining rows, so the check can compare reported counts across heads
+within a seed but cannot infer the true count from the split digest.
+The wall-time comparison has its own stopping rule. Sleep decisions and
+their guard costs can vary independently between runs.
+
+This check cannot establish the origin of supplied records, a real timeout
+or cache integrity. A manifest digest detects drift. Before any execution
+or publication, a new study needs
 a signed prospective design and an independent way to verify it, including
 source and split provenance, validation-only selection, disjoint seeds,
 work limits, measured isolated-worker checks, and a final-access gate.

@@ -65,7 +65,7 @@ def _loaders(config: ResNet50BenchmarkConfig, *, include_final_test: bool) -> Vi
     assert include_final_test is False
     assert config.dataset_download is False and config.num_classes == 100
     sizes = (
-        config.dataset_train_subset_size,
+        config.dataset_train_subset_size or 32,
         config.dataset_guard_subset_size,
         config.dataset_validation_subset_size,
     )
@@ -274,24 +274,41 @@ def test_worker_split_checks_are_bound_even_when_all_supplied_heads_agree(tmp_pa
 
 
 def _evidence(
-    manifest: repeated.RepeatedConfirmationManifest, plan: prospective.Cifar100MemoryPlan
+    manifest: repeated.RepeatedConfirmationManifest,
+    plan: prospective.Cifar100MemoryPlan,
+    *,
+    samples: int = 32,
+    batches: int = 1,
+    predictive_work: int = 10,
+    circadian_work: int = 14,
 ) -> tuple[tuning.MatchedHeadTuningResult, tuple[isolated.ProcessIsolatedMemoryResult, ...]]:
     _, ledger = _ledger()
+    selected = {item.head_name: item.config for item in manifest.selected_heads}
+    relaxation = {
+        "backprop_mlp": 0,
+        "predictive_coding": predictive_work,
+        "circadian_predictive_coding": circadian_work,
+    }
     splits = dict(_loaders(manifest.base_config, include_final_test=False).split_hashes)
     features = {role: f"{role}-frozen" for role in isolated.ROLES}
     fixed = replace(
         ledger,
         base_config=manifest.base_config,
         attempts=tuple(
-            replace(row, config=replace(manifest.base_config, seed=row.seed))
+            replace(row, config=replace(selected[row.head_name], seed=row.seed))
             for row in ledger.attempts
         ),
         trials=tuple(
             replace(
                 row,
-                config=replace(manifest.base_config, seed=row.seed),
+                config=replace(selected[row.head_name], seed=row.seed),
                 feature_hashes=features,
                 split_hashes=splits,
+                epochs_ran=manifest.base_config.epochs,
+                seen_samples=samples,
+                wake_batches=batches,
+                latent_relaxation_steps=relaxation[row.head_name],
+                sleep_attempts=int(row.head_name == "circadian_predictive_coding"),
             )
             for row in ledger.trials
         ),
@@ -307,6 +324,9 @@ def _evidence(
                 split_hashes=splits,
                 feature_hashes=features,
                 sleep_attempts=int(name == "circadian_predictive_coding"),
+                seen_samples=samples,
+                wake_batches=batches,
+                latent_relaxation_steps=relaxation[name],
             )
             for offset, (name, head) in enumerate(memory.reports.items())
         }
@@ -320,6 +340,98 @@ def _evidence(
             )
         )
     return fixed, tuple(reports)
+
+
+@pytest.mark.parametrize("side", ["fixed", "isolated", "both"])
+@pytest.mark.parametrize(
+    ("name", "changes"),
+    [
+        ("backprop_mlp", {"seen_samples": 33}),
+        ("backprop_mlp", {"wake_batches": 2}),
+        ("backprop_mlp", {"latent_relaxation_steps": 1}),
+        ("predictive_coding", {"latent_relaxation_steps": 0}),
+        ("circadian_predictive_coding", {"latent_relaxation_steps": 10}),
+        ("predictive_coding", {"seen_samples": 32.0}),
+        ("predictive_coding", {"wake_batches": True}),
+        ("backprop_mlp", {"latent_relaxation_steps": False}),
+        ("circadian_predictive_coding", {"latent_relaxation_steps": 14.0}),
+    ],
+)
+def test_untimed_rejects_changed_work(
+    tmp_path: Path, side: str, name: str, changes: dict[str, Any]
+) -> None:
+    _markers(tmp_path)
+    manifest = _manifest(tmp_path)
+    plan = prospective.preflight_cifar100_memory(manifest, protocol_id=PROTOCOL)
+    fixed, rows = _evidence(manifest, plan)
+    if side != "isolated":
+        fixed = replace(
+            fixed,
+            trials=tuple(
+                replace(row, **changes) if (row.seed, row.head_name) == (59, name) else row
+                for row in fixed.trials
+            ),
+        )
+    if side != "fixed":
+        heads = dict(rows[1].reports)
+        heads[name] = replace(heads[name], **changes)
+        rows = (rows[0], replace(rows[1], reports=heads), rows[2])
+    with pytest.raises(ValueError, match="untimed work"):
+        _verify(manifest, plan, fixed, rows)
+
+
+@pytest.mark.parametrize("changes", [{"epochs_ran": 2}, {"epochs_ran": True}, {"seed": 53.0}])
+def test_untimed_fixed_identity(tmp_path: Path, changes: dict[str, Any]) -> None:
+    _markers(tmp_path)
+    manifest = _manifest(tmp_path)
+    plan = prospective.preflight_cifar100_memory(manifest, protocol_id=PROTOCOL)
+    fixed, rows = _evidence(manifest, plan)
+    first, *rest = fixed.trials
+    changed = replace(fixed, trials=(replace(first, **changes), *rest))
+    with pytest.raises(ValueError, match="untimed work"):
+        _verify(manifest, plan, changed, rows)
+
+
+def test_untimed_selected_steps_and_partial_batches(tmp_path: Path) -> None:
+    _markers(tmp_path)
+    manifest = _manifest(tmp_path, dataset_train_subset_size=33, epochs=2)
+    bp, pc, cpc = manifest.selected_heads
+    pc = replace(pc, config=replace(pc.config, predictive_inference_steps=3))
+    cpc = replace(cpc, config=replace(cpc.config, circadian_inference_steps=5))
+    manifest = replace(manifest, selected_heads=(bp, pc, cpc))
+    manifest = replace(manifest, manifest_digest=repeated._manifest_digest(manifest))
+    plan = prospective.preflight_cifar100_memory(manifest, protocol_id=PROTOCOL)
+    fixed, rows = _evidence(
+        manifest, plan, samples=66, batches=4, predictive_work=12, circadian_work=20
+    )
+    _verify(manifest, plan, replace(fixed, trials=fixed.trials[::-1]), rows)
+
+
+def test_untimed_remaining_rows_share_whole_epochs(tmp_path: Path) -> None:
+    _markers(tmp_path)
+    manifest = _manifest(tmp_path, dataset_train_subset_size=0, epochs=2)
+    plan = prospective.preflight_cifar100_memory(manifest, protocol_id=PROTOCOL)
+    fixed, rows = _evidence(
+        manifest, plan, samples=64, batches=2, predictive_work=20, circadian_work=28
+    )
+    _verify(manifest, plan, fixed, rows)
+    for samples in (63, 66):
+        changed, workers = _evidence(
+            manifest, plan, samples=samples, batches=2, predictive_work=20, circadian_work=28
+        )
+        with pytest.raises(ValueError, match="untimed work"):
+            _verify(manifest, plan, changed, workers)
+
+
+def test_untimed_changed_child_rows(tmp_path: Path) -> None:
+    _markers(tmp_path)
+    manifest = _manifest(tmp_path)
+    plan = prospective.preflight_cifar100_memory(manifest, protocol_id=PROTOCOL)
+    fixed, rows = _evidence(manifest, plan)
+    heads = dict(rows[-1].reports)
+    heads["predictive_coding"] = replace(heads["predictive_coding"], seen_samples=31)
+    with pytest.raises(ValueError, match="untimed work"):
+        _verify(manifest, plan, fixed, (*rows[:-1], replace(rows[-1], reports=heads)))
 
 
 def test_paired_records_are_offline_and_cannot_upgrade_legacy_publication(tmp_path: Path) -> None:

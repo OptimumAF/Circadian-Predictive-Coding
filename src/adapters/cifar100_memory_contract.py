@@ -175,6 +175,7 @@ def verify_cifar100_memory_evidence(
     if reviewed_roles.keys() != expected:
         raise ValueError("CIFAR-100 worker role review coverage changed")
     repeated._verify_fixed_data(manifest, fixed)
+    trials = {(row.seed, row.head_name): row for row in fixed.trials}
     children: set[int] = set()
     for config, memory in zip(plan.seed_configs, reports, strict=True):
         if (
@@ -189,6 +190,7 @@ def verify_cifar100_memory_evidence(
             raise ValueError("CIFAR-100 memory requires a keyed head collection")
         isolated._verify_isolated_reports(memory.reports)
         repeated._verify_memory_evidence(fixed, config.seed, memory)
+        _verify_untimed_work(config, trials, memory.reports)
         for head in memory.reports.values():
             expected_roles = _role_digest(plan, config.seed, head.head_name, head.split_hashes)
             if reviewed_roles[config.seed, head.head_name] != expected_roles:
@@ -197,6 +199,52 @@ def verify_cifar100_memory_evidence(
                 raise ValueError("CIFAR-100 needs a fresh worker for every seed and head")
             children.add(head.pid)
             _verify_observations(head, config)
+
+
+def _verify_untimed_work(
+    config: ResNet50BenchmarkConfig,
+    trials: Mapping[tuple[int, str], tuning.HeadTuningTrial],
+    reports: Mapping[str, isolated.IsolatedHeadMemoryReport],
+) -> None:
+    # Both callers train on complete epochs of the same frozen batches. The child
+    # timeout rejects a missing result, unlike the separate wall-time comparison.
+    epochs = config.epochs
+    batch_size = config.batch_size
+    rows = config.dataset_train_subset_size
+    if (
+        type(epochs) is not int
+        or epochs <= 0
+        or type(batch_size) is not int
+        or batch_size <= 0
+        or type(rows) is not int
+        or rows < 0
+    ):
+        raise ValueError("CIFAR-100 untimed work requires integer epoch, batch and subset sizes")
+    if rows == 0:
+        # All remaining rows. The split digest alone cannot tell us their count.
+        samples = trials[config.seed, "backprop_mlp"].seen_samples
+        if type(samples) is not int or samples <= 0 or samples % epochs:
+            raise ValueError("CIFAR-100 untimed work requires whole training epochs")
+        rows = samples // epochs
+    batches = epochs * ((rows + batch_size - 1) // batch_size)
+    steps = {
+        "backprop_mlp": 0,
+        "predictive_coding": config.predictive_inference_steps,
+        "circadian_predictive_coding": config.circadian_inference_steps,
+    }
+    for name, report in reports.items():
+        trial = trials[config.seed, name]
+        if (
+            type(trial.seed) is not int
+            or type(trial.epochs_ran) is not int
+            or trial.epochs_ran != epochs
+        ):
+            raise ValueError("CIFAR-100 untimed work changed the fixed seed or epoch count")
+        expected = (rows * epochs, batches, batches * steps[name])
+        for record in (trial, report):
+            work = (record.seen_samples, record.wake_batches, record.latent_relaxation_steps)
+            if any(type(value) is not int for value in work) or work != expected:
+                raise ValueError(f"CIFAR-100 untimed work differs for seed {config.seed}, {name}")
 
 
 def _verify_observations(
