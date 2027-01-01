@@ -113,4 +113,88 @@ kept separate scopes. A repeat adds no seeds. H1–H4 remain
 [unresolved](p612-complete-findings.md). A count cannot establish causation.
 Keep private IDs, random state and role records out of public exports.
 
+## Verified export
+
+The January 1, 2027 readback at `bb5efc13` matched every field in 3,650
+decision rows and all 40 group totals. Three schedule rollbacks accounted
+for six rejected replay updates. Another 32 combined rollbacks accounted
+for 40. Together they reconcile the [46 rejected updates](resources-view.md)
+in the original cost report. The combined rollbacks also reversed three
+proposed splits and 27 proposed removals. The schedule record lacks those
+structural counts.
+
+Across the 30 parent arm and seed histories, the last retained call counts
+sum to 150. This uses just the last snapshot of each history. The separate
+60 replay offers supply no individual commit decisions.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `proposals.csv` | 259,349 | `32c17b8a7cf3c16b61c492440ac2490c089305a30f04643a5330f21e046960cf` |
+| `index.md` | 4,190 | `c9b2cddfef042fc24bf709954b41695e6952752a12c365b666d71e518d373f63` |
+| `manifest.json` | 572 | `a5e400755fd3c35487a8dbe95269b6bd76031cc532560a6446367b39b28bbacf` |
+
 ## Verified proposal index
+
+### Proposed and applied work
+
+Filter `proposals.csv` by family, owner and outcome. The zero-based
+index follows saved decision order. In sleep, combined and parent,
+each arm owns its decision. Three matched methods share a schedule
+controller's decision. Count its replay updates once.
+
+Splits count split pairs. Prunes count removed units in the proposed
+or applied change. Pending candidates stay outside those counts.
+Replay counts optimizer updates. Rolled-back replay updates still cost
+work. Skips bypass the guard. An accepted decision can add zero units.
+
+The CSV uses `null` for missing counts, shown here as `unknown`.
+Sleep lacks proposed replay counts. Schedule lacks structural counts.
+The 60 offers in the replay family give context only. Individual
+commits stay unmeasured. A recorded zero remains zero.
+
+Compare the three parent selector snapshots in one row. A rollback
+restores the earlier call count. Adding snapshots across decisions
+would count prior calls repeatedly. Other families lack this counter.
+
+| Family | Owner | Outcome | Decisions | Proposed splits | Applied splits | Proposed prunes | Applied prunes | Proposed replay | Applied replay |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| sleep | neutral_sham | accepted | 10 | 0 | 0 | 0 | 0 | unknown | 0 |
+| sleep | structure_only | accepted | 10 | 10 | 10 | 10 | 10 | unknown | 0 |
+| sleep | homeostasis_only | accepted | 10 | 0 | 0 | 0 | 0 | unknown | 0 |
+| sleep | gating_sham | accepted | 10 | 0 | 0 | 0 | 0 | unknown | 0 |
+| sleep | gating_reset | accepted | 10 | 0 | 0 | 0 | 0 | unknown | 0 |
+| schedule | periodic | skipped | 180 | unknown | unknown | unknown | unknown | 0 | 0 |
+| schedule | adaptive | skipped | 240 | unknown | unknown | unknown | unknown | 0 | 0 |
+| schedule | no_sleep | skipped | 240 | unknown | unknown | unknown | unknown | 0 | 0 |
+| schedule | periodic | rolled_back | 3 | unknown | unknown | unknown | unknown | 6 | 0 |
+| schedule | periodic | accepted | 57 | unknown | unknown | unknown | unknown | 114 | 114 |
+| combined | full | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| combined | minus_replay | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| combined | minus_gating | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| combined | minus_structure | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| combined | minus_schedule | skipped | 240 | 0 | 0 | 0 | 0 | 0 | 0 |
+| combined | minus_difficulty | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| combined | minus_homeostasis | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| combined | minus_reset | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| combined | periodic_structure_only | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| combined | full | accepted | 57 | 0 | 0 | 25 | 25 | 114 | 114 |
+| combined | minus_replay | accepted | 54 | 0 | 0 | 31 | 31 | 0 | 0 |
+| combined | minus_gating | accepted | 56 | 0 | 0 | 25 | 25 | 112 | 112 |
+| combined | minus_structure | accepted | 60 | 0 | 0 | 0 | 0 | 120 | 120 |
+| combined | minus_difficulty | accepted | 55 | 0 | 0 | 22 | 22 | 110 | 110 |
+| combined | minus_homeostasis | accepted | 55 | 0 | 0 | 23 | 23 | 110 | 110 |
+| combined | minus_reset | accepted | 57 | 0 | 0 | 8 | 8 | 114 | 114 |
+| combined | periodic_structure_only | accepted | 54 | 27 | 27 | 34 | 34 | 0 | 0 |
+| combined | full | rolled_back | 3 | 0 | 0 | 3 | 0 | 6 | 0 |
+| combined | minus_replay | rolled_back | 6 | 0 | 0 | 6 | 0 | 0 | 0 |
+| combined | minus_gating | rolled_back | 4 | 0 | 0 | 3 | 0 | 8 | 0 |
+| combined | minus_difficulty | rolled_back | 5 | 0 | 0 | 5 | 0 | 10 | 0 |
+| combined | minus_homeostasis | rolled_back | 5 | 0 | 0 | 4 | 0 | 10 | 0 |
+| combined | periodic_structure_only | rolled_back | 6 | 3 | 0 | 6 | 0 | 0 | 0 |
+| combined | minus_reset | rolled_back | 3 | 0 | 0 | 0 | 0 | 6 | 0 |
+| parent | usage_growth | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| parent | scheduled_growth | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| parent | random_growth | skipped | 180 | 0 | 0 | 0 | 0 | 0 | 0 |
+| parent | usage_growth | accepted | 60 | 50 | 50 | 0 | 0 | 0 | 0 |
+| parent | scheduled_growth | accepted | 60 | 50 | 50 | 0 | 0 | 0 | 0 |
+| parent | random_growth | accepted | 60 | 50 | 50 | 0 | 0 | 0 | 0 |
