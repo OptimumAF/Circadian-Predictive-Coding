@@ -2360,3 +2360,111 @@ The [execution record and checksum](https://github.com/OptimumAF/Circadian-Predi
 cover 15,432 closed episodes, 940 teacher actions, 337,920 policy
 actions, 23,040 optimizer updates, 610.17 seconds and 409,645,056
 bytes of peak sampled process RSS. No final-layout D episodes were used.
+
+### Can the network acquire the exit while moving forward?
+
+In [study #672](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/672)
+the new gate stored the correct side on the first visible frame
+in **all 2,304 delayed trials**. The agent solved every one,
+including the 768 trials from #669. The capacity-matched control
+solved 1,064. Both policies preserved cue memory and pickup timing.
+The new gate also made 272 premature writes in earlier wide rooms,
+so it remains experimental.
+
+#### What changed in training
+
+In the short demonstrations, the door is already visible just after
+a turn. The original gate learned to write then. Training also rewarded
+waiting on the very next frame, even if the door was still visible.
+That creates a problem when the first useful view comes during a
+straight stretch.
+
+We reused the same two training slots per demonstration. One shows
+the exit on the correct side. The other has the same features with
+the door indicators cleared and the label set to wait. Four variants
+cover the view after a turn, the next forward view and a repeated
+corridor view. Two variants also place exit evidence near the keys
+and keep the wait label there. These are edits to TRAIN features.
+We collected no extra training episodes.
+
+Both models cycle the key distances and start from identical weights.
+Each fits 400 gate and 3,632 route parameters above the frozen cue
+policy, with 240 examples per update, 96 gate updates and 192 route
+updates. At evaluation the gate sees the original seven-by-seven
+camera and has one chance to store a side. It gets no turn signal,
+distance or clock.
+
+The [frozen comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/672#issuecomment-8268462882)
+uses seeds 64–75 and both training splits. Each split holds out
+turn sequences and their mirrors. The eight-cell returns repeat
+the earlier failure. The other four delayed groups are new, with
+the first view one, four or six moves into the return. Each group
+pairs opposing exits across both approach directions, key orders
+and cues.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --forward --describe
+python -B -m scripts.run_minigrid_turn_transfer --forward --output forward.json
+python -B -m pytest -q tests/test_minigrid_forward_gate.py tests/test_minigrid_forward_layouts.py tests/test_minigrid_forward_transfer.py
+```
+
+#### Acquiring the exit and using the memory
+
+| Forward moves before first sight | Trials | New gate | Control | Exchanged write | Erased trace |
+|---|---:|---:|---:|---:|---:|
+| One, bare | 384 | 384 | 192 | 0 | 192 |
+| One, slow tile | 384 | 384 | 356 | 0 | 20 |
+| Two, bare | 768 | 768 | 376 | 0 | 376 |
+| Four, bare | 384 | 384 | 120 | 0 | 120 |
+| Six, bare | 384 | 384 | 20 | 0 | 20 |
+
+The last four columns count successful episodes. Each seed solved
+96/96 held trials with the new gate. The control ranged from 36 to
+50. The new gate solved both exits in all 1,152 pairs. The control
+did so in 176 pairs. We verified all 24 control fits against #669.
+Across the two arms all route weights matched and all gate weights
+differed.
+
+Every new write in these trials immediately followed a forward
+action at unchanged heading. The agent used that information six
+actions later on bare floor and eleven actions later with the slow
+tile. Removing five blocked attempts reproduced the bare route on
+all 384 paired slow trials. The control never wrote on the first
+visible frame. It wrote later in 352 slow trials and made no write
+in the remaining 1,952 delayed trials.
+
+Exchanging the stored side reversed every exit choice without
+changing earlier actions. Erasing the stored trace between steps
+left the incoming evidence intact. The agent then made the same
+choice for both exits in each pair, solving 728/2,304 trials.
+
+#### Where did the earlier behavior change?
+
+| Earlier routes | Trials | New gate | Control |
+|---|---:|---:|---:|
+| Narrow | 1,536 | 1,536 | 1,536 |
+| Wide | 3,072 | 2,800 | 3,072 |
+| Immediate six-cell returns | 3,072 | 3,072 | 3,072 |
+
+All 272 losses came from switchbacks with a two-cell lateral
+passage. **A real door was visible before the agent reached the
+keys.** The side in that early view was opposite the side needed
+at the final junction. The gate spent its only write on the initial
+frame in 144 episodes and on frame four in 128. The control waited
+until after the second turn. The new policy missed that turn in
+142 episodes and chose the wrong exit in 130. Every seed lost
+16 held trials here. The other 80 losses were on familiar orders.
+
+Across 9,984 intact trials per arm the new gate gained 1,240
+successes and lost 272, finishing at 9,712 versus 8,744. All
+24,576 evaluation episodes, including interventions, preserved the
+correct cue turn, pickup timing, realignment and first corner.
+Changing either the cue or the key order reversed the pickup
+direction. A useful next test is whether the gate can distinguish
+an early glimpse from evidence in the final approach.
+
+The [execution record](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/672#issuecomment-8268842008)
+covers 24,648 closed episodes, 940 teacher actions, 525,312 policy
+actions, 23,040 updates, 896.30 seconds and 448,442,368 bytes peak
+sampled process RSS. All 5,392 failures timed out. No final-layout
+D episodes were used.
