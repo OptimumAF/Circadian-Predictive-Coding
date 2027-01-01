@@ -360,3 +360,27 @@ The [fixed result](https://github.com/OptimumAF/Circadian-Predictive-Coding/issu
 records 0.0200 seconds elapsed, 36,167,680 bytes sampled peak RSS and a
 49,545-byte report with SHA-256
 `8e6ad38edc1ff799477f7d490b4a178b6512d6a7edea874700d74df09af0526b`.
+
+### Check when the actor relinquished control
+
+Pass the supplied development mapping to
+[`audit_actor_fallback(development)`](../src/app/line_actor_fallback_audit.py).
+It reads the unrestricted and causal fallback arms only. Each needs its own
+work counters and the four ordered trial records. It reconstructs false goals,
+false progress and actual successes from the selected transitions. A broken
+chain, partial episode, changed actor prefix or inconsistent work raises
+`ValueError` before returning any totals.
+
+The first position error strictly above 0.25 becomes observable **after**
+the action returns. The two actors must therefore agree through that action,
+including its probabilities and prediction. A terminal trigger incurs zero
+fallback actions. Otherwise, every subsequent action in the episode must use
+the observed goal direction, even if the prediction error later vanishes.
+`paired_actor_steps` counts shared decisions once for comparison. Charge each
+arm separately for its own forecasts and simulator steps, including forecasts
+during fallback. The two paths can diverge after the switch.
+
+This check concerns timing and accounting. It accepts supplied forecasts
+without running a model or verifying which model produced them. It excludes
+training and the direct control. The scripted cases exercise the evaluator's
+record format. The historical scores above come from the original receipt.
