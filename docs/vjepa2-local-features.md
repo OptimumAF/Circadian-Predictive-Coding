@@ -164,20 +164,25 @@ The 620,181-byte report has SHA-256
 
 ## State-dependent line dynamics from saved TRAIN features
 
-The comparison reuses the ten TRAIN observations from the original line
-dynamics report after checking its expected SHA-256 and rendered clip
-identities. New development scenes use the same pinned native checkpoint.
-The four predictors share twelve TRAIN transition rows. The original two
-mean residuals provide reference scores for the two dual ridge residuals
-using state with and without action.
+**Historical example only.** [#552 used its single authorized attempt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/552#issuecomment-7395351032).
+[The integrated decision](reports/vjepa2-world-models.md#what-the-comparisons-support)
+requires renewed explicit authorization before any retry.
+
+The expected SHA-256 came from the [original #530 receipt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/530#issuecomment-7393450214)
+above. The loader checked that independent digest and the rendered clip
+identities before reusing ten normalized TRAIN observations. The two
+mean-residual controls and two state-dependent ridge predictors shared
+twelve TRAIN transitions. Each pair included an action-conditioned and
+an action-blind fit. The fresh development scenes required the same
+pinned native checkpoint.
 
 ```powershell
 python -m scripts.run_vjepa2_line_dynamics --cached-train --describe
 python -m scripts.run_vjepa2_line_dynamics --cached-train --train-cache original-run.json --train-cache-sha256 <expected-digest> --model-dir <pinned-dir> --output fresh-dynamics.json
 ```
 
-The native encoder uses the optional matching local Torch and Transformers
-environment. The first fixed comparison completed its four cached-TRAIN fits
-and stopped at encoder loading because the launcher omitted the retained
-dependency directory. No fresh development prediction was produced. The
-earlier mean-residual results therefore remain the visual reference.
+All four fits completed. The launcher omitted the retained dependency
+directory, so the offline Transformers import failed before any fresh
+development forecast. The [dependency check](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/552#issuecomment-7395412786)
+later resolved the entry points without loading a model. The earlier
+mean-residual results remain the visual reference.
