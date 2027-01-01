@@ -2853,8 +2853,7 @@ The existing offline builder now opens the accepted FIFO36 F16/A16 report. Compa
 the initial and mature cohorts, phase curves, signed changes and costs; inspect
 the original incomplete run separately. No learner runs and no games are invented.
 146 scoped checks pass. Interactive browser QA remains open due to URL policy.
-[Usage and limitations](docs/key-door-inspector.md#saved-fifo36-fresh-task-probe) ·
-[Saved page](artifacts/runs/saved-fifo-inspector-20261019/inspector.html).
+[Build the FIFO36 inspector from a saved report](docs/key-door-inspector.md#saved-fifo36-fresh-task-probe).
 
 ## Isolated saved FIFO36 fresh-task and return probe
 
@@ -2965,9 +2964,8 @@ A single frozen neutral-CPC run measured preservation spans at53.79/58.77seconds
 versus about0.25seconds of prediction at each source0 endpoint. The final observer
 deadline still failed; all eight recorded games had no goal/reward. This identifies
 a runtime target, not a learning advantage or completed study.
-[Observed costs and limits](docs/reports/neutral-endpoint-profile-20261018.md) ·
-[Saved inspector](artifacts/runs/neutral-endpoint-profile-20261018/profile-inspector.html)
-(interactive QA remains open).
+[Observed costs and limits](docs/reports/neutral-endpoint-profile-20261018.md).
+Building the profile view requires saved run files. Interactive QA remains open.
 
 
 ## H32 endpoint cost breakdown
@@ -2981,10 +2979,10 @@ no new native run or performance benefit is claimed.
 
 ## Saved fresh-task learning and old-task return
 
-The [offline inspector](docs/key-door-inspector.md#h32-fresh-task-learning-and-old-task-return)
-now opens the four saved H32 F16/A16 reports, including failed/unrun games,
-both cue curves, exact public-frame playback and unknown/lower-bound costs.
-[BP page](artifacts/runs/learnability-inspector-20261018/bp-final.html).
+The offline inspector opens the four saved H32 F16/A16 reports, including
+failed/unrun games, both cue curves, exact public-frame playback and unknown
+or lower-bound costs.
+[Build the BP view from its saved report](docs/key-door-inspector.md#h32-fresh-task-learning-and-old-task-return).
 474 inspector checks and independent source/publication review pass. Browser
 interactive QA is still open after a security denial. The scientific study
 remains incomplete; this view establishes no comparative or circadian benefit.
@@ -3668,11 +3666,11 @@ It retains old defaults and requires an explicit larger byte allowance for64
 MiniGrid keys. Known TRAIN live evidence is available above; unseen-layout
 generalization remains unproved.
 
-The [recorded inspector](docs/key-door-inspector.md#public-history-and-bounded-memory-reports)
-now accepts memory live/E16 and matched-history reports through the existing
-builder, preserving negative results, costs and source links. Source/file checks
-pass; interactive browser QA remains open after local-file navigation was blocked.
-[Generated memory page](artifacts/runs/r47-public-history-inspector-20261017/memory-live.html).
+The recorded inspector accepts memory live/E16 and matched-history reports
+through the existing builder, preserving negative results, costs and source
+links. Source and file checks pass. Interactive browser QA remains open after
+local-file navigation was blocked.
+[Build the memory views from saved reports](docs/key-door-inspector.md#public-history-and-bounded-memory-reports).
 
 The [memory capacity mode](docs/key-door-action-memory.md#isolated-e16-capacity-assay)
 uses existing isolated probe helpers after benchmark training. Both initial and
@@ -3764,11 +3762,12 @@ time out; the A/C outcomes include successes and wrong-key failures. These resul
 do not establish learned remapping or a circadian advantage.
 [Full trajectories, costs and failures](artifacts/runs/r43-action-remapping-20261017/RESULTS.md).
 
-The [shared offline inspector now compares saved coherent streams](docs/key-door-inspector.md#coherent-stream-comparison):
-all eight BP/PC/neutral-CPC/active-CPC arms, A/B curves, signed old/new/return
-outcomes and unequal costs. Filters preserve failure and summary rows; every
+The shared offline inspector compares saved coherent streams across all eight
+BP/PC/neutral-CPC/active-CPC arms. It shows A/B curves, signed old/new/return
+outcomes and unequal costs. Filters preserve failure and summary rows. Every
 reported cell links to its source. 386 focused checks and browser QA pass, with
-independent review. [Open the saved comparison](artifacts/runs/r47-coherent-stream-inspector-20261017/learning-comparison.html).
+independent review.
+[Build the comparison locally](docs/key-door-inspector.md#coherent-stream-comparison).
 No new training ran; the unresolved and negative scientific findings stand.
 
 The [existing rehearsal CLI now runs a fixed independent-data replay-removal family](docs/stream-rehearsal.md#independent-data-removal-family):
@@ -4001,9 +4000,9 @@ connects sampled native episodes to the existing recurrent reward-update port.
 It preserves truncation, raw seven-action draws, full behavior state and failed
 work; qualification evidence is recorded separately from learning claims.
 
-The [recorded MiniGrid inspector](artifacts/runs/r47-minigrid-inspector-20261016/inspector.html)
-shows all five learners, public observations, history inputs and saved success/
-failure traces without running a learner. [Build and use it](docs/key-door-inspector.md#recorded-minigrid-fixed-a-run).
+The recorded MiniGrid inspector shows all five learners, public observations,
+history inputs and recorded successes and failures without running a learner.
+[Build the inspector from the saved fixed-A run](docs/key-door-inspector.md#recorded-minigrid-fixed-a-run).
 
 The existing history CLI also supports a [fixed-A acquisition control](docs/minigrid-history-evaluation.md#fixed-a128-acquisition-control):
 `python -m scripts.run_minigrid_history_evaluation_smoke --fixed-a-acquisition --describe`

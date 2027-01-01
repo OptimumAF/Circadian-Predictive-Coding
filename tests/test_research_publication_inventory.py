@@ -61,7 +61,25 @@ def test_readme_links_and_assets_are_counted_separately(report: ledger.Row) -> N
     assert report["summary"]["readme_member_paths"] == 61
     links = [link for link in report["readme_links"] if link.get("legacy") is False]
     assert {link["target"] for link in links}.isdisjoint(row["path"] for row in assets)
-    assert sum(link["target"].startswith("artifacts/runs/") for link in links) >= 6
+    assert all(link["tracked"] for link in links if link["target"].endswith(".html"))
+
+
+def test_later_local_inspectors_are_reported_separately_from_historical_assets() -> None:
+    # Historical inline destinations at 646073f8. No checkout or local output is required.
+    sample = """
+    [FIFO](artifacts/runs/saved-fifo-inspector-20261019/inspector.html)
+    [profile](artifacts/runs/neutral-endpoint-profile-20261018/profile-inspector.html)
+    [BP](artifacts/runs/learnability-inspector-20261018/bp-final.html)
+    [memory](artifacts/runs/r47-public-history-inspector-20261017/memory-live.html)
+    [comparison](artifacts/runs/r47-coherent-stream-inspector-20261017/learning-comparison.html)
+    [MiniGrid](artifacts/runs/r47-minigrid-inspector-20261016/inspector.html)
+    """
+    links = ledger._readme_links(sample, set(), {})
+    assert len({link["target"] for link in links}) == 6
+    assert all(not link["tracked"] and not link["legacy"] for link in links)
+    populated = ledger._readme_links(sample, {links[0]["target"]}, {})
+    assert [link["tracked"] for link in populated] == [True, False, False, False, False, False]
+    assert all(not link["legacy"] for link in populated)
 
 
 def test_parent_prefix_does_not_own_its_more_specific_children(report: ledger.Row) -> None:

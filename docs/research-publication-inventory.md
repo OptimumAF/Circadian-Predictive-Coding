@@ -74,9 +74,12 @@ its nonexperimental role.
 The README scan covers inline media and page links with the extensions listed
 in the script. Relative paths and this project's GitHub Pages figure paths
 are mapped to tracked names. Other external links, including badges, have
-no local check. Six later run-page links at the inspected revision point
-outside the legacy set and lack a tracked target. This says nothing about
-local copies, hosted availability, scientific validity or page acceptance.
+no local check. At `646073f8`, six later inspector links led to run pages
+outside the legacy set with no tracked target. The README now directs readers
+to the [local inspector instructions](key-door-inspector.md) and a tracked
+cost report. The inventory reports the links at the selected commit.
+Local copies, hosted availability, scientific validity and browser acceptance
+remain separate checks.
 The [parent inventory](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/33)
 still requires original protocol, uncertainty, costs, losses, exclusions and
 separately authorized review of any missing presentation.

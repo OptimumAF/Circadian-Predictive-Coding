@@ -1,5 +1,10 @@
 # Recorded key/door inspector
 
+The examples require existing local reports. A fresh checkout includes the
+builder. Supply the matching saved inputs and choose an unused output path.
+The `--output` argument names the page you build. Historical filenames below
+identify the pages used in earlier checks.
+
 ## Verify an input against a recorded digest
 
 ```powershell
@@ -128,15 +133,14 @@ saved-output review accepted exact embedded evidence and150 episode pointers.
 and explicitly prohibited rerouting. No desktop/mobile layout, control behavior,
 runtime-console or screenshot claim follows from static checks.
 
-Open the [generated memory page](../artifacts/runs/r47-public-history-inspector-20261017/memory-live.html)
-locally for manual QA: check desktop and narrow layout, change method/metric,
-select an episode, use Previous/Next/range/Play, open a curve point with keyboard
-and close its source dialog. Also check the
-[probe page](../artifacts/runs/r47-public-history-inspector-20261017/memory-probes.html),
-[four negative controls](../artifacts/runs/r47-public-history-inspector-20261017/matched-live.html),
-and clearly labeled [engineering partial fixture](../artifacts/runs/r47-public-history-inspector-20261017/engineering-partial.html)
-for null/missing states and console errors. Preserve pending acceptance until
-those observations exist. [Commands, failures, scope and costs](../artifacts/runs/r47-public-history-inspector-20261017/RESULTS.md).
+The pending manual checks cover desktop and narrow layouts, method and
+metric changes, episode selection, Previous/Next/range/Play, keyboard access
+to a curve point and closing its source dialog. The historical checklist
+includes the memory view (`memory-live.html`), probes (`memory-probes.html`),
+four negative controls (`matched-live.html`) and the explicitly labeled
+engineering partial fixture (`engineering-partial.html`). Null and missing
+states and console errors still require observation. Acceptance remains pending.
+[Commands, failures, scope and costs](../artifacts/runs/r47-public-history-inspector-20261017/RESULTS.md).
 
 Tests: `python -m pytest tests/test_public_history_inspector.py -q`.
 Run Ruff `check`/`format --check` and scoped mypy on the four Python paths above,
@@ -175,9 +179,11 @@ Extend through an explicit saved schema plus behavioral malformed/partial tests;
 keep model updates outside the inspector. No environment variables or dependencies
 added. Full R4.7 remains open.
 
-[Accepted saved comparison](../artifacts/runs/r47-coherent-stream-inspector-20261017/learning-comparison.html),
-[commands, failures, limits and next action](../artifacts/runs/r47-coherent-stream-inspector-20261017/RESULTS.md),
-[independent review](../artifacts/runs/r47-coherent-stream-inspector-20261017/REVIEW.md).
+The accepted local comparison was named `learning-comparison.html`.
+The example writes `artifacts/coherent-stream-inspector.html`. The original
+[commands, failures, limits and next action](../artifacts/runs/r47-coherent-stream-inspector-20261017/RESULTS.md)
+and [independent review](../artifacts/runs/r47-coherent-stream-inspector-20261017/REVIEW.md)
+refer to the accepted build.
 
 ## Recorded game reports
 
@@ -252,9 +258,9 @@ the tool refused a file URL; that temporary server and browser are closed.
 Its cumulative active duration was not recorded, so the original five-minute
 engineering ceiling is unverified; no further browser work is authorized here.
 
-[Final paired inspector](../artifacts/runs/r47-key-door-inspector-20261016/inspector-v3.html),
-[commands/outcomes/failures](../artifacts/runs/r47-key-door-inspector-20261016/RESULTS.md),
-[independent review](../artifacts/runs/r47-key-door-inspector-20261016/REVIEW.md).
+The final paired view used `inspector-v3.html`. See the recorded
+[commands/outcomes/failures](../artifacts/runs/r47-key-door-inspector-20261016/RESULTS.md)
+and [independent review](../artifacts/runs/r47-key-door-inspector-20261016/REVIEW.md).
 No new training or comparative experiment ran. Existing negative learning
 results stand; interface correctness establishes no circadian advantage.
 
@@ -306,9 +312,9 @@ three errors are preserved; no browser network trace is claimed. The output
 itself remains standalone, with no remote assets. Negative learning results
 remain unchanged; this is presentation correctness, not a new scientific run.
 
-[Coverage TRAIN inspector](../artifacts/runs/r47-acquired-task-inspector-20261016/coverage-inspector.html),
-[recent-only TRAIN inspector](../artifacts/runs/r47-acquired-task-inspector-20261016/recent48-inspector.html),
-[no-replay TRAIN inspector](../artifacts/runs/r47-acquired-task-inspector-20261016/off-inspector.html).
+The historical TRAIN outputs were `coverage-inspector.html` (coverage),
+`recent48-inspector.html` (recent-only) and `off-inspector.html` (no replay).
+For each view, supply its corresponding saved report and a fresh output path.
 
 ## Recorded MiniGrid fixed-A run
 
@@ -320,8 +326,8 @@ is needed to inspect it. Use a new destination:
 .venv/Scripts/python.exe -X utf8 -B -m scripts.build_key_door_inspector --source-artifact artifacts/runs/r21-fixed-a-acquisition-20261016/native-result.json --output artifacts/minigrid-inspector.html
 ```
 
-[Published MiniGrid inspector](../artifacts/runs/r47-minigrid-inspector-20261016/inspector.html)
-is3518758bytes, within the unchanged16MiB output cap; source7047945bytes fits8MiB.
+The published MiniGrid inspector (`inspector.html`) used 3,518,758 bytes
+of the 16 MiB output cap. Its 7,047,945-byte source fit the 8 MiB input cap.
 The file embeds its data, styles and script with no remote resources. Browser
 verification used the temporary loopback server; direct-file opening was not
 verified on this platform.
