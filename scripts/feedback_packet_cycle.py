@@ -1,4 +1,4 @@
-"""One serial TRAIN cycle over the first three delayed feedback packets."""
+"""Serial TRAIN over three packets or the full schedule with synchronous guards."""
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from threading import Lock
 from typing import Never
 
+from scripts.feedback_guard_meter import GuardMeter, GuardWork
 from scripts.feedback_packet_writer import (
     _CANDIDATE,
     _SOURCE,
@@ -37,9 +38,6 @@ from src.core.experience import (
 )
 from src.core.resource_sharing import DeferReason, SharingLimits, TrainingPoll
 
-_PACKETS = SCHEDULE.packets[:3]
-_LIMITS = SharingLimits(1, 3, 1)
-
 
 @dataclass(frozen=True, slots=True)
 class CycleWork:
@@ -57,8 +55,10 @@ class CycleWork:
     timings: tuple[PacketTiming, ...]
 
 
-class PacketCycle:
+class _Cycle:
     """Bind fresh owners exclusively for TRAIN. Serving can share the original gate."""
+
+    _packets: tuple[Packet, ...]
 
     def __init__(
         self,
@@ -78,9 +78,11 @@ class PacketCycle:
             callable(port) for port in (now_ns, wait_until, cancelled, train)
         ):
             raise ValueError("expected one clock interval and callable cycle ports")
+        count = len(self._packets)
+        quota = "three-update" if count == 3 else "512-update"
         if (
             type(budget) is not ToyBudgetSession
-            or budget.budget.max_training_updates != 3
+            or budget.budget.max_training_updates != count
             or budget.budget.max_hidden_width is not None
             or budget.budget.max_replay_examples is not None
             or (
@@ -91,27 +93,27 @@ class PacketCycle:
             or budget.replay_examples_completed
             or type(gate) is not ServingPriorityGate
         ):
-            raise ValueError("expected an unused three-update budget and original sharing gate")
+            raise ValueError(f"expected an unused {quota} budget and original sharing gate")
         snapshot = gate.snapshot()
         if (
-            snapshot.limits != _LIMITS
+            snapshot.limits != SharingLimits(1, count, 1)
             or snapshot.admitted_updates
             or snapshot.training_active
             or snapshot.deferrals
         ):
-            raise ValueError("expected a fresh three-update serving gate")
+            raise ValueError(f"expected a fresh {quota} serving gate")
         self._origin = origin_ns
         self._clock = _Boundary(origin_ns, deadline_ns, now_ns, wait_until, cancelled)
         self._gate, self._budget = gate, budget
         self._tick = LogicalClock()
-        self._meter = RestorationMeter(3)
+        self._meter = RestorationMeter(count)
         self._port = _TrainOnly(self._meter, train, self._clock.check)
         self._inbox: ExperienceInbox[ObservedRows, ArrivedRows, Never, object] = ExperienceInbox(
             self._port,
             clock=self._tick,
             budget=budget,
             learner_version=_CANDIDATE,
-            max_experiences=3,
+            max_experiences=count,
             training_role="train",
         )
         self._releases = tuple(
@@ -121,9 +123,9 @@ class PacketCycle:
                 deadline_ns=deadline_ns,
                 wait_until=self._clock.wait,
             )
-            for packet in _PACKETS
+            for packet in self._packets
         )
-        self._timings = [PacketTiming() for _ in _PACKETS]
+        self._timings = [PacketTiming() for _ in self._packets]
         self._decisions = self._deferrals = 0
         self._entry = Lock()
         self._spent = False
@@ -198,7 +200,7 @@ class PacketCycle:
                 raise RuntimeError("packet cycle already consumed")
             self._spent = True
 
-        for index, packet in enumerate(_PACKETS):
+        for index, packet in enumerate(self._packets):
             number = packet.number
             release = self._releases[index]
             wake = self._clock.wait(self._origin + SCHEDULE.writer_ns(packet.observation_tick))
@@ -246,4 +248,59 @@ class PacketCycle:
                 receipt.diagnostic,
             ):
                 raise ValueError("update source, learner, event or clock mismatch")
+            if packet.guard_due:
+                self._guard(number)
         return self._inbox.applied_updates
+
+    def _guard(self, number: int) -> None:
+        raise RuntimeError("guard due without a guarded cycle")
+
+
+class PacketCycle(_Cycle):
+    """Use the original three identities, before the first guard is due."""
+
+    _packets = SCHEDULE.packets[:3]
+
+
+class GuardedCycle(_Cycle):
+    """Check every eighth committed packet. A recommendation never publishes a model."""
+
+    _packets = SCHEDULE.packets
+
+    def __init__(
+        self,
+        *,
+        origin_ns: int,
+        deadline_ns: int,
+        now_ns: Callable[[], int],
+        wait_until: Callable[[int], int],
+        cancelled: Callable[[], bool],
+        gate: ServingPriorityGate,
+        budget: ToyBudgetSession,
+        train: Train,
+        guard: Callable[[int], bool],
+    ) -> None:
+        require_tick(origin_ns, "origin")
+        require_tick(deadline_ns, "deadline")
+        if deadline_ns > origin_ns + SCHEDULE.publish_by_ns:
+            raise ValueError("guarded deadline exceeds the scheduled publication boundary")
+        if not callable(guard):
+            raise ValueError("expected a callable guard")
+        super().__init__(
+            origin_ns=origin_ns,
+            deadline_ns=deadline_ns,
+            now_ns=now_ns,
+            wait_until=wait_until,
+            cancelled=cancelled,
+            gate=gate,
+            budget=budget,
+            train=train,
+        )
+        self._guards = GuardMeter(guard, self._clock.check)
+
+    def _guard(self, number: int) -> None:
+        self._guards.evaluate(number)
+
+    @property
+    def guards(self) -> GuardWork:
+        return self._guards.work
