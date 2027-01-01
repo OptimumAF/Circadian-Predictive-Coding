@@ -32,6 +32,7 @@ from src.core.experience import (
     AppliedExperience,
     LogicalClock,
     ExperiencePermissions,
+    require_identifier,
 )
 from src.core.learner_ports import TrainingDiagnostic
 
@@ -53,6 +54,7 @@ class CLMReplayRecord:
         }:
             raise ValueError("exact original applied replay receipt required")
         _exact(self.receipt.diagnostic, TrainingDiagnostic)
+        require_identifier(self.receipt.learner_version, "learner_version")
         for name in ("observed_at", "arrived_at", "applied_at", "update_number"):
             if type(getattr(self.receipt, name)) is not int:
                 raise ValueError("replay receipt clocks/counts must be native integers")
@@ -104,6 +106,7 @@ def _metadata(record):
 def _history(history, source, policy, source_version, current_policy, at):
     if type(history) is not tuple or not 1 <= len(history) <= 16:
         raise ValueError("bounded original replay history tuple required")
+    require_identifier(source_version, "source_version")
     _exact(source.policy, CLMHeadPolicy)
     if type(source.completed_updates) is not int or type(source.training_examples) is not int:
         raise ValueError("original replay source counts must be native integers")
