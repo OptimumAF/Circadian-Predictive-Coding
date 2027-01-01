@@ -163,7 +163,7 @@ a different provenance and failure history from its inputs.
 | [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Preserve stored uncertainty and both null reasons. Verify companion publications separately before extending this view. |
 | [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Review · joined costs | Reconcile arm keys and shared allocations before attributing costs. |
 | [derived-confirmation-report](p611-confirmation-report.md) | 10 | Review · confirmation report | Compare [paired intervals](intervals-view.md) and [eligibility](intervals-reading.md) with the matrix and cost join. Keep unresolved work visible. |
-| [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Review · confirmation findings | Retain negative comparisons, unobserved cases and the original claim limits. |
+| [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Review · confirmation findings | Read [each pair and its hypotheses](hypothesis-crosswalk.md) with the original claim limits. Retain negative and unobserved cases. |
 | [derived-development-findings](p612-development-findings.md) | 15 | Review · development findings | Inspect [the six fixed pilots](development-ledger-view.md) separately from later evaluation. |
 | [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Review · activity | Verify which counters are recorded. Do not estimate unseen operation durations. |
 | [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | Bind the specific published snapshot before using any changed downstream summary. |
