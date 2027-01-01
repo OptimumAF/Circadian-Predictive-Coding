@@ -12,8 +12,8 @@ from scripts.feedback_packet_writer import (
     _SOURCE,
     _Boundary,
     _TrainOnly,
-    _arrival,
-    _observation,
+    _scheduled_arrival,
+    _scheduled_observation,
     PacketTiming,
 )
 from scripts.feedback_release_floor import PacketRelease
@@ -213,7 +213,7 @@ class _Cycle:
             self._check_owner()
             self._tick.advance_to(packet.observation_tick)
             self._decisions += 1
-            source = _observation(observe(number), number)
+            source = _scheduled_observation(observe(number), packet)
             self._clock.check()
             self._inbox.record_experience(source)
             observed = self._clock.check()
@@ -223,7 +223,7 @@ class _Cycle:
 
             tick = packet.label_tick
             self._tick.advance_to(tick)
-            label = _arrival(arrive(number), number)
+            label = _scheduled_arrival(arrive(number), packet)
             self._clock.check()
             self._inbox.record_label(label)
             poll = self._poll(packet, tick)

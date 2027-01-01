@@ -38,10 +38,21 @@ _CANDIDATE = "pilot-new"
 
 
 def _identity(number: int) -> tuple[Packet, tuple[str, str], str]:
-    """Bind the pilot source names to one entry in the global schedule."""
-    if type(number) is not int or not 1 <= number <= len(SCHEDULE.packets):
-        raise ValueError("expected a packet number within the declared schedule")
-    packet = SCHEDULE.packets[number - 1]
+    """Bind the pilot source names to the first three global schedule entries."""
+    if type(number) is not int or not 1 <= number <= 3:
+        raise ValueError("expected packet number 1, 2 or 3")
+    return _scheduled_identity(SCHEDULE.packets[number - 1])
+
+
+def _scheduled_identity(packet: Packet) -> tuple[Packet, tuple[str, str], str]:
+    """Require a canonical packet supplied by the owning cycle, never a caller's index."""
+    if (
+        type(packet) is not Packet
+        or type(packet.number) is not int
+        or not 1 <= packet.number <= len(SCHEDULE.packets)
+        or SCHEDULE.packets[packet.number - 1] is not packet
+    ):
+        raise ValueError("expected an original scheduled packet")
     return packet, ("pilot", f"packet-{packet.number}"), f"label-{packet.number}"
 
 
@@ -150,7 +161,11 @@ class _TrainOnly:
 
 
 def _observation(source: Experience[Matrix], number: int = 1) -> Experience[ObservedRows]:
-    packet, key, _ = _identity(number)
+    return _scheduled_observation(source, _identity(number)[0])
+
+
+def _scheduled_observation(source: Experience[Matrix], packet: Packet) -> Experience[ObservedRows]:
+    _, key, _ = _scheduled_identity(packet)
     if type(source) is not Experience:
         raise ValueError("expected a TRAIN observation")
     validate_experience(source)
@@ -178,7 +193,11 @@ def _observation(source: Experience[Matrix], number: int = 1) -> Experience[Obse
 
 
 def _arrival(label: LabelArrival[Matrix], number: int = 1) -> LabelArrival[ArrivedRows]:
-    packet, key, event = _identity(number)
+    return _scheduled_arrival(label, _identity(number)[0])
+
+
+def _scheduled_arrival(label: LabelArrival[Matrix], packet: Packet) -> LabelArrival[ArrivedRows]:
+    _, key, event = _scheduled_identity(packet)
     if type(label) is not LabelArrival:
         raise ValueError("expected a TRAIN arrival")
     validate_label_arrival(label)
