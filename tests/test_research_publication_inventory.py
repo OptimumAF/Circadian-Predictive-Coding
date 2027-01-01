@@ -21,13 +21,13 @@ def test_registered_paths_partition_the_whole_ledger(report: ledger.Row) -> None
     assert summary["members_with_saved_assertions"] == 90
     assert summary["distinct_member_identities"] == 439
     assert len({item["path"] for item in report["members"] + report["unassigned"]}) == 724
-    assert summary["stages"] == {"Indexed": 13, "Later": 18, "Gap": 2, "Partial": 4, "Review": 25}
+    assert summary["stages"] == {"Indexed": 13, "Later": 23, "Gap": 2, "Partial": 21, "Review": 3}
     assert summary["paths_by_stage"] == {
         "Indexed": 54,
-        "Later": 45,
+        "Later": 75,
         "Gap": 9,
-        "Partial": 200,
-        "Review": 281,
+        "Partial": 404,
+        "Review": 47,
     }
     assert sum(summary["mentions"].values()) == 589
     assert summary["mentions"]["same_line"] > 0
@@ -37,6 +37,24 @@ def test_registered_paths_partition_the_whole_ledger(report: ledger.Row) -> None
     assert len(report["unassigned"]) == 135
     assert all("family" not in item for item in report["unassigned"])
     assert sum(family["files_with_assertions"] for family in report["families"]) == 90
+
+
+def test_pilot_bundle_coverage_stays_separate_from_derived_views(report: ledger.Row) -> None:
+    stages = {row["id"]: row["stage"] for row in report["families"]}
+    assert {name for name, stage in stages.items() if stage == "Review"} == {
+        "p63-parent-acceptance",
+        "derived-fixed-findings",
+        "derived-current-findings",
+    }
+    assert {
+        name for name, stage in stages.items() if name.startswith("p63-") and stage == "Later"
+    } == {
+        "p63-sleep-factor-preflight",
+        "p63-sleep-factor-development",
+        "p63-schedule-factor-preflight",
+        "p63-combined-factor-preflight",
+        "p63-parent-factor-preflight",
+    }
 
 
 def test_gaps_illustrations_and_deferrals_are_not_conflated(report: ledger.Row) -> None:
