@@ -6,6 +6,7 @@ No installation, authority changes, live probes, publication or restore.
 from collections.abc import Callable
 from dataclasses import replace
 from hashlib import sha256
+from typing import cast
 
 from src.adapters.coupled_composite_codec import CoupledCompositeCheckpointCodec
 from src.adapters.managed_paused_checkpoint_codec import ManagedPausedCheckpointCodec
@@ -57,6 +58,7 @@ def _require_projection(record: SourceRecord, sharing: SharingSnapshot) -> None:
         raise ValueError("detached gate differs from paused admissions")
     pinned = fields.get("_limits")
     require_state_record(pinned, SharingLimits)
+    pinned = cast(SharingLimits, pinned)
     SharingLimits.__post_init__(pinned)
     counts = fields.get("_deferrals")
     if (
@@ -72,6 +74,7 @@ def _require_projection(record: SourceRecord, sharing: SharingSnapshot) -> None:
             raise ValueError("detached sharing port is missing")
         path = fields[name]
         require_state_record(path, AuthorityPath)
+        path = cast(AuthorityPath, path)
         expected = "composite.sharing." + name
         if path.path != expected or path.present is not (name != "_retention_hold"):
             raise ValueError("detached sharing authority observations differ")
@@ -106,6 +109,7 @@ def _require_originals(capture, gate, resource_available, policy) -> None:
         raise ValueError("paired authority must retain original composite references")
     pinned = refs["lifecycle._sharing_limits"]
     require_state_record(pinned, SharingLimits)
+    pinned = cast(SharingLimits, pinned)
     SharingLimits.__post_init__(pinned)
     if (
         type(gate) is not ServingPriorityGate
