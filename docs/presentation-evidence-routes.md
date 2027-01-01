@@ -125,6 +125,10 @@ manifest, version information and complete saved scope before selecting a view.
 Carry all planned seeds, controls, caps, failed attempts and negative findings.
 Current tooling and smoke environments cannot supply missing original versions.
 
+For the ten P6.3 pilot and factor families below, first
+[check the saved file identities](p63-saved-identities.md). A byte match
+leaves the family in Review.
+
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
 | [p63-gating-pilot](p63-gating-pilot-results.md) | 6 | Review · gating pilot | Compare [initial learning and retention](p63-gating-pilot-companion.md). Check extra state and failed attempts in both arms. |
