@@ -179,7 +179,7 @@ def test_authoritative_receipts_refuse_changes_but_accept_public_copies(fault):
 
 
 @pytest.fixture(scope="module")
-def owner():
+def owner(torch):
     catalog = tuple(DecisionCandidate(n, n) for n in ("a", "b", "c"))
     spec = DecisionFeatureSpec(("alpha", "beta"), catalog)
     cases = tuple(
@@ -423,7 +423,14 @@ def test_private_admission_refuses_changed_auxiliary_evidence_after_source_clock
     monkeypatch, fault
 ):
     """Scripted native12 admission only; no actual source/probe constructors."""
+    from src.adapters import torch_decision
     from src.adapters.torch_categorical_ce_initialization import CategoricalCEInitialization
+
+    # The scripted state contains no tensors. Keep the real snapshot and equality
+    # checks, supplying only the type tag they consult for namespace objects.
+    tag = SimpleNamespace(Tensor=type("UnusedTensor", (), {}))
+    monkeypatch.setattr(probe.native, "require_torch", lambda: tag)
+    monkeypatch.setattr(torch_decision, "require_torch", lambda: tag)
 
     memory = SimpleNamespace()
     prior: dict[str, Any] = dict(complete=True, fit_work=dict(backward_attempts=1))

@@ -19,6 +19,7 @@ from test_minigrid_train_catalogue import episode
 
 
 @pytest.mark.parametrize("method", ("bp", "pc", "neutral_cpc", "gated_cpc"))
+@pytest.mark.usefixtures("torch")
 def test_should_train_all_catalogue_rows_after_labels_without_touching_source_or_actor(method):
     sources = tuple(
         episode(f"{context}-{cue}", context=context, cue=cue, actions=(2, 2, 0, 3, 1, 2, 5, 2, 2))
