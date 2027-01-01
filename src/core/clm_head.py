@@ -107,3 +107,10 @@ class CLMHeadPolicy:
                 raise ValueError(f"{name} must be a finite nonnegative native number")
         if self.learning_rate == 0:
             raise ValueError("learning_rate must be positive")
+
+    def require_update_capacity(self, *, train_attempts: int, completed_updates: int) -> None:
+        """Restoring a schedule moves its cursor but preserves the owner's paid work."""
+        if train_attempts >= self.max_updates:
+            raise ValueError("physical CLM update allowance exhausted")
+        if completed_updates >= self.max_updates:
+            raise ValueError("CLM update schedule exhausted")

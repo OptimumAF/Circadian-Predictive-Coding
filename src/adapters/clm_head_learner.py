@@ -434,8 +434,9 @@ class CLMHeadLearner:
         # while each public TRAIN port retains its own record/role admission.
         if type(record_gradient_norm) is not bool:
             raise ValueError("record_gradient_norm must be an exact boolean")
-        if self._work["train_attempts"] >= self._policy.max_updates:
-            raise ValueError("physical CLM update allowance exhausted")
+        self._policy.require_update_capacity(
+            train_attempts=self._work["train_attempts"], completed_updates=self._completed_updates
+        )
         owner, before = self._bundle, self._capture()
         self._work["train_attempts"] += 1
         self._work["training_rows_attempted"] += len(states)

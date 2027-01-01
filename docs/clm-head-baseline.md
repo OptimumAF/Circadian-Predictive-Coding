@@ -37,9 +37,24 @@ request schema or distinct state/candidate row counts.
 `snapshot_state()` captures weights, scale, gradients, AdamW, scheduler, module
 modes, private CPU RNG and logical counters. `restore_state(snapshot)` validates
 the fixed recipe and publishes staged state. Physical attempts and restore caps
-are permanent; restoring old state does not renew the update horizon. An uncertain
-native failure stops that owner and retains paid work. Snapshots are trusted-local
-objects, not durable files or a secure loader for untrusted Python modules.
+stay with the receiving owner. An uncertain native failure stops that owner and
+retains paid work. Snapshots are trusted-local objects, not durable files or a
+secure loader for untrusted Python modules.
+
+The [shared update path](../src/adapters/clm_head_learner.py) checks two
+counters against `max_updates` before staging a copy or charging an update.
+The owner's `work["train_attempts"]` counts paid attempts. The restored
+`completed_updates` locates the next step in the fixed schedule. Both need
+room for one more step. Physical exhaustion takes precedence if both are full.
+
+With a four-step policy, a new owner can restore a compatible four-step
+snapshot for prediction. Its zero paid attempts cannot extend that completed
+schedule. Restoring step three leaves one scheduled update if the owner
+has a physical attempt left. An owner that already paid four attempts
+cannot train even after restoring step one. Each capacity refusal preserves
+the work counters and generation and permits readout. The
+[literal controls](../tests/test_clm_schedule_admission.py) check admission
+using integer counters alone.
 
 ## Fixed engineering example
 
