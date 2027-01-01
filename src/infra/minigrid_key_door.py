@@ -211,10 +211,10 @@ def _make_key_door_environment(
                 self._tile_cell = rotate((center + owned.switch_side, owned.exit_row + 2))
                 self._tile = _return_floor(owned.return_cost)
                 self.put_obj(self._tile, *self._tile_cell)
-            decoy = owned.decoy_cell
-            if decoy is not None:
-                # A native grey lock accepts neither task key and has no goal behind it.
-                self.put_obj(Door("grey", is_open=False, is_locked=True), *rotate(decoy))
+            for decoy in (owned.decoy_cell, owned.crossing_decoy_cell):
+                if decoy is not None:
+                    # A native grey lock accepts neither task key and has no goal behind it.
+                    self.put_obj(Door("grey", is_open=False, is_locked=True), *rotate(decoy))
             self.put_obj(NeutralDoor(), *rotate(door))
             self.put_obj(Goal(), *rotate(goal))
             cue_position = (1 if owned.context == "G_train" else center - 1, owned.start_row)

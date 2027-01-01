@@ -31,6 +31,7 @@ class _Spacing(NamedTuple):
     lateral_steps: int = 0
     return_cost: int = 0
     decoy_side: int = 0
+    crossing_decoy: bool = False
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
@@ -275,28 +276,48 @@ def _combined_rooms() -> dict[str, _Spacing]:
 _COMBINED_PROBES = MappingProxyType(_combined_rooms())
 
 
+def _wide_switch_rooms(name: str, north: int, width: int, delay: int) -> dict[str, _Spacing]:
+    """Keep the crossing out of the key-facing camera and center both final exits on its end."""
+    corner = north + 1
+    branch = corner + 4
+    group = _switch_rooms(name, "probe_test", branch + delay, branch)
+    for context, room in group.items():
+        offset = width - 1 if room.exit_column == 4 else width + 1
+        group[context] = room._replace(
+            exit_column=7 + room.switch_side * offset,
+            corner_row=corner,
+            lateral_steps=width,
+        )
+    return group
+
+
 def _post_pickup_rooms() -> dict[str, _Spacing]:
     """Pair lateral decoys with a wall at the same position in each switchback."""
     rooms: dict[str, _Spacing] = {}
-    # Keep the crossing outside the key-facing camera and every route within 26 actions.
     for north, width in ((7, 4), (7, 5), (8, 4)):
-        corner = north + 1
-        branch = corner + 4
         for suffix in ("n", "d"):
             name = f"switch_p{north}_w{width}_{suffix}"
-            group = _switch_rooms(name, "probe_test", branch + 1, branch)
+            group = _wide_switch_rooms(name, north, width, 1)
             for context, room in group.items():
-                offset = width - 1 if room.exit_column == 4 else width + 1
-                rooms[context] = room._replace(
-                    exit_column=7 + room.switch_side * offset,
-                    corner_row=corner,
-                    lateral_steps=width,
-                    decoy_side=room.switch_side if suffix == "d" else 0,
-                )
+                rooms[context] = room._replace(decoy_side=room.switch_side if suffix == "d" else 0)
     return rooms
 
 
 _POST_PICKUP_PROBES = MappingProxyType(_post_pickup_rooms())
+
+
+def _two_decoy_rooms() -> dict[str, _Spacing]:
+    """Cross three pre-key conditions with a wall or lock at the far end of the crossing."""
+    rooms: dict[str, _Spacing] = {}
+    for side, early in ((0, "n"), (-1, "l"), (1, "r")):
+        for late in ("n", "d"):
+            group = _wide_switch_rooms(f"switch_t_{early}_{late}", 7, 4, 2)
+            for context, room in group.items():
+                rooms[context] = room._replace(decoy_side=side, crossing_decoy=late == "d")
+    return rooms
+
+
+_TWO_DECOY_PROBES = MappingProxyType(_two_decoy_rooms())
 
 # A context names one immutable physical orientation. Only square probe rooms rotate.
 _ORIENTED_PROBES = MappingProxyType(
@@ -328,6 +349,7 @@ _SPACING = MappingProxyType(
         **_FORWARD_PROBES,
         **_COMBINED_PROBES,
         **_POST_PICKUP_PROBES,
+        **_TWO_DECOY_PROBES,
     }
 )
 
@@ -444,6 +466,17 @@ class MiniGridKeyDoorLayout:
         return self.context in _POST_PICKUP_PROBES
 
     @property
+    def two_decoy_probe(self) -> bool:
+        return self.context in _TWO_DECOY_PROBES
+
+    @property
+    def crossing_decoy_cell(self) -> tuple[int, int] | None:
+        """Locate the optional second lock independently of the pre-key wall."""
+        if self.two_decoy_probe and _SPACING[self.context].crossing_decoy:
+            return self.center_column + self.lateral_steps * self.switch_side, self.corner_row + 1
+        return None
+
+    @property
     def decoy_cell(self) -> tuple[int, int] | None:
         if not self.decoy_side:
             return None
@@ -465,7 +498,12 @@ class MiniGridKeyDoorLayout:
     @property
     def _uses_wide_grid(self) -> bool:
         # Combined probes share the crossing geometry but only allow the original camera.
-        return self.is_lateral_probe or self.context in _COMBINED_PROBES or self.post_pickup_probe
+        return (
+            self.is_lateral_probe
+            or self.context in _COMBINED_PROBES
+            or self.post_pickup_probe
+            or self.two_decoy_probe
+        )
 
     @property
     def center_column(self) -> int:
@@ -622,6 +660,11 @@ def predefined_combined_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_post_pickup_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Test unseen switchbacks with and without a lock after the first turn."""
     return tuple(_spacing_layout(context) for context in _POST_PICKUP_PROBES)
+
+
+def predefined_two_decoy_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Reserve switchbacks with independently varied approach and crossing locks."""
+    return tuple(_spacing_layout(context) for context in _TWO_DECOY_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

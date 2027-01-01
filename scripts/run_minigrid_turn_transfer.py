@@ -110,6 +110,7 @@ def describe(
     combined: bool = False,
     post_pickup: bool = False,
     junction: bool = False,
+    two_decoys: bool = False,
 ) -> Row:
     options = (
         factors,
@@ -125,11 +126,14 @@ def describe(
         combined,
         post_pickup,
         junction,
+        two_decoys,
     )
     if sum(options) > 1:
         raise ValueError("choose one transfer protocol")
-    if junction:
-        return composite.junction_protocol(describe(post_pickup=True), PROBES)
+    if junction or two_decoys:
+        return composite.junction_protocol(
+            describe(post_pickup=True), PROBES, two_decoys=two_decoys
+        )
     if combined or post_pickup:
         return composite.protocol(describe(balanced=True), post_pickup=post_pickup)
     if balanced:
@@ -444,7 +448,9 @@ def _probe(
     distractors = forward and "distractor" in report["protocol"]["heads"]
     if forward:
         if "junction" in report["protocol"]["heads"]:
-            trials = composite.junction_batches(PROBES)
+            trials = composite.junction_batches(
+                PROBES, two_decoys=report["protocol"]["study"] == composite.TWO_DECOYS
+            )
         elif combined:
             trials = composite.batches(
                 post_pickup=report["protocol"]["study"] == composite.POST_PICKUP
@@ -538,6 +544,7 @@ def run(
     combined: bool = False,
     post_pickup: bool = False,
     junction: bool = False,
+    two_decoys: bool = False,
 ) -> Row:
     protocol = describe(
         factors=factors,
@@ -553,7 +560,9 @@ def run(
         combined=combined,
         post_pickup=post_pickup,
         junction=junction,
+        two_decoys=two_decoys,
     )
+    junction = junction or two_decoys
     combined = combined or post_pickup or junction
     forward = forward or distractors or balanced or combined
     key_fits = cycle_keys or exit_delay or forward
@@ -729,6 +738,9 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument(
         "--junction", action="store_true", help="Run #692 with learned junction evidence"
     )
+    study.add_argument(
+        "--two-decoys", action="store_true", help="Run #702 with early and crossing locks"
+    )
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -747,6 +759,7 @@ def main(argv: list[str] | None = None) -> int:
                     combined=args.combined,
                     post_pickup=args.post_pickup,
                     junction=args.junction,
+                    two_decoys=args.two_decoys,
                 ),
                 indent=2,
             )
@@ -767,6 +780,7 @@ def main(argv: list[str] | None = None) -> int:
             combined=args.combined,
             post_pickup=args.post_pickup,
             junction=args.junction,
+            two_decoys=args.two_decoys,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > report["protocol"]["limits"]["report_bytes"]:

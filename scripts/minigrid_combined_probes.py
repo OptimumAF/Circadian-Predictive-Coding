@@ -13,9 +13,12 @@ from src.core.minigrid_key_door import (
     MiniGridKeyDoorLayout,
     predefined_combined_probe_layouts,
     predefined_post_pickup_probe_layouts,
+    predefined_two_decoy_probe_layouts,
 )
 
 POST_PICKUP = "R4.2-683"
+TWO_DECOYS = "R4.2-702"
+JUNCTION = "bd80e7fd9096d56c0bec3700ccb4f572881f44583ce91947cb0b73d4ece0e144"
 EARLY_CONTROLS = ("switch_c7_d3_n", "switch_c7_d3_l", "switch_c7_d3_r")
 
 # Full #677 balanced policy digests in partition and seed order.
@@ -30,6 +33,12 @@ def batches(*, post_pickup: bool = False) -> dict[str, Schedule]:
     )
     groups = 6 if post_pickup else 12
     widths = (4, 5) if post_pickup else (2,)
+    return _group_rooms(rooms, groups, widths)
+
+
+def _group_rooms(
+    rooms: tuple[MiniGridKeyDoorLayout, ...], groups: int, widths: tuple[int, ...]
+) -> dict[str, Schedule]:
     result = {
         group: tuple((group, r, cue) for r in rooms if r.geometry == group for cue in CUES)
         for group in dict.fromkeys(r.geometry for r in rooms)
@@ -78,6 +87,11 @@ def _returns(trials: dict[str, Schedule]) -> dict[str, Row]:
                 if room.post_pickup_probe
                 else dict(decoy_side=room.decoy_side)
             ),
+            **(
+                dict(width=room.lateral_steps, crossing=room.crossing_decoy_cell is not None)
+                if room.two_decoy_probe
+                else {}
+            ),
             actions=room.action_limit,
         )
         for group, batch in trials.items()
@@ -86,8 +100,10 @@ def _returns(trials: dict[str, Schedule]) -> dict[str, Row]:
     }
 
 
-def junction_batches(narrow: Schedule) -> dict[str, Schedule]:
-    """Replay all #683 rooms alongside paired #680 controls and the original narrow probes."""
+def junction_batches(narrow: Schedule, *, two_decoys: bool = False) -> dict[str, Schedule]:
+    """Choose either the #692 regressions or the disjoint two-decoy schedule."""
+    if two_decoys:
+        return _group_rooms(predefined_two_decoy_probe_layouts(), 6, (4,))
     early = batches()
     trials = {
         **batches(post_pickup=True),
@@ -100,13 +116,13 @@ def junction_batches(narrow: Schedule) -> dict[str, Schedule]:
     return trials
 
 
-def junction_protocol(previous: Row, narrow: Schedule) -> Row:
-    """Compare both fitted policies intact and perturb the new write only on #683 routes."""
-    trials = junction_batches(narrow)
+def junction_protocol(previous: Row, narrow: Schedule, *, two_decoys: bool = False) -> Row:
+    """Perturb junction memory on the crossing trials, keeping both policies intact elsewhere."""
+    trials = junction_batches(narrow, two_decoys=two_decoys)
     interventions = dict(balanced=("intact",), junction=("intact", "swapped", "forget"))
     modes = {
         head: {
-            group: conditions if batch[0][1].post_pickup_probe else ("intact",)
+            group: conditions if two_decoys or batch[0][1].post_pickup_probe else ("intact",)
             for group, batch in trials.items()
         }
         for head, conditions in interventions.items()
@@ -122,7 +138,7 @@ def junction_protocol(previous: Row, narrow: Schedule) -> Row:
     result = dict(previous)
     del result["distractor_reference"]
     result.update(
-        study="R4.2-692",
+        study=TWO_DECOYS if two_decoys else "R4.2-692",
         heads=tuple(interventions),
         interventions=interventions,
         training_variants="balanced: #677, junction: pooled floor context and lateral TRAIN waits",
@@ -136,19 +152,29 @@ def junction_protocol(previous: Row, narrow: Schedule) -> Row:
             steps_per_episode=max(caps),
         ),
     )
+    if two_decoys:
+        result["junction_reference"] = JUNCTION
     return result
 
 
 def verify_balanced(report: Row) -> None:
     """Bind the balanced arm to all 24 original #677 fits before any probes."""
+    report["balanced_digest"] = _digest(report, "balanced")
+    if report["balanced_digest"] != BALANCED:
+        raise ValueError("balanced policy differs from #677")
+    if report["protocol"]["study"] == TWO_DECOYS:
+        report["junction_digest"] = _digest(report, "junction")
+        if report["junction_digest"] != JUNCTION:
+            raise ValueError("junction policy differs from #692")
+
+
+def _digest(report: Row, head: str) -> str:
     hashes = "".join(
-        report["fits"][f"{split}_balanced"][seed]["weights"]
+        report["fits"][f"{split}_{head}"][seed]["weights"]
         for split in report["protocol"]["partitions"]
         for seed in report["protocol"]["seeds"]["model"]
     )
-    report["balanced_digest"] = sha256(hashes.encode("ascii")).hexdigest()
-    if report["balanced_digest"] != BALANCED:
-        raise ValueError("balanced policy differs from #677")
+    return sha256(hashes.encode("ascii")).hexdigest()
 
 
 def audit(trace: Episode, row: Row, room: MiniGridKeyDoorLayout) -> None:
@@ -165,6 +191,12 @@ def audit(trace: Episode, row: Row, room: MiniGridKeyDoorLayout) -> None:
             raise ValueError("unexpected post-pickup decoy view")
     elif views.get(0, 0) != initial:
         raise ValueError("initial door view differs from the decoy condition")
+    if room.two_decoy_probe and row["turned"]:
+        # Facing a key can briefly bring the early lock back into view.
+        crossing = room.start_row - room.corner_row + 4
+        lateral = 1 << (3 + room.switch_side) if room.crossing_decoy_cell else 0
+        if views.get(crossing, 0) != lateral:
+            raise ValueError("unexpected second decoy at crossing")
     visible = row.get("first_visible")
     if row["reached"]:
         start = row["return_start"]
