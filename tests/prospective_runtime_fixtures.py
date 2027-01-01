@@ -271,7 +271,7 @@ def run_group(group: str) -> None:
             assert page
             ctypes.memset(page, 0, 4096)
             try:
-                with expect_failure("runtime"):
+                with expect_failure("runtime code/object/file/native membership drifted"):
                     with context() as result:
                         regions = json.loads(result.runtime_at_entry.runtime_json)["native"][
                             "executable_regions"
@@ -280,6 +280,8 @@ def run_group(group: str) -> None:
                             row["base"] <= page < row["base"] + row["size"] for row in regions
                         )
                         ctypes.memset(page, 1, 1)
+                # Entry itself can fail on baseline drift. Verify the write before release.
+                assert ctypes.string_at(page, 1) == b"\x01", "runtime denied before page mutation"
             finally:
                 assert release(page, 0, 0x8000)
             with expect_failure("before execution"):

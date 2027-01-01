@@ -5,10 +5,10 @@ from pathlib import Path
 import subprocess
 import sys
 
-from runtime_observation_marks import requires_complete_observation
+from runtime_observation_marks import requires_measured_monitoring
 
 
-@requires_complete_observation
+@requires_measured_monitoring
 def test_should_measure_installed_guard_coverage_with_complete_actual_records(
     tmp_path, record_property
 ):
