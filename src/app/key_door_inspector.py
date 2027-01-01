@@ -218,7 +218,10 @@ def _json_envelope(report: Any) -> None:
             stack.extend((child, depth + 1) for child in value.values())
         elif type(value) is list:
             stack.extend((child, depth + 1) for child in value)
-        elif type(value) in (int, float):
+        elif type(value) is int:
+            # The embedded source includes fields that no condition-specific reader visits.
+            _require(abs(value) <= 2**53 - 1, "integer exceeds browser exact range")
+        elif type(value) is float:
             _number(value, "JSON number")
         else:
             _require(type(value) in (str, bool, type(None)), "report contains non-JSON values")
