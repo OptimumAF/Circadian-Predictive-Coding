@@ -11,6 +11,10 @@ gate with its own mutex.
 If the journal uses SQLite, [trace the durable charge](retained-paused-sqlite.md)
 through a normal stop, writer contention or a lost acknowledgement.
 
+While the original owner remains isolated, use the optional
+[retention check](paused-retention-check.md) to reject metadata drift,
+withdrawal or expiry. Preparation still requires independent authority.
+
 ## Before losing the worker
 
 1. Keep the original anchor and worker registration objects, gate, original
