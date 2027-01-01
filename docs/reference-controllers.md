@@ -46,6 +46,13 @@ authority. A finite observation horizon may leave batches unapplied. Reports
 state that count explicitly; no forced drain occurs and AttributionStream.finish
 still requires complete training on its original path.
 
+In a simulated TRAIN queue, the optional [service deadline](train-service-deadline.md)
+can override `wait` when the oldest ready packet has mistakes and its label
+arrived at least one tick ago. A wake still requires permission and unexpired
+credit. If the gate pauses after selection, count the read and opportunity,
+charge no wake and keep the packet pending. The serving demo and the results
+below use the original policies without this rule.
+
 ## Reading the evidence
 
 Controller events record observation, selected ID/reason and returned poll.
