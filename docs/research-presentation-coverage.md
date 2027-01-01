@@ -405,6 +405,67 @@ Why this plan change: full membership reconciliation reveals original-source cov
 Exact next P9.5b16: bind the frozen legacy-master-subset original docs/benchmarks/benchmark_master_cifar100_subset_2026-02-28.txt under a fresh small engineering scope before parsing; inspect the complete non-JSON text, historical test-informed protocol, baseline capacities, original units, environment/resource/failure limits and existing figures. Validate and present only uncovered saved values; preserve unknown fields and original acceptance. No model, old semantic reader, CI or scientific execution.
 
 
+### What would recover the historical CIFAR-100 chart inputs?
+
+The [nine saved presentations](historical-benchmark-provenance.md#figures-and-dashboard)
+comprise four PNGs, four interactive HTML charts and one dashboard. Agreement
+between the detail charts and overview checks the displayed aggregates. It
+cannot identify which seeds produced them. The three-model CSV/JSON pair in
+[the figure generator check](phase6-diagnostic-route-inventory.md) was synthetic.
+The two-seed runner check also used synthetic rows. Neither supplies the
+observations behind these charts.
+
+A follow-up on [#982](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/982)
+found no matching path in the non-shallow local Git history reachable from
+the available refs and reflogs. These were case-insensitive searches at
+any depth. The extra CSV name and the wildcard patterns were search leads.
+Only the summary CSV and paired JSON above are registered missing names.
+To repeat the path check from the repository root in PowerShell:
+
+```powershell
+$env:GIT_NO_LAZY_FETCH = '1'
+$env:GIT_OPTIONAL_LOCKS = '0'
+$env:GIT_NO_REPLACE_OBJECTS = '1'
+git rev-parse --is-shallow-repository
+$names = @(
+    'benchmark_multiseed_cifar100_summary.csv',
+    'benchmark_multiseed_cifar100.json',
+    'benchmark_multiseed_cifar100.csv'
+)
+$variants = @(
+    '*seed*cifar100*.json', '*seed*cifar100*.csv',
+    '*cifar100*seed*.json', '*cifar100*seed*.csv',
+    '*benchmark*multiseed*.json', '*benchmark*multiseed*.csv'
+)
+foreach ($group in @('exact', 'variants')) {
+    $patterns = if ($group -eq 'exact') { $names } else { $variants }
+    $paths = @($patterns | ForEach-Object { ":(icase,glob)**/$_" })
+    git --no-pager log --all --reflog --full-history --no-renames --no-textconv `
+        --format='%H %T' --raw --no-abbrev -- @paths
+    if ($LASTEXITCODE) { throw "History search failed for $group" }
+}
+```
+
+The local branch and remote-tracking ref for `codex/multiseed-746` both
+pointed to `f5f49342`. There were no local tags. At the chart additions
+`7289dbb`, `42a4aa5`, `87674fc`, the provenance revision `8793c49` and
+the observed `origin/master` at `b68d05f2`, Git listed no tracked directory
+at `release`, `releases`, `.github/releases` or `docs/releases`. To check these
+paths at a specific revision, use `git ls-tree -d --name-only 7289dbb -- release releases .github/releases docs/releases`
+and substitute the revision of interest. These are tracked directory names,
+not a hosted release inventory. Local refs and reflogs can change. Other
+names, unpushed copies and refs absent from the checkout remain possible.
+
+The [family remains a Gap](presentation-evidence-routes.md). Ask the original
+run owner for the exact summary CSV and per-seed JSON, their original paths,
+sizes and SHA-256 values, and a contemporaneous manifest or run log tying
+both to the saved charts. A chart commit dates the presentation only.
+Verify the seed count and IDs, per-seed rows,
+aggregation and uncertainty, run settings, test-informed selection, baseline
+capacities, environment and any recorded work, memory and failures before
+proposing a rendering budget. Keep missing fields unknown and retain the
+historical test-informed label. A new run cannot recover this source.
+
 ## P9.5b16 — historical master-subset saved presentation (2026-10-06)
 
 P9.5b16 is a saved presentation scope. The original is 2,438 bytes, UTF-16
