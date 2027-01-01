@@ -159,6 +159,14 @@ def _validate_primitive(name: str, value: Any, context: str) -> None:
         _validate_string(text, context)
 
 
+def _remember_bound_string_key(key: Any, seen: set[str], context: str) -> None:
+    # String repr is unique per value. Opaque names and NaN spellings can collide.
+    if type(key) is list and len(key) == 2 and key[0] == "str" and type(key[1]) is str:
+        text = key[1]
+        require_runtime(text not in seen, context, "duplicate bound string key")
+        seen.add(text)
+
+
 def validate_runtime_bound(value: Any, bindings: RuntimeSchemaBindings, context: str) -> None:
     work = [value]
     while work:
@@ -183,9 +191,11 @@ def validate_runtime_bound(value: Any, bindings: RuntimeSchemaBindings, context:
                 require_runtime(
                     item == sorted(item, key=str), context, "bound mapping order differs"
                 )
+                seen: set[str] = set()
                 for entry in item:
                     runtime_list(entry, context + ".mapping_member")
                     require_runtime(len(entry) == 2, context, "bound mapping member differs")
+                    _remember_bound_string_key(entry[0], seen, context)
                     work.extend(entry)
             else:
                 work.extend(item)
