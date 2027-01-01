@@ -3,8 +3,10 @@
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from dataclasses import replace
+import gc
 import pickle
 from threading import Event
+import weakref
 
 import numpy as np
 import pytest
@@ -116,6 +118,83 @@ def test_should_serve_complete_actor_version_while_candidate_is_partially_mutate
         future.result(timeout=3)
     assert runtime.actor.snapshot_state() == before and source.value == [2, 2]
     assert runtime.candidate_snapshot().state == ([8, 8] if phase == "train" else [9, 9])
+
+
+class _TrackedState(list):
+    """A detached list whose lifetime the test can observe without retaining it."""
+
+
+class _TrackedLearner(PausableLearner):
+    def fork(self):
+        return _TrackedLearner(self.value)
+
+    def snapshot_state(self):
+        return _TrackedState(self.value)
+
+
+def test_repeated_consolidation_failures_release_state_and_leave_serving_available():
+    limit = 128
+    runtime, clock, source, budget = setup(_TrackedLearner(), max_consolidations=limit)
+    discarded: list[weakref.ReferenceType[_TrackedState]] = []
+    expected = [2, 2]
+
+    def attempt(number, entered, release):
+        def propose(state):
+            discarded.append(weakref.ref(state))
+            state[0] = number
+            entered.set()
+            assert release.wait(5), "candidate did not receive release"
+            if number % 4:
+                raise RuntimeError("detached proposal refused")
+            state[1] = number
+            return ConsolidatedState(state, TrainingDiagnostic("fixture_sleep", float(number)))
+
+        event = f"sleep-{number}"
+        if number % 4:
+            with pytest.raises(RuntimeError, match="detached proposal refused"):
+                runtime.consolidate(event, propose)
+        else:
+            assert runtime.consolidate(event, propose).attempt_number == number
+        with pytest.raises(ValueError, match="duplicate"):
+            runtime.consolidate(event, propose)
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for number in range(1, limit + 1):
+            entered, release = Event(), Event()
+            pending = pool.submit(attempt, number, entered, release)
+            try:
+                assert entered.wait(5), "candidate did not reach proposal"
+                reads = [pool.submit(runtime.actor.predict, []) for _ in range(2)]
+                for read in reads:
+                    prediction = read.result(timeout=5)
+                    assert prediction.actor_version == "actor-0" and prediction.prediction == [2, 2]
+                    prediction.prediction[0] = -1
+                with pytest.raises(ValueError, match="busy"):
+                    runtime.train_ready()
+            finally:
+                release.set()
+            pending.result(timeout=5)
+            if number % 4 == 0:
+                expected = [number, number]
+            candidate = runtime.candidate_snapshot()
+            assert candidate.state == expected
+            assert candidate.consolidation_attempts == number
+            assert candidate.consolidations_completed == number // 4
+            if number % 32 == 0:
+                # Collect exception cycles before checking the discarded proposal objects.
+                gc.collect()
+                assert len(discarded) == number and all(ref() is None for ref in discarded)
+
+    with pytest.raises(ValueError, match="quota"):
+        runtime.consolidate("overflow", lambda _: pytest.fail("over-quota transform executed"))
+    assert [r.attempt_number for r in runtime.applied_consolidations] == list(
+        range(4, limit + 1, 4)
+    )
+    queue(runtime)
+    clock.advance_to(3)
+    assert len(runtime.train_ready()) == budget.updates_completed == 1
+    assert runtime.candidate_snapshot().state == [8, 8]
+    assert runtime.actor.predict([]).prediction == source.value == [2, 2]
 
 
 def test_should_detach_actor_predictions_inputs_and_all_returned_states():

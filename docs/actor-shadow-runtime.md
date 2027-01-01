@@ -150,6 +150,19 @@ sleep with Events; concurrent read futures finish while candidate work is paused
 They use bounded waits and no timing sleeps. Native fixtures preserve seed23,
 rates0.03/0.2, width4 and inference2; comparison is exact engineering parity.
 
+The repeated-refusal test suspends 128 synthetic proposals after the
+first element changes in a detached copy. Two actor reads finish before
+each release, including on all 96 failures. Duplicate proposals cannot
+consume another attempt. The 32 successful operations have exactly the
+expected receipt numbers. After the quota is spent, an arrived update
+still advances the candidate while the actor keeps its original version.
+
+Every 32 attempts the test checks weak references after collection.
+This establishes that the observed proposal objects can be reclaimed.
+It measures neither total process memory nor sustained throughput.
+Production learners, promotions and multi-process recovery have separate
+qualification requirements.
+
 App depends on core contracts and existing app inbox/budget; native outer adapters
 depend on core. No infra dependency is added. Extend with another conforming owned
 fork adapter and its complete-state/policy tests. R3.4 must add acceptance policy,
