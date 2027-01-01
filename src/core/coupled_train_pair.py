@@ -1,4 +1,4 @@
-"""Explicit two-batch TRAIN correction for an exclusively owned ordinary binary PC.
+"""Two-batch TRAIN with optional correction for an exclusively owned ordinary binary PC.
 
 The caller supplies two authorized, ordered batches from one stream. No role
 verification, persistent correction, retries, rollback of a committed first
@@ -47,6 +47,7 @@ class PairReceipt:
     started: bool = False
     updates: tuple[UpdateReceipt, ...] = ()
     complete: bool = False
+    corrected: bool | None = None
 
 
 def _progress(
@@ -110,11 +111,19 @@ class TrainPair:
         max_steps: int,
         inference_learning_rate: float,
         policy: CoupledInferencePolicy,
+        corrected: bool = True,
     ) -> PairReceipt:
-        """Publish each checked candidate once, retaining the first if the second fails."""
+        """Publish each checked candidate once, retaining the first if the second fails.
+
+        With corrected=False both traces start from their own feedforward passes.
+        The second uses the first publication but receives no fitted offsets.
+        """
         if self._receipt.started:
             raise ValueError("TRAIN pair already used")
-        self._receipt = PairReceipt(started=True)
+        if type(corrected) is not bool:
+            self._receipt = PairReceipt(started=True)
+            raise ValueError("corrected must be a bool")
+        self._receipt = PairReceipt(started=True, corrected=corrected)
         if type(role) is not str or role != "train":
             raise ValueError("pair requires TRAIN")
         if type(owner) is not CoupledPredictiveCodingNetwork:
@@ -135,7 +144,7 @@ class TrainPair:
             prefix = self._receipt.updates
 
             def record(row: UpdateReceipt) -> None:
-                self._receipt = PairReceipt(started=True, updates=(*prefix, row))
+                self._receipt = replace(self._receipt, updates=(*prefix, row))
 
             def check_owner() -> None:
                 if owner._parameters is not parameters or owner.precisions is not precisions:
@@ -153,7 +162,7 @@ class TrainPair:
                     max_steps=max_steps,
                     learning_rate=inference_rate,
                     policy=policy,
-                    fit_correction=prior is None,
+                    fit_correction=corrected and prior is None,
                     initializer_from=prior,
                 )
                 diagnostics = result.diagnostics
@@ -164,12 +173,15 @@ class TrainPair:
             if diagnostics.used_fallback or diagnostics.accepted_steps < 1:
                 raise ValueError("TRAIN pair requires accepted work without fallback")
             work = row.correction_work
-            if (
-                work is None
-                or work.operation != ("fit" if prior is None else "apply")
-                or (prior is None and trace._offsets is None)
-            ):
-                raise ValueError("missing TRAIN correction")
+            if corrected:
+                if (
+                    work is None
+                    or work.operation != ("fit" if prior is None else "apply")
+                    or (prior is None and trace._offsets is None)
+                ):
+                    raise ValueError("missing TRAIN correction")
+            elif work is not None or trace._offsets is not None:
+                raise ValueError("unexpected TRAIN correction")
 
             # Reuse the returned latent state and raw partials. The ordinary
             # candidate check includes its own energy evaluation outside the trace.
@@ -191,7 +203,7 @@ class TrainPair:
             record(replace(row, published=True))
             return trace
 
-        fitted = step(first, None)
-        step(second, fitted)
+        first_trace = step(first, None)
+        step(second, first_trace if corrected else None)
         self._receipt = replace(self._receipt, complete=True)
         return self._receipt
