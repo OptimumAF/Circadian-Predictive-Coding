@@ -13,17 +13,33 @@ from typing import Any
 
 import numpy as np
 
+from src.infra.local_result_timing import ResultWriteTiming, StageTimer, observe_write
 
-def write_local_result_json(result: Any, path: str | Path) -> None:
+
+def write_local_result_json(
+    result: Any, path: str | Path, *, timing: ResultWriteTiming | None = None
+) -> None:
     """Write a complete result once, refusing to replace an existing path."""
-    write_local_json_payload(asdict(result), path)
+    with observe_write(timing) as measure:
+        with measure("convert"):
+            record = asdict(result)
+        _write_payload(record, path, measure)
 
 
-def write_local_json_payload(record: Any, path: str | Path) -> None:
+def write_local_json_payload(
+    record: Any, path: str | Path, *, timing: ResultWriteTiming | None = None
+) -> None:
     """Write a finished JSON-safe record to a new local file."""
-    payload = json.dumps(record, default=_encode_numpy, indent=2, allow_nan=False)
-    with Path(path).open("x", encoding="utf-8") as output:
-        output.write(payload + "\n")
+    with observe_write(timing) as measure:
+        _write_payload(record, path, measure)
+
+
+def _write_payload(record: Any, path: str | Path, measure: StageTimer) -> None:
+    with measure("encode"):
+        payload = json.dumps(record, default=_encode_numpy, indent=2, allow_nan=False)
+    with measure("file"):
+        with Path(path).open("x", encoding="utf-8") as output:
+            output.write(payload + "\n")
 
 
 def encode_bounded_local_json(record: Any, *, max_bytes: int) -> bytes:
