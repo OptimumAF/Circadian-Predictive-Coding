@@ -100,7 +100,7 @@ def test_should_describe_without_data_and_refuse_overwriting_existing_output(
 def _literal_command(monkeypatch, tmp_path, fault):
     """Use the public runner and the real delayed stream with only invented inputs."""
     data = source._split_rows(_literal_rows())
-    stages = []
+    stages: list[int | str] = []
 
     class LiteralLearner:
         def __init__(self, policy):
