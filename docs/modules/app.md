@@ -415,6 +415,11 @@ reward scales, stable structural IDs, and actual work/capacity facts.
 It removes wake or importance-history reward weighting at the app
 boundary after each existing core update so the factors are independent;
 it does not change a historical core, score final data, or write files.
+Its [core training port](../../src/core/training_roles.py) exposes the
+training input and target arrays plus declared split hashes. The caller
+passes existing phase objects without copying their arrays or opening
+held-out rows. The annotation limits the dependencies visible to the
+trainer. The caller still enforces the actual release order.
 `structural_rank_comparison.py` checks all 32 cells against the fixed
 manifest and common roles before releasing final A/B roles once per
 seed and reporting every outcome. It neither tunes a setting nor writes

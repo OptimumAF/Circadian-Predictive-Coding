@@ -5244,17 +5244,23 @@ core + app + infra + adapters -> shared
 core must not depend on app/infra/adapters.
 ```
 
-The diagram describes the intended inward dependency policy. The current source
-also contains 44 direct app-to-infra import statements, chiefly dataset and
-continual-role types/functions. This is existing boundary debt, recorded as P9.4g;
-the static audit finds no direct core import of app/infra/adapters/config. Counts
-include guarded and type-only statements. Literal import inspection does not prove
-dynamic or native runtime isolation.
+The P9.4g audit counted 44 direct app-to-infra import statements in 34
+modules. All ran at module scope. Of these, 26 supplied only annotations
+(21 continual role, five dataset) and 18 supplied runtime values (nine
+continual role, five dataset, two difficulty streams, one trigger stream,
+one vision dataset). Counts include guarded and type-only statements.
 
-Why this: moving declarations to inner ports and injecting outer dataset/role
-implementations requires a separate behavior-preserving change. Preserve protocol,
-role, checkpoint and result identities while doing that work; do not claim the
-existing app imports satisfy the policy in AGENTS.md.
+The [v12 training boundary](docs/modules/app.md) removes two annotation
+imports. The remaining 42 statements in 33 modules include 24 used only in
+annotations. The core has no direct import of app, infra, adapters or config.
+These static counts describe direct Python imports. They cannot establish
+dynamic or native isolation across the project.
+
+The existing comparison caller passes its concrete roles directly through
+the read-only [training contract](src/core/training_roles.py). Keeping the
+original classes in infrastructure preserves their identities and stored
+payloads. The comparison still constructs and releases roles. P9.4g remains
+open for that dependency and the other app callers.
 
 ## Core Domain Components
 
@@ -6595,8 +6601,8 @@ native diagnostic IDs. `app/learner_step.py` composes one complete wake call wit
 unchanged ToyBudgetSession. `adapters/numpy_learners.py` owns detached existing
 CPC/backprop models; it reuses CPC snapshots and validates full ordinary state
 before restore. Dependencies are adapter -> core and app -> core/app budget. No
-core/app import bypasses that boundary. Existing44 app-to-infra statements remain
-P9.4g debt; this addition does not claim to migrate them. Losses, tensor layouts,
+core/app import bypasses that boundary. The P9.4g inventory above tracks
+the remaining app-to-infra imports separately. Losses, tensor layouts,
 old models/checkpoints/protocols and scientific admission remain unchanged.
 Actor/shadow state, experience permissions and serving resource contention need
 separate contracts; see docs/learner-ports.md and ADR-0197.

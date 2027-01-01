@@ -7,6 +7,7 @@ model states and audit facts; final release and file IO belong elsewhere.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from math import isfinite
@@ -16,8 +17,7 @@ import numpy as np
 
 from src.core.circadian_predictive_coding import CircadianConfig, CircadianPredictiveCodingNetwork
 from src.core.resnet50_variants import CircadianHeadConfig, CircadianPredictiveCodingHead
-from src.infra.continual_roles import PhaseDecisionRoles
-from src.infra.datasets import LabeledData
+from src.core.training_roles import TrainingBatch, TrainingPhase
 
 PROTOCOL_ID = "structural_rank_factors_v12"
 
@@ -222,7 +222,7 @@ def train_rank_update(
     model: Any,
     backend: str,
     factors: RankFactors,
-    batch: LabeledData,
+    batch: TrainingBatch,
     manifest: StructuralRankManifest,
 ) -> float:
     """Apply one existing core update, then isolate the two reward factors."""
@@ -272,7 +272,7 @@ def _work(model: Any, manifest: StructuralRankManifest) -> RankWork:
 
 def train_structural_rank_trial(
     manifest: StructuralRankManifest,
-    roles: dict[str, PhaseDecisionRoles],
+    roles: Mapping[str, TrainingPhase],
     *,
     seed: int,
     backend: str,
