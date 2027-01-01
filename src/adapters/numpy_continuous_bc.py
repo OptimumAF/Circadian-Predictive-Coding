@@ -309,7 +309,11 @@ class NumpyContinuousBCLearner:
     def _require_head_source(self, before, native_state, native_policy) -> None:
         if self._state is not native_state or self._policy is not native_policy:
             raise RuntimeError("head update source owner was replaced")
-        actual = _snapshot(self._state, _policy(self._policy))
+        # The pre-commit witness already owns detached parameters and velocities.
+        # Validate live buffers locally without detaching a second set for comparison.
+        actual = ContinuousBCSnapshot(
+            *_snapshot_fields(self._state, _policy(self._policy), copy_arrays=False)
+        )
         if (
             actual.policy != before.policy
             or actual.completed_updates != before.completed_updates
