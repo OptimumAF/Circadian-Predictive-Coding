@@ -330,3 +330,11 @@ loading upstream models or importing the external package.
 TRAIN trajectories under the project MIT license; no external dataset, fitted
 model, probe or final labels. MiniGrid/Gymnasium retain their existing separate
 software licenses. Provenance: examples/minigrid_affine_train/README.md.
+
+## MiniGrid recurrent reward replay
+
+`examples/minigrid_reward_replay/episodes.json` contains project-generated
+synthetic actions and outcomes under the project MIT license. It includes
+TRAIN and development probes, with no model weights, external dataset or
+final evaluation. See the accompanying README for provenance. The separate
+MiniGrid and Gymnasium license notes above apply to the optional live runner.

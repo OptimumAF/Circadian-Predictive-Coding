@@ -2887,3 +2887,20 @@ Peak sampled process RSS was 342,142,976 bytes.
 python -B -m scripts.run_minigrid_on_policy --describe
 python -B -m pytest -q tests/test_minigrid_on_policy.py tests/test_minigrid_on_policy_runner.py
 ```
+
+### Replay the recorded reward comparison without Torch (#721)
+
+```powershell
+circadian-reward-replay
+circadian-reward-replay --episode 2
+circadian-reward-replay --episode 788 --json
+```
+
+The base wheel includes all 788 recorded trajectories from #705.
+The first command checks the outcomes of all 10,100 actions and prints
+scores. Episode 2 shows what happens when the teacher uses the wrong
+key. The JSON view includes greedy results in each room after each stage.
+The [replay guide](../examples/minigrid_reward_replay/README.md) gives
+the episode order, provenance and separate fresh-run path.
+The replay reconstructs movement in unrotated coordinates. It runs no
+policy, simulator or training and supplies no new transfer evidence.

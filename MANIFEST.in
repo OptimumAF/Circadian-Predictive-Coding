@@ -21,6 +21,7 @@ prune artifacts
 global-exclude __pycache__ *.py[cod]
 
 recursive-include examples/minigrid_affine_train *.py *.json *.md
+recursive-include examples/minigrid_reward_replay *.py *.json *.md
 include docs/portable-affine-workflow.md
 include docs/affine-workflow-inspector.md
 include docs/affine-clean-install.md
