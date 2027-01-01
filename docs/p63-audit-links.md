@@ -67,7 +67,11 @@ and the scope of its source list.
 
 The receipt omits private commands, paths and process IDs. Result cells,
 scores, seed-level uncertainty and failure history need separate evidence.
-The ten families remain in Review.
+
+The [presentation guide](presentation-evidence-routes.md) lists all ten
+families under **Later**. Follow the family links for the saved cells
+and comparisons. This check verified the links in all 20 audits without
+opening the result bodies.
 
 ## Local readback
 

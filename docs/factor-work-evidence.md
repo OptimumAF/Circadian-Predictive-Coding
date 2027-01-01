@@ -64,4 +64,8 @@ even with replay off. Per-arm time and peak memory remain unknown. Inner guards
 decided whether to keep proposals. Outer and final scores stayed sealed in
 these preflights. The records support work accounting only. Accuracy,
 retention, efficiency and independent confirmation require separate evidence.
-All three families remain in Review.
+
+The [presentation guide](presentation-evidence-routes.md) lists the schedule,
+combined and parent preflights under **Later**. Use the [training tables](factor-work-view.md)
+to trace decisions and work across all 108 cells. For scores on the same
+seeds and arms, use the separate [development tables](factor-scores.md).
