@@ -26,9 +26,9 @@ the family path counts. Zero means the register names no original file.
 The dated index lists 13 families with accepted scopes and 49 pending.
 This guide splits those 49 according to the documentation available here.
 The January 1, 2027 review here updates the 25 families earlier guides
-described as **Review**. Seven P6.3 presentations checked both complete
+described as **Review**. Ten P6.3 presentations checked both complete
 bundles. The growth-control guide accounts for nine implementation records.
-Fifteen views cover selected results or leave supporting paths to reconcile.
+Twelve views cover selected results or leave supporting paths to reconcile.
 The two remaining reviews cover the fixed and current findings.
 The original index stays dated.
 The outcome and cost view has a separate P9.5a receipt.
@@ -36,9 +36,9 @@ The outcome and cost view has a separate P9.5a receipt.
 | Label | Families | What to do before extending the presentation |
 | --- | ---: | --- |
 | Indexed | 13 | Reuse the narrow scope already named in the dated index. Bind any additional variant separately. |
-| Later | 26 | Read the later saved checks even where the earlier index says pending. Verify the exact output is available before citing a figure. |
+| Later | 29 | Read the later saved checks even where the earlier index says pending. Verify the exact output is available before citing a figure. |
 | Gap | 2 | Recover the missing original evidence. Keep the existing material historical while recovery is blocked. |
-| Partial | 19 | Track which checks actually finished and preserve the outstanding or deferred steps. |
+| Partial | 16 | Track which checks actually finished and preserve the outstanding or deferred steps. |
 | Review | 2 | Begin with the original claim. Reconcile the exact saved inputs and existing outputs before proposing another view. |
 
 A linked guide can document a local figure under `artifacts/runs/` that a clean
@@ -129,7 +129,9 @@ and results. [Sleep development](p63-sleep-development-view.md) (#1026) covers 2
 and nine pairs. The [six-pilot ledger](development-ledger-view.md) (#1027) covers
 168 outer-selection cells and 174 pairs. The [training tables](factor-work-view.md)
 (#1030) cover 108 schedule, combined and parent preflight cells. Those workers
-kept outer selection, confirmation and final roles sealed.
+kept outer selection, confirmation and final roles sealed. The separate
+[scored tables](factor-scores.md) (#1082) connect those 108 cells to
+153 ordered differences and 51 published descriptive summaries.
 
 Before extending a view, check the original request, manifest, versions,
 seeds, controls, caps, failed attempts and negative findings. Keep implementation
@@ -143,11 +145,11 @@ Current tooling and smoke environments cannot supply missing original versions.
 | [p63-sleep-factor-preflight](p63-sleep-factor-preflight-results.md) | 6 | Later · [sleep preflight](p63-sleep-preflight-view.md) | Read 15 tied guard attempts separately from the 12 no-event controls. The forced rollback was a fixture. |
 | [p63-sleep-factor-development](p63-sleep-factor-development-results.md) | 6 | Later · [sleep development](p63-sleep-development-view.md) | Compare all 27 scores and nine differences. Keep the lost B example on seed 71 and the undefined and above-one retention ratios. |
 | [p63-schedule-factor-preflight](p63-schedule-factor-preflight-results.md) | 6 | Later · [schedule preflight](factor-work-view.md) | Trace 18 accepted periodic attempts across 216 decisions. Adaptive inactivity differs from forced refusal in tests. |
-| [p63-schedule-factor-development](p63-schedule-factor-development-results.md) | 6 | Partial · [schedule development](development-ledger-view.md) | Bind original means, sample spreads and replay work for the 27 contrasts. Keep the adaptive ties with no sleep and losses to periodic. |
+| [p63-schedule-factor-development](p63-schedule-factor-development-results.md) | 6 | Later · [schedule development](factor-scores.md) | Adaptive sleep stayed inactive. Compare all 27 differences with the extra replay work under periodic sleep. |
 | [p63-combined-factor-preflight](p63-combined-factor-preflight-results.md) | 6 | Later · [combined preflight](factor-work-view.md) | Trace 18 task-B rollbacks and 26 paid rejected updates across 648 decisions. Separate own guards from shared commits. |
-| [p63-combined-factor-development](p63-combined-factor-development-results.md) | 6 | Partial · [combined development](development-ledger-view.md) | Match the 66 paired differences to original spreads, guard work, replay and capacity. Retain the loss, gain and tie against matched PC. |
+| [p63-combined-factor-development](p63-combined-factor-development-results.md) | 6 | Later · [combined development](factor-scores.md) | Keep the loss, gain and tie against replay-matched PC alongside 26 paid rejected updates per worker. |
 | [p63-parent-factor-preflight](p63-parent-factor-preflight-results.md) | 6 | Later · [parent preflight](factor-work-view.md) | Separate the nine guarded zero-add events from applied splits across 24 cells and 216 decisions. |
-| [p63-parent-factor-development](p63-parent-factor-development-results.md) | 6 | Partial · [parent development](development-ledger-view.md) | Check original paired means and sample spreads for the 60 contrasts. Keep per-method memory unknown. |
+| [p63-parent-factor-development](p63-parent-factor-development-results.md) | 6 | Later · [parent development](factor-scores.md) | Use both guide lines per row for all five metrics. Check the 60 differences alongside guard work and changing widths. |
 | [p63-parent-acceptance](p63-parent-control-acceptance.md) | 9 | Later · [implementation records](growth-acceptance-records.md) | Distinguish the two operations and final log append. These nine files add no observations. |
 | [p67-confirmation-train](p67-confirmation-training-results.md) | 6 | Partial · [training](resources-reading.md) | Check both training triples against role, seed and source pins. The [work index](cost-index.md) cannot prove isolation or release. |
 | [p67-confirmation-scored](p67-confirmation-scored-results.md) | 6 | Partial · [scoring](matrix-view.md) | Check both scored triples against training references and release counts. Keep the two undefined ratios and the independent repetition receipt separate. |

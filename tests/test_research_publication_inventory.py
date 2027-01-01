@@ -21,12 +21,12 @@ def test_registered_paths_partition_the_whole_ledger(report: ledger.Row) -> None
     assert summary["members_with_saved_assertions"] == 90
     assert summary["distinct_member_identities"] == 439
     assert len({item["path"] for item in report["members"] + report["unassigned"]}) == 724
-    assert summary["stages"] == {"Indexed": 13, "Later": 26, "Gap": 2, "Partial": 19, "Review": 2}
+    assert summary["stages"] == {"Indexed": 13, "Later": 29, "Gap": 2, "Partial": 16, "Review": 2}
     assert summary["paths_by_stage"] == {
         "Indexed": 54,
-        "Later": 96,
+        "Later": 114,
         "Gap": 9,
-        "Partial": 392,
+        "Partial": 374,
         "Review": 38,
     }
     assert sum(summary["mentions"].values()) == 589
@@ -54,8 +54,11 @@ def test_pilot_bundle_coverage_stays_separate_from_derived_views(report: ledger.
         "p63-sleep-factor-preflight",
         "p63-sleep-factor-development",
         "p63-schedule-factor-preflight",
+        "p63-schedule-factor-development",
         "p63-combined-factor-preflight",
+        "p63-combined-factor-development",
         "p63-parent-factor-preflight",
+        "p63-parent-factor-development",
     }
 
 
