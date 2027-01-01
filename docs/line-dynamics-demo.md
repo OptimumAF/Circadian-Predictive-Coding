@@ -281,7 +281,7 @@ has already been used.
 
 ```powershell
 python -m scripts.run_line_model_mismatch --describe
-python -m scripts.run_line_model_mismatch --output line-mismatch.json
+# Historical only (spent): python -m scripts.run_line_model_mismatch --output line-mismatch.json
 ```
 
 The actor learned from 242 imagined transitions and 96 updates, with no
