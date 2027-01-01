@@ -34,7 +34,8 @@ CPU package versions do not fill missing historical GPU fields.
 | `vision_three_head_fixed_width_process_memory_v1` | Each head in a fresh spawned process rebuilding the same frozen train/guard/validation feature roles | Same scheduled fixed-width sleep and disjoint guard rollback policy | Validation runs inside each measured trainer window; no candidate selection | No final-test feature iteration or test score; reports setup RSS, pretrain RSS, trainer RSS/CUDA peaks, hashes, and feature bytes |
 | `vision_three_head_fixed_width_cifar10_process_memory_v2` | Same isolated fixed-width control on a complete local CIFAR-10 cache; zero loader workers and `download=False` | Same scheduled sleep, rollback, and unchanged parameter count | Same validation-only trainer window; identical split/feature/backbone/initial hashes checked across child processes | No final-test feature iteration or score; the default loader constructs the final dataset; per-child setup/trainer RSS is descriptive process telemetry |
 | `vision_three_head_fixed_width_capacity_memory_v1` | One frozen feature bank, equal fixed head width and parameter count throughout, same epoch cap | Scheduled forced circadian sleep with disjoint guard rollback; no structural split/prune capacity | Disjoint validation after each head trains | Capacity invariant checked before final test; test after all heads train, with separate observed RSS/CUDA fields |
-| `vision_matched_head_equal_trial_tuning_v1` | One frozen feature bank per declared seed, equal candidate count and seed set for all three heads | Disjoint guard for stopping checks and circadian sleep/rollback; target-accuracy stopping disabled | Mean validation accuracy across all declared seeds, deterministic first-candidate tie break; trial ledger records full config, hashes, guard and validation counts, work, and no test metric | Open test once per seed only after all selections are fixed; score selected heads only and keep confirmations separate from trials |
+| `vision_matched_head_validation_selection_v1` | Same frozen training bank and equal trial grid per seed | Same disjoint guard for training decisions | Freeze the winners by mean validation accuracy | Zero confirmations. For CIFAR, use `development_only_source=True` with `confirm_test=False` to omit final dataset construction |
+| `vision_matched_head_equal_trial_tuning_v1` | One frozen feature bank per declared seed, equal candidate count and seed set for all three heads | Disjoint guard for stopping checks and circadian sleep/rollback; target-accuracy stopping disabled | Mean validation accuracy across all declared seeds, deterministic first-candidate tie break; trial ledger records full config, hashes, guard and validation counts, work, and no test metric | Materialize test features once per seed after all selections are fixed; score selected heads only and keep confirmations separate from trials |
 | `vision_three_head_fixed_feature_wall_time_memory_v2` | Same wall-time matched inputs/deadlines with opt-in RSS/CUDA sampling | Same disjoint guard and sleep decisions | Disjoint validation inside memory sampling, outside time budget | Test after all deadlines; separate telemetry protocol ID |
 | `vision_three_head_fixed_feature_wall_time_cuda_checkpoint_memory_v2` | Same CUDA matched inputs with trusted device-bound checkpoint and per-process RSS/allocator observations | Same guarded decisions and cumulative active deadline across resume | Disjoint validation inside measured trainer invocation | Test after all deadlines; max absolute RSS/allocated/reserved peaks across segments, with file I/O excluded from active deadline |
 | `vision_three_head_fixed_feature_wall_time_checkpoint_memory_v1` | Same CPU wall-time matched inputs/deadlines with trusted checkpoint and per-process RSS observations | Same guarded decisions and cumulative active deadline across resume | Disjoint validation inside measured trainer invocation | Test after all deadlines; per-process RSS segments and absolute observed peak, with file I/O excluded from active deadline |
@@ -744,6 +745,43 @@ matched shared-feature heads on a 16,384-example CIFAR-10 training subset
 with 224-pixel inputs and a frozen pretrained ResNet-50; they do not rank
 full-data or trainable-backbone models (ADR-0083).
 
+### What the frozen-feature studies establish for P6.6
+
+The [shared-feature smoke check](adr/ADR-0010-three-head-fixed-feature-track.md)
+verified that three heads started from identical tensors and saw the same
+cached inputs. The [small CIFAR-10 comparison](adr/ADR-0062-local-cifar-matched-confirmation.md)
+used 32 training examples per seed and a random frozen backbone. The
+[larger CIFAR-10 confirmation](adr/ADR-0083-bounded-representative-matched-confirmation.md)
+used pretrained features. The circadian head trailed the matched backprop
+head in both the one-epoch and five-second comparisons. Keep
+[historical CIFAR-100 scores](historical-benchmark-provenance.md) separate.
+The older benchmarks used test labels for stopping and rollback and compared
+unmatched heads and backbones. Report end-to-end backprop separately.
+
+For CIFAR [candidate selection](../src/app/matched_head_tuning.py),
+`confirm_test=False` skips confirmation. The default
+[loader](../src/infra/vision_datasets.py) still constructs the test dataset.
+To keep that source out of selection, the
+[representative selector](../scripts/run_cifar_representative_selection.py)
+also sets `development_only_source=True`. This passes
+`include_final_test=False` to the loader, omits test IDs and hashes, and
+refuses test iteration. A local cache with `dataset_download=False` also
+prevents an implicit download. The
+[selection record](adr/ADR-0081-frozen-representative-validation-selection.md)
+documents the check against constructing the final dataset.
+
+Check all three scopes before starting a CIFAR-100 comparison. The loader
+accepts CIFAR-100, but [repeated confirmation](../src/app/repeated_head_confirmation.py)
+runs fixed-data and wall-time scoring before it requests
+[isolated memory](../src/app/isolated_head_memory.py). That last step
+accepts only synthetic data or local CIFAR-10, with zero loader workers.
+A CIFAR-100 request can therefore reach final scoring before it fails.
+Expansion still needs a supported memory protocol, checks that reject
+unsupported requests before scoring, and a study design frozen before
+final access. Report work, time and memory separately for any such study.
+
+### Candidate selection and confirmation
+
 Give each candidate family the same declared tuning trial count and outer
 validation access. Preserve all tested seeds and negative results; use final
 test only after candidate selection. Keep the unmatched image-level and
@@ -755,12 +793,11 @@ steps, or backprop momentum may vary; data, backbone, width, guard policy,
 epoch cap, and metric stay fixed. A candidate is rejected if its per-head
 settings duplicate another trial. The ledger records full attempted configs,
 per-seed validation scores, work counts, guard exposures, and validation
-example counts. A failed candidate raises with completed and failed attempt
-records, completed trial rows, and no final-test access. The selection rule
-averages accuracy across the complete
-declared seed set; it does not choose a seed or consult final test. Test
-features are materialized after selections are frozen, once per seed, and
-only selected heads are confirmed. These equal search counts do not equalize
+example counts. A failure during candidate training preserves the attempt
+records and completed trial rows before final scoring. Selection uses mean
+accuracy across the full declared seed set. With confirmation enabled, the
+runner materializes test features once per seed after freezing the choices,
+then scores only the selected heads. Equal search counts do not equalize
 compute within a trial; the work ledger exposes that difference. The bounded
 route retains all trained candidates in memory until confirmation and is a
 correctness gate, not a scalable search engine. The scoped 224-pixel CUDA
