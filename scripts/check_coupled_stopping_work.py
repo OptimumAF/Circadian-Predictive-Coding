@@ -1,6 +1,7 @@
 """Pair completed A/B/A stopping diagnostics without scores, clocks or learner calls (#842)."""
 
 from dataclasses import dataclass
+from fractions import Fraction
 
 from scripts import run_coupled_stopping_cost as stopping
 from scripts.check_coupled_work_feasibility import fixed_work
@@ -143,6 +144,20 @@ def _validate(trace: StoppingTrace, residual: bool, cap: int) -> None:
         if tolerance is not None and upper_drop <= tolerance:
             if d.accepted_steps != policy.min_steps or d.reason != "relative_energy_tolerance":
                 raise ValueError("must stop at the first eligible residual check")
+
+        # Only the terminal convergence check can have succeeded. A rejected
+        # proposal never adds a check, even when it ends inference.
+        checks = d.accepted_steps - policy.min_steps + 1
+        misses = checks - int(d.reason == "relative_energy_tolerance")
+        if misses >= 2 and tolerance is not None:
+            # The missed decreases sum to at most the total decrease, so at
+            # least one is no larger than this exact share. Round it once
+            # like the loop's subtraction, then divide by a lower bound on its
+            # divisor. Both roundings are monotone, including at subnormals.
+            decrease = Fraction(d.initial_energy) - Fraction(d.final_energy)
+            upper_min_drop = float(decrease / misses) / max(1.0, d.final_energy)
+            if upper_min_drop <= tolerance:
+                raise ValueError("insufficient energy decrease to miss mandatory residual checks")
 
 
 def _phase(updates: tuple[CoupledInferenceDiagnostics, ...], residual: bool) -> PhaseWork:
