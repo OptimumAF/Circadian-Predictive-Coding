@@ -45,8 +45,11 @@ def _arm(arm: Any, cases: int, window: int) -> dict[str, Any]:
             _quantity(arm[name], name)
     if arm["misroutes"] is not None and arm["misroutes"] > cases:
         raise ValueError("misroutes exceed the shared case count")
+    events = arm["label_events"]
+    if arm["labeled_cases"] == 0 and events is not None and events > 0:
+        raise ValueError("positive label events require at least one labeled case")
     # A missing intermediate count still leaves the known endpoints ordered.
-    previous = cases if arm["label_events"] is None else min(cases, arm["label_events"])
+    previous = cases if events is None else min(cases, events)
     for name in ("labeled_cases", "corrected_cases", "late_corrections"):
         if arm[name] is not None:
             if arm[name] > previous:

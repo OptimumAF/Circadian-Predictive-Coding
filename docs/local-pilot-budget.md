@@ -102,7 +102,7 @@ positive whole number of simulated seconds shared by the two arms.
 
 | Fields | Common definition for the two estimates |
 | --- | --- |
-| `label_events`, `labeled_cases` | Count human routing labels, including revisions, then distinct tickets with at least one label. Replaying a stored label adds no new label event. |
+| `label_events`, `labeled_cases` | Count human routing labels, including revisions, then distinct tickets with at least one label. When both counts are known, either both are zero or both are positive. Replaying a stored label adds no new label event. |
 | `corrected_cases`, `late_corrections` | Count distinct tickets with a human correction. The late subset first receives a correction after the service window closes. Use the same follow-up horizon for both arms. |
 | `misroutes` | Cases whose first route was wrong, including cases fixed later. Include manual fallback in both arms. |
 | `review_seconds` | Total person-seconds of review, correction and fallback work. Parallel reviewers contribute separately. |
