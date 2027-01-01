@@ -2673,3 +2673,75 @@ cover 18,504 closed episodes, 940 teacher actions, 451,584 policy
 actions, 23,040 updates, 772.28 seconds and 444,145,664 bytes of
 peak sampled process RSS. This test used fixed two-corner routes
 and a single early decoy. It did not use final layout D.
+
+### A decoy after pickup captures the only exit write (#683)
+
+The same balanced network that ignored pre-key locks in #680 stored a
+lock first seen **after** pickup on every trial. It then made the same
+choice for both possible exits in every pair. Reaching the correct exit
+on nearly half the trials concealed a complete loss of sensitivity to
+the true door.
+
+The [frozen schedule](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/683#issuecomment-8272788066)
+pairs each room with a version where a grey lock replaces one wall cell
+four steps across and one step south of the crossing. Synthetic checks
+found a sightline from one key in two earlier designs. The final routes
+put the keys four steps before the first corner, one step from the cue.
+The crossing and return lengths were (4, 7), (5, 7) and (4, 8). A
+five-step crossing with an eight-step return exceeded the 26-action cap.
+
+Each of 48 layouts had both cues, with both mirrors, key orders and
+exit sides represented in each geometry. We replayed the #677 training
+schedule and verified all 48 fits across seeds 64–75 and both turn
+splits before probing. The balanced and unweighted networks had the
+same 4,032 trainable parameters, original 7×7 camera and update budget.
+
+| Initial crossing view | Trials | Balanced | Unweighted | Exchanged write | Erased trace |
+|---|---:|---:|---:|---:|---:|
+| Wall | 1,152 | 1,144 | 880 | 0 | 28 |
+| Lock on same side as final choice | 576 | 0 | 12 | 572 | 14 |
+| Lock on opposite side | 576 | 572 | 440 | 0 | 14 |
+
+The lock's side is relative to the camera on the crossing. The final
+choice is relative to the camera after turning north. No door appeared
+through pickup. The decoy appeared on frames 9–13 and disappeared by
+the return. The real exit first appeared during forward movement on
+frame 15 or 16, six actions before the decision. Every opposite-exit
+pair had the same public observations and actions before this view
+(4,608 pairs across conditions).
+
+* On wall routes the balanced model wrote the true side at first sight
+  in all 1,152 trials. Seed 71 still tried to go straight eight times.
+  The other eleven seeds solved all 96 wall trials each.
+* With a decoy the balanced model wrote at frame 9, twelve or thirteen
+  actions before the decision. It chose the opposite side from that
+  write 1,144 times and went straight eight times. Exchanging the
+  write switched which half succeeded. Erasing the trace led to 1,096
+  straight-ahead choices in each condition.
+* Balanced success on held turn orders fell from 572/576 to 286/576.
+  The familiar-order counts were identical. Within held orders the
+  two training splits scored 286/288 and 0/288 on decoys. Seed 71
+  solved 22/48 held decoy trials and every other seed solved 24/48.
+* The unweighted control scored 250/576 held and 202/576 familiar
+  decoy trials. It wrote prematurely 912 times and never wrote in
+  240 trials. On walls it made 880 correctly sided first-frame writes,
+  32 late writes and 240 omissions. Of the paired decoy trials the
+  balanced model alone solved 132 and the control alone solved 12.
+
+All 9,216 evaluations preserved cue selection, pickup timing,
+realignment and both turns. Changing the cue or swapping the keys
+reversed pickup direction. The 5,540 failures timed out after a wrong
+junction action. Every success returned 0.1. This is a failure of
+post-pickup exit acquisition under the tested geometry. No final D
+layout was used.
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --post-pickup --describe
+python -B -m pytest -q tests/test_minigrid_post_pickup.py
+```
+
+The [single recorded run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/683#issuecomment-8273570889)
+used 9,288 closed episodes, 940 teacher actions, 236,544 policy
+actions, 23,040 updates, 431.29 seconds and 393,039,872 bytes peak
+sampled process RSS. Its exclusive output invocation is in the frozen
+schedule. A new invocation would repeat the work.

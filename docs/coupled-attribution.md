@@ -141,3 +141,99 @@ the native control consumes another 8 updates and must fit the declared local
 engineering allowance. Scientific changes to data, seeds, metrics, gates or work
 require a new prospective protocol. Keep negative and incomplete outcomes intact;
 do not tune the baseline or reuse final scores as selection data.
+
+## Matching dense training work on A/B/A
+
+The [original pilot](reports/coupled-attribution-20261014.md) gave each
+method the same updates. A coupled update evaluates gradients more often
+than a backpropagation (BP) update. [P2.6a](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/685)
+asks how the comparison changes when BP can spend the same number of
+dense matrix multiply-accumulates (MACs) in each phase.
+
+### Where the budget comes from
+
+For widths 2 → 12 → 8 → 1, a full gradient evaluation uses 128 MACs
+per row for forward predictions, 104 for propagation through the two
+hidden layers and 128 for weight gradients. Both kernels check their
+proposed parameters with one more evaluation before committing.
+
+| Method | Dense MACs per update per row | Updates per phase | Row uses | Dense MACs per phase |
+|---|---:|---:|---:|---:|
+| BP, one update per batch | 2 × 360 | 6 | 48 | 34,560 |
+| BP, matched dense work | 2 × 360 | 19 | 152 | 109,440 |
+| PC, neutral CPC or gated CPC | 120 + 6 × 360 | 6 | 48 | 109,440 |
+
+The coupled methods first initialize both hidden layers (120 MACs).
+Four inference steps, the relaxed gradient and the candidate check
+then use six full evaluations. The [kernel test](../tests/test_dense_work_kernels.py)
+counts calls in the actual training paths and checks tensor parity.
+
+The [fixed protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/685#issuecomment-8272880841)
+uses new synthetic inputs, one shared stream, three initialization seeds
+(101, 103, 107) and 149 trainable parameters per network. All arms start
+each seed with the same weights and biases. CPC also tracks activity and
+plasticity. Labels arrive immediately. Each phase presents six batches
+of eight unique examples. Matched BP uses each batch three times and
+takes one extra step on the sixth batch. Every update uses rate 0.03.
+The coupled learners use inference rate 0.2 and unit precisions.
+
+This matches **dense training MACs at phase boundaries**. Extra exposure,
+elementwise operations, state checks, chemistry and elapsed time differ.
+The setup changes topology and data from the original pilot. It cannot
+isolate a compute effect by comparing these scores with historical ones.
+
+### Outcome
+
+Matched BP had lower binary cross-entropy (BCE) than PC for each
+seed at each of the four main comparisons. The active gate slightly
+increased BCE relative to neutral CPC in all twelve paired comparisons.
+PC and neutral CPC had identical parameter digests after every update
+and identical scores. The gate had no demonstrated benefit here.
+
+Each cell gives mean BCE / accuracy over the three initializations.
+All arms began at 0.723858 / 0.5260 on A and 0.659648 / 0.6927 on B.
+We scored 64 fresh rows per context from detached snapshots only after
+all 15 training runs finished.
+
+| Method | A after A | B after A | A after B | B after B | A on return | B on return |
+|---|---|---|---|---|---|---|
+| BP | 0.664451 / 0.6094 | 0.638529 / 0.6406 | 0.663307 / 0.5781 | 0.611857 / 0.7188 | 0.607764 / 0.7240 | 0.610008 / 0.7292 |
+| Matched BP | 0.560116 / 0.8958 | 0.611305 / 0.7292 | 0.591064 / 0.6979 | 0.538274 / 0.8594 | 0.459621 / 0.9427 | 0.563088 / 0.7031 |
+| PC and neutral CPC | 0.694747 / 0.5833 | 0.649694 / 0.6562 | 0.694010 / 0.5469 | 0.633809 / 0.6979 | 0.664174 / 0.6094 | 0.632795 / 0.6354 |
+| Gated CPC | 0.695402 / 0.5781 | 0.649925 / 0.6562 | 0.694671 / 0.5469 | 0.634905 / 0.6927 | 0.667482 / 0.6042 | 0.633987 / 0.6406 |
+
+The scores vary substantially by seed. At seed 103 PC accuracy on
+returned A was just 0.0625. Matched BP improved A accuracy on return
+but lost ground on B. These are observations on one fixed data stream.
+
+| Method | Seed | A after A | A after B | B after B | A on return |
+|---|---:|---|---|---|---|
+| BP | 101 | 0.619376 / 0.8906 | 0.624369 / 0.7500 | 0.594926 / 0.8438 | 0.572935 / 0.9219 |
+| BP | 103 | 0.812161 / 0.0625 | 0.803351 / 0.1562 | 0.683013 / 0.5156 | 0.718532 / 0.3750 |
+| BP | 107 | 0.561815 / 0.8750 | 0.562200 / 0.8281 | 0.557632 / 0.7969 | 0.531824 / 0.8750 |
+| Matched BP | 101 | 0.523437 / 0.9688 | 0.569099 / 0.7500 | 0.514721 / 0.8594 | 0.434650 / 0.9531 |
+| Matched BP | 103 | 0.660815 / 0.7969 | 0.681253 / 0.5469 | 0.596750 / 0.9219 | 0.505528 / 0.9531 |
+| Matched BP | 107 | 0.496095 / 0.9219 | 0.522840 / 0.7969 | 0.503351 / 0.7969 | 0.438685 / 0.9219 |
+| PC and neutral CPC | 101 | 0.632803 / 0.8438 | 0.636913 / 0.7500 | 0.608169 / 0.8750 | 0.598518 / 0.9219 |
+| PC and neutral CPC | 103 | 0.872823 / 0.0625 | 0.869775 / 0.0625 | 0.724195 / 0.4219 | 0.832923 / 0.0625 |
+| PC and neutral CPC | 107 | 0.578614 / 0.8438 | 0.575342 / 0.8281 | 0.569064 / 0.7969 | 0.561083 / 0.8438 |
+| Gated CPC | 101 | 0.633870 / 0.8281 | 0.637663 / 0.7500 | 0.610033 / 0.8594 | 0.603590 / 0.9062 |
+| Gated CPC | 103 | 0.873393 / 0.0625 | 0.870464 / 0.0625 | 0.724774 / 0.4219 | 0.836186 / 0.0625 |
+| Gated CPC | 107 | 0.578943 / 0.8438 | 0.575885 / 0.8281 | 0.569907 / 0.7969 | 0.562671 / 0.8438 |
+
+### Checks and costs
+
+```powershell
+python -B -m scripts.run_coupled_dense_work --describe
+python -B -m pytest -q tests/test_coupled_dense_work.py tests/test_dense_work_kernels.py
+```
+
+The [recorded run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/685#issuecomment-8273571118)
+at `1b26e35f` completed 387 updates, 3,096 row uses, 648 latent steps,
+1,422 gradient evaluations, 4,250,880 dense training MACs and 120 score
+forwards. Measured duration was 0.141 seconds and peak sampled process
+RSS was 39,927,808 bytes. Summed training sections in arm order took
+16, 32, 30, 31 and 32 ms, including snapshots and hashing. These short
+times do not establish a speed advantage. The frozen command requires
+single-thread BLAS settings and a new exclusive output path. Repeating
+it spends another pilot budget.
