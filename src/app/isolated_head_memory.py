@@ -81,12 +81,7 @@ def run_process_isolated_fixed_width_memory(
     timeout_seconds: float = 120.0,
 ) -> ProcessIsolatedMemoryResult:
     """Measure one matched head per spawned child, without final-test access."""
-    matched._validate_fixed_width_capacity_config(config)
-    if not isfinite(timeout_seconds) or timeout_seconds <= 0.0:
-        raise ValueError("timeout_seconds must be positive finite seconds.")
-    if config.device not in {"cpu", "cuda"}:
-        raise ValueError("Process-isolated memory requires an explicit cpu or cuda device.")
-    protocol_id = memory_protocol_for_dataset(config)
+    protocol_id = preflight_isolated_memory(config, timeout_seconds=timeout_seconds)
     reports = {
         head_name: _run_one_head_process(config, head_name, timeout_seconds)
         for head_name in HEAD_NAMES
@@ -100,6 +95,16 @@ def run_process_isolated_fixed_width_memory(
         config=config,
         reports=reports,
     )
+
+
+def preflight_isolated_memory(config: ResNet50BenchmarkConfig, *, timeout_seconds: float) -> str:
+    """Return the admitted protocol before launching workers or loading examples."""
+    matched._validate_fixed_width_capacity_config(config)
+    if not isfinite(timeout_seconds) or timeout_seconds <= 0.0:
+        raise ValueError("timeout_seconds must be positive finite seconds.")
+    if config.device not in {"cpu", "cuda"}:
+        raise ValueError("Process-isolated memory requires an explicit cpu or cuda device.")
+    return memory_protocol_for_dataset(config)
 
 
 def memory_protocol_for_dataset(config: ResNet50BenchmarkConfig) -> str:

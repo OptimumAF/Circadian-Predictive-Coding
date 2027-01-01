@@ -3,6 +3,11 @@
 The manifest is derived from a validation-only tuning result before final
 test is opened. Fixed-data, wall-time, and isolated-memory observations stay
 separate, and every declared confirmation seed is retained.
+
+After verifying the manifest digest, the runner checks the mandatory isolated
+memory configuration before fixed-data training can open final examples. For
+local CIFAR-10 this checks only the two cache file markers. Each isolated run
+checks again before spawning because the cache can change during training.
 """
 
 from __future__ import annotations
@@ -23,6 +28,7 @@ CONFIRMATION_MANIFEST_PROTOCOL = "vision_matched_head_confirmation_manifest_v1"
 REPEATED_CONFIRMATION_PROTOCOL = "vision_matched_head_repeated_confirmation_v1"
 CONFIRMATION_SCOPES = ("fixed_data_epoch", "fixed_wall_time", "isolated_capacity_memory")
 METRIC_NAMES = ("accuracy", "cross_entropy")
+MEMORY_TIMEOUT_SECONDS = 60.0
 
 
 @dataclass(frozen=True)
@@ -179,6 +185,8 @@ def run_repeated_confirmation(
 ) -> RepeatedConfirmationResult:
     """Run every declared seed in each scope, without test-based choices."""
     _validate_manifest(manifest)
+    combined = _combine_selected_config(manifest)
+    isolated.preflight_isolated_memory(combined, timeout_seconds=MEMORY_TIMEOUT_SECONDS)
     candidates = _candidate_map(manifest.selected_heads)
     fixed_data = tuning.run_matched_head_tuning(
         manifest.base_config,
@@ -188,7 +196,6 @@ def run_repeated_confirmation(
     )
     _verify_fixed_data(manifest, fixed_data)
 
-    combined = _combine_selected_config(manifest)
     wall_time = tuple(
         matched.run_three_head_fixed_feature_wall_time_benchmark(
             replace(combined, seed=seed, epochs=manifest.wall_time_epoch_cap),
@@ -202,7 +209,7 @@ def run_repeated_confirmation(
     capacity_memory = tuple(
         isolated.run_process_isolated_fixed_width_memory(
             replace(combined, seed=seed),
-            timeout_seconds=60.0,
+            timeout_seconds=MEMORY_TIMEOUT_SECONDS,
         )
         for seed in manifest.confirmation_seeds
     )
