@@ -109,4 +109,37 @@ and both `outputs` by name, `bytes` and `sha256`. Match the 33 `inputs`
 to the support identities. Keep six `result_pins` separate. Preserve
 partial files. Ordinary refusals exit 2. Retry in a fresh directory.
 
+## Verified support records
+
+The two passes each checked 659,236 bytes across 33 records. A separate
+readback matched the six rows, three shared review chains and four
+preserved failures. Result identities came from the register. The
+original result checks and their separate limits still apply.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `receipts.csv` | 1,334 | `98ca0b88b09549e6806dcb080c6cc2fc6e9ba84c287d620af0ea7e3c452d3f51` |
+| `index.md` | 1,189 | `b11be69a26d008f4ae5268ac1a9884194e7fc3b1e249552bb6e0342459eb7811` |
+| `manifest.json` | 5,851 | `eec76b2a8be744acc951d22957a25738885e8eb68792201b9848c584a9678444` |
+
 ## Verified operation receipts
+
+### From operation to handoff
+
+Use the zero-based row numbers in the 190-entry `paths.csv` register.
+Each pair shares its validation, acceptance and handoff records.
+The six result files stayed unopened. Their SHA-256 values identify
+registered outputs. Matching repeats add no independent seeds.
+
+| Family | Attempt | Operation | Result | Validation | Acceptance | Handoff | Worker (s) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| derived-confirmation-findings | original | 82 | 81 | 88 | 78 | 79 | 4.720100799997454 |
+| derived-confirmation-findings | repeat | 85 | 84 | 88 | 78 | 79 | 4.632359900002484 |
+| derived-development-findings | original | 102 | 103 | 89 | 94 | 91 | 6.517757899986464 |
+| derived-development-findings | repeat | 96 | 97 | 89 | 94 | 91 | 6.508771300010267 |
+| derived-confirmation-activity | original | 76 | 77 | 65 | 68 | 66 | 8.002418600008241 |
+| derived-confirmation-activity | repeat | 70 | 71 | 65 | 68 | 66 | 7.951370299997507 |
+
+Worker seconds cover the saved derivation. Parent times and original
+training costs have different scopes. The failed development and activity
+checks remain separate, as does the earlier outcome-cost timeout.
