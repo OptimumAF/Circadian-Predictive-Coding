@@ -17,8 +17,9 @@ by the update. Protocol, data-role, and fairness definitions are in
 `docs/evaluation-protocols.md`. ADR-0021 records the P2.2 decision to
 preserve and label the existing diagnostics. P2.3 finite-difference and
 test-only autograd checks are recorded in `tests/test_local_gradient_contracts.py`;
-P2.6 restricts attribution to the verified shallow control, while the
-unimplemented shared deeper formulation remains P2.6a in `DEVELOPMENT_PLAN.md`.
+P2.6 restricts the historical NumPy control to one hidden layer. The
+[separate coupled learners](#p26a-shared-deeper-updates-and-comparison-limits)
+implement a shared deeper objective. Matching the benchmark remains open.
 
 ## Notation and common conventions
 
@@ -438,6 +439,31 @@ ordinary PC as `numpy_pc_all_latent_fixed_prior_v1` and circadian PC as
 `numpy_circadian_final_latent_feedforward_prior_v1`; deeper runs are labeled
 `numpy_deeper_unmatched_descriptive_v1`. This does not change either update.
 
+## P2.6a shared deeper updates and comparison limits
+
+The opt-in [binary energy](coupled-predictive-coding.md) recomputes each
+prediction from the current lower latent. PC and circadian PC (CPC) update
+all hidden latents simultaneously, then hold them fixed for the parameter
+step. The [neutral control](coupled-neutral-control.md) preserves the actual
+chemistry path while setting each plasticity gate to one. It matches PC
+parameters, energies and predictions over four tested updates at one, two
+and four hidden layers. The legacy algorithm and scope IDs above still apply
+to their original learners.
+
+The [energy checks](../tests/test_coupled_energy.py) compare partials against
+central differences and a test-only Torch oracle. The [inference checks](../tests/test_coupled_inference.py)
+verify simultaneous updates on short decreasing prefixes and refusal of
+unsafe proposals under the [bounded policy](coupled-bounded-inference.md).
+These checks concern local derivatives and finite trajectories. They give
+no general convergence guarantee or evidence of faster learning.
+
+[P2.6a](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/29)
+still requires a deeper comparison with equal data, initialization, capacity
+and work. The [fixed-kernel calculation](coupled-attribution.md#can-rescheduling-alone-match-both-costs)
+shows why matching dense matrix counts by repeating BP batches changes row
+exposure. The [observed comparison](coupled-attribution.md#outcome) found
+higher BCE with active gating than with neutral CPC in every main pair.
+
 ## P2.7 cross-backend boundary
 
 In the float64 one-hidden binary/two-class gauge,
@@ -467,10 +493,6 @@ These guards reject specified local numerical failures; they do not assert
 arbitrary-rate convergence or complete broader evaluation, hardware,
 checkpoint, or prospective seed/source/runtime admission gates.
 
-The remaining mathematical extension is:
-
-- **P2.6a:** Specify and verify a common deeper formulation before claiming
-  matched deeper NumPy attribution. P2.6 currently limits the comparison
-  scope while preserving existing numerical algorithms.
-
-No numerical or benchmark result changes are made by this specification.
+The [deeper comparison](#p26a-shared-deeper-updates-and-comparison-limits)
+remains open under its original matching requirements. The shared objective
+and local checks leave the historical algorithms and results intact.

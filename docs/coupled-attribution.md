@@ -182,6 +182,60 @@ elementwise operations, state checks, chemistry and elapsed time differ.
 The setup changes topology and data from the original pilot. It cannot
 isolate a compute effect by comparing these scores with historical ones.
 
+### Can rescheduling alone match both costs?
+
+**No.** At the same 48 row uses, each coupled arm spends 74,880 more dense
+training MACs than BP. To reach the coupled budget, BP processes those same
+48 examples another 104 times in total. The two controls answer different
+questions for
+[P2.6a](learning-mathematics.md#p26a-shared-deeper-updates-and-comparison-limits).
+
+Count a row once each time it participates in a completed training update,
+including a repeated presentation. Fix the same dense topology, positive
+integer widths, at least one hidden layer, one binary output and a fixed
+number `k` of simultaneous inference steps in 1–10,000. For the
+[BP](../src/core/matched_backprop.py) and [coupled](../src/core/coupled_energy.py)
+kernels, let each weight matrix contribute its number of entries per row.
+Let `F` sum all these sizes, `H` omit the output matrix and `P` omit the
+first matrix. Both kernels propagate only as far as the first hidden layer.
+One full evaluation costs `E = F + P + F` for predictions, backward signals
+and weight gradients.
+
+BP evaluates the current and candidate parameters. The
+[coupled update](../src/core/coupled_predictive_coding.py) pays for hidden
+initialization, each latent step, the relaxed gradient and the candidate
+check. Neutral and active gates add no dense matrix products.
+
+```text
+BP per row       b = 2E
+Coupled per row  c = H + (k + 2)E
+Equal row uses   n*c - n*b = n*(H + k*E) > 0 for n > 0
+```
+
+The cost is linear in the number of rows, so regrouping or reordering
+batches cannot remove the gap. For equal dense work, `b * n_bp = c * n_pc`.
+Divide through by `g = gcd(b, c)`. Since the reduced factors are coprime,
+every positive integer solution is a multiple of `(c/g, b/g)`. These are row
+counts. When both methods use the same fixed batch size, the reduced ratio
+also gives the smallest positive **update** counts. Divisibility alone says
+nothing about preserving the order or multiplicity of individual examples.
+
+For the table above, `b = 720`, `c = 2280` and `g = 120`. The smallest pair is
+19 BP rows to six coupled rows. With batches of eight, the scheduled 19 and
+six updates scale this to 152 and 48 row uses respectively.
+
+Run the [integer check](../scripts/check_coupled_work_feasibility.py) with
+`python -B -m scripts.check_coupled_work_feasibility`. It checks all five
+phase ledgers using the declared shape, step count and schedules.
+The [arithmetic fixtures](../tests/test_coupled_work_feasibility.py) include
+other depths and corrupted ledgers. The calculation requires no training,
+data generation or saved score.
+
+This proof covers successful fixed-step updates in the existing kernels.
+It excludes aborted work, adaptive stopping, padding, changes to the
+algorithms, evaluation, chemistry, elementwise operations, memory traffic
+and timing. It establishes no equality of total cost or causal attribution.
+
 ### Outcome
 
 Matched BP had lower binary cross-entropy (BCE) than PC for each
