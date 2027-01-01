@@ -115,8 +115,7 @@ def test_should_release_the_borrowed_owner_and_batches_with_the_full_receipt_liv
     lane = Scenario(monkeypatch)
     borrowed = [ref(item) for item in (lane.owner, *lane.first, *lane.second)]
     completed = lane.run()
-    lane.owner = None
-    lane.first = lane.second = ()
+    del lane.owner, lane.first, lane.second
     assert all(reference() is None for reference in borrowed)
     assert lane.pair.receipt is completed
     assert not hasattr(lane.pair, "__dict__")
