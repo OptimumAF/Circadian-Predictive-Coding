@@ -19,7 +19,6 @@ from src.app import toy_execution_budget as budgets
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.action_memory import ActionMemoryPolicy
 from src.core.minigrid_invariant_encoding import INVARIANT_HISTORY_ENCODING_ID
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_evaluation import DiscreteEnvironment, Environment
 from test_minigrid_invariant_training import training_packets
 from test_torch_feature_rehearsal_pilot import Sampler, forbidden
@@ -37,8 +36,7 @@ def learner(method="pc", **options):
 
 
 @pytest.fixture
-def case(monkeypatch):
-    torch = require_torch()
+def case(torch, monkeypatch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

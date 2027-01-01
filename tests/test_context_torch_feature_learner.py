@@ -13,7 +13,6 @@ from src.app.coupled_attribution import AttributionBatch, AttributionStream, _sa
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.learner_ports import TrainingUpdateFailed
 from src.core.minigrid_context_encoding import context_public_history
-from src.shared.torch_runtime import require_torch
 from test_invariant_torch_feature_learner import data
 from test_torch_feature_learner import NAMES, assert_tree, tensors
 
@@ -31,8 +30,7 @@ def projected(x):
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_should_match_both_native_heads_full_state_and_owned_continuation(method):
-    torch = require_torch()
+def test_should_match_both_native_heads_full_state_and_owned_continuation(torch, method):
     global_rng, numpy_rng = torch.get_rng_state().clone(), pickle.dumps(np.random.get_state())
     selected = policy(method)
     owner = port.ContextTorchFeatureLearner(selected)
@@ -85,8 +83,7 @@ def test_should_match_both_native_heads_full_state_and_owned_continuation(method
     assert pickle.dumps(np.random.get_state()) == numpy_rng
 
 
-def test_should_match_all_initial_parameters_and_keep_pc_neutral_parameter_paths_exact():
-    torch = require_torch()
+def test_should_match_all_initial_parameters_and_keep_pc_neutral_parameter_paths_exact(torch):
     owners = {method: port.ContextTorchFeatureLearner(policy(method)) for method in METHODS}
     base = owners["bp"].snapshot_state().heads[0]
     for owner in owners.values():
@@ -107,6 +104,7 @@ def test_should_match_all_initial_parameters_and_keep_pc_neutral_parameter_paths
 @pytest.mark.parametrize(
     "fault", ["encoding", "head_policy", "missing", "counter", "extra", "failure", "tensor"]
 )
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_corrupt_complete_snapshot_before_native_staging(monkeypatch, fault):
     owner = port.ContextTorchFeatureLearner(policy())
     saved = owner.snapshot_state()
@@ -131,6 +129,7 @@ def test_should_refuse_corrupt_complete_snapshot_before_native_staging(monkeypat
 
 
 @pytest.mark.parametrize("fault", ["mixed", "grid", "labels", "dtype", "nan", "target_type"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_entire_bad_batch_before_native_model_or_call(monkeypatch, fault):
     owner = port.ContextTorchFeatureLearner(policy())
     before = owner.snapshot_state()
@@ -154,8 +153,9 @@ def test_should_refuse_entire_bad_batch_before_native_model_or_call(monkeypatch,
 
 
 @pytest.mark.parametrize("fault", ["raise", "input", "source", "counter", "replacement", "caller"])
-def test_should_keep_paid_failed_attempt_and_known_prefix_then_refuse_erasure(monkeypatch, fault):
-    torch = require_torch()
+def test_should_keep_paid_failed_attempt_and_known_prefix_then_refuse_erasure(
+    torch, monkeypatch, fault
+):
     owner = port.ContextTorchFeatureLearner(policy())
     x, y = data()
     owner.train_batch(x[[1]], y[[1]])
@@ -202,7 +202,7 @@ def test_should_keep_paid_failed_attempt_and_known_prefix_then_refuse_erasure(mo
 
 
 @pytest.mark.parametrize("fault", ["source", "staged"])
-def test_should_refuse_prediction_side_effects_and_keep_bounded_failure(monkeypatch, fault):
+def test_should_refuse_prediction_side_effects_and_keep_bounded_failure(torch, monkeypatch, fault):
     owner = port.ContextTorchFeatureLearner(policy())
     before, actual = owner.snapshot_state(), TorchFeatureLearner.predict
     x, _ = data()
@@ -212,7 +212,7 @@ def test_should_refuse_prediction_side_effects_and_keep_bounded_failure(monkeypa
         if fault == "source":
             owner._state.heads[1].head_state[NAMES[0]].zero_()
         else:
-            with require_torch().no_grad():
+            with torch.no_grad():
                 native._head.weight_hidden_output.add_(1)
         return values
 
@@ -224,6 +224,7 @@ def test_should_refuse_prediction_side_effects_and_keep_bounded_failure(monkeypa
     assert _same_value(owner.snapshot_state().heads, before.heads)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_compose_original_delay_one_training_without_mutating_source_actor_or_rng():
     source = port.ContextTorchFeatureLearner(policy())
     before = source.snapshot_state()
@@ -255,6 +256,7 @@ def test_should_compose_original_delay_one_training_without_mutating_source_acto
     assert _same_value(stream._runtime.actor.snapshot_state().state, before)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_keep_disposable_fresh_probe_separate_from_source_and_checkpoint():
     from src.app.fresh_task_probe import run_fresh_task_probe
 

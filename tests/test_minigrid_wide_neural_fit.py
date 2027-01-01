@@ -27,7 +27,6 @@ from src.adapters.invariant_torch_feature_learner import (
 from src.adapters.torch_feature_learner import TorchFeatureLearner, TorchFeaturePolicy, TORCH_CE_ID
 from src.core.demonstration_episode import episode_arrays
 from src.core.resnet50_variants import TORCH_PC_ENERGY_ID
-from src.shared.torch_runtime import require_torch
 from test_minigrid_constructive_fit import assert_raw_scores, capture_stream
 from test_minigrid_train_fit_bounds import histories, raw_sources
 from test_torch_feature_learner import assert_tree, tensors
@@ -106,9 +105,8 @@ def test_should_admit_only_complete_original_train_sources_before_resources(
 
 @pytest.mark.parametrize("method", METHODS)
 def test_should_train_two_native_passes_and_score_only_detached_checkpoints(
-    monkeypatch, tmp_path, method
+    torch, monkeypatch, tmp_path, method
 ):
-    torch = require_torch()
     captured = capture_stream(monkeypatch)
     sources = histories()
     before = pickle.dumps(sources)
@@ -199,8 +197,7 @@ def test_should_train_two_native_passes_and_score_only_detached_checkpoints(
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_should_preserve_complete_owned_fork_and_refuse_forged_wide_checkpoints(method):
-    torch = require_torch()
+def test_should_preserve_complete_owned_fork_and_refuse_forged_wide_checkpoints(torch, method):
     source = fit._learner(wide_method=method)
     assert isinstance(source, InvariantTorchFeatureLearner)
     initial = source.snapshot_state()
@@ -259,6 +256,7 @@ def test_should_preserve_complete_owned_fork_and_refuse_forged_wide_checkpoints(
     assert_tree(torch, source.snapshot_state(), trained)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_preserve_native_prefix_when_a_completed_bp_return_is_lost(monkeypatch):
     train = TorchFeatureLearner.train_batch
 

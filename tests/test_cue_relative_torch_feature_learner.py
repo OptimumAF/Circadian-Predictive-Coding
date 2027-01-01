@@ -36,7 +36,6 @@ from src.core.minigrid_cue_relative_encoding import (
 from src.core.minigrid_invariant_encoding import INVARIANT_HISTORY_ENCODING_ID
 from src.app.coupled_attribution import AttributionBatch, AttributionStream
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.shared.torch_runtime import require_torch
 from test_invariant_torch_feature_learner import data
 from test_minigrid_invariant_encoding import change_pixel
 from test_torch_feature_learner import NAMES, assert_tree, tensors
@@ -65,12 +64,11 @@ def projected(features):
 
 
 @pytest.fixture(scope="module")
-def torch():
-    value = require_torch()
-    value.set_num_threads(1)
-    if value.get_num_interop_threads() != 1:
-        value.set_num_interop_threads(1)
-    return value
+def torch(torch):
+    torch.set_num_threads(1)
+    if torch.get_num_interop_threads() != 1:
+        torch.set_num_interop_threads(1)
+    return torch
 
 
 @pytest.fixture(scope="module")

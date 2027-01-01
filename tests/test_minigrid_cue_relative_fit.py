@@ -30,7 +30,6 @@ from src.core.categorical_input_bounds import categorical_input_bounds
 from src.core.minigrid_cue_relative_encoding import CUE_RELATIVE_HISTORY_ENCODING_ID
 from src.core.minigrid_invariant_encoding import canonicalize_public_history
 from src.core.minigrid_public_history import encode_public_history_episode
-from src.shared.torch_runtime import require_torch
 from test_minigrid_constructive_fit import assert_raw_scores, capture_stream
 from test_minigrid_train_fit_bounds import histories, raw_sources
 from test_torch_feature_learner import assert_tree
@@ -294,9 +293,8 @@ def test_should_dispatch_raw_saved_sources_to_only_explicit_constructive_recipe(
 
 
 def test_should_run_two_relative_updates_and_read_fixed_points_through_original_stream(
-    monkeypatch, observed_native_work
+    torch, monkeypatch, observed_native_work
 ):
-    torch = require_torch()
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

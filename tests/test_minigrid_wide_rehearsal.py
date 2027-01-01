@@ -26,7 +26,6 @@ from src.app.actor_shadow import ActorShadowRuntime
 from src.app import toy_execution_budget as budgets
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.experience import LogicalClock
-from src.shared.torch_runtime import require_torch
 from test_minigrid_distinct_probe import raw_probe_data
 from test_minigrid_invariant_learnability import train_sources
 from test_minigrid_joint_catalogue_route import METHODS
@@ -47,8 +46,7 @@ def no_native_work(monkeypatch):
 
 
 @pytest.fixture(scope="module")
-def native_sources():
-    torch = require_torch()
+def native_sources(torch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)
@@ -85,10 +83,11 @@ def build(source, wake, replay, **options):
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_should_admit_original_h32_without_learning_or_renewing_budgets(native_sources, method):
+def test_should_admit_original_h32_without_learning_or_renewing_budgets(
+    torch, native_sources, method
+):
     source = native_sources[method]
     initial = source.snapshot_state()
-    torch = require_torch()
     rng = torch.get_rng_state().clone(), pickle.dumps(np.random.get_state()), random.getstate()
     wake, replay = sessions()
     authority = (
@@ -128,6 +127,7 @@ def test_should_admit_original_h32_without_learning_or_renewing_budgets(native_s
     assert len(helper.report["fixed_bank"]["episode_ids"]) == 2
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_preserve_h8_default_builder_behavior_exactly():
     source = InvariantTorchFeatureLearner(
         InvariantTorchFeaturePolicy(TorchFeaturePolicy("bp", 296, 8, 17, num_classes=7))
@@ -196,6 +196,7 @@ def test_should_refuse_implicit_or_mismatched_width(native_sources, wide):
         {"inference_learning_rate": 0.05},
     ],
 )
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_other_h32_native_recipes_before_replay(changed):
     policy = replace(TorchFeaturePolicy("bp", 296, 32, 17, num_classes=7), **changed)
     source = InvariantTorchFeatureLearner(InvariantTorchFeaturePolicy(policy))
