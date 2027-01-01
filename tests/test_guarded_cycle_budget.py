@@ -50,7 +50,7 @@ def test_ninth_packet_stop_preserves_first_guard_and_original_charges(monkeypatc
     lane = make_guarded(monkeypatch)
     cycle = lane.cycle
     train = lane.train
-    observed = []
+    observed: list[int] = []
     checked = []
     fault = RuntimeError("inert sink failed")
 

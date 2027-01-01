@@ -24,7 +24,10 @@ train through them. Serving may share the gate. Follow the
 [width, replay and RSS limits](feedback-packet-writer.md#binding-and-chronology).
 Use one monotonic nanosecond clock. Set the exclusive deadline after the
 origin and at most 311 seconds from it. Each callback spends time against
-that same deadline.
+that same deadline. Before each observation and poll and on both sides
+of each guard, the cycle reconciles TRAIN admissions, deferrals, updates
+and replay charges against the work it owns. A mismatch stops the writer.
+These checks cannot prevent concurrent use by an untrusted caller.
 
 ## Follow one packet through the guard
 
