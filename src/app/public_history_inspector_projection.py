@@ -31,6 +31,8 @@ _MODES = {
 }
 _NEURAL = ["bp", "pc", "neutral_cpc", "gated_cpc"]
 _POINTS = [0, 2, 4, 6, 8]
+# The longest producer path records a failure and three separate readback errors.
+_MAX_GLOBAL_ERRORS = 4
 _TRAIN_CONTEXTS = {f"{context}-{cue}" for context in "ABC" for cue in ("red", "blue")}
 _MEMORY_POLICY = dict(
     method="observation_memory",
@@ -434,6 +436,26 @@ def _history_work(slot: dict[str, Any], complete: bool) -> None:
         )
 
 
+def _live_summaries(row: dict[str, Any], probe_only: bool, complete: bool) -> None:
+    # The saved chart reads partial runs too. Keep the original clocks and gaps.
+    outcomes = _records(row.get("live_outcomes"), "live summaries", len(_POINTS))
+    if probe_only:
+        _require(not outcomes, "probe-only protocol cannot contain live summaries")
+        return
+    indices = [_count(point.get("updates"), "live summary update", 8) for point in outcomes]
+    _require(
+        all(value in _POINTS for value in indices) and indices == sorted(set(indices)),
+        "invalid live summary checkpoint order",
+    )
+    if complete:
+        _require(indices == _POINTS, "complete live run omits original summaries")
+        for summary in outcomes:
+            _require(
+                all(summary.get(key) is not None for key in ("success_rate", "mean_return")),
+                "complete live summary omits measurements",
+            )
+
+
 def _live_slots(row: dict[str, Any], pointer: str, complete: bool) -> list[dict[str, Any]]:
     slots = _records(row.get("live_episodes"), "live episodes", 30)
     expected = [(point, context, cue) for point in _POINTS for context in "ABC" for cue in (1, -1)]
@@ -481,16 +503,6 @@ def _live_slots(row: dict[str, Any], pointer: str, complete: bool) -> list[dict[
             len(slots) == 30 and row.get("live_sessions_started") == 30,
             "complete live run omits planned actual episodes",
         )
-        outcomes = _records(row.get("live_outcomes"), "live summaries", 5)
-        _require(
-            [point.get("updates") for point in outcomes] == _POINTS,
-            "complete live run omits original summaries",
-        )
-        for summary in outcomes:
-            _require(
-                all(summary.get(key) is not None for key in ("success_rate", "mean_return")),
-                "complete live summary omits measurements",
-            )
         work = _optional_object(row.get("live_work"), "live work")
         _require(
             work.get("sessions_started") == 30 and work.get("session_construction_attempts") == 30,
@@ -558,18 +570,27 @@ def project_public_history_report(
         and observed_methods == [method for method in methods if method in observed_methods],
         "invalid, duplicate or reordered public-history methods",
     )
+    errors = report.get("global_errors")
+    if errors is not None:
+        _require(
+            type(errors) is list
+            and len(errors) <= _MAX_GLOBAL_ERRORS
+            and all(type(message) is str for message in errors),
+            "invalid public-history global errors",
+        )
     if complete:
         _require(
             observed_methods == methods and report.get("collected_episodes") == 8,
             "complete report omits methods or collection",
         )
-        _require(report.get("global_errors") == [], "complete report retains global failures")
+        _require(errors == [], "complete report retains global failures")
     projected = []
     for index, row in enumerate(rows):
         _require(_status(row.get("status")), "invalid run status")
         done = row["status"] == "complete"
         _require(not complete or done, "complete report has unfinished runs")
         _training(row, mode != "matched_live", done)
+        _live_summaries(row, mode == "memory_probe", done)
         pointer = f"/runs/{index}"
         if mode == "memory_probe":
             _require(
