@@ -25,6 +25,9 @@ python -B -m pytest -q tests/test_minigrid_action_replay.py tests/test_minigrid_
 if ($LASTEXITCODE) { throw 'Replay tests failed' }
 ```
 
+If the size or hash differs, stop and record the revision and observed
+values. Preserve both the input and the expected digest while investigating.
+
 ## Check the installed command
 
 Use a clean disposable checkout and a fresh output directory on the build
@@ -66,6 +69,22 @@ if ($x.episodes -ne 788 -or $x.actions -ne 10100 -or
 Get-Content scores.txt
 ```
 
+## Which wheel passed on Windows?
+
+The [#721 installation receipt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/721#issuecomment-8277063658)
+covers the development wheel built from `d6877a2a`. The first terminal session
+ended for an unknown reason. The follow-up reused that wheel in a clean Windows
+Python 3.11 environment with NumPy 2.4.6. The installed command verified all
+788 episodes and 10,100 actions. The checkout and installed trajectory files
+matched the digest above.
+
+[#733](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/733) changed the
+[training options](minigrid-key-door.md#fresh-reward-study-after-recorded-replay).
+[#871](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/871) updated the
+[bundled guide](../examples/minigrid_reward_replay/README.md). The earlier
+`--describe` receipt covers the training command at `d6877a2a` only. Record
+each new wheel's own digest even when the trajectories match.
+
 ## Interpret the results
 
 Both arms missed every sampled B and C_train episode. Each solved 50 of 136
@@ -84,6 +103,8 @@ it from learning and model selection. Room D remains sealed.
 See the [decision record](adr/ADR-0642-offline-reward-replay.md) and
 [model card](model-card.md#recorded-minigrid-reward-comparison).
 Record failures and the exact revision tested on [#739](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/739).
-Before a release, check the candidate's own CI, review status and
-[remaining validation work](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/33).
+Before a release, use the [release checklist](RELEASING.md#verify-the-candidate-revision)
+to check manual CI and approvals for this revision. Track
+[remaining validation work](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/33)
+separately.
 Passing this recipe alone establishes only recorded replay and installation.

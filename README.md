@@ -5076,8 +5076,10 @@ For a clean wheel check, follow the [PowerShell candidate instructions](docs/rew
 They use Python 3.11 and run the installed command outside the checkout.
 The [Windows base install](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/33#issuecomment-7386380984)
 verified the earlier memory demo after a [staging limit failure](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/33#issuecomment-7386351209).
-[Issue #721](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/721) tracks verification of the
-installed reward replay separately.
+The [Windows reward replay check](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/721#issuecomment-8277063658)
+used a clean Python 3.11 environment and the wheel built from `d6877a2a`.
+The installed command verified all 788 episodes. See the
+[release checklist](docs/RELEASING.md#verify-the-candidate-revision) for later builds.
 
 The audited Windows CPU `.venv` uses Python 3.14.7, NumPy 2.4.6,
 Torch 2.14.0+cpu and torchvision 0.29.0+cpu. Original Python 3.11
