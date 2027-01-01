@@ -83,6 +83,54 @@ The diagnostic ID is `torch_recurrent_demo_replay_truncated_ce_mean_v1` even
 for a covering span. It identifies the definition and the finite pre-update
 mean. Preserve span, packet identity and counters externally with the charge.
 
+## Check the scalar prediction for one demonstration
+
+The [three-row reference](../tests/truncated_demo_oracle.py) in
+[issue #1130](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1130)
+uses the [reward fixture](../tests/truncated_reward_oracle.py) for its seven
+starting parameters, prior velocity, inputs (1/2, −1/4, 3/4) and actions
+(0, 1, 0). Here each demonstrated action has weight **1/3**. Do not copy
+the reward objective or its discount.
+
+The scalar `demo_oracle(span)` accepts only the built-in integers 1, 2 and 3.
+Start with `h = 0`. For each input `x`, set `h = tanh(wi*x + wr*h + bh)`
+and score both actions from that state. Compare the three post-row states,
+both probabilities per row and the pre-update mean negative log probability
+of the recorded actions. These values and all four output gradients should
+agree across spans. Only the credit path changes.
+
+| Span | Window lengths | Rows starting with detached history (zero-based) |
+| --- | --- | --- |
+| 1 | 1, 1, 1 | 1 and 2 |
+| 2 | 2, 1 | 2 |
+| 3 | 3 | None |
+
+The reverse pass drops the gradient coming from a later window. The local
+recurrent-weight derivative still uses the previous hidden value. In the
+[independent difference check](../tests/test_truncated_demo_derivatives.py),
+hold each incoming boundary value at its unperturbed value for **both**
+signs of a single-cell perturbation of size `2**-17`. Recomputing that state
+from a changed prefix would restore the credit path the cut removed.
+The absolute tolerances are `1e-9` for derivatives and `1e-14` for hidden
+states and loss, with zero relative tolerance.
+
+Read `gradients`, `velocity` and updated `parameters` in order
+`wi, wr, bh, wo0, wo1, bo0, bo1`. For each cell, add half the prior velocity
+to the gradient and subtract one eighth of that new velocity from the
+starting parameter. The [reduction checks](../tests/test_truncated_demo_reduction.py)
+distinguish the three-row mean from dropping the tail or averaging window
+means equally.
+
+The proposed 12 cases allow six valid reference calls across the two modules.
+Each call visits three rows forward and three in reverse. The derivative
+check adds 45 independent three-row passes, three to record boundary values
+and 42 for the 21 central differences. Eight invalid spans must stop before
+arithmetic.
+
+The scalar comparison grants no native execution. It cannot establish
+adapter parity, publication, memory savings or learning. The
+[failed exit check](truncated-reward-momentum.md) remains spent.
+
 ## Refusal and cost
 
 An invalid selection, span or learner geometry cannot consume a replay row.
