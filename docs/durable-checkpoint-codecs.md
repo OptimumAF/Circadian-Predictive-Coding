@@ -4,6 +4,30 @@ R3.5b2e1 implements a complete bounded **backprop model snapshot component**.
 Full R3.5b2e checkpoint/recovery acceptance remains open. No disk restore or
 completed native work is admitted by these functions.
 
+## Paused sharing observations
+
+[SharingCheckpointCodec](../src/adapters/sharing_checkpoint_codec.py) records
+a detached observation of a paused gate with zero serving requests and no
+active trainer. A retention hold also appears as a pause in a public snapshot.
+A resource probe can be pending. A live capture still needs an independent
+check of ownership, explicit pause and quiescence. Reading this record creates
+no gate, callbacks, locks, admission rights or restart authority.
+
+The fixed 144-byte big-endian format uses the eight-byte tag `CPCGATE1` for
+those three observed flags, then 32 bytes each for source and policy digests.
+Nine eight-byte counters store the serving limit, update quota, per-poll limit,
+paid updates and counts for `paused`, `resource_unavailable`, `serving_active`,
+`training_active` and `work_quota`, in that order. Each counter is between zero
+and 2⁶³ − 1. A zero deferral count means the key was absent. Fixed slots
+make the required byte allowance known before encoding or decoding. A
+two-attempt request can hit quota with one slot still free.
+
+Supply original limits, binding and content digest independently of the record.
+For an in-memory round trip with synthetic inputs see the
+[gate tests](../tests/test_sharing_checkpoint_codec.py). They also exercise
+rejection of altered counters, malformed types and insufficient byte budgets.
+This consistency check cannot establish provenance or freshness.
+
 ## Structure and responsibilities
 
 ```text
@@ -106,7 +130,7 @@ ownership certification. Dynamic values and alias edges require explicit tests.
 | Lifecycle / copy ledger | Original policy/budget/sharing limits, admitted bytes, last tick/seconds, failure/retention fault, auxiliary start, lifetime charged copies and limits, all observed payload groups. Resource/callback/clock/sampler/progress/locks and original lineages remain independent. | No durable lifecycle snapshot exists; introduce it before composite codec. |
 | Holder registry / retention | Total lifetime enrollments, original limits, holder kind/readiness/enrollment and every model/inbox/snapshot/auxiliary reference edge. Driver original creation/start, limits/state/polls/purges/attempts/pending/error; live thread/events/leases are independent and cannot restart from counters alone. | Metadata snapshots omit references and original live authority. Explicit owner reconstruction/refusal controls required. |
 | Stable / promotable actor | Stable version and complete independently owned native learner/policy. Promotable active/previous bundles: learner, version, configuration, cache payloads, metadata, last cache tick and generation. Read gates, registry and feature digest stay independently bound. | Full native and serving bundle codecs + single-owner/stable actor proof remain open. |
-| Sharing / resources | Original limits, active requests/training flag, paused, admitted updates, every deferral; actual resource ownership and original serving/training gates cannot be serialized as capability. | Define quiescent supported durable state with refusal of active/unknown ownership. |
+| Sharing / resources | Original limits, active requests/training flag, paused, admitted updates, every deferral; actual resource ownership and original serving/training gates cannot be serialized as capability. | [Detached bytes](#paused-sharing-observations) preserve the observed paused state. Live ownership and drained probes require separate checks. |
 | Recovery authority | Original epoch/start/caps/manifest/owner/sequence, spent counters, stopped/uncertain history, independently retained anchor/worker identities and fresh time/RSS. | Existing metadata codecs remain unchanged. Composite bytes must not reset or manufacture these values. |
 
 ## Verification and extension
