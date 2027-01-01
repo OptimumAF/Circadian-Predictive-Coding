@@ -66,6 +66,32 @@ Evidence: [`clm/inspection.json`](../../artifacts/runs/native-decision-contracts
 and URL/hash ledger: 20 bounded raw requests, 145,802 bytes, zero failures; one
 separate web repository open has unmetered transport. No model execution occurred.
 
+## How the reference code is checked
+
+The [head baseline](../../scripts/run_clm_head_baseline.py) compares the head
+factory and paired loss. The [frozen readout](../../scripts/run_clm_frozen_choice.py)
+checks the choice schema and token recipe. In a checkout both runners use the
+[retained source copies](../../tools/pytest_recorded_drivers/README.md) from the
+revision above, regardless of the working directory. See the
+[byte manifest](../../tools/pytest_recorded_drivers/SHA256SUMS) and
+[license and source paths](../../THIRD_PARTY_NOTICES.md#derived-optional-clm-head-factory).
+
+Each runner checks its two files against fixed SHA-256 values before loading
+Torch or any model. It compiles only the selected definitions from the bytes
+it checked. Missing or altered files stop the check. Editing the manifest
+alone cannot change what the runner accepts.
+
+The wheel omits the reference archive. Installed scripts still require the
+original files under the working directory at the paths listed in the manifest,
+with the final `.txt` removed. The same byte checks apply. The loader verifies
+encoder and head assets separately.
+
+To check the source bindings offline, run
+`python -B -m pytest -q tests/test_clm_reference_sources.py` from the checkout.
+The tests compile definitions without executing them. The baseline exceeded
+its limit of 128 head pairs by four. Its resource gate remains failed and
+its allowance spent. The single CPU request also remains spent.
+
 ## Conventional learner component
 
 The optional [frozen-feature learner](../clm-head-baseline.md) ports the selected

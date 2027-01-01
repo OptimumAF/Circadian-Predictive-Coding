@@ -7,18 +7,17 @@ assets must already exist at their exact pinned identities; no download occurs.
 from __future__ import annotations
 
 import argparse
-import ast
 from dataclasses import asdict
 import json
 from pathlib import Path
 from time import monotonic
 from typing import Any
 
+from scripts.clm_reference_sources import choice_references
 from src.core.typed_decision import DecisionCandidate, DecisionRequest
 from src.infra.clm_local_loader import HEAD_REVISION, load_local_clm
 from src.shared.process_memory import ProcessRssSampler
 
-SOURCE = Path("artifacts/runs/native-decision-contracts-20261022/clm")
 INSTRUCTIONS = "Choose the support workflow that matches the customer's request."
 
 
@@ -34,19 +33,9 @@ def fixed_request() -> DecisionRequest:
     )
 
 
-def _definitions(path, names, scope):
-    tree = ast.parse(path.read_text(encoding="utf8"))
-    selected = [
-        n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in names
-    ]
-    if len(selected) != len(names):
-        raise ValueError("pinned reference definition missing")
-    body: list[ast.stmt] = list(selected)
-    exec(compile(ast.Module(body=body, type_ignores=[]), str(path), "exec"), scope)
-    return scope
-
-
 def run_case(model_dir: Path, head: Path, report: dict[str, Any], *, save=lambda: None) -> None:
+    report["complete"] = False
+    schema_code, recipe_code = choice_references()
     import math
     import torch
     from src.adapters.clm_decision import CLMDecisionPredictor, make_clm_head
@@ -168,25 +157,15 @@ def run_case(model_dir: Path, head: Path, report: dict[str, Any], *, save=lambda
             namespace: dict[str, Any] = dict(
                 Any=Any, math=math, json=json, QUESTION_TYPES=("noul", "choice", "score")
             )
-            _definitions(
-                SOURCE / "src__clm__schema.py",
-                {
-                    "to_text",
-                    "state_text",
-                    "softmax",
-                    "confidence",
-                    "answer_from_probs",
-                    "answer_from_logits",
-                },
-                namespace,
-            )
+            exec(schema_code, namespace)
             keys = [c.candidate_id for c in request.allowed_candidates]
             answer = namespace["answer_from_logits"]({"type": "choice"}, keys, logits)
             native_readout = predictor.last_readout
             probability_error = max(
                 abs(dict(result.probabilities)[k] - answer["probabilities"][k]) for k in keys
             )
-            recipe_scope = _definitions(SOURCE / "train__embed_utils.py", {"Recipe"}, {})
+            recipe_scope: dict[str, Any] = {}
+            exec(recipe_code, recipe_scope)
             recipe = object.__new__(recipe_scope["Recipe"])
             recipe.tok, recipe.cap = loaded.tokenizer, 2047
             texts = (namespace["state_text"](request.query, INSTRUCTIONS),) + tuple(

@@ -8,7 +8,6 @@ loader and training entry points never run. No encoder or checkpoint is loaded.
 from __future__ import annotations
 
 import argparse
-import ast
 from copy import deepcopy
 from dataclasses import asdict
 import json
@@ -16,24 +15,11 @@ from pathlib import Path
 from time import monotonic
 from typing import Any
 
-from src.adapters.clm_head_learner import CLMHeadLearner
-from src.app.experience_inbox import ExperienceInbox
-from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
+from scripts.clm_reference_sources import head_references
 from src.core.clm_head import CLMHeadPolicy, CLMTargets, FrozenEmbeddingBatch, FrozenEncoderIdentity
 from src.core.experience import Experience, ExperiencePermissions, LabelArrival, LogicalClock
 from src.shared.process_memory import ProcessRssSampler
 from src.shared.torch_runtime import require_torch
-
-STAGE = Path("artifacts/runs/clm-head-baseline-20261022")
-HEAD_SOURCE = Path("artifacts/runs/native-decision-contracts-20261022/clm/src__clm__heads.py")
-
-
-def pinned_function(path: Path, name: str, namespace: dict[str, Any]):
-    """Extract a single inspected function, never execute upstream module code."""
-    tree = ast.parse(path.read_text(encoding="utf8"))
-    function = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == name)
-    exec(compile(ast.Module(body=[function], type_ignores=[]), str(path), "exec"), namespace)
-    return namespace[name]
 
 
 def _equal(left, right, torch) -> bool:
@@ -58,12 +44,19 @@ def run_case(report: dict[str, Any] | None = None) -> dict[str, Any]:
     if report is None:
         report = {}
     report.update(complete=False, rows=[], stream={}, work={})
+    head_code, loss_code = head_references()
+    from src.adapters.clm_head_learner import CLMHeadLearner
+    from src.app.experience_inbox import ExperienceInbox
+    from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
+
     torch = require_torch()
     torch.set_num_threads(2)
     started = monotonic()
-    namespace = dict(torch=torch, F=torch.nn.functional, PROJ_DIM=512, HIDDEN=4096)
-    make_head = pinned_function(HEAD_SOURCE, "make_head", namespace)
-    loss_function = pinned_function(STAGE / "upstream-finetune.py", "_clm_loss", namespace)
+    namespace: dict[str, Any] = dict(torch=torch, F=torch.nn.functional, PROJ_DIM=512, HIDDEN=4096)
+    exec(head_code, namespace)
+    exec(loss_code, namespace)
+    make_head = namespace["make_head"]
+    loss_function = namespace["_clm_loss"]
     caller_rng = torch.get_rng_state().clone()
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(23)
