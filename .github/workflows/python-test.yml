@@ -58,11 +58,14 @@ jobs:
           # A fresh process per file keeps unrelated Torch imports and allocations
           # out of absolute RSS measurements, even when new files change the order.
           find tests -type f -name 'test_*.py' -print0 | LC_ALL=C sort -z > "$RUNNER_TEMP/test-files"
-          mapfile -d '' files < "$RUNNER_TEMP/test-files"
+          # Keep the original slots. Only byte-verified prospective modules have empty paths.
+          python tools/route_python_shards.py < "$RUNNER_TEMP/test-files" > "$RUNNER_TEMP/routed-files"
+          mapfile -d '' files < "$RUNNER_TEMP/routed-files"
           test "$SHARD" -lt "${#files[@]}"
           status=0
           for (( index=SHARD; index<${#files[@]}; index+=SHARDS )); do
             file="${files[index]}"
+            if [[ -z "$file" ]]; then continue; fi
             echo "[$index] $file"
             python -m pytest -q --tb=line -m 'not prospective_native' \
               --basetemp="$RUNNER_TEMP/pytest-$index" "$file" || status=1
