@@ -10,12 +10,13 @@ import argparse
 from hashlib import sha256
 import os
 from pathlib import Path
+import re
 import sys
 
-from scripts.check_p63_saved_identities import _check_identity
 from scripts.confirmation_cost_index import _encode
 from scripts.development_role_tables import render_csv, render_index
 from scripts.export_development_ledger import (
+    _ACCEPTED,
     _FILENAMES,
     PINS,
     _check_destination,
@@ -32,6 +33,17 @@ ROW_COUNT = 168
 CSV_LIMIT = 128 * 1024
 INDEX_LIMIT = 16 * 1024
 MANIFEST_LIMIT = 16 * 1024
+
+
+def _check_identity(count: int, digest: str) -> None:
+    """Apply the development ledger ceiling, including both full-size records."""
+    if (
+        type(count) is not int
+        or not 0 < count <= _ACCEPTED[0]
+        or type(digest) is not str
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+    ):
+        raise ValueError("invalid development ledger identity")
 
 
 def export(runs_dir: Path, output_dir: Path) -> None:
