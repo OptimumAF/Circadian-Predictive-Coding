@@ -1,5 +1,7 @@
 # Circadian Predictive Coding
 
+[Quickstart](#quickstart) includes an offline replay of the recurrent learning experiment.
+
 The [model card](docs/model-card.md#claims-supported-by-current-evidence) summarizes
 verified capabilities, measured outcomes and open research claims.
 
@@ -5034,20 +5036,35 @@ py -3.14 -m venv .venv
 pip install -r requirements.txt
 ```
 
+For a first result, run the recorded reward comparison from the repository
+root in PowerShell. The base dependencies above are enough.
+
+```powershell
+python -B -m scripts.replay_minigrid_on_policy
+python -B -m scripts.replay_minigrid_on_policy --episode 788 --json
+```
+
+The first command checks 10,100 actions across 788 episodes. The second
+includes the final probe trace. Both reconstruct outcomes from recorded
+actions without starting training or a simulator. For an installed command,
+run `python -m pip install .` in the checkout and then use
+`circadian-reward-replay` from any directory. The [replay guide](examples/minigrid_reward_replay/README.md)
+explains the episode order and the limits of this comparison.
+
 The audited Windows CPU `.venv` uses Python 3.14.7, NumPy 2.4.6,
 Torch 2.14.0+cpu and torchvision 0.29.0+cpu. Original Python 3.11
-environments remain in ignored `*-py311-snapshot` folders. The configured
-Linux CI matrix targets Python 3.11, 3.12 and 3.14; minimum syntax and the
-configured type target remain Python 3.11. At committed HEAD `1820775`,
-[CI run 37511207519](https://github.com/OptimumAF/Circadian-Predictive-Coding/actions/runs/37511207519)
-passed its eight-module Torch CPU job with Torch 2.14.1+cpu / torchvision
-0.29.1+cpu. All three general jobs failed type checking and skipped testing;
-the inspected 3.11 log reports eight Windows-only ctypes/msvcrt errors.
-The subsequent uncommitted R0 platform repair has scoped local Linux/Windows
-validation. Its expanded CPU and Windows-native jobs await remote execution.
-R0.3 and G0 remain open after the general suites exceeded their storage
-allowance and Linux emitted three unresolved failure markers. The
-[R0 audit](docs/r0-baseline-audit.md) records exact scopes and environments.
+environments remain in ignored `*-py311-snapshot` folders. Python 3.11
+is the minimum syntax and type-check target.
+
+[Full CI](.github/workflows/ci.yml) runs on manual dispatch.
+[Run 52938039253](https://github.com/OptimumAF/Circadian-Predictive-Coding/actions/runs/52938039253)
+passed all 18 jobs on `62a2d5cf`, including Linux 3.11, 3.12 and 3.14,
+Windows native checks and installed NumPy and Torch CPU wheels. The
+[earlier type-check failures](https://github.com/OptimumAF/Circadian-Predictive-Coding/actions/runs/37511207519)
+and [R0 audit](docs/r0-baseline-audit.md) remain historical evidence.
+The green run predates the six additional required recurrent test reports
+and this replay command. [Issue #596](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/596)
+tracks full-suite compatibility with base dependencies alone.
 
 For exact versions from the tested Windows CPU environment, use the dated
 [dependency constraints and reproduction guide](docs/dependency-reproducibility.md).
