@@ -14,6 +14,11 @@ its parameter update. Wake also includes latent relaxation. A sleep call with
 `performed=false` still took time. Sleep includes topology decisions and replay.
 The replay counters describe work, so `replay_elapsed_ns` stays null.
 
+If you request [a result or resolved configuration](toy-component-profile.md#profile-requested-files)
+with `--json-result` or `--resolved-config`, check `artifact_writes` on stderr.
+The CLI attempts the result first. Each writer is timed separately after the
+experiment. With no file request the profile omits this field.
+
 ## Choose a narrower boundary
 
 These Python observers cover separate code paths. The toy CLI flag alone
@@ -23,7 +28,9 @@ enables only the baseline profile.
 | --- | --- | --- |
 | Was the loader, transfer or backbone expensive? | [Fixed features](matched-feature-timing.md) · `FeatureTiming` | Within `role`, compare `load`, `transfer`, `forward` and `return_cpu`. The last load detects exhaustion. CUDA synchronization can change overlap. |
 | How much time went into latent inference and the proposed update? | [Bounded categorical TRAIN](categorical-phase-timing.md) · `CategoricalPhaseTiming` | `relaxation` includes the hidden prior. `proposal` includes gradients, candidate parameters and final diagnostics. Publication falls outside both. |
-| What did a guard or rollback cost? | [Scheduled sleep](scheduled-sleep-timing.md) · `ScheduledSleepTiming.apply` | Each due `attempt` contains the stages reached. Inspect `guard_pre` and `guard_post` together, with `snapshot` and `restore` separate. The `core` interval combines replay and topology changes. |
+| How long did replay training take? | [Continuous replay](continuous-replay.md#time-the-replay-learner-call) · `profile_replay=True` | With a replay plan, pair `replay_timing.intervals` with scheduled events. Each attempted `train_batch` starts after the exposure charge. The runner’s `elapsed_seconds` already includes the call. |
+| How much time did the sleep guard and rollback take? | [Scheduled sleep](scheduled-sleep-timing.md) · `ScheduledSleepTiming.apply` | Each due `attempt` contains the stages reached. Inspect `guard_pre` and `guard_post` together, with `snapshot` and `restore` separate. The `core` interval combines replay and topology changes. |
+| How long did promotion evaluation take? | [Promotion guard](promotion-guard-timing.md) · `GuardEvaluationObservation` | The first `evaluate` call includes checks, copies, predictions, scoring and the decision. The policy uses the slower candidate prediction in seconds, including its output copy. A refusal can return normally. |
 | How much time did saving the report take? | [Local JSON writers](local-result-timing.md) · `ResultWriteTiming` | `writer` includes dataclass conversion when needed, JSON encoding and exclusive file output through close. Physical disk latency remains unknown. |
 
 ## Read a partial observation
@@ -35,5 +42,7 @@ observer overhead. Individual kernel timings require separate observations.
 
 Keep valid zero durations. A null duration means unavailable, and a missing
 stage may never have run. Check the operation outcome and count missing readings
-before comparing times. For fixed features, check each stage's `timing_errors`
+before comparing times. In continuous replay, `attempted=false` means the
+learner call never ran. A returned call can still fail publication.
+For fixed features, check each stage's `timing_errors`
 before using `inclusive_ns`, since an incomplete stage can still have a total.
