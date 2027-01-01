@@ -27,6 +27,8 @@ INTEGER_PATTERN = re.compile(r"-?(0|[1-9][0-9]*)")
 STRING_ESCAPE_PATTERN = re.compile(
     r"(?:[^\\]|\\(?:[\\'\"abfnrtv]|x[0-9a-f]{2}|u[0-9a-f]{4}|U[0-9a-f]{8}))*"
 )
+# Keep denial text outside the traversing function's marshalled constants.
+DUPLICATE_EDGE_ID = "duplicate executable object ID"
 
 
 def validate_runtime_key(value: Any, context: str) -> None:
@@ -62,12 +64,17 @@ def validate_runtime_members(
 
 
 def validate_runtime_edge(value: Any, bindings: RuntimeSchemaBindings, context: str) -> None:
+    # The producer visits each object once per root, including all accessor
+    # and container branches. Independent namespace members may alias a root.
+    seen: set[int] = set()
     work = [value]
     while work:
         row = runtime_list(work.pop(), context)
         require_runtime(len(row) in (2, 3), context, "executable reference length differs")
         name = runtime_string(row[0], context + ".type_name")
         identity = runtime_integer(row[1], context + ".object_id", 1)
+        require_runtime(identity not in seen, context, DUPLICATE_EDGE_ID)
+        seen.add(identity)
         bindings.validate_known_reference(name, identity, len(row), context)
         if len(row) == 2:
             continue  # Native callable/class/metaclass reference; name is opaque.
