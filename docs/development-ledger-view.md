@@ -40,6 +40,9 @@ count of 12. The 32 MiB combined output limit includes the manifest.
   consecutive pages, first the scored arms and then the ordered pairs.
 - `ledger.json` retains the full numerical precision, nulls and negative
   values. Check all 168 `cells` and 174 `paired_differences` in order.
+  Compare each of those arrays, `coverage` and `interpretation` with
+  `scope.source_branch_sha256`. Use sorted keys, compact separators, ASCII
+  JSON escapes, finite numbers only and no trailing newline.
   Each pair subtracts the right arm from the left within one seed.
   The 162 stored contrasts point into the corresponding original result.
   For the 12 gating and replay projections, `origin` explains the null

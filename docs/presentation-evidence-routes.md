@@ -161,7 +161,7 @@ a different provenance and failure history from its inputs.
 | [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Review · joined costs | Reconcile arm keys and shared allocations before attributing costs. |
 | [derived-confirmation-report](p611-confirmation-report.md) | 10 | Review · confirmation report | Check each summary against the fixed matrix and cost join, including unresolved work. |
 | [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Review · confirmation findings | Retain negative comparisons, unobserved cases and the original claim limits. |
-| [derived-development-findings](p612-development-findings.md) | 15 | Review · development findings | Preserve the distinction between exploratory selection and later evaluation. |
+| [derived-development-findings](p612-development-findings.md) | 15 | Review · development findings | Inspect [the six fixed pilots](development-ledger-view.md) separately from later evaluation. |
 | [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Review · activity | Verify which counters are recorded. Do not estimate unseen operation durations. |
 | [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | Bind the specific published snapshot before using any changed downstream summary. |
 | [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | Compare the original release identity with its included historical variants before joining claims. |

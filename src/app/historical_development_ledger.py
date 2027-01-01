@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from hashlib import sha256
+import json
 from typing import Any
 
 from src.app.historical_development_costs import audit_costs
@@ -94,6 +96,14 @@ def build_view(ledger: dict[str, Any]) -> dict[str, Any]:
     ):
         raise ValueError("expected the historical development input declaration")
     _check_fields(inputs["validation_facts"], _VALIDATION, "input validation scope")
+    # Bind the source branches before any row projection. Readback can check exact
+    # ordering and numeric types without decoding the large historical ledger again.
+    branches = {
+        key: sha256(
+            json.dumps(ledger[key], sort_keys=True, allow_nan=False, separators=(",", ":")).encode()
+        ).hexdigest()
+        for key in ("cells", "paired_differences", "coverage", "interpretation")
+    }
     cells = ledger["cells"]
     pairs = ledger["paired_differences"]
     try:
@@ -121,6 +131,7 @@ def build_view(ledger: dict[str, Any]) -> dict[str, Any]:
         "interpretation": ledger["interpretation"],
         "costs": costs,
         "scope": {
+            "source_branch_sha256": branches,
             "source_schema_id": ledger["schema_id"],
             "validation_scope": ledger["validation_scope"],
             "fresh_confirmation_reader_authority": False,

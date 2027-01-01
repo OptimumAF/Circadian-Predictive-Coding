@@ -1,6 +1,7 @@
 """Artificial P6.12 inputs. Exercise the in-memory projection after the custody boundary."""
 
 from hashlib import sha256
+import json
 from typing import Any
 
 import pytest
@@ -113,6 +114,12 @@ def test_view_carries_original_numbers_and_limited_roles_without_source_material
     assert view["cells"][9]["scores"]["retention_ratio_a"] is None
     assert view["paired_differences"][13]["differences"]["a_after_b"] == -0.25
     assert view["scope"] == {
+        "source_branch_sha256": {
+            key: sha256(
+                json.dumps(ledger[key], separators=(",", ":"), sort_keys=True).encode()
+            ).hexdigest()
+            for key in ("cells", "paired_differences", "coverage", "interpretation")
+        },
         "source_schema_id": ledger["schema_id"],
         "validation_scope": ledger["validation_scope"],
         "fresh_confirmation_reader_authority": False,

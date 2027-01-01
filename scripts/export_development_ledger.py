@@ -129,15 +129,19 @@ def _graphics() -> tuple[Any, Any, Any]:
     return Canvas, renderPDF, renderSVG
 
 
-def _encode_pages(pages: Iterable[Any]) -> tuple[bytes, list[bytes]]:
+def _encode_pages(
+    pages: Iterable[Any], *, page_count: int = _PAGE_COUNT, limit: int | None = None
+) -> tuple[bytes, list[bytes]]:
     """Use one drawing at a time for the matching PDF page and numbered SVG."""
+    if limit is None:
+        limit = OUTPUT_LIMIT
     canvas_type, render_pdf, render_svg = _graphics()
     pdf = BytesIO()
     canvas = None
     svgs: list[bytes] = []
     svg_size = 0
     for page in pages:
-        if len(svgs) >= _PAGE_COUNT:
+        if len(svgs) >= page_count:
             raise ValueError("extra historical page")
         size = (page.width, page.height)
         if canvas is None:
@@ -151,11 +155,11 @@ def _encode_pages(pages: Iterable[Any]) -> tuple[bytes, list[bytes]]:
         if type(image) is not bytes or not image:
             raise ValueError("expected a nonempty SVG")
         svg_size += len(image)
-        if svg_size > OUTPUT_LIMIT:
+        if svg_size > limit:
             raise ValueError("SVG pages exceed export limit")
         svgs.append(image)
-    if canvas is None or len(svgs) != _PAGE_COUNT:
-        raise ValueError("expected twelve historical pages")
+    if canvas is None or len(svgs) != page_count:
+        raise ValueError(f"expected {page_count} historical pages")
     canvas.save()
     return pdf.getvalue(), svgs
 
