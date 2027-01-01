@@ -215,3 +215,98 @@ def test_cli_duplicate_option_and_original_caps(capsys: pytest.CaptureFixture[st
     assert "one routing" in json.loads(capsys.readouterr().out)["error"]
     assert run_preflight(["--training-updates", "513", *option]) == 2
     assert "training_updates" in json.loads(capsys.readouterr().out)["error"]
+
+
+def paired_plan() -> dict[str, Any]:
+    plan = literal()
+    for arm in ("incumbent", "candidate"):
+        plan[arm]["misroutes"] = None
+    plan["paired_errors"] = dict(
+        design="offline_replay",
+        followup_seconds=60,
+        both_correct=10,
+        both_wrong=2,
+        incumbent_only_wrong=3,
+        candidate_only_wrong=1,
+        unjudged_same_route=2,
+        unresolved=2,
+    )
+    return plan
+
+
+@pytest.mark.parametrize(
+    "inc,cand,same,unknown,low,high,direction",
+    [
+        (3, 1, 2, 2, -4, 0, "indeterminate"),
+        (1, 3, 3, 1, 1, 3, "more_candidate_errors"),
+        (3, 1, 3, 1, -3, -1, "fewer_candidate_errors"),
+        (0, 0, 8, 0, 0, 0, "tie"),
+        (0, 0, 0, 8, -8, 8, "indeterminate"),
+    ],
+)
+def test_bounds_keep_all_pairs_and_never_impute_arm_totals(
+    inc: int, cand: int, same: int, unknown: int, low: int, high: int, direction: str
+) -> None:
+    plan = paired_plan()
+    plan["paired_errors"].update(
+        incumbent_only_wrong=inc,
+        candidate_only_wrong=cand,
+        unjudged_same_route=same,
+        unresolved=unknown,
+    )
+    result = compare_routing_plan(request(), plan)
+    assert result["candidate_minus_incumbent"]["misroutes"] is None
+    assert result["paired_errors"] == dict(
+        plan["paired_errors"],
+        denominator=20,
+        direction=direction,
+        candidate_minus_incumbent_misroutes=dict(lower=low, upper=high),
+    )
+
+
+def test_complete_paired_shadow_through_preflight(capsys: pytest.CaptureFixture[str]) -> None:
+    plan = paired_plan()
+    plan["paired_errors"].update(
+        design="silent_shadow", both_correct=14, unjudged_same_route=0, unresolved=0
+    )
+    plan["incumbent"]["misroutes"] = 5
+    plan["candidate"]["misroutes"] = 3
+    args = ["--environment-steps", "20", "--routing-comparison"]
+    assert run_preflight([*args, json.dumps(plan)]) == 0
+    result = json.loads(capsys.readouterr().out)["routing_comparison"]
+    assert result["candidate_minus_incumbent"]["misroutes"] == -2
+    assert result["paired_errors"]["candidate_minus_incumbent_misroutes"] == dict(
+        lower=-2, upper=-2
+    )
+    plan["candidate"]["misroutes"] = 2
+    assert run_preflight([*args, json.dumps(plan)]) == 2
+    assert json.loads(capsys.readouterr().out)["status"] == "rejected"
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("design", "production"),
+        ("followup_seconds", 0),
+        ("followup_seconds", -1),
+        ("unresolved", True),
+        ("both_wrong", -1),
+        ("both_correct", 9),
+        ("unjudged_same_route", 3),
+        ("partner", "unknown"),
+    ],
+)
+def test_refuse_inconsistent_partition(key: str, value: object) -> None:
+    plan = paired_plan()
+    plan["paired_errors"][key] = value
+    with pytest.raises(ValueError):
+        compare_routing_plan(request(), plan)
+
+
+def test_unknown_identical_routes_cancel_only_in_the_difference() -> None:
+    plan = paired_plan()
+    plan["paired_errors"].update(unresolved=0, unjudged_same_route=4)
+    plan["candidate"]["misroutes"] = 3
+    with pytest.raises(ValueError, match="null"):
+        compare_routing_plan(request(), plan)
+    assert "paired_errors" not in compare_routing_plan(request(), literal())

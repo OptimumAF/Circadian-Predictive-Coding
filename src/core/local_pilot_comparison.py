@@ -59,10 +59,65 @@ def _arm(arm: Any, cases: int, window: int) -> dict[str, Any]:
     return arm.copy()
 
 
+_PAIR_COUNTS = (
+    "both_correct",
+    "both_wrong",
+    "incumbent_only_wrong",
+    "candidate_only_wrong",
+    "unjudged_same_route",
+    "unresolved",
+)
+
+
+def _paired_errors(
+    pairs: object, cases: int, incumbent: dict[str, Any], candidate: dict[str, Any]
+) -> dict[str, Any]:
+    if type(pairs) is not dict or pairs.keys() != {"design", "followup_seconds", *_PAIR_COUNTS}:
+        raise ValueError("declare paired design, followup_seconds and all six counts")
+    design = pairs["design"]
+    if type(design) is not str or design not in ("offline_replay", "silent_shadow"):
+        raise ValueError("unsupported simulated paired design")
+    followup = _quantity(pairs["followup_seconds"], "followup_seconds")
+    counts = {name: _quantity(pairs[name], name) for name in _PAIR_COUNTS}
+    if sum(counts.values()) != cases:
+        raise ValueError("paired counts must partition all simulated cases")
+    pending = counts["unresolved"]
+    for name, arm in (("incumbent", incumbent), ("candidate", candidate)):
+        known = counts["both_wrong"] + counts[f"{name}_only_wrong"]
+        if arm["misroutes"] is not None:
+            if pending or counts["unjudged_same_route"]:
+                raise ValueError("leave arm misroutes null for incomplete paired judgments")
+            if arm["misroutes"] != known:
+                raise ValueError("arm misroutes differ from complete paired judgments")
+        if not followup and arm["late_corrections"]:
+            raise ValueError("late corrections require a positive follow-up window")
+
+    # The same first route under one shared truth contributes zero to the
+    # difference even when we cannot determine either arm's absolute count.
+    delta = counts["candidate_only_wrong"] - counts["incumbent_only_wrong"]
+    lower, upper = delta - pending, delta + pending
+    if lower == upper == 0:
+        direction = "tie"
+    elif upper < 0:
+        direction = "fewer_candidate_errors"
+    elif lower > 0:
+        direction = "more_candidate_errors"
+    else:
+        direction = "indeterminate"
+    return {
+        "design": design,
+        "followup_seconds": followup,
+        **counts,
+        "denominator": cases,
+        "candidate_minus_incumbent_misroutes": {"lower": lower, "upper": upper},
+        "direction": direction,
+    }
+
+
 def compare_routing_plan(request: PilotRequest, plan: object) -> dict[str, Any]:
     """One local simulated step per case. Only the candidate consumes the pilot envelope."""
     limits = validate_local_pilot_request(request).resources
-    if type(plan) is not dict or plan.keys() != {
+    if type(plan) is not dict or plan.keys() - {"paired_errors"} != {
         "cases",
         "service_window_seconds",
         "incumbent",
@@ -90,7 +145,7 @@ def compare_routing_plan(request: PilotRequest, plan: object) -> dict[str, Any]:
     for name in _METRICS:
         proposed, current = candidate[name], incumbent[name]
         deltas[name] = None if proposed is None or current is None else proposed - current
-    return {
+    result: dict[str, Any] = {
         "basis": "caller_supplied_simulation_estimates_only",
         "cases": cases,
         "service_window_seconds": window,
@@ -101,3 +156,6 @@ def compare_routing_plan(request: PilotRequest, plan: object) -> dict[str, Any]:
         if cpu is None or gpu is None
         else "within_requested_bounds",
     }
+    if "paired_errors" in plan:
+        result["paired_errors"] = _paired_errors(plan["paired_errors"], cases, incumbent, candidate)
+    return result
