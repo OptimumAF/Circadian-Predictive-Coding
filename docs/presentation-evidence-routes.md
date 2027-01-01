@@ -177,10 +177,11 @@ different inputs. The two **Review** families below fall outside this count.
 - **33 support files** cover the [six P6.12 operations](p612-receipts.md),
   their shared review records, and preserved failures. The first development
   freeze remains catalogued separately from the accepted revision.
-- **113 other paths** have verified file identities here. Use the original
-  guides for their recorded claims. Verifying the bytes alone cannot establish
-  execution. The next separate check would link the five matrix support
-  records to the two audits and the corrected command.
+- **108 [support records](report-support.md)** trace validation, corrections
+  and handoff by exact digest across eight families. Thirteen have no match.
+  A shared digest can name multiple paths and cannot establish execution.
+- **Five timeout paths** remain outside that lookup as sources. Keep the
+  interrupted result separate from the accepted pair.
 
 The [exception table](derived-report-exceptions.md) identifies 22 failed
 paths and five timeout paths within these counts, including preserved copies.
@@ -188,12 +189,12 @@ Keep them in the inventory and out of successful trial counts.
 
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
-| [derived-matrix](p69-confirmation-matrix.md) | 11 | Partial · [comparison matrix](matrix-view.md) | Five supporting records remain beyond the checked report pairs. Preserve [560 unmeasured slots](matrix-reading.md) and both undefined ratios. |
-| [derived-resources](p610-resource-inventory.md) | 11 | Partial · [resource records](resources-view.md) | Review the remaining five supporting paths alongside [60 shared contexts](resources-reading.md). Preserve 1,980 unmeasured fields and four process-level peaks. |
-| [derived-retention-costs](p610-retention-costs.md) | 11 | Partial · [retention](retention-view.md) | Preserve the corrected command order and check five further records. Keep [storage states](retention-reading.md) separate and retain 300 gaps. |
+| [derived-matrix](p69-confirmation-matrix.md) | 11 | Partial · [comparison matrix](matrix-view.md) | Follow the corrected command through both audits and the handoff. Preserve [560 unmeasured slots](matrix-reading.md) and both undefined ratios. |
+| [derived-resources](p610-resource-inventory.md) | 11 | Partial · [resource records](resources-view.md) | Compare the checkout reconciliation with [60 shared contexts](resources-reading.md). Preserve 1,980 unmeasured fields and four process-level peaks. |
+| [derived-retention-costs](p610-retention-costs.md) | 11 | Partial · [retention](retention-view.md) | Trace both command versions through the handoff. Keep [storage states](retention-reading.md) separate and retain 300 gaps. |
 | [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Trace [560 outcomes](outcome-lines.md) to both tables in each version. Of 20 other paths, five concern the timeout. Preserve both null reasons and the stored uncertainty. |
-| [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Partial · [joined costs](cost-index.md) | The compact input sits outside these five paths. Both inspections match [60 shared contexts and 180 child values](context-addresses.md). Three support records remain separate. |
-| [derived-confirmation-report](p611-confirmation-report.md) | 10 | Partial · [confirmation report](intervals-view.md) | Trace [580 paired rows](paired-costs.md) to 470 of [560 cost rows](cost-index.md). Preserve the [11 unavailable bounds](intervals-reading.md). Keep the four remaining records and shared work separate. |
+| [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Partial · [joined costs](cost-index.md) | The compact input sits outside these five paths. Both inspections match [60 shared contexts and 180 child values](context-addresses.md). Read source 51, validation 52 and handoff 50 separately. |
+| [derived-confirmation-report](p611-confirmation-report.md) | 10 | Partial · [confirmation report](intervals-view.md) | Trace [580 paired rows](paired-costs.md) to 470 of [560 cost rows](cost-index.md). Preserve the [11 unavailable bounds](intervals-reading.md). Separate shared work from the four support records. |
 | [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Partial · [confirmation findings](hypothesis-crosswalk.md) | Find [116 primary classifications and the complete appendix](primary-lines.md). Keep all four decisions unresolved. |
 | [derived-development-findings](p612-development-findings.md) | 15 | Partial · [development findings](development-ledger-view.md) | Follow [168 development cells](development-roles.md) to six settings and both saved role declarations. Preserve the failed fixture and seven typing errors. |
 | [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Partial · [activity](activity-view.md) | Trace [proposals and selector calls](activity-proposals.md) across 3,650 decisions. Keep 60 replay offers separate. Retain both failed preflights and unknown commits. |
