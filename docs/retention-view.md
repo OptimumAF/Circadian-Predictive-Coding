@@ -110,3 +110,17 @@ Check the six root keys in `retention.json`. Expect `pins`, `scope`,
 disclosure. Keep sample IDs, fingerprints, role and training metadata,
 original paths, examples and raw checkpoints private. Process RSS, per-arm
 timings and copy costs remain unknown in this view.
+
+## Verified export
+
+The January 1, 2027 export at `ece64744` checked all 1,680 checkpoints
+against their saved statuses. The independent readback matched 560 arms
+to the [earlier inventory](resources-view.md), including its 300 missing
+ownership fields. All 180 group snapshots and displayed table entries
+agreed in the PDF and SVGs. The seven files total 564,374 bytes.
+
+- `retention.pdf` SHA-256 `b34f6a6bbaf3b8096e350fdd8fd5276c9d3cb174568aea884fa8464b4a41137e`
+- `manifest.json` SHA-256 `0511fec411f26522bc6e509fe975c65865c0e37e5e4dcfac2abe32d6e76477d0`
+
+The rasterizer warned about Symbol and ArialUnicode display fonts.
+All four previews retained the expected figures and labels.
