@@ -706,3 +706,54 @@ The run took 0.509 seconds host time with 44,511,232 bytes sampled peak
 process RSS. Its 48,826-byte report had SHA-256
 `99aae47d87f6db47fb475723bb0e60f67a6067f22454109767f75c8ab209c4f4`.
 [Fixed native protocol and comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/534#issuecomment-7393676166).
+
+### Persistence on the prediction and label clocks
+
+The [two-clock sensor run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/577)
+recorded pixels and prediction entropy before labels arrived. The feature
+alarm was available at tick 5. The residual required the labels for tick 9
+and was first available at tick 11. This distinction matters when shifts
+last only four ticks.
+
+We [replayed the saved observations](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/697)
+with three fixed persistence rules. Each detector used the same four-batch
+prefix for its stream, two reference batches, a two-batch rolling window
+and the original fitted thresholds. A hit requires a score strictly above
+its threshold. Only the third channel receives residuals, on the label
+clock. The two-hit replay matched the saved alarms and incident states
+on all 28 batches.
+
+| Consecutive hits | Stationary feature alarms | Brightness first visible to detector (starts at 4) | Contrast residual available (starts at 8) |
+| ---: | ---: | ---: | ---: |
+| 1 | 1/8 | 4 | 10 |
+| 2 | 0/8 | 5 | 11 |
+| 3 | 0/8 | 6 | 12 |
+
+The single stationary feature alarm began at tick 9 and cleared at 10.
+There were no stationary residual alarms. Entropy never signaled on either
+stream. In the recurring stream, the feature alarm persisted through
+contrast, so it gave no separate warning for that change. The three-hit
+residual alarm arrived as A returned. All three rules carried both alarms
+into the return window for one source batch and cleared them on the next
+(source tick 13, available at 13 for features and 15 for residuals).
+No detector identified the return with a new onset.
+
+These overlapping windows come from one noisy control and one recurring
+trace. They illustrate detection delay and false alarms. They cannot
+establish an operational false-positive rate or the benefit of acting on a
+warning. The replay sends no feedback and performs zero model calls.
+
+With the two original files named `recurring.json` and `stationary.json`
+in the same local directory, use Python 3.14.7 and a fresh output path.
+
+```powershell
+python -B -m scripts.replay_sensor_persistence $inputDirectory --output $newReport
+```
+
+The script checks both file hashes before accepting the comparison.
+Python 3.11.0 failed exact prefix reconstruction. The feature ceiling
+differed by one floating-point step on each stream. The original runtime
+reproduced both prefixes exactly and wrote 13,374 bytes in 0.19 seconds
+including interpreter startup. The JSON preserves all 36 channel, window
+and persistence combinations. Its SHA-256 is
+`6426432aae8793fdfcfd98b1485e0d7d34458f82c7e18b6055b3ce29d61e4d6a`.
