@@ -54,5 +54,9 @@ The `work` ledger separates several boundaries.
 If the full report exceeds 256 KiB or cannot be encoded as strict JSON, the
 CLI emits a smaller incomplete receipt with the protocol, work ledger, failure
 reason and `output_error`. It omits scores and the large row and stream records.
-The fallback records unencodable counters or resource readings as `null`.
-It makes no additional learner calls.
+The fallback keeps only known counters and RSS fields. Counts must be
+nonnegative native integers below `2**63`. Seconds may also be finite, nonnegative
+native floats in that range. Invalid entries become `null`. An unusable
+ledger is `null` rather than a set of zero charges. The compact form keeps the
+prior reason only for plain text of at most 1,027 characters. It makes no
+additional learner calls.

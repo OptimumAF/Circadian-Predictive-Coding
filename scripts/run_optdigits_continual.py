@@ -3,7 +3,6 @@
 import argparse
 from dataclasses import asdict
 import json
-from math import isfinite
 from pathlib import Path
 from time import monotonic
 from typing import Any
@@ -45,6 +44,23 @@ DEV_ROWS = DEV_CALLS * CLASSES * DEVELOPMENT_ROWS_PER_CLASS
 MAX_SECONDS = 45
 MAX_RSS = 256 * 1024**2
 MAX_REPORT_BYTES = 256 * 1024
+CALL_COUNTS = (
+    "training_calls_attempted",
+    "training_calls_completed",
+    "training_rows_attempted",
+    "training_rows_completed",
+    "development_calls_attempted",
+    "development_calls_completed",
+    "development_rows_attempted",
+    "development_rows_completed",
+)
+WORK_FIELDS = (
+    *CALL_COUNTS,
+    "charged_training_updates",
+    "charged_replay_rows",
+    "stream_completed_updates",
+)
+RSS_FIELDS = ("pid", "start_bytes", "peak_bytes", "sample_count", "interval_seconds")
 
 
 def describe() -> dict[str, Any]:
@@ -112,17 +128,8 @@ class _MeteredLearner:
 
 
 def run(source_path: Path) -> dict[str, Any]:
-    started = monotonic()
-    work = dict(
-        training_calls_attempted=0,
-        training_calls_completed=0,
-        training_rows_attempted=0,
-        training_rows_completed=0,
-        development_calls_attempted=0,
-        development_calls_completed=0,
-        development_rows_attempted=0,
-        development_rows_completed=0,
-    )
+    started = _cost(monotonic(), seconds=True)
+    work = dict.fromkeys(CALL_COUNTS, 0)
     readouts: list[dict[str, Any]] = []
     report: dict[str, Any] = dict(
         status="incomplete",
@@ -133,6 +140,8 @@ def run(source_path: Path) -> dict[str, Any]:
         stream=None,
     )
     try:
+        if started is None:
+            raise ValueError("OptDigits initial resource clock unavailable")
         _run_measured(source_path, report)
     except Exception as error:
         # Sampler startup and shutdown can fail outside the stream's own try block.
@@ -140,12 +149,23 @@ def run(source_path: Path) -> dict[str, Any]:
         if report["reason"]:
             reason = f"{report['reason']} | {reason}"
         report.update(status="incomplete", reason=reason)
-    report["elapsed_seconds"] = monotonic() - started
-    rss = report.get("process_rss")
-    if report["status"] == "complete" and (
-        rss is None or rss["peak_bytes"] > MAX_RSS or report["elapsed_seconds"] >= MAX_SECONDS
-    ):
-        report.update(status="incomplete", reason="OptDigits final resource cap exceeded")
+    stopped = _cost(monotonic(), seconds=True)
+    elapsed = (
+        _cost(stopped - started, seconds=True)
+        if started is not None and stopped is not None
+        else None
+    )
+    report["elapsed_seconds"] = elapsed
+    rss = _cost_fields(report.get("process_rss"), RSS_FIELDS)
+    report["process_rss"] = rss
+    peak = rss.get("peak_bytes") if rss is not None else None
+    if report["status"] == "complete":
+        if peak is None or elapsed is None:
+            report.update(
+                status="incomplete", reason="OptDigits final resource observation invalid"
+            )
+        elif peak > MAX_RSS or elapsed >= MAX_SECONDS:
+            report.update(status="incomplete", reason="OptDigits final resource cap exceeded")
     return report
 
 
@@ -284,11 +304,24 @@ def _encode(report: dict[str, Any]) -> bytes:
     return payload
 
 
-def _observation(value: object) -> int | float | None:
-    # A malformed resource sample must not invalidate the failure receipt a second time.
-    if type(value) is int or (type(value) is float and isfinite(value)):
-        return value
+def _cost(value: object, *, seconds: bool = False) -> int | float | None:
+    # Keep over-limit measurements visible but exclude an unbounded integer or ambiguous bool.
+    if type(value) is int or (seconds and type(value) is float):
+        if 0 <= value < 2**63:
+            return value
     return None
+
+
+def _cost_fields(values: object, fields: tuple[str, ...]) -> dict[str, int | float | None] | None:
+    if type(values) is not dict:
+        return None
+    # Only project exact names from the fixed ledger. A private key or container can't
+    # enter the second encoder, even when it caused the first attempt to fail.
+    return {
+        key: _cost(value, seconds=key == "interval_seconds")
+        for key, value in values.items()
+        if type(key) is str and key in fields
+    }
 
 
 def _receipt(report: dict[str, Any]) -> tuple[str, bytes]:
@@ -296,19 +329,17 @@ def _receipt(report: dict[str, Any]) -> tuple[str, bytes]:
         return report["status"], _encode(report)
     except (TypeError, ValueError, OverflowError, RecursionError) as error:
         # Why: keep the bounded work ledger but never publish scores from an invalid report.
-        rss = report.get("process_rss")
+        prior = report.get("reason")
+        if type(prior) is not str or not 0 < len(prior) <= 1027:
+            prior = "OptDigits report could not be encoded as bounded JSON"
         failed = dict(
             status="incomplete",
             protocol=describe(),
-            work={
-                key: count if type(count) is int else None for key, count in report["work"].items()
-            },
-            reason=report["reason"] or "OptDigits report could not be encoded as bounded JSON",
-            elapsed_seconds=_observation(report.get("elapsed_seconds")),
-            process_rss={key: _observation(value) for key, value in rss.items()}
-            if type(rss) is dict
-            else None,
-            output_error=f"{type(error).__name__}: {error}"[:512],
+            work=_cost_fields(report.get("work"), WORK_FIELDS),
+            reason=prior,
+            elapsed_seconds=_cost(report.get("elapsed_seconds"), seconds=True),
+            process_rss=_cost_fields(report.get("process_rss"), RSS_FIELDS),
+            output_error=f"{type(error).__name__[:64]}: strict JSON or 256 KiB limit",
         )
         return "incomplete", _encode(failed)
 

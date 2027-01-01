@@ -379,3 +379,152 @@ def test_should_mark_invalid_telemetry_unknown_without_erasing_paid_counts(tmp_p
     assert result["elapsed_seconds"] is None
     assert result["work"] == {"training_calls_attempted": 3, "charged_training_updates": None}
     assert result["process_rss"] == {"peak_bytes": None, "sample_count": 4}
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        None,
+        True,
+        -1,
+        1 << 20000,
+        float("inf"),
+        float("nan"),
+        "private" * 50000,
+        object(),
+    ],
+    ids=["missing", "boolean", "negative", "huge", "infinite", "nan", "oversize", "unsupported"],
+)
+def test_should_bound_every_failure_field_without_losing_known_charges(
+    tmp_path, monkeypatch, invalid
+):
+    report = dict(
+        status="complete",
+        reason=invalid,
+        stream=object(),
+        work={
+            object(): "private key",
+            "training_calls_attempted": 7,
+            "development_rows_attempted": invalid,
+            "private_extra": "private work",
+            "private" * 50000: "unbounded",
+        },
+        process_rss={"start_bytes": 1024, "peak_bytes": invalid, "private": "private telemetry"},
+        elapsed_seconds=invalid,
+    )
+    monkeypatch.setattr(demo, "run", lambda *args: report)
+    path = tmp_path / "broken.json"
+    assert demo.main(["--source", "invented.tra", "--output", str(path)]) == 1
+    raw = path.read_bytes()
+    assert 0 < len(raw) <= demo.MAX_REPORT_BYTES and b"private" not in raw
+    result = json.loads(raw, parse_constant=pytest.fail)
+    assert result["status"] == "incomplete" and type(result["reason"]) is str
+    assert result["work"] == {"training_calls_attempted": 7, "development_rows_attempted": None}
+    assert result["process_rss"] == {"start_bytes": 1024, "peak_bytes": None}
+    assert result["elapsed_seconds"] is None
+
+
+@pytest.mark.parametrize("key", ["work", "process_rss"])
+def test_should_refuse_untrusted_cost_containers(monkeypatch, tmp_path, key):
+    class Private(dict):
+        def items(self):
+            pytest.fail("a private dictionary callback ran inside the fallback")
+
+    report = dict(status="complete", reason=object(), work={}, process_rss=None)
+    report[key] = Private()
+    monkeypatch.setattr(demo, "run", lambda *_: report)
+    path = tmp_path / "unsupported.json"
+    assert demo.main(["--source", "invented.tra", "--output", str(path)]) == 1
+    result = json.loads(path.read_bytes())
+    assert result["status"] == "incomplete" and result[key] is None
+
+
+@pytest.mark.parametrize(
+    "peak,elapsed",
+    [
+        (object(), 0.1),
+        ("bad sample", 0.1),
+        (True, 0.1),
+        (float("nan"), 0.1),
+        (0, float("inf")),
+        (1, -0.1),
+        (1, object()),
+        (1, 1 << 20000),
+    ],
+    ids=[
+        "opaque-peak",
+        "string-peak",
+        "bool-peak",
+        "nan-peak",
+        "inf-time",
+        "negative-time",
+        "opaque-time",
+        "huge-time",
+    ],
+)
+def test_should_refuse_invalid_terminal_costs_before_comparing_limits(
+    monkeypatch, tmp_path, peak, elapsed
+):
+    def scripted_measurement(path, report):
+        report.update(status="complete", process_rss={"peak_bytes": peak})
+        report["work"]["training_calls_attempted"] = 1
+
+    readings = iter([0.0, elapsed])
+    monkeypatch.setattr(demo, "monotonic", lambda: next(readings))
+    monkeypatch.setattr(demo, "_run_measured", scripted_measurement)
+    result = demo.run(tmp_path / "invented.tra")
+    assert result["status"] == "incomplete" and "resource" in result["reason"]
+    assert result["work"]["training_calls_attempted"] == 1
+    status, raw = demo._receipt(result)
+    output = json.loads(raw, parse_constant=pytest.fail)
+    assert status == output["status"] == "incomplete"
+    assert len(raw) <= demo.MAX_REPORT_BYTES
+    assert output["process_rss"]["peak_bytes"] is None or output["elapsed_seconds"] is None
+
+
+@pytest.mark.parametrize("length", [1027, 1028])
+def test_should_keep_only_bounded_plain_reasons_and_permitted_scalars(length):
+    previous = "\U0001f4c0" * length
+    status, raw = demo._receipt(
+        {
+            "status": "incomplete",
+            "reason": previous,
+            "stream": object(),
+            "work": {
+                "charged_training_updates": (1 << 63) - 1,
+                "charged_replay_rows": 1 << 63,
+                "training_rows_completed": 30.0,
+                "stream_completed_updates": 0,
+            },
+            "process_rss": {
+                "pid": 46,
+                "sample_count": 1,
+                "start_bytes": 1792,
+                "peak_bytes": demo.MAX_RSS + 1,
+                "interval_seconds": 0.02,
+            },
+            "elapsed_seconds": 47.0,
+        }
+    )
+    assert status == "incomplete" and len(raw) <= demo.MAX_REPORT_BYTES
+    output = json.loads(raw, parse_constant=pytest.fail)
+    assert (previous == output["reason"]) == (length == 1027)
+    assert output["work"] == dict(
+        charged_training_updates=(1 << 63) - 1,
+        charged_replay_rows=None,
+        training_rows_completed=None,
+        stream_completed_updates=0,
+    )
+    assert output["elapsed_seconds"] == 47.0
+    assert output["process_rss"] == dict(
+        pid=46, sample_count=1, start_bytes=1792, peak_bytes=demo.MAX_RSS + 1, interval_seconds=0.02
+    )
+
+
+def test_should_ignore_an_unusable_initial_clock_before_source_admission(tmp_path, monkeypatch):
+    monkeypatch.setattr(demo, "monotonic", lambda: object())
+    monkeypatch.setattr(demo, "_run_measured", lambda *_: pytest.fail("unadmitted stream opened"))
+    report = demo.run(tmp_path / "invented.tra")
+    assert report["status"] == "incomplete" and report["elapsed_seconds"] is None
+    assert report["work"]["training_calls_attempted"] == 0
+    assert "charged_training_updates" not in report["work"]
