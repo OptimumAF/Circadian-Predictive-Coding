@@ -30,6 +30,59 @@ source and environment scopes in the [publication register](published-experiment
 | Outperform conventional baselines through circadian mechanisms | Research hypothesis. All 105 available primary simultaneous intervals include zero. Eleven primary intervals were ineligible because observed differences had zero variance. | The original primary evidence leaves H1–H4 unresolved. Superiority, equivalence and a broad efficiency advantage remain unestablished. [Primary confirmation findings](p612-confirmation-findings.md) |
 | Generalize across devices, tasks and deployment conditions | Unsupported as a general product claim. The repository contains bounded task, dataset, controller and runtime demonstrations. | Broader reliability, external deployment and release qualification require their own evidence. [Evaluation protocols](evaluation-protocols.md), [current acceptance tracker](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/18) |
 
+### What to try first
+
+Use the runtime to separate three questions. Did the candidate learn?
+Did it keep earlier skills? Which version answered each request?
+In the [live ticket trace](live-ticket-serving.md#observed-outcome-and-costs),
+the original actor answered all 78 requests. Four predictions began
+during training. All six legacy episodes chose the wrong workflow.
+Serving the intended version says nothing by itself about the quality
+of its decisions.
+
+From the repository root with [base dependencies](../README.md#quickstart),
+run these two checks offline.
+
+```powershell
+python -B -m pytest -q tests/test_actor_shadow.py::test_should_serve_complete_actor_version_while_candidate_is_partially_mutated
+python -B -m scripts.replay_minigrid_on_policy --episode 788 --json
+```
+
+The first command runs two cases. A test learner pauses midway through
+training or restoration. Three concurrent reads must still return the
+original version and values. This checks isolation under a controlled
+pause. It gives no latency or uptime guarantee.
+
+The second command checks 10,100 recorded actions and prints a report
+with 788 episodes. Inspect `trace.context` (`F-red`) and `trace.seed` (79)
+for the last episode. The report reconstructs game outcomes. It cannot
+reproduce the training process or establish why a policy failed.
+
+### Which baseline to beat
+
+In a [ticket-routing comparison](reports/ordinary-shared-joint-comparison-20261031.md),
+both ordinary linear candidates saw 120 rows across 16 fits. Repeating
+current examples left three of four workflows working on return to A.
+Rehearsing earlier examples alongside current ones kept all four. This
+single development case measured private candidates. Neither was deployed.
+
+In a [separate synthetic study](coupled-attribution.md#matching-dense-training-work-on-aba),
+the active circadian gate increased binary cross-entropy against its
+neutral control in all 12 main comparisons. Backpropagation had lower
+loss than predictive coding at equal dense matrix work, with 152 row
+uses per phase versus 48. Exposure and elapsed time differed. These
+studies answer different questions and provide no head-to-head estimate
+of a circadian advantage over ordinary replay.
+
+**Next product decision.** Keep the runtime available as research tooling.
+Before proposing a routing pilot, find out whether a support team can
+supply consented corrections with arrival times and a measurable cost
+per misroute. Compare the team's current process, scheduled rehearsal
+and guarded updates on the same cases. Count review time, delayed labels,
+wrong routes, compute and downtime. Pursue a pilot only if the team
+confirms a worthwhile improvement and can revert to its current process.
+Customer demand and savings remain [open questions](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/27).
+
 ### Recorded MiniGrid reward comparison
 
 The [#705 study](minigrid-key-door.md#learning-from-sampled-rewards-after-four-demonstrations-705)

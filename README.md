@@ -1,9 +1,15 @@
 # Circadian Predictive Coding
 
-[Quickstart](#quickstart) includes an offline replay of the recurrent learning experiment.
+Use Circadian to test whether a model learns a new task, keeps earlier
+skills and serves a stable version while it adapts. The
+[Quickstart](#quickstart) replays a recorded experiment offline, including
+the episodes where learning failed.
 
-The [model card](docs/model-card.md#claims-supported-by-current-evidence) summarizes
-verified capabilities, measured outcomes and open research claims.
+The [model card](docs/model-card.md#claims-supported-by-current-evidence)
+summarizes the evidence. Start with [two local checks](docs/model-card.md#what-to-try-first)
+for actor isolation and recorded outcomes. Conventional rehearsal remains
+a baseline to beat. The experiments have yet to establish a general
+advantage for circadian learning.
 
 Recorded sequential recurrent-readout results can be viewed with the existing
 offline inspector. See [the usage guide](docs/recurrent-readout-inspector.md).
