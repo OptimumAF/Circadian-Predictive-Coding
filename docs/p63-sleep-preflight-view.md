@@ -75,8 +75,9 @@ estimate.
 | First | 0.440 | 38,404,096 | 42,614,784 |
 | Repeat | 0.448 | 38,600,704 | 42,672,128 |
 
-Elapsed time includes launch and result checks. The limits were 120 seconds
-and 256 MiB per worker. Each worker had ten RSS samples at 5 ms intervals,
+The 120-second timeout applied to the worker process. The audit clock also
+covered launch, result checks, writing the result and computing the hashes.
+The worker memory limit was 256 MiB. Each worker had ten RSS samples at 5 ms intervals,
 which can miss shorter peaks. Arm-level costs remain unknown. Width-12
 references used more parameters and different compute per update.
 
@@ -84,3 +85,26 @@ Only the requests declare Python and NumPy versions. The complete original
 environment remains unknown. [ADR-0198](adr/ADR-0198-render-pinned-historical-results-with-optional-graphics.md)
 limits reproduction to a historical display of the pinned records. It
 grants no authority to rerun the study or qualify the current release.
+
+## Historical display check
+
+The [January 1, 2027 export](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1020#issuecomment-8279915566)
+used the six original files verified by the [identity check](p63-saved-identities.md).
+The retained output directory is `artifacts/output/pdf/p63-sleep-preflight-1020`.
+This local export used Python 3.12.16 and ReportLab 4.4.10. Those versions
+describe the presentation environment only.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `manifest.json` | 1,639 | `6c736da06e0bcebae8d3e705c34f6ab32daa7f3080fc46d3740dfef8a7ef0c1e` |
+| `sleep.json` | 65,608 | `767867e48f3a39d459afbeca788fcbd2ce3818c46d454ad9f5bbdb1b497cdf2e` |
+| `sleep.pdf` | 7,365 | `651a35fea06c3f6a4a421a1707bc694929d103a9d9fcb5e489510e481e7dc9cd` |
+| `sleep.svg` | 37,141 | `264896a1149f2313911ead14424c12cf57c8de4b1a3b0c68aa19b0be20d6370c` |
+
+A separate check matched all six input pins, the two audit links and the three
+output hashes. Serializing the complete numerical result and both audits in
+the original format recovered the registered bytes. PDF and SVG text agreed
+on the seed labels, paired readings, event counts and worker costs. The
+full PDF page was also checked visually. These checks cover the retained
+display. They add no experiment, independent seed or new evidence about
+generalization. The family remains in Review.
