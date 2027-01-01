@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from threading import Lock
 from typing import Never
 
@@ -41,6 +41,24 @@ _EVENT = "label-1"
 
 
 @dataclass(frozen=True, slots=True)
+class PacketTiming:
+    """Checked physical boundaries in the writer's clock domain, including partial work.
+
+    Wakes use the post-wait clock check. Observation return follows inbox storage.
+    Denials are known at the gate, even if the poll's return check later fails.
+    """
+
+    observation_wake_ns: int | None = None
+    observation_return_ns: int | None = None
+    label_wake_ns: int | None = None
+    first_poll_return_ns: int | None = None
+    first_deferred_reason: DeferReason | None = None
+    deferred_wake_ns: int | None = None
+    second_poll_return_ns: int | None = None
+    second_deferred_reason: DeferReason | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class PacketWork:
     terminal: bool
     decisions: int
@@ -51,6 +69,7 @@ class PacketWork:
     sink_returned: int
     completed: int
     applied: tuple[AppliedExperience, ...]
+    timing: PacketTiming = PacketTiming()
 
 
 class _Boundary:
@@ -238,6 +257,7 @@ class PacketWriter:
         )
         self._decisions = self._deferrals = 0
         self._entry = Lock()
+        self._timing = PacketTiming()
         self._spent = False
 
     @property
@@ -253,6 +273,7 @@ class PacketWriter:
             self._port.returned,
             self._budget.updates_completed,
             self._inbox.applied_updates,
+            self._timing,
         )
 
     def _poll(self, tick: int) -> TrainingPoll:
@@ -268,6 +289,10 @@ class PacketWriter:
                 reason = decision.reason
                 if reason is not None:
                     self._deferrals += 1
+                    if tick == _PACKET.label_tick:
+                        self._timing = replace(self._timing, first_deferred_reason=reason)
+                    else:
+                        self._timing = replace(self._timing, second_deferred_reason=reason)
                 self._check()
                 yield decision.allowed
 
@@ -299,13 +324,17 @@ class PacketWriter:
             if self._spent:
                 raise RuntimeError("packet writer already consumed")
             self._spent = True
-        self._wait(self._origin + SCHEDULE.writer_ns(_PACKET.observation_tick))
+        wake = self._wait(self._origin + SCHEDULE.writer_ns(_PACKET.observation_tick))
+        self._timing = replace(self._timing, observation_wake_ns=wake)
         self._tick.advance_to(_PACKET.observation_tick)
         self._decisions += 1
         source = _observation(observe())
         self._check()
         self._inbox.record_experience(source)
-        self._release.label(self._check())
+        observed = self._check()
+        self._timing = replace(self._timing, observation_return_ns=observed)
+        label_wake = self._release.label(observed)
+        self._timing = replace(self._timing, label_wake_ns=label_wake)
 
         self._tick.advance_to(_PACKET.label_tick)
         label = _arrival(arrive())
@@ -313,11 +342,14 @@ class PacketWriter:
         self._inbox.record_label(label)
         tick = _PACKET.label_tick
         poll = self._poll(tick)
-        later = self._release.after_first_poll(self._check(), poll.deferred_reason)
+        returned = self._check()
+        self._timing = replace(self._timing, first_poll_return_ns=returned)
+        later = self._release.after_first_poll(returned, poll.deferred_reason)
         if later is not None:
+            self._timing = replace(self._timing, deferred_wake_ns=later)
             tick = _PACKET.deferred_tick
             poll = self._poll(tick)
-            self._check()
+            self._timing = replace(self._timing, second_poll_return_ns=self._check())
             if poll.deferred_reason is not None:
                 raise ValueError("second deferral is terminal")
 
