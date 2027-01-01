@@ -128,7 +128,7 @@ Current tooling and smoke environments cannot supply missing original versions.
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
 | [p63-gating-pilot](p63-gating-pilot-results.md) | 6 | Review · gating pilot | Compare [initial learning and retention](p63-gating-pilot-companion.md). Check extra state and failed attempts in both arms. |
-| [p63-replay-factor-pilot](p63-replay-factor-pilot-results.md) | 6 | Review · replay pilot | Bind replay exposure and comparison work to the same release schedule. |
+| [p63-replay-factor-pilot](p63-replay-factor-pilot-results.md) | 6 | Review · replay pilot | Bind [replay exposure and optimizer work](p63-replay-pilot-companion.md) to the same release schedule. |
 | [p63-sleep-factor-preflight](p63-sleep-factor-preflight-results.md) | 6 | Review · sleep preflight | Separate configuration checks from measured interventions before quoting costs. |
 | [p63-sleep-factor-development](p63-sleep-factor-development-results.md) | 6 | Review · sleep development | Trace every change, rollback and retained cost. Keep pilot and development rows separate. |
 | [p63-schedule-factor-preflight](p63-schedule-factor-preflight-results.md) | 6 | Review · schedule preflight | Check the original planned opportunities and refusal rules before inspecting event counts. |
