@@ -162,6 +162,8 @@ def _assert_same_non_timing(actual: Any, expected: Any) -> None:
         "train_samples_per_second",
         "mean_train_step_ms",
         "inference_latency_mean_ms",
+        "inference_latency_p50_ms",
+        "inference_seconds",
         "inference_latency_p95_ms",
         "inference_samples_per_second",
     }
@@ -466,6 +468,8 @@ def test_cuda_vision_failed_sleep_resumes_with_error_history_and_rng(
         "train_samples_per_second",
         "mean_train_step_ms",
         "inference_latency_mean_ms",
+        "inference_latency_p50_ms",
+        "inference_seconds",
         "inference_latency_p95_ms",
         "inference_samples_per_second",
     }

@@ -151,6 +151,8 @@ def _same_learning_reports(actual: Any, expected: Any) -> None:
         "train_samples_per_second",
         "mean_train_step_ms",
         "inference_latency_mean_ms",
+        "inference_latency_p50_ms",
+        "inference_seconds",
         "inference_latency_p95_ms",
         "inference_samples_per_second",
     }
@@ -576,6 +578,8 @@ def test_failed_vision_sleep_is_saved_and_resumed_in_same_epoch(
             "train_samples_per_second",
             "mean_train_step_ms",
             "inference_latency_mean_ms",
+            "inference_latency_p50_ms",
+            "inference_seconds",
             "inference_latency_p95_ms",
             "inference_samples_per_second",
         }:

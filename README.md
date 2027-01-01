@@ -6119,6 +6119,17 @@ settings reject before the runner opens data. The config artifact records
 the fixed model order and labels this historical route as
 `unmatched_reference` (ADR-0129).
 
+Single-run reports measure **latency per batch**. The timer starts after
+transfer and device synchronization and ends after the forward pass and
+its synchronization. It excludes loading, transfer and warmup. The JSON
+`inference_work` records the number of cached and warmup batches, actual
+measured batch sizes in order, and measured batch and sample counts.
+The loader cycles through the cache, continuing where warmup stopped.
+Throughput divides measured sample visits, including repeats and partial
+batches, by `inference_seconds`. The p50 and p95 use linear interpolation
+over batch durations. They describe this forward pass, with no estimate
+of request queuing or end-to-end serving latency.
+
 The vision runner defaults to `vision_guard_separated_unmatched_v2`. It uses
 disjoint training, guard, outer validation, and final test roles. Epoch
 stopping and sleep rollback use guard labels; outer validation is measured

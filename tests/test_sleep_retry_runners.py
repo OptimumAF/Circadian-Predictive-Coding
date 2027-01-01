@@ -384,9 +384,9 @@ def test_public_report_exposes_resolved_policy_and_suppression_count(
             resnet50_benchmark,
             "_benchmark_inference",
             lambda **kwargs: {
-                "latency_mean_ms": 0.0,
-                "latency_p95_ms": 0.0,
-                "samples_per_second": 0.0,
+                "inference_latency_mean_ms": 0.0,
+                "inference_latency_p95_ms": 0.0,
+                "inference_samples_per_second": 0.0,
             },
         )
         config = replace(ResNet50BenchmarkConfig(), circadian_sleep_mode="components")

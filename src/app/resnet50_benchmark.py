@@ -8,7 +8,7 @@ from json import dumps
 from math import isfinite
 import random
 from time import perf_counter
-from typing import Any, Callable
+from typing import Any, Callable, TypedDict
 
 import numpy as np
 
@@ -202,6 +202,27 @@ class ResNet50BenchmarkConfig:
 
 
 @dataclass(frozen=True)
+class InferenceWork:
+    """Counts describe forward calls. Cached batches can be visited more than once."""
+
+    cached_batches: int
+    warmup_batches: int
+    measured_batches: int
+    measured_samples: int
+    batch_sizes: tuple[int, ...]
+    scope: str = "synchronized forward after transfer, excluding warmup"
+
+
+class _InferenceMetrics(TypedDict):
+    inference_latency_mean_ms: float
+    inference_latency_p50_ms: float
+    inference_latency_p95_ms: float
+    inference_samples_per_second: float
+    inference_seconds: float
+    inference_work: InferenceWork
+
+
+@dataclass(frozen=True)
 class ModelSpeedReport:
     """Training and inference speed metrics for a model."""
 
@@ -235,6 +256,9 @@ class ModelSpeedReport:
     circadian_sleep_cooldown_suppressions: int = 0
     circadian_sleep_retry_cooldown_epochs: int = 0
     sleep_events: tuple[SleepEventTelemetry, ...] = ()
+    inference_latency_p50_ms: float | None = None
+    inference_seconds: float | None = None
+    inference_work: InferenceWork | None = None
 
 
 @dataclass(frozen=True)
@@ -312,6 +336,9 @@ class ModelDevelopmentReport:
     circadian_sleep_cooldown_suppressions: int = 0
     circadian_sleep_retry_cooldown_epochs: int = 0
     sleep_events: tuple[SleepEventTelemetry, ...] = ()
+    inference_latency_p50_ms: float | None = None
+    inference_seconds: float | None = None
+    inference_work: InferenceWork | None = None
 
 
 def _training_loaders(loaders: Any) -> _TrainingLoaders:
@@ -870,6 +897,18 @@ def format_resnet50_benchmark_result(result: ResNet50BenchmarkResult) -> str:
                 ),
             ]
         )
+        work = report.inference_work
+        if (
+            work is not None
+            and report.inference_latency_p50_ms is not None
+            and report.inference_seconds is not None
+        ):
+            lines.append(
+                f"  {work.scope}, p50={report.inference_latency_p50_ms:.2f} ms per batch, "
+                f"{work.measured_samples} samples in {work.measured_batches} batches "
+                f"over {report.inference_seconds:.6f}s "
+                f"({work.cached_batches} cached batches, {work.warmup_batches} warmups)"
+            )
         if report.model_name != "BackpropResNet50":
             accuracy_delta = report.test_accuracy - backprop_report.test_accuracy
             speed_delta = report.train_samples_per_second - backprop_report.train_samples_per_second
@@ -1882,9 +1921,7 @@ def _finalize_test_report(
         mean_train_step_ms=(
             float(np.mean(outcome.step_times_ms)) if outcome.step_times_ms else 0.0
         ),
-        inference_latency_mean_ms=inference_metrics["latency_mean_ms"],
-        inference_latency_p95_ms=inference_metrics["latency_p95_ms"],
-        inference_samples_per_second=inference_metrics["samples_per_second"],
+        **inference_metrics,
         total_parameters=model.parameter_count(),
         trainable_parameters=model.trainable_parameter_count(),
         benchmark_track=benchmark_track,
@@ -1952,9 +1989,7 @@ def _finalize_validation_report(
         mean_train_step_ms=(
             float(np.mean(outcome.step_times_ms)) if outcome.step_times_ms else 0.0
         ),
-        inference_latency_mean_ms=inference_metrics["latency_mean_ms"],
-        inference_latency_p95_ms=inference_metrics["latency_p95_ms"],
-        inference_samples_per_second=inference_metrics["samples_per_second"],
+        **inference_metrics,
         total_parameters=model.parameter_count(),
         trainable_parameters=model.trainable_parameter_count(),
         benchmark_track=VISION_UNMATCHED_REFERENCE_TRACK,
@@ -1984,7 +2019,7 @@ def _benchmark_inference(
     forward_logits: Callable[[Any], Any],
     warmup_batches: int,
     benchmark_batches: int,
-) -> dict[str, float]:
+) -> _InferenceMetrics:
     if benchmark_batches <= 0:
         raise ValueError("benchmark_batches must be positive.")
 
@@ -2000,15 +2035,17 @@ def _benchmark_inference(
         return batch
 
     latencies_ms: list[float] = []
-    seen_samples = 0
+    batch_sizes: list[int] = []
     total_time_seconds = 0.0
 
+    warmups = 0
     with torch.no_grad():
         for _ in range(max(warmup_batches, 0)):
             images, _ = next_cached_batch()
             images = images.to(device)
             _ = forward_logits(images)
             sync_device(torch, device)
+            warmups += 1
 
         for _ in range(benchmark_batches):
             images, _ = next_cached_batch()
@@ -2022,12 +2059,22 @@ def _benchmark_inference(
 
             latencies_ms.append(elapsed * 1000.0)
             total_time_seconds += elapsed
-            seen_samples += int(images.shape[0])
+            batch_sizes.append(int(images.shape[0]))
 
+    seen_samples = sum(batch_sizes)
     return {
-        "latency_mean_ms": float(np.mean(latencies_ms)),
-        "latency_p95_ms": float(np.percentile(latencies_ms, 95)),
-        "samples_per_second": _safe_div(seen_samples, total_time_seconds),
+        "inference_latency_mean_ms": float(np.mean(latencies_ms)),
+        "inference_latency_p50_ms": float(np.percentile(latencies_ms, 50)),
+        "inference_latency_p95_ms": float(np.percentile(latencies_ms, 95)),
+        "inference_samples_per_second": _safe_div(seen_samples, total_time_seconds),
+        "inference_seconds": total_time_seconds,
+        "inference_work": InferenceWork(
+            cached_batches=len(cached_batches),
+            warmup_batches=warmups,
+            measured_batches=len(latencies_ms),
+            measured_samples=seen_samples,
+            batch_sizes=tuple(batch_sizes),
+        ),
     }
 
 
