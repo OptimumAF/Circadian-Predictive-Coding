@@ -252,6 +252,11 @@ def _verify_untimed_work(
             raise ValueError("CIFAR-100 untimed work changed the fixed seed or epoch count")
         expected = (rows * epochs, batches, batches * steps[name])
         for record in (trial, report):
+            # Agreement alone can hide sleep work that neither baseline can perform.
+            if name != "circadian_predictive_coding" and (
+                type(record.sleep_attempts) is not int or record.sleep_attempts != 0
+            ):
+                raise ValueError(f"CIFAR-100 untimed work requires zero sleep attempts for {name}")
             work = (record.seen_samples, record.wake_batches, record.latent_relaxation_steps)
             if any(type(value) is not int for value in work) or work != expected:
                 raise ValueError(f"CIFAR-100 untimed work differs for seed {config.seed}, {name}")

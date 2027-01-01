@@ -355,6 +355,10 @@ def _evidence(
         ("predictive_coding", {"wake_batches": True}),
         ("backprop_mlp", {"latent_relaxation_steps": False}),
         ("circadian_predictive_coding", {"latent_relaxation_steps": 14.0}),
+        ("backprop_mlp", {"sleep_attempts": 1}),
+        ("predictive_coding", {"sleep_attempts": 1}),
+        ("backprop_mlp", {"sleep_attempts": False}),
+        ("predictive_coding", {"sleep_attempts": 0.0}),
     ],
 )
 def test_untimed_rejects_changed_work(
