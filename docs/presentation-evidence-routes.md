@@ -26,19 +26,20 @@ the family path counts. Zero means the register names no original file.
 The dated index lists 13 families with accepted scopes and 49 pending.
 This guide splits those 49 according to the documentation available here.
 The January 1, 2027 review here updates the 25 families earlier guides
-described as **Review**. Five P6.3 presentations checked both complete
-bundles. Seventeen views cover selected results or leave supporting paths
-to reconcile. The three remaining reviews concern implementation and the
-two stages of the complete findings. The original index stays dated.
+described as **Review**. Seven P6.3 presentations checked both complete
+bundles. The growth-control guide accounts for nine implementation records.
+Fifteen views cover selected results or leave supporting paths to reconcile.
+The two remaining reviews cover the fixed and current findings.
+The original index stays dated.
 The outcome and cost view has a separate P9.5a receipt.
 
 | Label | Families | What to do before extending the presentation |
 | --- | ---: | --- |
 | Indexed | 13 | Reuse the narrow scope already named in the dated index. Bind any additional variant separately. |
-| Later | 23 | Read the later saved checks even where the earlier index says pending. Verify the exact output is available before citing a figure. |
+| Later | 26 | Read the later saved checks even where the earlier index says pending. Verify the exact output is available before citing a figure. |
 | Gap | 2 | Recover the missing original evidence. Keep the existing material historical while recovery is blocked. |
-| Partial | 21 | Track which checks actually finished and preserve the outstanding or deferred steps. |
-| Review | 3 | Begin with the original claim. Reconcile the exact saved inputs and existing outputs before proposing another view. |
+| Partial | 19 | Track which checks actually finished and preserve the outstanding or deferred steps. |
+| Review | 2 | Begin with the original claim. Reconcile the exact saved inputs and existing outputs before proposing another view. |
 
 A linked guide can document a local figure under `artifacts/runs/` that a clean
 checkout lacks. **A guide alone does not establish that the figure is available.**
@@ -137,8 +138,8 @@ Current tooling and smoke environments cannot supply missing original versions.
 
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
-| [p63-gating-pilot](p63-gating-pilot-results.md) | 6 | Partial · [gating pilot](p63-gating-pilot-companion.md) | Check each minimum plasticity and PC/neutral update match in both original results. Lower starting A explains the apparent gain. |
-| [p63-replay-factor-pilot](p63-replay-factor-pilot-results.md) | 6 | Partial · [replay pilot](p63-replay-pilot-companion.md) | Bind six queue releases and 12 selected rows per replay arm to the recorded extra work. Preserve the early preview and backprop loss on seed 59. |
+| [p63-gating-pilot](p63-gating-pilot-results.md) | 6 | Later · [gating rows](pilot-pairs.md) | Compare the [weaker A start](p63-gating-pilot-companion.md) against the final ties. Minimum plasticity is unknown for ordinary PC. |
+| [p63-replay-factor-pilot](p63-replay-factor-pilot-results.md) | 6 | Later · [replay rows](pilot-pairs.md) | Preserve the [early preview](p63-replay-pilot-companion.md), twelve extra updates per enabled arm and backprop loss on seed 59. |
 | [p63-sleep-factor-preflight](p63-sleep-factor-preflight-results.md) | 6 | Later · [sleep preflight](p63-sleep-preflight-view.md) | Read 15 tied guard attempts separately from the 12 no-event controls. The forced rollback was a fixture. |
 | [p63-sleep-factor-development](p63-sleep-factor-development-results.md) | 6 | Later · [sleep development](p63-sleep-development-view.md) | Compare all 27 scores and nine differences. Keep the lost B example on seed 71 and the undefined and above-one retention ratios. |
 | [p63-schedule-factor-preflight](p63-schedule-factor-preflight-results.md) | 6 | Later · [schedule preflight](factor-work-view.md) | Trace 18 accepted periodic attempts across 216 decisions. Adaptive inactivity differs from forced refusal in tests. |
@@ -147,7 +148,7 @@ Current tooling and smoke environments cannot supply missing original versions.
 | [p63-combined-factor-development](p63-combined-factor-development-results.md) | 6 | Partial · [combined development](development-ledger-view.md) | Match the 66 paired differences to original spreads, guard work, replay and capacity. Retain the loss, gain and tie against matched PC. |
 | [p63-parent-factor-preflight](p63-parent-factor-preflight-results.md) | 6 | Later · [parent preflight](factor-work-view.md) | Separate the nine guarded zero-add events from applied splits across 24 cells and 216 decisions. |
 | [p63-parent-factor-development](p63-parent-factor-development-results.md) | 6 | Partial · [parent development](development-ledger-view.md) | Check original paired means and sample spreads for the 60 contrasts. Keep per-method memory unknown. |
-| [p63-parent-acceptance](p63-parent-control-acceptance.md) | 9 | Review · implementation | Match the five audit records, document change and three handoffs to all nine paths. This is a correctness claim only. |
+| [p63-parent-acceptance](p63-parent-control-acceptance.md) | 9 | Later · [implementation records](growth-acceptance-records.md) | Distinguish the two operations and final log append. These nine files add no observations. |
 | [p67-confirmation-train](p67-confirmation-training-results.md) | 6 | Partial · [training](resources-reading.md) | Check both training triples against role, seed and source pins. The [work index](cost-index.md) cannot prove isolation or release. |
 | [p67-confirmation-scored](p67-confirmation-scored-results.md) | 6 | Partial · [scoring](matrix-view.md) | Check both scored triples against training references and release counts. Keep the two undefined ratios and the independent repetition receipt separate. |
 
