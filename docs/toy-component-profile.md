@@ -49,3 +49,53 @@ the first call after a width change with calls at the same width and workload.
 Keep first calls, missing readings and observed counts visible. These intervals
 include chemistry, replay and other call-specific work where applicable.
 They cannot identify a causal cost of resizing or a change in accuracy.
+
+## One observed change from four to six hidden units
+
+The first wake at width six took **0.4354 ms**. The next three took
+0.3939, 0.4057 and 0.3995 ms. The first call in the whole run was much
+longer at 8.1976 ms. A single sequence cannot separate the effect of the
+width change from startup, host scheduling or changes in the learner.
+
+The [frozen invocation](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/874#issuecomment-8277187246)
+ran once on Windows x64 10.0.26300 with CPython 3.11.0, NumPy 2.4.6 and
+the three math thread settings at one. The preset used 40 synthetic points,
+seed 861017 and the validation protocol. Each observed wake took a 28 × 2
+float64 array, used 25 inference steps and kept its input-weight dtype
+at float64. Sleep at epoch 3 split two units. Neither sleep pruned a unit.
+Both returned one replay update over 28 examples each.
+
+| Epoch | Wake width | Wake ms | Sleep widths | Sleep ms |
+|---|---:|---:|---|---:|
+| 1 | 4 | 8.1976 | No call | — |
+| 2 | 4 | 0.5629 | No call | — |
+| 3 | 4 | 0.4018 | 4 → 6 | 0.6814 |
+| 4 | 6 | 0.4354 | No call | — |
+| 5 | 6 | 0.3939 | No call | — |
+| 6 | 6 | 0.4057 | 6 → 6 | 0.6169 |
+| 7 | 6 | 0.3995 | No call | — |
+
+All nine intervals were positive and complete. The seven wakes totaled
+10.7968 ms and two sleeps 1.2983 ms inside a 27.3116 ms experiment.
+The remaining 15.2165 ms includes work by the other models and experiment
+overhead. The schedule accounts for 21 ordinary updates across three
+models plus two replays, 644 training row exposures and at most 354
+latent iterations. Only the circadian calls above were individually timed.
+The experiment cannot attribute time to replay alone, compilation,
+transfer or individual kernels. The next useful comparison needs separate
+accounting for those components where they apply.
+
+The 30 s watchdog observed 910.3584 ms plus 0.0861 ms of cleanup,
+exit 0 and zero active processes. Both captures together used 4,445 bytes
+of the 1 MiB allowance. The profile was checked as one strict JSON object.
+The ordinary result stayed opaque. Its size and digest were the only
+checks on that file. No scores were used.
+
+The source was `193c4fb71cd0c2d08d2f9c3fe4ca386b16eeefe9`.
+Retained evidence under `D:/Dev/_Temp/circadian-491-resume` has the following identities.
+
+| File | Bytes | SHA-256 |
+|---|---:|---|
+| `toy-874/profile.json` | 2,741 | `67e547b6dbf3cdc17b0a63ce06ea6c614d6b2905f92f036db2cbdf43b129e856` |
+| `toy-874/result.bin` | 1,704 | `f3d3915695cb8393a73696da7b32d0ccfdb80a3de8ee21b13d5b619899ce80bc` |
+| `toy-874-host.json` | 238 | `322aa3d0fa6023c94ab7c11ecac9060caeaee5f58966513a76e77961bfcdb037` |
