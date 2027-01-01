@@ -61,9 +61,7 @@ def _selected_plan() -> Plan:
     return plan
 
 
-def _read_pin(
-    path: Path, count: int, expected: str, *, retain: bool, prior: bytes | None
-) -> bytes:
+def _read_pin(path: Path, count: int, expected: str, *, retain: bool, prior: bytes | None) -> bytes:
     digest = sha256()
     raw = bytearray()
     offset = 0
