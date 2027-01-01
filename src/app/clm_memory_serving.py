@@ -12,6 +12,11 @@ from src.app.continual_confirmation_json import same_json
 from src.core.temporal_decision_sequence import PHASES, temporal_examples
 from src.core.typed_decision import DecisionRequest
 
+# Fixed source order: three events per batch, four exposures per phase.
+# Exact query matches tie on score. The latest v2 checkpoint wins, then
+# exposure zero by evidence ID. Only parcel last appeared in B.
+_SERVING_EVENT_ROWS = (24, 25, 14, 26)
+
 
 def memory_serving_requests():
     known = tuple(row.request for row in temporal_examples("after_return", "outer_selection"))
@@ -136,7 +141,7 @@ def require_memory_serving(report, record):
     for index, (request, call, result) in enumerate(
         zip(memory_serving_requests(), view["calls"], record["predictions"], strict=True)
     ):
-        known = index < 4
+        known = index < len(_SERVING_EVENT_ROWS)
         if (
             call.get("request") != _record(request)
             or call.get("result") != result
@@ -149,16 +154,14 @@ def require_memory_serving(report, record):
             raise ValueError("canonical known/unknown selection required")
         if known:
             item = items[0]
-            original = next((event for event in events if event == item), None)
-            if (
-                original is None
-                or original["evidence"]["policy_version"] != "v2"
-                or original["evidence"]["request"]["query"] != request.query.removesuffix(" please")
-            ):
+            original = events[_SERVING_EVENT_ROWS[index]]
+            evidence = original["evidence"]
+            query = request.query.removesuffix(" please")
+            if evidence["policy_version"] != "v2" or evidence["request"]["query"] != query:
                 raise ValueError("selection is not eligible original TRAIN evidence")
             # The rendered context deliberately omits permissions and the request schema.
             same_json(item, original, "selected TRAIN event")
-            target = original["evidence"]["target_id"]
+            target = evidence["target_id"]
             if result["selected_id"] != target or result["probabilities"] != [
                 [candidate.candidate_id, float(candidate.candidate_id == target)]
                 for candidate in request.allowed_candidates
