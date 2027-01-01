@@ -69,11 +69,13 @@ def _routes(text: str) -> tuple[dict[str, Row], dict[str, Row]]:
         family, target = LINK.findall(claim)[0]
         if family in routes:
             raise ValueError(f"duplicate family: {family}")
+        # Guides in either column can point to different sections of the same file.
+        guide_links = LINK.findall(scope) + LINK.findall(action)
         routes[family] = {
             "claim": _guide_path(target),
             "paths": int(count),
             "stage": scope.split()[0],
-            "guides": [_guide_path(link) for _, link in LINK.findall(scope)],
+            "guides": list(dict.fromkeys(_guide_path(link) for _, link in guide_links)),
             "limit": action,
         }
     header = "| Family | Role | Asset paths relative to this guide |"
