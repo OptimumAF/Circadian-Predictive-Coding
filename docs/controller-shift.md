@@ -94,3 +94,76 @@ ceiling. The JSON file limit is 2 MiB. A caught study error retains available
 work under `status=incomplete` and omits paired scores. A process or output
 failure can prevent a complete receipt. Check the exit status and preserve
 all failures.
+
+## One frozen comparison with eight shifts
+
+The [prospective comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/776#issuecomment-8276228576)
+found a failure of the learned policy. In every cell it retained 16/16
+correct on A and stayed at 8/16 on B. The validation-selected period 1
+retained 16/16 on A and went from 8/16 to 16/16 on B. Both arms started
+with the same counts. The learned policy made **zero updates**.
+
+Each first held-out TRAIN packet contained one or two mistakes. The chooser waited,
+so the oldest packet remained ineligible for a clean acknowledgement. All
+128 label-bearing decisions across the eight windows still saw
+`batch-0`. The stream kept arriving, but the controller never progressed
+to the changed task. The retained score cannot demonstrate successful
+adaptation to a return. The same queue rule allowed period 1 to process
+all 128 packets. No arm had a drain or a second attempt.
+
+### Selection and work
+
+On each discarded one-packet trial, waiting scored slightly above waking.
+For clean labels the two estimates were −0.075378 and −0.075487. For
+mistakes they were −0.075507 and −0.075547. The fitted chooser therefore
+waited in both contexts. Periods 1 and 2 scored 0.423798 and 0.423648 on
+TRAIN and 0.423386 and 0.423264 on validation. The small margins include
+host costs. A different host could change selection.
+
+| Phase | Packets | Ticks | Updates | Verified waits | Pending | Active ms | Peak RSS in bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Discarded choices | 4 | 8 | 2 | 1 | 1 | 11.9325 | 40546304 |
+| Period tuning | 64 | 68 | 48 | 0 | 16 | 113.9760 | 41078784 |
+| Held-out periodic | 128 | 136 | 128 | 0 | 0 | 238.5408 | 42725376 |
+| Held-out learned | 128 | 136 | 0 | 0 | 128 | 513.0753 | 42725376 |
+
+All 24 windows completed. The 324 packets contained 2,592 TRAIN rows.
+There were 348 decision opportunities, 178 updates on 1,424 rows, one
+verified wait and 145 pending packets. Initial context predictions used
+2 calls on 16 rows, ready reads 324 on 2,592, proof 1 on 8 and endpoint
+scoring 48 on 1,536. All charged operations returned. No replay or
+violations were recorded. The full study clock read 897.3405 ms and
+the overall sampled peak was 42,729,472 bytes.
+
+### Paired outcomes
+
+Each pair lists learned first and periodic second. The difference uses
+unrounded learned utility minus periodic utility. Each cell has the
+same A and B counts given above.
+
+| Returns | Drift | Flips | Active ms | Peak RSS in bytes | Utility | Difference |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | abrupt | 1 | 62.1832 / 30.5617 | 42717184 / 42725376 | -0.0800851 / 0.4201631 | -0.5002483 |
+| 1 | abrupt | 2 | 63.6154 / 30.2629 | 42725376 / 42725376 | -0.0801123 / 0.4201656 | -0.5002779 |
+| 1 | gradual | 1 | 65.0438 / 29.3968 | 42725376 / 42725376 | -0.0801242 / 0.4201728 | -0.5002971 |
+| 1 | gradual | 2 | 64.0034 / 29.3730 | 42725376 / 42725376 | -0.0801156 / 0.4201730 | -0.5002886 |
+| 2 | abrupt | 1 | 64.4823 / 30.0029 | 42725376 / 42725376 | -0.0801196 / 0.4201678 | -0.5002873 |
+| 2 | abrupt | 2 | 61.6601 / 28.7752 | 42725376 / 42725376 | -0.0800960 / 0.4201780 | -0.5002740 |
+| 2 | gradual | 1 | 62.9367 / 29.6072 | 42708992 / 42725376 | -0.0800762 / 0.4201711 | -0.5002472 |
+| 2 | gradual | 2 | 69.1504 / 30.5611 | 42725376 / 42725376 | -0.0801585 / 0.4201631 | -0.5003216 |
+
+Pooled across cells, A stayed at 128/128 for both. B stayed at 64/128
+for learned and rose from 64/128 to 128/128 for periodic. Each paid
+0.0795822 for peak memory. Time penalties were 0.0042756 and 0.0019878.
+Pooled utilities were −0.0838578 and 0.4184299, a **−0.5022878**
+difference. The task outcome alone accounts for −0.5. The pooled formula
+sums active seconds, so averaging the cell differences would be incorrect.
+
+[Source at execution](https://github.com/OptimumAF/Circadian-Predictive-Coding/blob/514da56a/scripts/run_controller_shift.py)
+ran once on Windows with Python 3.11.0, NumPy 2.4.6 and one math thread.
+The wrapper returned zero. The retained 340,839-byte receipt has SHA-256
+`c9db5b765a3c83dc02d9af6113f4d541e3fa4daec13ca9551867405d486ad7f8`.
+Readback reconciled schedules, paired packet and endpoint identities,
+policy choices, clocks, charges and the objective. It did not regenerate
+predictions. These eight schedules share a single synthetic geometry and
+source. They provide no independent seed replication or deployment result.
