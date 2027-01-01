@@ -25,9 +25,9 @@ the family path counts. Zero means the register names no original file.
 
 The dated index lists 13 families with accepted scopes and 49 pending.
 This guide splits those 49 according to the documentation available here.
-The outcome and cost view has a separate P9.5a receipt. The 25 review rows
-still need a comparison against their own saved inputs. Other local evidence
-may exist. Stage numbers refer to P9.5.
+The outcome and cost view has a separate P9.5a receipt. The 25 **Review**
+rows include verified tables and file checks. Read both guide columns to see
+what reviewers checked and what remains open. Stage numbers refer to P9.5.
 
 | Label | Families | What to do before extending the presentation |
 | --- | ---: | --- |
@@ -119,15 +119,18 @@ required human handoff before resuming those steps.
 
 ## Development studies and confirmation
 
-Keep preflights, development pilots, implementation checks, training and scored
-confirmation separate. For each review entry, recover the original request,
-manifest, version information and complete saved scope before selecting a view.
-Carry all planned seeds, controls, caps, failed attempts and negative findings.
-Current tooling and smoke environments cannot supply missing original versions.
+The first ten P6.3 families remain in **Review**. All [60 file identities](p63-saved-identities.md)
+matched. [All 20 audits](p63-audit-links.md) (#1025) named their own requests
+and results. [Sleep development](p63-sleep-development-view.md) (#1026) covers 27 cells
+and nine pairs. The [six-pilot ledger](development-ledger-view.md) (#1027) covers
+168 outer-selection cells and 174 pairs. The [training tables](factor-work-view.md)
+(#1030) cover 108 schedule, combined and parent preflight cells. Those workers
+kept outer selection, confirmation and final roles sealed.
 
-For the ten P6.3 pilot and factor families below, first
-[check the saved file identities](p63-saved-identities.md). A byte match
-leaves the family in Review.
+Before extending a view, check the original request, manifest, versions,
+seeds, controls, caps, failed attempts and negative findings. Keep implementation
+checks, confirmation training and scored confirmation separate.
+Current tooling and smoke environments cannot supply missing original versions.
 
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
