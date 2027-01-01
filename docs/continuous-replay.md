@@ -94,13 +94,70 @@ if result.report["complete"]:
     candidate = result.candidate  # detached learner, not the serving actor
 ```
 
-The optional final keyword is also supported by the JSON-only
-`run_continuous_learnability_demo` wrapper. Omit it to preserve the existing
-no-replay report and calls. No replay CLI flags or new environment settings are
-introduced. The existing isolated `probe_plan` composes with replay, but each
-probe trains solely on its reserved fresh-task TRAIN episode with a separate
-local allowance. Its global native counter starts from the benchmark candidate;
-its local budget starts at zero.
+The JSON-only `run_continuous_learnability_demo` wrapper also accepts
+`replay_plan`. Omit the plan to keep the original no-replay path. The CLI and
+environment settings stay the same. The isolated `probe_plan` composes with
+replay, but each probe trains solely on its reserved fresh-task TRAIN episode
+with a separate local allowance. Its global native counter starts from the
+benchmark candidate; its local budget starts at zero.
+
+### Time the replay learner call
+
+For a separately authorized run, use this variant instead of the example above.
+It assumes the same two-row warm TRAIN episode and separate new TRAIN episode.
+The saved comparison predates this option.
+
+```python
+from src.app.continuous_stream_rehearsal import ContinuousReplayPlan
+from src.adapters.continuous_learnability_demo import run_continuous_learnability_demo
+
+report = run_continuous_learnability_demo(
+    warm, new, phase_updates=1, learner_family="pc",
+    replay_plan=ContinuousReplayPlan(every_updates=1, max_replay_examples=6),
+    profile_replay=True,
+)
+timing = report["replay_timing"]
+for event, interval in zip(report["replay"]["events"], timing["intervals"], strict=True):
+    print(event["status"], interval["raised"], interval["elapsed_ns"])
+```
+
+Both [Python entry points](../src/adapters/continuous_learnability_demo.py)
+require a Boolean for `profile_replay` and reject `True` without a replay plan
+before learner work. With `run_continuous_learnability`, read
+`result.report["replay_timing"]`. The
+[`ContinuousStreamRehearsal` helper](../src/app/continuous_stream_rehearsal.py)
+accepts the same keyword. Read `helper.replay_timing` separately from
+`helper.report`. The default `False` skips the timing clock, omits the runner's
+`replay_timing` key and leaves the helper property at `None`.
+
+The detached snapshot pairs each scheduled replay with one timing row in
+order, up to 384 rows. It contains no inputs, labels, IDs or scores. An empty
+schedule gives an empty `intervals` list and two zero counts.
+
+The `clock` is `perf_counter_ns` and the `scope` is `train_batch`. Two wall-clock
+reads bracket each attempted replay call after the exposure charge, even if
+the learner raises. Wake training, probes, batch preparation, budget checks,
+return observers, external validation and publication fall outside the
+interval. The runner's `elapsed_seconds` already includes the learner call.
+Adding the intervals to it would double-count.
+
+| Learner call | `attempted` | `raised` | `elapsed_ns` |
+| --- | --- | --- | --- |
+| Never reached, including later events after failure | `False` | `None` | `None` |
+| Returned | `True` | `False` | Duration or `None` |
+| Raised | `True` | `True` | Duration or `None` |
+
+`attempted_calls` counts entries into the learner. Only attempted calls
+without a usable interval count toward `missing_intervals`. Each clock reading
+must be a Python `int` from 0 through `2**63 - 1`, at least as large as the
+helper's last valid reading. Booleans are invalid. An ordinary clock exception
+or invalid reading leaves that duration unknown. Later calls can still be
+timed. Equal readings give a valid zero. Clock failures do not cancel the
+learner call or override its exception. Failed calls keep their charge.
+
+A returned call can still fail validation or publication. Check
+`report["complete"]` and the charges and receipts under `report["replay"]`
+for the outcome. Unreached events keep their original slots.
 
 ## Authority, memory and cost
 
