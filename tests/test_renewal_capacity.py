@@ -6,6 +6,7 @@ learners isolate scheduling, authority and permanent-charge failure controls.
 
 from copy import deepcopy
 from dataclasses import asdict, replace
+from math import sqrt
 import pickle
 from typing import Any
 
@@ -249,6 +250,11 @@ class FakeRenewable:
         )
         for index, identity in zip(indices, new):
             ids[index], ages[index], importance[index] = identity, 0, 0
+            # This fixture starts with zero biases and output weights. It must
+            # still sample the new incoming column for the scheduled reset.
+            incoming = self.state.parameters.hidden_weights[-1]
+            rng = np.random.default_rng(np.random.SeedSequence([policy.seed, identity]))
+            incoming[:, index] = rng.normal(0.0, 1 / sqrt(len(incoming)), size=len(incoming))
         history = replace(
             history,
             unit_ids=ids,

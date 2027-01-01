@@ -11,10 +11,11 @@ from time import perf_counter
 from typing import Any
 
 from src.app.actor_shadow import ActorShadowRuntime
+from src.app.renewal_validation import verify_renewal_snapshot
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.actor_ports import ConsolidatedState
 from src.core.coupled_energy import Array
-from src.core.coupled_unit_renewal import select_renewal_indices
+from src.core.coupled_unit_renewal import RenewalResult, select_renewal_indices
 from src.core.learner_ports import TrainingDiagnostic
 from src.core.renewable_coupled_predictive_coding import RenewableCoupledSnapshot
 
@@ -187,6 +188,9 @@ class StreamUnitRenewal:
         self._budget.before_sleep()
         row["attempted_units"] = len(indices)
         result = learner.renew_units(remaining)
+        if type(result) is not RenewalResult:
+            raise ValueError("native renewal requires an exact renewal receipt")
+        result = replace(result)
         row["returned_units"] = len(result.indices)
         self._check_binding()
         if (result.indices, result.old_unit_ids, result.new_unit_ids) != (
@@ -197,6 +201,9 @@ class StreamUnitRenewal:
             raise ValueError("native renewal differs from the precharged selection")
         self._budget.before_sleep()
         snapshot = learner.snapshot_state()
+        self._check_binding()
+        self._budget.before_sleep()
+        verify_renewal_snapshot(state, snapshot, indices)
         self._budget.before_sleep()
         return ConsolidatedState(
             snapshot, TrainingDiagnostic("coupled_unit_renewal_count_v1", float(len(indices)))

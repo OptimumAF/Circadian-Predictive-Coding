@@ -78,6 +78,15 @@ never choose them from final evaluation or probe outcomes.
   and new unit ID; bias and outgoing weights become zero. Selected CPC chemistry
   becomes zero and gate one. Selected history becomes zero age/importance with
   a new ID. Earlier layers, output bias, other units and native clocks persist.
+- The scheduled stream checks the native receipt against the ordered selection,
+  then reconstructs the complete expected snapshot before publication. Each
+  replacement gets its own seeded draw in selection order. With no eligible
+  units the proposal must equal the input. A mismatched proposal stops the
+  stream before commit and keeps the charge. Only a validated native receipt
+  supplies a returned count, including when later state verification fails.
+  This check shares the [one-unit action](adaptation-actions.md#one-renewable-unit-per-sleep-action)
+  verifier and takes a temporary detached copy for a nonempty selection.
+  Verification time is included in event work. It adds no model updates.
 - Every successful native training call advances age, including replay if used
   directly. Renewal and prediction do not advance native-update clocks.
 - Renewable history format2 supports heterogeneous ages and IDs. Complete native
@@ -108,6 +117,8 @@ unavailable to selection/training. Native formats remain distinct.
 src/core/coupled_unit_renewal.py                 policy/history/selection
 src/core/renewable_coupled_predictive_coding.py  atomic native reset/full state
 src/app/stream_unit_renewal.py                  schedule/permanent allowance
+src/app/renewal_validation.py                   ordered reset and complete state checks
+src/app/owned_state_comparison.py               exact detached snapshot comparison
 src/adapters/coupled_learners.py                owned exact native model copies
 src/app/coupled_attribution.py                  existing stream integration
 tests/test_coupled_unit_renewal.py               native behavior/reset/refusal

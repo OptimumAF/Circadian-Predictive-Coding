@@ -116,8 +116,11 @@ Preparation uses a private copy. It checks the selected IDs, per-ID
 random draw, reset weights and history, and CPC chemistry before the
 runtime commits the complete candidate. The deployed actor stays
 unchanged. The sharing gate and consolidation limit still apply. This
-path leaves the scheduled stream and all checkpoint formats unchanged.
-It does not establish a utility benefit or durable quota recovery.
+path and the [scheduled stream](unit-renewal.md) share the same complete
+state check. Each sleep action retains its one-unit cap. The scheduled
+stream applies its event cap and remaining replacement allowance separately.
+Checkpoint formats stay unchanged. The checks establish proposal integrity
+under the owned-fork contract. Utility and durable quota recovery remain open.
 
 ```powershell
 python -m pytest -q tests/test_coupled_renewal_action.py tests/test_renewal_action_runtime.py
