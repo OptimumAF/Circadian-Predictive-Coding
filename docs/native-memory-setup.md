@@ -37,21 +37,60 @@ requirements and optional GPU path remain unqualified. Upstream
 is a prerequisite reference, not evidence that this profile has been reproduced
 on another host.
 
-Metadata can be inspected without importing NumPy, Torch or the simulator:
+## Compare a saved package inventory offline
 
-```bash
-/path/to/prepared/python -B - <<'PY'
-from importlib.metadata import distribution
-for name in ('numpy', 'scipy', 'opencv-python', 'contourpy',
-             'mani_skill', 'sapien', 'gymnasium', 'torch'):
-    item = distribution(name)
-    print(name, item.version, item.locate_file(''),
-          item.metadata.get('License-Expression'),
-          (item.metadata.get('License') or '')[:100])
-PY
+Keep the simulator separate from the development environment.
+[`requirements.txt`](../requirements.txt) pins `numpy>=2.4.4,<2.5`, excluding the
+observed 1.26.4 overlay. The [base package](../pyproject.toml) and
+[`requirements-memory-demo.txt`](../requirements-memory-demo.txt) allow 1.26.4.
+The `native` extra adds Torch only. The [four-package overlay](maniskill-expert.md)
+includes SciPy, OpenCV and contourpy because their earlier builds required
+NumPy 2.
+
+From the checkout, the [profile checker](../scripts/check_native_memory_profile.py)
+reads a local UTF-8 JSON array up to 64 KiB. Supply one `python` row for the
+interpreter and one row per distribution in the table above. Each row contains
+the name, exact version and origin (interpreter path or distribution root).
+Preserve every provider in your installation receipts, including older ones
+visible through a `.pth` file. A first-match lookup can hide a second version.
+Keep paths private or use distinct local labels for each origin.
+
+Example fragment with invented paths showing a conflict:
+
+```json
+[
+  ["python", "3.12.3", "/overlay/bin/python"],
+  ["numpy", "1.26.4", "/overlay"],
+  ["numpy", "2.4.6", "/sdk"],
+  ["mani_skill", "3.0.1", "/sdk"]
+]
 ```
 
-This checks metadata only. Read shipped license files too: SAPIEN 3.0.3 metadata
+```bash
+python -I -S -B scripts/check_native_memory_profile.py saved-inventory.json
+```
+
+The example reports two NumPy providers and six missing packages. The checker
+treats names case-insensitively and folds runs of dots, underscores and hyphens
+to one hyphen. It ignores unrelated packages and compares versions exactly.
+
+| Exit | What it means |
+| --- | --- |
+| 0 | One matching record per observed component. |
+| 1 | A missing or mismatched version, or multiple entries even at the same version. |
+| 2 | Malformed, oversized or unreadable inventory. |
+
+The checker reads only your supplied inventory. It never scans the host,
+imports the SDK or changes the environment. A match leaves import precedence,
+system libraries, native compatibility and GPU readiness unverified.
+
+The [PickCube](../src/infra/maniskill_continuous.py) and
+[PushCube](../src/infra/maniskill_push_cube.py) factories require the two SDK
+versions above, a callable SAPIEN `PinocchioModel` and CPU physics. Their device
+checks reject GPU tensors. The other observed pins describe the specific
+environment used. They are not a complete dependency lock.
+
+Read shipped license files too: SAPIEN 3.0.3 metadata
 says MIT while its installed/versioned license says Apache-2.0. Asset terms are
 separate. [Local metadata/source evidence](../artifacts/runs/memory-native-terms-20261022/local_evidence.json)
 is repository-local research evidence, excluded from the distribution archives.

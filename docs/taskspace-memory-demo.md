@@ -167,13 +167,15 @@ score is valid. Execution failures stop later work and retain paid partial data.
 The main JSON is saved incrementally; corrupted prior evidence is refused and
 trusted returned bytes go to the exclusive failure file when necessary.
 
-Use a separately prepared Linux/WSL optional simulator environment, with pinned
-ManiSkill3.0.1, SAPIEN3.0.3 and the compatible Python3.12/NumPy1.26.4 profile.
-See [existing CPU simulator setup and limitations](maniskill-continuous.md) and
-[compatible runtime details](maniskill-expert.md). Windows native execution is
-not qualified because of the preserved OpenMP conflict. No SDK dependency or
-hardware robot is enabled by the default command. This entrypoint does not
-install dependencies or download assets.
+See the [observed CPU simulator setup](native-memory-setup.md) and
+[offline inventory comparison](native-memory-setup.md#compare-a-saved-package-inventory-offline)
+before preparing a separate Linux/WSL environment. The recorded route used
+Python 3.12.3, NumPy 1.26.4, ManiSkill 3.0.1 and SAPIEN 3.0.3. The development
+requirements select NumPy 2. This memory workflow uses CPU inverse kinematics
+and needs no expert planner. The [MPlib compatibility refusal](maniskill-expert.md)
+applies to the separate expert. Windows native execution remains unqualified
+after the OpenMP failure. The default command leaves simulator and live
+hardware disabled. This entrypoint installs no dependencies or assets.
 
 ```bash
 # From the repository root, using your prepared simulator Python:
