@@ -83,7 +83,7 @@ validation, one detached metadata copy and validation of that copy. A
 second public call under those locks would reacquire non-reentrant gates.
 The gate projection builds fresh limits and immutable reason/count pairs.
 The single record copy preserves internal metadata aliases. Original
-authority references support validation inside the interval only.
+authority references stay internal to this diagnostic call.
 The frozen result exposes `sharing` and `records`. A rejected
 read, copy or validation releases the leases without returning either field.
 
@@ -112,3 +112,28 @@ identity bounds, a pending probe, retention and service conflicts, release
 after a rejected projection and fresh reads after withdrawal. Durable
 managed continuation still requires independent current consent, clock,
 process and budget evidence.
+
+## Keep the original record references for a local checkpoint
+
+Use `capture_managed_paused_records` with the same arguments in place of the
+combined diagnostic call when trusted local code needs the original
+[managed record capture](../src/core/managed_record_state.py). The
+[paired result](../src/core/managed_paused_capture.py) exposes the detached
+gate in `pair.sharing`, detached history in `pair.records.metadata` and
+the original reference tuple in `pair.records.authority`. Keep that tuple
+private to the installation. It can retain live owners and their payloads.
+Discard it when local validation ends. Use the diagnostic call for reporting.
+
+Why this matters. Reading the gate and then capturing records separately
+allows an intervening reservation or withdrawal. The opt-in call keeps the
+validated record capture from the same paused interval. It applies the same
+aggregate history and counter bounds. It releases the leases before returning,
+so later changes can already have occurred. A frozen pair cannot authenticate
+its own origin, establish current consent or grant a restart. Keep the
+original source and policy bindings separately. Never serialize the live
+references or pass the pair to a generic deep copy.
+
+The [handoff controls](../tests/test_managed_paused_capture.py) use literal
+values at both internal boundaries. They check the original reference handoff,
+diagnostic projection, capacity charges and exit on refusal. Live concurrency
+and durable recovery require separate evidence.

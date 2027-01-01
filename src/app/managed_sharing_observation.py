@@ -1,9 +1,9 @@
 """Observe the explicitly paused gate during one original managed source interval.
 
 Inputs are independently retained installation references and collection limits.
-Return a detached gate view alone or alongside managed records. No payload
-reads, port calls, copy reservations, owner reconstruction, checkpoint
-handoff or retained permissions.
+The diagnostic calls return detached values. Only the opt-in capture keeps
+the records' original references. No payload reads, port calls, copy
+reservations, owner reconstruction or retained permissions.
 """
 
 from collections.abc import Callable, Iterator
@@ -26,6 +26,7 @@ from src.core.managed_lifecycle_validation import (
     require_lifecycle_capture_limits,
     require_state_record,
 )
+from src.core.managed_paused_capture import ManagedPausedCapture
 from src.core.managed_record_state import ManagedRecordMetadata
 from src.core.resource_sharing import SharingLimits, SharingSnapshot
 
@@ -189,6 +190,29 @@ def observe_managed_paused_records(
     limits: LifecycleCaptureLimits,
 ) -> ManagedPausedRecords:
     """Pair paid admissions and managed metadata at one explicitly paused instant."""
+    captured = capture_managed_paused_records(
+        owner,
+        lifecycle=lifecycle,
+        shared=shared,
+        gate=gate,
+        resource_available=resource_available,
+        policy=policy,
+        limits=limits,
+    )
+    return ManagedPausedRecords(captured.sharing, captured.records.metadata)
+
+
+def capture_managed_paused_records(
+    owner: ManagedExperienceOwner,
+    *,
+    lifecycle: ManagedDataLifecycle,
+    shared: ResourceSharedRuntime,
+    gate: ServingPriorityGate,
+    resource_available: Callable[[], bool],
+    policy: SharingLimits,
+    limits: LifecycleCaptureLimits,
+) -> ManagedPausedCapture:
+    """Keep the paired records' original references for trusted local validation."""
     with _lease_managed_pause(
         owner, lifecycle, shared, gate, resource_available, policy, limits
     ) as (view, retained):
@@ -207,5 +231,5 @@ def observe_managed_paused_records(
         if remaining < 1:
             raise ValueError("combined managed pause exceeds capture capacity")
         bounded = LifecycleCaptureLimits(remaining, limits.max_identifier_bytes)
-        metadata = _capture_managed_records_leased(owner, lifecycle, retained, bounded).metadata
-        return ManagedPausedRecords(view, metadata)
+        records = _capture_managed_records_leased(owner, lifecycle, retained, bounded)
+        return ManagedPausedCapture(view, records)
