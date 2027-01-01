@@ -81,7 +81,7 @@ def _require_source(
 
 
 @contextmanager
-def _lease_managed_pause(
+def _lease_managed_pause_sources(
     owner: ManagedExperienceOwner,
     lifecycle: ManagedDataLifecycle,
     shared: ResourceSharedRuntime,
@@ -89,7 +89,9 @@ def _lease_managed_pause(
     resource_available: Callable[[], bool],
     policy: SharingLimits,
     limits: LifecycleCaptureLimits,
-) -> Iterator[tuple[SharingSnapshot, tuple[OwnershipEnrollment, ...]]]:
+) -> Iterator[
+    tuple[SharingSnapshot, tuple[OwnershipEnrollment, ...], Callable[[int], None] | None]
+]:
     """Hold the original leases through both internal projections and detachment."""
     require_lifecycle_capture_limits(limits)
     require_state_record(policy, SharingLimits)
@@ -101,56 +103,85 @@ def _lease_managed_pause(
     if type(holders) is not dict or len(holders) > limits.max_records:
         raise ValueError("managed sharing holder inventory exceeds capture bound")
     require_cleanup_release_dispatch(lifecycle)
-    with _lease_lifecycle_sources(owner, limits=limits) as (life, retained, _):
+    with _lease_lifecycle_sources(owner, limits=limits) as (life, retained, reserve):
         if life is not lifecycle:
             raise ValueError("managed sharing lifecycle changed during acquisition")
-        _require_source(owner, life, shared, gate, resource_available)
-        runtime = shared._runtime
-        _require_runtime_bindings(owner, life, runtime)
-        if (
-            type(life._lineage) is not _RuntimeLineage
-            or runtime._retired is not False
-            or runtime._stopped is not False
-            or runtime._inbox._stopped is not False
-            or runtime._inbox._draining is not False
-        ):
-            raise ValueError("managed sharing requires the original live lineage")
-        original = life._lineage._sharing
-        if (
-            type(original) is not tuple
-            or len(original) != 2
-            or any(type(pin) is not ReferenceType for pin in original)
-        ):
-            raise ValueError("unsupported sharing lineage pins")
-        _RuntimeLineage.require_sharing(life._lineage, shared, gate)
-        if life._failed is not False:
-            raise ValueError("managed sharing observation requires healthy cleanup")
-        ManagedDataLifecycle._require_retention_driver(life)
-        if shared._action_envelope is not None or shared._action_pin is not None:
-            raise ValueError("managed sharing observation cannot cover an adaptation envelope")
-        authority = shared._action_authority
-        if (
-            type(authority) is not tuple
-            or len(authority) != 3
-            or authority[0] is not runtime
-            or authority[1] is not gate
-            or authority[2] is not life._budget
-        ):
-            raise ValueError("managed sharing runtime, gate or budget authority changed")
-        # The lifecycle coordinator already holds the original non-reentrant lock.
-        view = ServingPriorityGate._observe_paused_locked(gate)
-        pinned = shared._action_limits
-        if type(pinned) is not tuple or len(pinned) != 2:
-            raise ValueError("missing original sharing wrapper policy")
-        require_state_record(pinned[0], SharingLimits)
-        SharingLimits.__post_init__(pinned[0])
-        if (
-            policy is gate._limits
-            or policy is pinned[0]
-            or view.limits != policy
-            or view.limits != pinned[0]
-        ):
-            raise ValueError("managed sharing policy differs from the independent limits")
+        view = _observe_pause_leased(owner, life, shared, gate, resource_available, policy)
+        yield view, retained, reserve
+
+
+def _observe_pause_leased(
+    owner: ManagedExperienceOwner,
+    life: ManagedDataLifecycle,
+    shared: ResourceSharedRuntime,
+    gate: ServingPriorityGate,
+    resource_available: Callable[[], bool],
+    policy: SharingLimits,
+) -> SharingSnapshot:
+    """Check installation and manual pause while holding the original gate lock."""
+    _require_source(owner, life, shared, gate, resource_available)
+    runtime = shared._runtime
+    _require_runtime_bindings(owner, life, runtime)
+    if (
+        type(life._lineage) is not _RuntimeLineage
+        or runtime._retired is not False
+        or runtime._stopped is not False
+        or runtime._inbox._stopped is not False
+        or runtime._inbox._draining is not False
+    ):
+        raise ValueError("managed sharing requires the original live lineage")
+    original = life._lineage._sharing
+    if (
+        type(original) is not tuple
+        or len(original) != 2
+        or any(type(pin) is not ReferenceType for pin in original)
+    ):
+        raise ValueError("unsupported sharing lineage pins")
+    _RuntimeLineage.require_sharing(life._lineage, shared, gate)
+    if life._failed is not False:
+        raise ValueError("managed sharing observation requires healthy cleanup")
+    ManagedDataLifecycle._require_retention_driver(life)
+    if shared._action_envelope is not None or shared._action_pin is not None:
+        raise ValueError("managed sharing observation cannot cover an adaptation envelope")
+    authority = shared._action_authority
+    if (
+        type(authority) is not tuple
+        or len(authority) != 3
+        or authority[0] is not runtime
+        or authority[1] is not gate
+        or authority[2] is not life._budget
+    ):
+        raise ValueError("managed sharing runtime, gate or budget authority changed")
+    # The lifecycle coordinator already holds the original non-reentrant lock.
+    view = ServingPriorityGate._observe_paused_locked(gate)
+    pinned = shared._action_limits
+    if type(pinned) is not tuple or len(pinned) != 2:
+        raise ValueError("missing original sharing wrapper policy")
+    require_state_record(pinned[0], SharingLimits)
+    SharingLimits.__post_init__(pinned[0])
+    if (
+        policy is gate._limits
+        or policy is pinned[0]
+        or view.limits != policy
+        or view.limits != pinned[0]
+    ):
+        raise ValueError("managed sharing policy differs from the independent limits")
+    return view
+
+
+@contextmanager
+def _lease_managed_pause(
+    owner: ManagedExperienceOwner,
+    lifecycle: ManagedDataLifecycle,
+    shared: ResourceSharedRuntime,
+    gate: ServingPriorityGate,
+    resource_available: Callable[[], bool],
+    policy: SharingLimits,
+    limits: LifecycleCaptureLimits,
+) -> Iterator[tuple[SharingSnapshot, tuple[OwnershipEnrollment, ...]]]:
+    with _lease_managed_pause_sources(
+        owner, lifecycle, shared, gate, resource_available, policy, limits
+    ) as (view, retained, _):
         yield view, retained
 
 
@@ -216,20 +247,26 @@ def capture_managed_paused_records(
     with _lease_managed_pause(
         owner, lifecycle, shared, gate, resource_available, policy, limits
     ) as (view, retained):
-        # Charge the gate and each recorded deferral reason to the same history
-        # cap before the cursor read or copy. The gate alone has a fixed reason set.
-        counts = (
-            view.limits.max_serving_requests,
-            view.limits.max_admitted_updates,
-            view.limits.max_updates_per_poll,
-            view.admitted_updates,
-            *(count for _, count in view.deferrals),
-        )
-        if any(count >= 2**63 for count in counts):
-            raise ValueError("combined observation requires bounded sharing counters")
-        remaining = limits.max_records - 1 - len(view.deferrals)
-        if remaining < 1:
-            raise ValueError("combined managed pause exceeds capture capacity")
-        bounded = LifecycleCaptureLimits(remaining, limits.max_identifier_bytes)
+        bounded = _remaining_record_limits(view, limits)
         records = _capture_managed_records_leased(owner, lifecycle, retained, bounded)
         return ManagedPausedCapture(view, records)
+
+
+def _remaining_record_limits(
+    view: SharingSnapshot, limits: LifecycleCaptureLimits
+) -> LifecycleCaptureLimits:
+    # Charge the gate and each recorded deferral reason to the same history
+    # cap before the cursor read or copy. The gate alone has a fixed reason set.
+    counts = (
+        view.limits.max_serving_requests,
+        view.limits.max_admitted_updates,
+        view.limits.max_updates_per_poll,
+        view.admitted_updates,
+        *(count for _, count in view.deferrals),
+    )
+    if any(count >= 2**63 for count in counts):
+        raise ValueError("combined observation requires bounded sharing counters")
+    remaining = limits.max_records - 1 - len(view.deferrals)
+    if remaining < 1:
+        raise ValueError("combined managed pause exceeds capture capacity")
+    return LifecycleCaptureLimits(remaining, limits.max_identifier_bytes)
