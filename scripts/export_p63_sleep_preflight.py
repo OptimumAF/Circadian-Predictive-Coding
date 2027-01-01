@@ -6,6 +6,7 @@ Use isolated source and destination trees. Preserve partial files on refusal.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from hashlib import sha256
 import importlib.metadata
 import json
@@ -82,11 +83,13 @@ def _regular(path: Path, size: int) -> os.stat_result:
     return info
 
 
-def _read_inputs(root: Path) -> dict[str, bytes]:
-    if len(PINS) != 6 or sum(size for size, _ in PINS.values()) > _INPUT_LIMIT:
+def _read_inputs(
+    root: Path, pins: dict[str, tuple[int, str]], input_limit: int
+) -> dict[str, bytes]:
+    if len(pins) != 6 or sum(size for size, _ in pins.values()) > input_limit:
         raise ValueError("invalid six-file historical register")
     checked = {}
-    for name, (size, _) in PINS.items():
+    for name, (size, _) in pins.items():
         relative = Path(name)
         if (
             relative.anchor
@@ -99,7 +102,7 @@ def _read_inputs(root: Path) -> dict[str, bytes]:
         checked[name] = _regular(root / name, size)
 
     bodies = {}
-    for name, (size, digest) in PINS.items():
+    for name, (size, digest) in pins.items():
         path = root / name
         with path.open("rb") as stream:
             if not os.path.samestat(checked[name], os.fstat(stream.fileno())):
@@ -123,17 +126,27 @@ def _identity(body: bytes) -> dict[str, object]:
     return {"bytes": len(body), "sha256": sha256(body).hexdigest()}
 
 
-def export(runs_dir: Path, output_dir: Path) -> None:
+def _export(
+    runs_dir: Path,
+    output_dir: Path,
+    *,
+    pins: dict[str, tuple[int, str]],
+    input_limit: int,
+    output_limit: int,
+    project: Callable[[dict[str, bytes]], dict[str, Any]],
+    draw: Callable[[dict[str, Any]], Any],
+    schema: str,
+) -> None:
     """Project once, publish exclusively, then verify both complete input triples again."""
     _check_destination(runs_dir, output_dir)
-    originals = _read_inputs(runs_dir)
-    view = build_view(originals.copy())
+    originals = _read_inputs(runs_dir, pins, input_limit)
+    view = project(originals.copy())
     numbers = _json(view)
 
     # Delay the optional package until the entire source and view have passed.
     from reportlab.graphics import renderPDF, renderSVG
 
-    drawing = draw_page(view)
+    drawing = draw(view)
     pdf = renderPDF.drawToString(drawing, invariant=1)
     svg = renderSVG.drawToString(drawing)
     outputs = {
@@ -144,14 +157,14 @@ def export(runs_dir: Path, output_dir: Path) -> None:
     if any(type(data) is not bytes or not data for data in outputs.values()):
         raise ValueError("renderer must return nonempty documents")
     manifest = {
-        "schema": "p63-sleep-preflight-export-v1",
+        "schema": schema,
         "inputs": {name: _identity(data) for name, data in originals.items()},
         "outputs": {name: _identity(data) for name, data in outputs.items()},
         "python": sys.version.split()[0],
         "reportlab": importlib.metadata.version("reportlab"),
     }
     outputs["manifest.json"] = _json(manifest)
-    if sum(map(len, outputs.values())) > OUTPUT_LIMIT:
+    if sum(map(len, outputs.values())) > output_limit:
         raise ValueError("historical export exceeds total byte limit")
 
     # Reserve the leaf only after both encoders succeed. Never retry a partial write.
@@ -167,20 +180,38 @@ def export(runs_dir: Path, output_dir: Path) -> None:
             if stream.write(data) != len(data):
                 raise OSError("incomplete write during historical export")
         _regular(path, len(data))
-    if _read_inputs(runs_dir) != originals:
+    if _read_inputs(runs_dir, pins, input_limit) != originals:
         raise ValueError("historical sources changed during export")
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+def _main(exporter: Callable[[Path, Path], None], description: str | None) -> int:
+    parser = argparse.ArgumentParser(description=description, allow_abbrev=False)
     parser.add_argument("--runs-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     try:
-        export(args.runs_dir, args.output_dir)
+        exporter(args.runs_dir, args.output_dir)
     except (OSError, ValueError, ImportError, importlib.metadata.PackageNotFoundError) as error:
         parser.exit(2, f"historical sleep export refused: {type(error).__name__}: {error}\n")
     return 0
+
+
+def export(runs_dir: Path, output_dir: Path) -> None:
+    """Export the training-only triples under the original preflight limits."""
+    _export(
+        runs_dir,
+        output_dir,
+        pins=PINS,
+        input_limit=_INPUT_LIMIT,
+        output_limit=OUTPUT_LIMIT,
+        project=build_view,
+        draw=draw_page,
+        schema="p63-sleep-preflight-export-v1",
+    )
+
+
+def main() -> int:
+    return _main(export, __doc__)
 
 
 if __name__ == "__main__":
