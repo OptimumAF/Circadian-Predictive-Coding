@@ -192,3 +192,54 @@ or persisted environment configuration is added. The separate accepted compariso
 retains all seeds, original failures and stopping/instrumentation overhead.
 Its quality interval crosses0; no large sweep or threshold tuning on final
 scores is authorized by these engineering checks or saved comparison.
+
+## Stopping cost on deeper recurring streams (#723)
+
+**No residual run stopped early.** All 162 residual updates hit the
+six-step cap without meeting the threshold. Their parameter paths,
+diagnostics and scores matched fixed six exactly. Switching to two steps
+saved four latent proposals per update and changed no final accuracy.
+Six steps reduced binary cross-entropy (BCE) on both contexts for seeds
+113 and 127 and increased it on both for seed 109.
+
+The [frozen comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/723#issuecomment-8274905002)
+used a 2 → 12 → 8 → 1 network with six updates on A, six on B and six
+back on A. All arms received the same eight rows per update within a seed.
+The residual criterion compared energy drop divided by the larger of one
+and the absolute previous energy to 0.001 from step two onward. All arms
+retained the same fallback guard. No fallback occurred.
+
+### Final accuracy and BCE
+
+Each accuracy cell gives correct predictions out of 64 held-out rows after
+the return to A. Neutral CPC matched PC at every update and checkpoint.
+The six-step columns also give the residual result.
+
+| Model | Seed | A correct | B correct | A BCE, 2 | A BCE, 6 | B BCE, 2 | B BCE, 6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| PC and neutral CPC | 109 | 27 | 6 | 0.7589804 | 0.7592756 | 0.8644968 | 0.8666625 |
+| PC and neutral CPC | 113 | 53 | 45 | 0.5975530 | 0.5940882 | 0.6223282 | 0.6217762 |
+| PC and neutral CPC | 127 | 48 | 40 | 0.6033415 | 0.6013406 | 0.6252480 | 0.6239984 |
+| Gated CPC | 109 | 27 | 6 | 0.7597379 | 0.7599885 | 0.8660297 | 0.8680611 |
+| Gated CPC | 113 | 53 | 45 | 0.6004005 | 0.5971192 | 0.6244664 | 0.6239244 |
+| Gated CPC | 127 | 47 | 40 | 0.6064505 | 0.6045460 | 0.6244636 | 0.6232539 |
+
+### Work and timing
+
+Each row covers 54 updates **per method**. Every proposed latent step was
+accepted and compared once. Each latent energy evaluation had one gradient
+norm evaluation. Parameter checks added 54 energy evaluations per cell.
+
+| Schedule | Latent steps | Latent energies | PC ms | Neutral CPC ms | Gated CPC ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Fixed two | 108 | 162 | 21.2635 | 20.0529 | 20.5171 |
+| Fixed six | 324 | 378 | 34.0798 | 35.7831 | 35.7976 |
+| Residual | 324 | 378 | 34.9825 | 34.6932 | 35.3943 |
+
+One CPU run measured time inside guarded training calls. Detached scoring
+ran only after training, with 216 forwards at updates 0, 6, 12 and 18.
+The complete run recorded 486 updates, 3,888 training row visits, 2,268
+latent proposals and 3,240 energy evaluations including candidate checks.
+Elapsed time was 0.406 s with a sampled process peak of 40,513,536 bytes.
+These three paired seeds test fixed exposure. Timing variation, equal-time
+quality and learned initialization remain open. No threshold was retuned.
