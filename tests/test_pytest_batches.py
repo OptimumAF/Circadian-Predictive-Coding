@@ -71,6 +71,57 @@ def test_full_suite_runs_every_node_once_and_propagates_failure(checkout, monkey
     assert len({row.split()[1] for row in rows}) == 2
 
 
+def test_grouped_run_matches_ordinary_collection_even_after_an_early_failure(checkout, monkeypatch):
+    # Record pytest's own selection after marker filtering. Terminal formatting
+    # varies with pytest version and the number of quiet flags.
+    with (checkout / "tests" / "conftest.py").open("a", encoding="utf-8") as hooks:
+        hooks.write(
+            """
+def pytest_collection_finish(session):
+    if session.config.option.collectonly:
+        with Path("selected.txt").open("x", encoding="utf-8") as log:
+            for item in session.items:
+                print(item.nodeid, file=log)
+
+def pytest_runtest_logreport(report):
+    if report.when == "call" or report.skipped:
+        with Path("attempted.txt").open("a", encoding="utf-8") as log:
+            print(report.outcome, report.nodeid, file=log)
+"""
+        )
+    # This new file sorts into the last group. A setup skip never enters
+    # its function, so logging only inside test bodies would miss that node.
+    (checkout / "tests" / "test_tail.py").write_text(
+        """import pytest
+
+@pytest.mark.parametrize(
+    "value", [1, pytest.param(2, marks=pytest.mark.skip)], ids=["ok", "no backend"]
+)
+def test_tail(value):
+    assert value == 1
+""",
+        encoding="utf-8",
+    )
+    ordinary = run_pytest(checkout, "--collect-only")
+    assert ordinary.returncode == 0, ordinary.stdout + ordinary.stderr
+    assert "pytest files" not in ordinary.stdout
+    selected = (checkout / "selected.txt").read_text(encoding="utf-8").splitlines()
+    assert len(selected) == 27 and not any("test_excluded" in node for node in selected)
+
+    failed = "tests/nested/test_case_24.py::test_record"
+    monkeypatch.setenv("FAIL_NODE", failed)
+    grouped = run_pytest(checkout)
+    assert grouped.returncode == pytest.ExitCode.TESTS_FAILED, grouped.stdout + grouped.stderr
+    assert "pytest files 25-26 of 26" in grouped.stdout
+    outcomes = (checkout / "attempted.txt").read_text(encoding="utf-8").splitlines()
+    assert sorted(line.split(" ", 1)[1] for line in outcomes) == sorted(selected)
+    assert [line for line in outcomes if not line.startswith("passed ")] == [
+        f"failed {failed}",
+        "skipped tests/test_tail.py::test_tail[no backend]",
+    ]
+    assert "passed tests/test_tail.py::test_tail[ok]" in outcomes
+
+
 @pytest.mark.parametrize("args", [("--collect-only",), ("tests/test_case_00.py",), ()])
 def test_custom_invocations_use_normal_pytest(checkout, monkeypatch, args):
     if not args:
