@@ -27,7 +27,7 @@ Keep the paid work on both sides.
 
 The six families follow gating, replay, sleep, schedule, combined and parent
 in that order. Each of the **58 ordered pairs** uses its ten declared seeds.
-The 580 rows reference 560 underlying arm cells. Gating and replay share
+The 580 rows use 470 of the 560 underlying arm cells. Gating and replay share
 ten seed labels, leaving 50 distinct source seeds across 60 family/seed
 groups. The [confirmation design](p611-confirmation-analysis.md) keeps
 families separate. Repeats add no independent observations.
