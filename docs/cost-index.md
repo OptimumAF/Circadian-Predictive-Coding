@@ -68,4 +68,75 @@ counts and SHA-256 digests under `inputs` and `outputs`. Both `costs.csv`
 endings. Ordinary refusals exit 2. Preserve partial files and use a new
 destination for any separately authorized attempt.
 
+The January 1, 2027 export at `e43c843e` matched the independently checked
+P6.10 resource export across all 560 ordered rows, 60 contexts and 1,680
+checkpoint sizes. Each of the 56 index entries below also matched the
+recorded seed order, positions and seeds with rejected replay.
+The comparison used the three recorded checkpoints in each history.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `costs.csv` | 32,922 | `24a491209a16c122b87cc545911f38421890d8e11c9180ba7650af60e40c0c31` |
+| `index.md` | 5,792 | `85b9b7fbc0b50a429e864a8db8e9ed03240f215c0810e0d1bf77c3ee06bc5f02` |
+| `manifest.json` | 424 | `730fe89f36a645a4d7dfc68a6847e0d093762cbeefa0634b3bd27d483c502e0e` |
+
 ## Confirmation arms by first appearance
+
+| Family | Arm | First cell | Stride | Seeds in order | Rejected replay seeds |
+| --- | --- | ---: | ---: | --- | --- |
+| `gating` | `ordinary_pc` | 0 | 3 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `gating` | `neutral_circadian` | 1 | 3 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `gating` | `chemical_gating` | 2 | 3 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `replay` | `backprop_off` | 30 | 8 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `replay` | `backprop_on` | 31 | 8 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `replay` | `pc_off` | 32 | 8 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `replay` | `pc_on` | 33 | 8 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `replay` | `circadian_off` | 34 | 8 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `replay` | `circadian_on` | 35 | 8 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `replay` | `backprop_width12_off` | 36 | 8 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `replay` | `pc_width12_off` | 37 | 8 | 101, 103, 107, 109, 113, 127, 131, 137, 139, 149 | none |
+| `sleep` | `backprop_8` | 110 | 9 | 151, 157, 163, 167, 173, 179, 181, 191, 193, 197 | none |
+| `sleep` | `pc_8` | 111 | 9 | 151, 157, 163, 167, 173, 179, 181, 191, 193, 197 | none |
+| `sleep` | `neutral_sham` | 112 | 9 | 151, 157, 163, 167, 173, 179, 181, 191, 193, 197 | none |
+| `sleep` | `structure_only` | 113 | 9 | 151, 157, 163, 167, 173, 179, 181, 191, 193, 197 | none |
+| `sleep` | `homeostasis_only` | 114 | 9 | 151, 157, 163, 167, 173, 179, 181, 191, 193, 197 | none |
+| `sleep` | `gating_sham` | 115 | 9 | 151, 157, 163, 167, 173, 179, 181, 191, 193, 197 | none |
+| `sleep` | `gating_reset` | 116 | 9 | 151, 157, 163, 167, 173, 179, 181, 191, 193, 197 | none |
+| `sleep` | `backprop_12` | 117 | 9 | 151, 157, 163, 167, 173, 179, 181, 191, 193, 197 | none |
+| `sleep` | `pc_12` | 118 | 9 | 151, 157, 163, 167, 173, 179, 181, 191, 193, 197 | none |
+| `schedule` | `backprop_periodic` | 200 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `schedule` | `pc_periodic` | 201 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `schedule` | `neutral_periodic` | 202 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | 199, 233, 241 |
+| `schedule` | `backprop_adaptive` | 203 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `schedule` | `pc_adaptive` | 204 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `schedule` | `neutral_adaptive` | 205 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `schedule` | `backprop_no_sleep` | 206 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `schedule` | `pc_no_sleep` | 207 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `schedule` | `neutral_no_sleep` | 208 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `schedule` | `backprop_12_no_sleep` | 209 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `schedule` | `pc_12_no_sleep` | 210 | 11 | 199, 211, 223, 227, 229, 233, 239, 241, 251, 257 | none |
+| `combined` | `backprop_off` | 310 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `pc_off` | 311 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `neutral_off` | 312 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `backprop_full_replay` | 313 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `pc_full_replay` | 314 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `neutral_full_replay` | 315 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `full` | 316 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | 277, 311 |
+| `combined` | `minus_replay` | 317 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `minus_gating` | 318 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | 277, 281, 293, 311 |
+| `combined` | `minus_structure` | 319 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `minus_schedule` | 320 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `minus_difficulty` | 321 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | 277, 281, 293, 311, 337 |
+| `combined` | `minus_homeostasis` | 322 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | 277, 293, 307, 311, 317 |
+| `combined` | `minus_reset` | 323 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | 307, 311, 317 |
+| `combined` | `periodic_structure_only` | 324 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `backprop_14_off` | 325 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `combined` | `pc_14_off` | 326 | 17 | 277, 281, 283, 293, 307, 311, 313, 317, 331, 337 | none |
+| `parent` | `backprop_off` | 480 | 8 | 359, 367, 373, 379, 383, 389, 397, 401, 409, 419 | none |
+| `parent` | `pc_off` | 481 | 8 | 359, 367, 373, 379, 383, 389, 397, 401, 409, 419 | none |
+| `parent` | `neutral_off` | 482 | 8 | 359, 367, 373, 379, 383, 389, 397, 401, 409, 419 | none |
+| `parent` | `usage_growth` | 483 | 8 | 359, 367, 373, 379, 383, 389, 397, 401, 409, 419 | none |
+| `parent` | `scheduled_growth` | 484 | 8 | 359, 367, 373, 379, 383, 389, 397, 401, 409, 419 | none |
+| `parent` | `random_growth` | 485 | 8 | 359, 367, 373, 379, 383, 389, 397, 401, 409, 419 | none |
+| `parent` | `backprop_13_off` | 486 | 8 | 359, 367, 373, 379, 383, 389, 397, 401, 409, 419 | none |
+| `parent` | `pc_13_off` | 487 | 8 | 359, 367, 373, 379, 383, 389, 397, 401, 409, 419 | none |
