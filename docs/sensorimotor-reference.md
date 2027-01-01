@@ -36,7 +36,9 @@ continuous-time neuron model. [Lechner et al., Neural Circuit Policies enabling 
 
 ## Official LTC NCP comparison
 
-The optional mode uses ncps 1.0.1 and CPU Torch. The official package wheel
+The optional mode uses ncps 1.0.1 and CPU Torch. See the
+[release file comparison](reports/ncp-reference-sources.md) for source identity limits.
+The official package wheel
 SHA-256 is 249b2a62c38608df62d454fe20f4e880f74c27ef97ea3a45e101d47b1b273fb5.
 It uses four integration units, four command units, four native motor outputs,
 the default six LTC solver unfolds and one unit of elapsed time per observation.

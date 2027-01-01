@@ -83,9 +83,9 @@ compares each arm's four coefficients and bias with its declared digest.
 It cannot establish which rows produced the fit or which circuit used it.
 Keep earlier declarations in their original encoding.
 
-1. Independently verify the source release, its relationship to the
-   [pinned wheel](sensorimotor-reference.md#official-ltc-ncp-comparison)
-   and the exact retrieved bytes. Separately bind the installed files,
+1. Use the [file comparison](reports/ncp-reference-sources.md) for the
+   released Python sources. Establish exact build provenance and bind the
+   installed files,
    import origins, native code and dependency versions used by each arm.
    The [existing adapter](../src/adapters/line_sensorimotor_ncp.py) checks
    the package version and CPU build. Its full-state digest includes wiring and
@@ -102,9 +102,9 @@ Keep earlier declarations in their original encoding.
 ## S15 remains a separate conditional target
 
 The [roadmap](../RESEARCH_ROADMAP.md#29-brain-inspired-structure--separate-practical-circuits-from-biological-reconstruction)
-describes a fixed 136-neuron subset with learned interfaces. The S15 entry
-identifies a preprint version only. Four prerequisites remain open. Identify the exact reference
-version and mapping to executable source, model and interface weights.
+describes a fixed 136-neuron subset with learned interfaces. The [S15 review](reports/ncp-reference-sources.md)
+identifies the preprint version. Four prerequisites remain open. Establish
+the mapping to executable source, model and interface weights.
 Determine dataset access and permitted use for each component. Specify the
 solver, task, controls and evaluation split. Establish a feasible compute
 budget and separate execution approval. The
