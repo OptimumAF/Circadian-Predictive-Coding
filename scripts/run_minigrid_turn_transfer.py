@@ -32,6 +32,7 @@ from src.adapters.minigrid_exit_reflection import ReflectedRecall
 from src.adapters.minigrid_exit_switchback import RouteRecall, split_route, switch_view
 from src.adapters.minigrid_exit_shutter import _heading
 from src.adapters.minigrid_exit_vision import ExitVision
+from src.adapters.minigrid_junction_gate import JunctionRecall
 from src.adapters.minigrid_late_exit import LateRecall
 from src.adapters.minigrid_return_gru import ReturnGRU
 from src.core.minigrid_key_door import MiniGridKeyDoorLayout
@@ -108,6 +109,7 @@ def describe(
     balanced: bool = False,
     combined: bool = False,
     post_pickup: bool = False,
+    junction: bool = False,
 ) -> Row:
     options = (
         factors,
@@ -122,9 +124,12 @@ def describe(
         balanced,
         combined,
         post_pickup,
+        junction,
     )
     if sum(options) > 1:
         raise ValueError("choose one transfer protocol")
+    if junction:
+        return composite.junction_protocol(describe(post_pickup=True), PROBES)
     if combined or post_pickup:
         return composite.protocol(describe(balanced=True), post_pickup=post_pickup)
     if balanced:
@@ -346,7 +351,9 @@ def _verify_gates(report: Row, *, cycle_keys: bool = False, forward: bool = Fals
     if report["reconstructed"] != GATE_REFERENCE:
         raise ValueError("backbones differ from #660")
     fields: tuple[str, ...] = ("parameters", "examples", "gate_examples", "gate_updates", "updates")
-    if forward and "distractor" in report["protocol"]["heads"]:
+    if forward and "junction" in report["protocol"]["heads"]:
+        composite.verify_balanced(report)
+    elif forward and "distractor" in report["protocol"]["heads"]:
         movement.verify_control(report)
     elif forward:
         delays.verify_weights(report)
@@ -436,11 +443,14 @@ def _probe(
         )
     distractors = forward and "distractor" in report["protocol"]["heads"]
     if forward:
-        trials = (
-            composite.batches(post_pickup=report["protocol"]["study"] == composite.POST_PICKUP)
-            if combined
-            else movement.batches(PROBES, distractors=distractors)
-        )
+        if "junction" in report["protocol"]["heads"]:
+            trials = composite.junction_batches(PROBES)
+        elif combined:
+            trials = composite.batches(
+                post_pickup=report["protocol"]["study"] == composite.POST_PICKUP
+            )
+        else:
+            trials = movement.batches(PROBES, distractors=distractors)
         schedule = [
             (f"{group}_{mode}", mode, "original", batch)
             for group, batch in trials.items()
@@ -470,7 +480,7 @@ def _probe(
                 trace = study.play(room, cue, "recurrent", group, camera, glimpse=glimpse)
                 row = study.rows[-1]
                 routes._audit(trace, row, room, camera)
-                if combined:
+                if combined and not key.startswith("narrow_"):
                     composite.audit(trace, row, room)
                 elif exit_delay or (forward and movement.is_return(group)):
                     delays.audit(trace, row, room)
@@ -527,6 +537,7 @@ def run(
     balanced: bool = False,
     combined: bool = False,
     post_pickup: bool = False,
+    junction: bool = False,
 ) -> Row:
     protocol = describe(
         factors=factors,
@@ -541,8 +552,9 @@ def run(
         balanced=balanced,
         combined=combined,
         post_pickup=post_pickup,
+        junction=junction,
     )
-    combined = combined or post_pickup
+    combined = combined or post_pickup or junction
     forward = forward or distractors or balanced or combined
     key_fits = cycle_keys or exit_delay or forward
     seconds = protocol["limits"]["seconds"]
@@ -556,6 +568,7 @@ def run(
         **movement.HEADS,
         **movement.DISTRACTOR_HEADS,
         **movement.BALANCED_HEADS,
+        "junction": JunctionRecall,
     }
     heads = {name: available[name] for name in protocol["heads"]}
     started = monotonic()
@@ -622,7 +635,7 @@ def run(
             )
             if learn_gate or key_fits:
                 _verify_gates(report, cycle_keys=key_fits, forward=forward)
-            if combined:
+            if combined and not junction:
                 composite.verify_balanced(report)
             if exit_delay:
                 delays.verify_weights(report)
@@ -713,6 +726,9 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument(
         "--post-pickup", action="store_true", help="Run #683 with lateral decoys after pickup"
     )
+    study.add_argument(
+        "--junction", action="store_true", help="Run #692 with learned junction evidence"
+    )
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -730,6 +746,7 @@ def main(argv: list[str] | None = None) -> int:
                     balanced=args.balanced,
                     combined=args.combined,
                     post_pickup=args.post_pickup,
+                    junction=args.junction,
                 ),
                 indent=2,
             )
@@ -749,6 +766,7 @@ def main(argv: list[str] | None = None) -> int:
             balanced=args.balanced,
             combined=args.combined,
             post_pickup=args.post_pickup,
+            junction=args.junction,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > report["protocol"]["limits"]["report_bytes"]:

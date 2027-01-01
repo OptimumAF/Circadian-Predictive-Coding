@@ -67,9 +67,11 @@ def cycle_keys(x: Any, shift: int) -> Any:
 class GateView:
     """A fresh, one-write memory port per episode. Only the control has a shutter."""
 
-    def __init__(self, network: Any, *, fixed: bool, early: bool = False) -> None:
+    def __init__(
+        self, network: Any, *, fixed: bool, early: bool = False, frames: Frames | None = None
+    ) -> None:
         self.network = network
-        self.frames = Frames()
+        self.frames = Frames() if frames is None else frames
         self.shutter = LateView() if fixed else None
         self.early = early
         self.spent = False
@@ -103,6 +105,7 @@ class GatedRecall(LateRecall):
     fixed = False
     cycle_training_keys = False
     split = staticmethod(split_gate)
+    frame_type: type[Frames] = Frames
 
     def __init__(self, reference: ExitRecall, *, seed: int) -> None:
         super().__init__(reference, seed=seed)
@@ -131,7 +134,7 @@ class GatedRecall(LateRecall):
         return preview if mode == "early" else LateRecall.intervention(preview, mode)
 
     def training_sensor(self) -> GateView:
-        return GateView(self.gate, fixed=self.fixed)
+        return GateView(self.gate, fixed=self.fixed, frames=self.frame_type())
 
     @staticmethod
     def training_batches(x: Any, y: Any) -> tuple[tuple[Any, Any], ...]:
@@ -153,7 +156,7 @@ class GatedRecall(LateRecall):
         labels: list[int] = []
         for trace in demos:
             guard()
-            frames = Frames()
+            frames = self.frame_type()
             labels.extend(targets(trace))
             features.extend(frames(obs) for obs, _, _ in trace)
         x = torch.tensor(features, device="cpu", dtype=torch.float32)
