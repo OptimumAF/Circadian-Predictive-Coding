@@ -20,6 +20,7 @@ from test_minigrid_distinct_probe import raw_probe_data
 from test_minigrid_invariant_learnability import bound, train_sources
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_keep_joint_initial_rows_and_separate_probe_return_charges():
     source, sources = bound("bp"), train_sources()
     initial = source.snapshot_state()
@@ -82,6 +83,7 @@ def test_should_keep_joint_initial_rows_and_separate_probe_return_charges():
     assert slot["charged_updates"] == slot["return_charged_updates"] == 16
 
 
+@pytest.mark.usefixtures("torch")
 @pytest.mark.parametrize(
     "field,value", [("catalogue_rows_per_update", 54.0), ("expected_training_examples", False)]
 )

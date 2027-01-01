@@ -17,7 +17,7 @@ QUALIFIED = (
 
 
 @pytest.fixture(scope="module")
-def completed():
+def completed(torch):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(study, "WARMUP", 1)
         patch.setattr(study.context, "BATCHES_PER_PHASE", 1)
@@ -104,6 +104,7 @@ def test_original_training_contract_and_heldout_refusal(monkeypatch):
     assert r["training_work"]["attempted_updates"] == 0
 
 
+@pytest.mark.usefixtures("torch")
 def test_second_update_failure_keeps_paid_prefix(monkeypatch):
     original = TorchFeatureLearner.train_batch
     calls = 0
@@ -127,6 +128,7 @@ def test_second_update_failure_keeps_paid_prefix(monkeypatch):
     assert [p["state"]["completed_updates"] for p in r["checkpoints"]] == [1]
 
 
+@pytest.mark.usefixtures("torch")
 def test_corrupt_native_clock_refused_before_readouts(monkeypatch):
     original = study.AttributionStream.run_until
 

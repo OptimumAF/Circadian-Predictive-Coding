@@ -14,6 +14,7 @@ from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from test_minigrid_invariant_learnability import bound, train_sources
 
 
+@pytest.mark.usefixtures("torch")
 @pytest.mark.parametrize("method", ("bp", "pc", "neutral_cpc", "gated_cpc"))
 def test_should_score_joint_checkpoints_with_explicit_native_rows_and_isolated_owners(method):
     source = bound(method)
@@ -71,6 +72,7 @@ def test_should_score_joint_checkpoints_with_explicit_native_rows_and_isolated_o
     assert pickle.dumps(sources) == before
 
 
+@pytest.mark.usefixtures("torch")
 @pytest.mark.parametrize(
     "field,value", [("catalogue_rows_per_update", 54.0), ("expected_training_examples", False)]
 )

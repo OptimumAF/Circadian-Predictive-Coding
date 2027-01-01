@@ -12,7 +12,7 @@ from scripts import run_bp_ticket_serving as demo
 
 
 @pytest.fixture(scope="module")
-def completed():
+def completed(torch):
     from src.adapters.torch_feature_learner import TorchFeatureLearner
 
     with pytest.MonkeyPatch.context() as patch:
@@ -130,6 +130,7 @@ def test_applied_violations_are_not_confused_with_refused_actions_or_wrong_task(
         demo._violation_count([episode])
 
 
+@pytest.mark.usefixtures("torch")
 def test_failed_native_development_cannot_open_validation_or_sealed_source(monkeypatch):
     calls = []
 
