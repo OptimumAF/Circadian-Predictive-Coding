@@ -6815,6 +6815,16 @@ python -m mypy --platform linux src tests scripts
 python -m pytest -q
 ```
 
+On Windows, running `pytest` or `pytest -q` from the repository root
+starts a fresh Python process for each group of 24 test files. A single
+process can exceed a test's absolute memory limit during collection or
+earlier tests. Each group keeps the configured marker exclusions. A failed
+group makes the command fail, and later groups still run unless interrupted.
+
+Explicit paths, additional arguments, `PYTEST_ADDOPTS` and `PYTEST_PLUGINS`
+use normal pytest execution. For an isolated failure, run the affected
+file directly, for example `python -m pytest -q tests/test_continuous_bc.py`.
+
 ## Open Source Standards
 
 - License: [MIT](LICENSE)
