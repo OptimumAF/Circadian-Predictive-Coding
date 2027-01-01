@@ -78,6 +78,11 @@ both remain **unverified**. A SHA-256 string records a claim. The reader can
 recompute only the wiring identities. It cannot inspect actual tensors or
 prove the absence of intermediate writes, hidden updates or runtime drift.
 
+For a new synthetic pair, the optional [motor value check](ncp-motor-binding.md)
+compares each arm's four coefficients and bias with its declared digest.
+It cannot establish which rows produced the fit or which circuit used it.
+Keep earlier declarations in their original encoding.
+
 1. Independently verify the source release, its relationship to the
    [pinned wheel](sensorimotor-reference.md#official-ltc-ncp-comparison)
    and the exact retrieved bytes. Separately bind the installed files,
