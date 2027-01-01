@@ -219,13 +219,6 @@ def run_loaded(
             save=save,
             public_observation_train=public_observation_train,
         )
-    import torch
-    from src.adapters.clm_catalog_decision import CLMCatalogPredictorBinding, _tensor_elements
-    from src.adapters.clm_catalog_learner import CLMCatalogLearner
-    from src.adapters.clm_decision import CLMDecisionPredictor, _geometry
-    from src.adapters.clm_frozen_encoder import FrozenCLMEncoder
-    from src.adapters.clm_head_learner import _equal
-    from src.core.clm_action_features import FrozenActionFeatures
 
     if type(reuse_action_features) is not bool:
         raise ValueError("raw action reuse must be an explicit boolean")
@@ -244,13 +237,23 @@ def run_loaded(
         keys += ("episode_controls",)
     if type(report) is not dict or any(k in report for k in keys):
         raise ValueError("workflow needs fresh source/training/episode keys")
+    # Refuse bad options, reserved output keys and missing owners before loading Torch.
+    original_owners = loaded.state_head, loaded.action_head, loaded.logit_scale
+
+    import torch
+    from src.adapters.clm_catalog_decision import CLMCatalogPredictorBinding, _tensor_elements
+    from src.adapters.clm_catalog_learner import CLMCatalogLearner
+    from src.adapters.clm_decision import CLMDecisionPredictor, _geometry
+    from src.adapters.clm_frozen_encoder import FrozenCLMEncoder
+    from src.adapters.clm_head_learner import _equal
+    from src.core.clm_action_features import FrozenActionFeatures
+
     caller_rng = torch.get_rng_state().clone()
     original = (
         deepcopy(loaded.state_head.state_dict()),
         deepcopy(loaded.action_head.state_dict()),
         deepcopy(loaded.logit_scale),
     )
-    original_owners = loaded.state_head, loaded.action_head, loaded.logit_scale
     projection = _geometry(loaded.state_head, loaded.identity.embedding_dim)
     if _geometry(loaded.action_head, loaded.identity.embedding_dim) != projection:
         raise ValueError("workflow requires matching native head geometry")

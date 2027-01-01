@@ -10,7 +10,7 @@ from src.adapters.torch_feature_learner import TorchFeatureLearner
 
 
 @pytest.fixture(scope="module")
-def completed():
+def completed(torch):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(study, "UPDATES", 2)
         r = study.run_qualification(policy_context=True)
@@ -81,8 +81,7 @@ def test_should_keep_complete_phase_bound_task_and_teacher_evidence(completed):
     # Fixture correctness does not require fitted task success or margin sign.
 
 
-@pytest.mark.parametrize("fault", ["role", "group", "schema", "alignment"])
-def test_should_refuse_incompatible_context_teacher_before_native_construction(monkeypatch, fault):
+def _corrupt_teacher(monkeypatch, fault):
     original = study.training_cases
     if fault in ("role", "group"):
 
@@ -107,9 +106,27 @@ def test_should_refuse_incompatible_context_teacher_before_native_construction(m
 
         monkeypatch.setattr(teacher_module, "encode_decision", corrupt_public)
     else:
+        raise AssertionError(fault)
+
+
+@pytest.mark.parametrize("fault", ["role", "group", "alignment"])
+def test_teacher_rejects_invalid_train_source_without_runtime(monkeypatch, fault):
+    _corrupt_teacher(monkeypatch, fault)
+    with pytest.raises(ValueError, match="TRAIN"):
+        study._context_teacher(study.DecisionFeatureSpec(study.CONTEXT_FEATURES, study.CATALOG))
+
+
+@pytest.mark.parametrize("fault", ["role", "group", "schema", "alignment"])
+def test_should_refuse_incompatible_context_teacher_before_native_construction(
+    monkeypatch, fault, request
+):
+    if fault == "schema":
         with pytest.raises(ValueError, match="D9 schema"):
             study._context_teacher(study.DecisionFeatureSpec(study.FEATURES, study.CATALOG))
         return
+    # The full qualification snapshots the native RNG before reading its teacher.
+    request.getfixturevalue("torch")
+    _corrupt_teacher(monkeypatch, fault)
     monkeypatch.setattr(
         study.native, "counted_learner", lambda *a: pytest.fail("bad teacher reached native")
     )
@@ -118,7 +135,7 @@ def test_should_refuse_incompatible_context_teacher_before_native_construction(m
     assert "TRAIN" in r["error"]
 
 
-def test_should_preserve_paid_context_failure_and_stop_future_reads(monkeypatch):
+def test_should_preserve_paid_context_failure_and_stop_future_reads(monkeypatch, torch):
     original = TorchFeatureLearner.train_batch
     calls = 0
 
@@ -140,7 +157,7 @@ def test_should_preserve_paid_context_failure_and_stop_future_reads(monkeypatch)
     assert len(r["checkpoints"]) == 1 and len(r["episodes"]) == 12
 
 
-def test_should_refuse_replaced_paid_initial_evidence_before_more_native_work(monkeypatch):
+def test_should_refuse_replaced_paid_initial_evidence_before_more_native_work(monkeypatch, torch):
     checkpoint = study.native.checkpoint
     counted = study.native.counted_learner
     holder: dict[int, Any] = {}
