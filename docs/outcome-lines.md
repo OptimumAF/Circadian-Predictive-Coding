@@ -111,4 +111,40 @@ name, byte count and SHA-256.
 Ordinary refusals exit 2. Preserve partial outputs. Use fresh destinations.
 Keep roles sealed. This lookup performs no regeneration or scoring.
 
+## Verified lookup
+
+The two passes covered 161,368,904 bytes each across 12 files. An
+independent readback matched every compute and storage address, the six
+family ranges and both missing ratios. The provenance addition accounts
+for 178,970 bytes. This comparison leaves the five timeout records
+separate.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `rows.csv` | 124,783 | `3b96144ec328acaeebdc5c6ca649b77d1241a23cdf328f118331ffaf02a14bc0` |
+| `index.md` | 1,240 | `8e78552ddadf8e60d4fee07412051eb51e122bd6564aede1a7f4338d8b791240` |
+| `manifest.json` | 2,017 | `b2e5855f2a366ba1ca8803dcfa8d3813a31881b03d435fdfc6c65e9f37ff008e` |
+
 ## Verified outcome line index
+
+### Compute and storage by family
+
+Cell indices are zero-based. Physical lines are one-based. All ranges include
+both endpoints. Each cell has a compute row and a storage row in each document.
+Read each document at its own zero-based byte offset in rows.csv.
+
+Lengths count bytes including LF. Each pure SHA-256 covers the identical
+line in both documents, including LF. The added provenance shifts addresses
+in v2. The timeout remains a failed attempt. Repeats add no independent seeds.
+
+The two undefined retention ratios retain their reasons. Original uncertainty
+and eligibility limits still apply. Per-arm time and peak RSS remain unmeasured.
+
+| Family | Cells | Compute pure | Compute v2 | Storage pure | Storage v2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| gating | 0–29 | 1750–1779 | 4655–4684 | 1787–1816 | 4692–4721 |
+| replay | 30–109 | 1822–1901 | 4727–4806 | 1909–1988 | 4814–4893 |
+| sleep | 110–199 | 1994–2083 | 4899–4988 | 2091–2180 | 4996–5085 |
+| schedule | 200–309 | 2186–2295 | 5091–5200 | 2303–2412 | 5208–5317 |
+| combined | 310–479 | 2418–2587 | 5323–5492 | 2595–2764 | 5500–5669 |
+| parent | 480–559 | 2770–2849 | 5675–5754 | 2857–2936 | 5762–5841 |
