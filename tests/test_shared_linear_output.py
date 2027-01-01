@@ -36,7 +36,8 @@ def finalizer():
         is_dataclass=is_dataclass,
         np=SimpleNamespace(ndarray=type("NoNativeArrays", (), {})),
     )
-    extract(ROOT / "src/app/coupled_attribution.py", "_same_value", env)
+    # coupled_attribution re-exports the comparator. Extract its defining AST.
+    extract(ROOT / "src/app/owned_state_comparison.py", "_same_value", env)
     tree = ast.parse(RUNNER.read_text(encoding="utf8"))
     run = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "run_example")
     block = next(
