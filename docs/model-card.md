@@ -75,7 +75,8 @@ studies answer different questions and provide no head-to-head estimate
 of a circadian advantage over ordinary replay.
 
 **Next product decision.** Keep the runtime available as research tooling.
-Before proposing a routing pilot, find out whether a support team can
+Before proposing a pilot, use the [blank discovery worksheet](routing-discovery.md)
+to ask whether a support team can
 supply consented corrections with arrival times and a measurable cost
 per misroute. Compare the team's current process, scheduled rehearsal
 and guarded updates on the same cases. Count review time, delayed labels,
