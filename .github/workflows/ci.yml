@@ -14,6 +14,10 @@ env:
     tests/test_matched_backprop.py tests/test_residual_linear_pc.py
     tests/test_attribution_stream_continuation.py tests/test_categorical_pc_weighted.py
   TORCH_TICKETS: tests/test_ticket_ce_tasks.py
+  RECURRENT_TESTS: >-
+    tests/test_minigrid_junction_gate.py tests/test_minigrid_junction_protocol.py
+    tests/test_minigrid_two_decoy_layouts.py tests/test_minigrid_two_decoy_transfer.py
+    tests/test_minigrid_on_policy.py tests/test_minigrid_on_policy_runner.py
 
 jobs:
   python-311:
@@ -81,6 +85,9 @@ jobs:
         run: |
           python -c "from importlib.util import find_spec; assert find_spec('torch') is None and find_spec('minigrid') is None"
           python -m pytest -q -ra tests/test_circadian_predictive_coding.py tests/test_taskspace_memory_demo.py tests/test_taskspace_memory_packaging.py $TORCH_REFERENCES "$TORCH_TICKETS"
+          for file in $RECURRENT_TESTS; do
+            python -m pytest -q -ra "$file"
+          done
 
       - name: Run the installed offline demo and describe command
         shell: bash
@@ -147,12 +154,22 @@ jobs:
           # The ticket budget measures absolute process RSS, including prior imports.
           python -m pytest -q -ra --junitxml=torch-tickets.xml "$TORCH_TICKETS"
 
+      - name: Exercise recurrent policy and acquisition checks on CPU
+        run: |
+          for file in $RECURRENT_TESTS; do
+            python -m pytest -q -ra --junitxml="$(basename "$file" .py).xml" "$file"
+          done
+
       - name: Require Torch coverage without skips
         run: |
           python - <<'PY'
+          import os
+          from pathlib import Path
           import xml.etree.ElementTree as ET
 
-          for path in ("torch-cpu.xml", "torch-references.xml", "torch-tickets.xml"):
+          recurrent = [Path(f).with_suffix(".xml").name for f in os.environ["RECURRENT_TESTS"].split()]
+          assert recurrent and len(set(recurrent)) == len(recurrent)
+          for path in ("torch-cpu.xml", "torch-references.xml", "torch-tickets.xml", *recurrent):
               suites = list(ET.parse(path).iter("testsuite"))
               assert suites and all(int(s.get("tests", "0")) > 0 for s in suites), path
               assert all(int(s.get("skipped", "0")) == 0 for s in suites), path
