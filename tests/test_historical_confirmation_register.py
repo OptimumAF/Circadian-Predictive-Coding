@@ -1,4 +1,4 @@
-"""Reconcile saved P6.11 publication identities with their historical citations.
+"""Reconcile saved P6.10b1 and P6.11 identities with their historical citations.
 
 All run names are labels. Only tracked register metadata and guide text are read.
 """
@@ -76,6 +76,46 @@ REPORT = Family(
 )
 
 
+RETENTION_BASE = "p610-retention-costs"
+RETENTION_BODY = "retention-costs.result.json"
+RETENTION_LOG = "Correctness V1 writer exits"
+RECEIPT = "`{path}` is **{size} bytes**, SHA `{digest}`"
+RETENTION = Family(
+    "derived-retention-costs",
+    RETENTION_BASE,
+    "docs/p610-retention-costs.md",
+    (
+        Member(RETENTION_BASE + "-source.json", 2, "`{path}`, **{size} bytes**, SHA `{digest}`"),
+        Member(
+            RETENTION_BASE + "-correctness-validation.json",
+            citation="Correctness V1 writer exits 0 in .74 s; receipt {size} bytes, SHA `{digest}`.",
+            source=LOG,
+        ),
+        Member(
+            RETENTION_BASE + "-correctness-validation-v2.json",
+            citation="Correctness receipt V2 is **{size} bytes**, SHA `{digest}`, at `{path}`.",
+        ),
+        *(
+            Member(
+                f"{RETENTION_BASE}{suffix}/retention-costs.{part}.json",
+                assertions,
+                f"| {label} | {{size}} | {{digest}} |",
+            )
+            for suffix, publication in (("", "Canonical"), ("-repeat", "Repeat"))
+            for part, assertions, label in (
+                ("request", 2, f"{publication} request"),
+                ("result", 0, "Both result JSON files"),
+                ("audit", 0, f"{publication} completion audit"),
+            )
+        ),
+        Member(RETENTION_BASE + "-validation.json", citation=RECEIPT),
+        Member(RETENTION_BASE + "-handoff-validation.json", citation=RECEIPT),
+    ),
+)
+FAMILIES = (COSTS, REPORT, RETENTION)
+SUPPLEMENT = "docs/research-publication-inventory.md"
+
+
 def _prose(name: str) -> str:
     return " ".join((ROOT / name).read_text(encoding="utf-8").split())
 
@@ -87,11 +127,18 @@ def register() -> Metadata:
 
 @pytest.fixture(scope="module")
 def guides() -> dict[str, str]:
-    pages = {name: _prose(name) for name in (COSTS.guide, REPORT.guide, INDEX)}
-    # The cost handoff has one historical log row outside the two family guides.
+    pages = {family.guide: _prose(family.guide) for family in FAMILIES}
+    pages[INDEX] = _prose(INDEX)
+    pages[SUPPLEMENT] = _prose(SUPPLEMENT)
+    # Only the P6.11 handoff row and the two-line P6.10 V1 receipt need the log.
     with (ROOT / LOG).open(encoding="utf-8") as log:
-        (citation,) = [line for line in log if HANDOFF in line]
-    pages[LOG] = citation
+        citations = []
+        for line in log:
+            if HANDOFF in line:
+                citations.append(line)
+            if line.startswith(RETENTION_LOG):
+                citations.extend([line, next(log)])
+    pages[LOG] = " ".join("".join(citations).split())
     return pages
 
 
@@ -151,7 +198,7 @@ def _reconcile(family: Family, register: Metadata, guides: dict[str, str]) -> di
     return identities
 
 
-@pytest.mark.parametrize("family", [COSTS, REPORT], ids=lambda family: family.name)
+@pytest.mark.parametrize("family", FAMILIES, ids=lambda family: family.name)
 def test_exact_path_and_guide_coverage(
     family: Family, register: Metadata, guides: dict[str, str]
 ) -> None:
@@ -219,7 +266,7 @@ def test_cost_lineage_and_historical_limits(register: Metadata, guides: dict[str
     _scope(guides[COSTS.guide], guides[REPORT.guide])
 
 
-@pytest.mark.parametrize("family", [COSTS, REPORT], ids=lambda family: family.name)
+@pytest.mark.parametrize("family", FAMILIES, ids=lambda family: family.name)
 def test_equal_count_cannot_replace_a_missing_handoff(
     family: Family, register: Metadata, guides: dict[str, str]
 ) -> None:
@@ -234,7 +281,7 @@ def test_equal_count_cannot_replace_a_missing_handoff(
         )
 
 
-@pytest.mark.parametrize("family", [COSTS, REPORT], ids=lambda family: family.name)
+@pytest.mark.parametrize("family", FAMILIES, ids=lambda family: family.name)
 def test_reverse_record_must_name_the_family(
     family: Family, register: Metadata, guides: dict[str, str]
 ) -> None:
@@ -286,7 +333,7 @@ def test_expanded_accounting_is_rejected(
         _scope(changed[COSTS.guide], changed[REPORT.guide])
 
 
-@pytest.mark.parametrize("family", [COSTS, REPORT], ids=lambda family: family.name)
+@pytest.mark.parametrize("family", FAMILIES, ids=lambda family: family.name)
 def test_handoff_requires_its_own_cited_digest(
     family: Family, register: Metadata, guides: dict[str, str]
 ) -> None:
@@ -318,7 +365,7 @@ def test_report_cannot_mix_compact_costs_with_both_larger_identities(
         _cost_links(costs, reports, guides[COSTS.guide], guide)
 
 
-@pytest.mark.parametrize("family", [COSTS, REPORT], ids=lambda family: family.name)
+@pytest.mark.parametrize("family", FAMILIES, ids=lambda family: family.name)
 def test_same_total_cannot_redirect_original_dependency_assertions(
     family: Family, register: Metadata, guides: dict[str, str]
 ) -> None:
@@ -350,3 +397,141 @@ def test_compact_input_cannot_cite_the_whole_cost_digest(
     changed = guides[REPORT.guide].replace(compact, full)
     with pytest.raises(AssertionError):
         _reconcile(REPORT, register, {**guides, REPORT.guide: changed})
+
+
+def _retention_ledger(register: Metadata, guides: dict[str, str]) -> None:
+    saved = _reconcile(RETENTION, register, guides)
+    companion = guides[SUPPLEMENT]
+    _retention_scope(companion)
+    canonical = RETENTION_BASE + "/" + RETENTION_BODY
+    repeated = RETENTION_BASE + "-repeat/" + RETENTION_BODY
+    assert saved[canonical] == saved[repeated]
+    assert len({part["sha256"] for part in saved.values()}) == len(saved) - 1
+    v1 = saved[RETENTION_BASE + "-correctness-validation.json"]
+    assert (
+        f"V1 {v1['byte_count']:,}-byte `{v1['sha256'][:8]}...{v1['sha256'][-5:]}`"
+        in guides[RETENTION.guide]
+    )
+    labels = (
+        "Source",
+        "Correctness V1",
+        "Correctness V2",
+        "Canonical request",
+        "Canonical result",
+        "Canonical audit",
+        "Repeat request",
+        "Repeat result",
+        "Repeat audit",
+        "Validation",
+        "Handoff",
+    )
+    for label, member in zip(labels, RETENTION.members, strict=True):
+        identity = saved[member.relative]
+        citation = TABLE.format(
+            path=RUN_PREFIX + member.relative,
+            size=f"{identity['byte_count']:,}",
+            digest=identity["sha256"],
+        )
+        assert companion.count(f"| {label} {citation}") == 1, member.relative
+
+    by_path = {row["path"]: row for row in register["records"]}
+    for name in (
+        "p610-retention-checkpoint-inspection.json",
+        "p610-original-acceptance-audit.json",
+    ):
+        assert by_path[RUN_PREFIX + name]["publication_ids"] == []
+    # The later metadata handoff is separate from the ledger input to the pure join.
+    pins = json.loads((ROOT / "src/config/p612_findings_inputs.json").read_text(encoding="utf-8"))
+    handoff = RETENTION_BASE + "-handoff-validation.json"
+    assert pins["records"][RUN_PREFIX + handoff] == saved[handoff]
+    body = saved[canonical]
+    join = _prose("docs/p610-outcome-cost-presentation.md")
+    assert (
+        REPORT_ROW.format(relative=canonical, size=f"{body['byte_count']:,}", digest=body["sha256"])
+        in join
+    )
+    pure = by_path[RUN_PREFIX + "p610-outcome-cost-pure/outcome-costs.result.json"]
+    size, digest = pure["identity"]["byte_count"], pure["identity"]["sha256"]
+    assert f"| outcome-costs.result.json | {size:,} | {digest} |" in join
+    assert f"**{size:,} complete bytes** to SHA256 `{digest}`" in _prose(
+        "docs/historical-outcome-figures.md"
+    )
+
+
+@pytest.mark.parametrize(
+    "old,new",
+    [
+        ("required no test rerun", "required fresh testing"),
+        ("38,400 owned bytes", "38,400 bytes per context"),
+        ("46 rejected replay executions", "zero rejected replay executions"),
+        ("Validation used V2.", "Validation used V1."),
+        ("46,080 array bytes before copies", "46,080 array bytes per arm"),
+        ("Adding stages would double-count snapshots.", "Stages add to live memory."),
+        ("remain unmeasured.", "were measured."),
+        ("A repeat adds no independent seed.", "A repeat adds one independent seed."),
+        ("P9.5a covers that aggregate view.", "P9.5a covers every publication."),
+        (
+            "include zero. Eleven statements lacked eligible intervals",
+            "exclude zero. Eleven statements had eligible intervals",
+        ),
+    ],
+)
+def test_retention_cannot_expand_saved_authority(
+    old: str, new: str, guides: dict[str, str]
+) -> None:
+    assert old in guides[SUPPLEMENT]
+    changed = guides[SUPPLEMENT].replace(old, new)
+    with pytest.raises(AssertionError):
+        _retention_scope(changed)
+
+
+def _retention_scope(text: str) -> None:
+    for claim in (
+        "The correction required no test rerun and changed no outcome. Validation used V2.",
+        "initial shared zero comes from the protocol.",
+        "The 38,400 owned bytes plus 7,680 shared FIFO bytes across 60 contexts",
+        "241 negative cell metrics, two null cell metrics and 239 retention values above one.",
+        "46,080 array bytes before copies",
+        "46 rejected replay executions among 15,210 optimizer updates.",
+        "P9.5a covers that aggregate view.",
+        "Adding stages would double-count snapshots.",
+        "Per-arm wall time, RSS and guard duration remain unmeasured.",
+        "A repeat adds no independent seed.",
+        "All 105 eligible simultaneous intervals include zero. Eleven statements lacked eligible intervals.",
+    ):
+        assert claim in text
+
+
+@pytest.mark.parametrize(
+    "earlier,later",
+    [
+        ("Canonical request", "Repeat request"),
+        ("Canonical completion audit", "Repeat completion audit"),
+        ("Correctness V1 writer exits", "Correctness V2 writer exits"),
+    ],
+)
+def test_earlier_receipt_cannot_be_replaced_by_later_label(
+    earlier: str, later: str, register: Metadata, guides: dict[str, str]
+) -> None:
+    page = LOG if earlier.startswith("Correctness") else RETENTION.guide
+    assert earlier in guides[page]
+    with pytest.raises(AssertionError):
+        _reconcile(RETENTION, register, {**guides, page: guides[page].replace(earlier, later)})
+
+
+def test_published_retention_receipts_join_the_historical_export(
+    register: Metadata, guides: dict[str, str]
+) -> None:
+    _retention_ledger(register, guides)
+
+
+@pytest.mark.parametrize("role", ["Canonical result", "Repeat audit", "Correctness V1"])
+def test_companion_cannot_swap_roles_or_drop_preserved_v1(
+    register: Metadata, guides: dict[str, str], role: str
+) -> None:
+    table = guides[SUPPLEMENT]
+    assert f"| {role} |" in table
+    with pytest.raises(AssertionError):
+        _retention_ledger(
+            register, {**guides, SUPPLEMENT: table.replace(f"| {role} |", "| Repeat result |")}
+        )
