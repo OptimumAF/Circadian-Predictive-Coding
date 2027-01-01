@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from time import perf_counter_ns
-from typing import Any
+from typing import Any, Literal, ParamSpec, TypeVar
 
 from src.core.circadian_predictive_coding import (
     Array,
@@ -14,12 +14,17 @@ from src.core.circadian_predictive_coding import (
 )
 
 
+_P = ParamSpec("_P")
+_T = TypeVar("_T")
+
+
 class ToyComponentProfile:
     """Keep the inclusive experiment and nested CPC calls outside all model state."""
 
     def __init__(self, clock: Callable[[], int] = perf_counter_ns):
         self._clock = clock
         self._last_ns = 0
+        self._data_stages: list[dict[str, Any]] = []
         self._calls: list[dict[str, Any]] = []
         self._experiment: dict[str, Any] = {}
 
@@ -55,12 +60,26 @@ class ToyComponentProfile:
         with self._observe(self._experiment):
             yield
 
+    def data_stage(
+        self, stage: Literal["generate", "split"], operation: Callable[_P, _T]
+    ) -> Callable[_P, _T]:
+        """Time a single data operation without retaining its arguments or result."""
+
+        def observed(*args: _P.args, **kwargs: _P.kwargs) -> _T:
+            row: dict[str, Any] = {"stage": stage}
+            self._data_stages.append(row)
+            with self._observe(row):
+                return operation(*args, **kwargs)
+
+        return observed
+
     def snapshot(self) -> dict[str, Any]:
         return {
             "clock": "perf_counter_ns" if self._clock is perf_counter_ns else "injected_ns",
             "backend": "numpy_cpu_eager",
             "recompilations": None,
             "experiment": self._experiment.copy(),
+            "data_stages": [row.copy() for row in self._data_stages],
             "call_counts": dict(Counter(row["stage"] for row in self._calls)),
             "missing_call_intervals": sum(row.get("elapsed_ns") is None for row in self._calls),
             "calls": [row.copy() for row in self._calls],

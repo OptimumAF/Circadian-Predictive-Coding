@@ -218,13 +218,19 @@ def _run_experiment_body(
     component_profile: ToyComponentProfile | None = None,
 ) -> ExperimentResult:
     """Construct data/models and score only after checked training completes."""
-    dataset = generate_two_cluster_dataset(
+    generate = generate_two_cluster_dataset
+    if component_profile is not None:
+        generate = component_profile.data_stage("generate", generate)
+    dataset = generate(
         sample_count=config.sample_count,
         noise_scale=config.noise_scale,
         seed=config.random_seed,
     )
     if config.protocol_id == TOY_VALIDATION_PROTOCOL:
-        roles = split_training_validation(
+        split = split_training_validation
+        if component_profile is not None:
+            split = component_profile.data_stage("split", split)
+        roles = split(
             dataset,
             validation_fraction=config.validation_fraction,
             seed=config.random_seed + 17,

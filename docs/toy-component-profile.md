@@ -1,4 +1,4 @@
-# Profile wake and sleep in the NumPy baseline
+# Profile data preparation, wake and sleep in the NumPy baseline
 
 The ordinary validation baseline accepts `--profile-components`. An example
 invocation for an authorized local run is
@@ -19,6 +19,12 @@ The comparison and historical train/test routes reject it before training.
   scheduling, training, evaluation and report construction. It excludes parsing,
   console formatting and file publication. This inclusive interval also pays
   the instrumentation cost.
+- `data_stages` records `generate` for the two-cluster dataset and `split`
+  for the training/validation partition, in call order. Each row holds
+  `stage`, `elapsed_ns` and `raised`. Split time includes the splitter's
+  role and hash work. Copying the returned hashes into the report happens
+  outside that interval. A generation failure leaves only the first row.
+  The profile stores no examples. Earlier profiles omit this field.
 - `calls` lists the circadian learner’s nested `wake` and attempted `sleep`
   calls in execution order. Each entry has an epoch and wall time in nanoseconds.
   Use `call_counts` for actual calls. A missed sleep interval has no call.
