@@ -163,6 +163,69 @@ def test_bad_serving_or_receipt_fails_closed(scripted, monkeypatch, fault):
     assert arm["progress"]["native_completions"] == arm["updates"]
 
 
+@pytest.mark.parametrize(
+    "phase,damage",
+    [
+        ("wait", lambda p: replace(p, action_id="wake1")),
+        ("wait", lambda p: replace(p, requested_replay_examples=1)),
+        ("wait", lambda p: replace(p, progress=replace(p.progress, native_attempts=1))),
+        ("denial", lambda p: replace(p, requested_wake_updates=0)),
+        ("denial", lambda p: replace(p, training=replace(p.training, deferred_reason=None))),
+        ("denial", lambda p: replace(p, requested_sleep_updates=1)),
+        ("denial", lambda p: replace(p, requested_gate_setting="paused")),
+        ("wake", lambda p: replace(p, requested_wake_updates=True)),
+        ("wake", lambda p: replace(p, requested_learning_rate_multiplier=2.0)),
+        ("wake", lambda p: replace(p, replay_receipt=object())),
+        ("wake", lambda p: replace(p, sleep_receipt=object())),
+        ("wake", lambda p: replace(p, training=replace(p.training, deferred_reason="paused"))),
+        ("wake", lambda p: replace(p, progress=replace(p.progress, native_completions=True))),
+        ("wake", lambda p: replace(p, training=replace(p.training, updates=(object(),)))),
+        (
+            "wake",
+            lambda p: replace(
+                p,
+                training=replace(
+                    p.training,
+                    updates=(
+                        replace(p.training.updates[0], diagnostic=TrainingDiagnostic("other", 0.0)),
+                    ),
+                ),
+            ),
+        ),
+    ],
+)
+def test_mismatched_action_stops_at_paid_boundary(scripted, monkeypatch, phase, damage):
+    original = demo.ResourceSharedRuntime.train_action
+    calls = []
+
+    def damaged(*args, **kwargs):
+        poll = original(*args, **kwargs)
+        calls.append(poll.action_id)
+        if poll.training.deferred_reason:
+            current = "denial"
+        else:
+            current = "wake" if poll.training.updates else "wait"
+        return damage(poll) if current == phase else poll
+
+    monkeypatch.setattr(demo.ResourceSharedRuntime, "train_action", damaged)
+    result = demo.run()
+    assert result["status"] == "incomplete" and "scores" not in result
+    assert result["error"] == "ValueError: controller receipt diverged from mixed stream"
+    (arm,) = result["arms"]
+    paid, decisions, reads = {"wait": (0, 1, 0), "denial": (3, 8, 7), "wake": (1, 2, 2)}[phase]
+    assert len(calls) == arm["progress"]["decisions_returned"] == decisions
+    assert arm["updates"] == arm["progress"]["native_completions"] == len(arm["native"]) == paid
+    assert len(arm["requests"]) == reads
+    assert len(arm["stream"]) == (4 if phase == "denial" else 1)
+    assert arm["publication"] is None and "terminal_attempted" not in arm
+    assert all("guard_attempted" not in row for row in arm["stream"])
+    if phase == "wake":
+        (actual,) = arm["stream"][0]["training"]["updates"]
+        assert actual["sample_id"] == "packet-1"
+        assert actual["diagnostic"]["definition"] == "scripted"
+    json.dumps(result, allow_nan=False)
+
+
 def test_full_size_scripted_pair_has_bounded_reproducible_publication_history(
     scripted, monkeypatch
 ):

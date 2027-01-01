@@ -2,7 +2,7 @@
 
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, fields, is_dataclass
 import json
 from math import ceil
 from pathlib import Path
@@ -18,11 +18,16 @@ from src.app.live_serving_measurement import NativeTimingObserver, ObservedLearn
 from src.app.resource_sharing import ResourceSharedRuntime, ServingPriorityGate
 from src.app.serving_promotion import PromotableActor, PromotionRejected
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.core.adaptation_action import AdaptationAction, AdaptationEnvelope
+from src.core.adaptation_action import (
+    AdaptationAction,
+    AdaptationEnvelope,
+    AdaptationPoll,
+    AdaptationProgress,
+)
 from src.core.experience import Experience, ExperiencePermissions, LabelArrival, LogicalClock
 from src.core.promotion_guard import GuardBatch
 from src.core.reference_controller import ReferenceObservation, ReferencePolicy, choose_reference
-from src.core.resource_sharing import SharingLimits
+from src.core.resource_sharing import SharingLimits, TrainingPoll
 from src.core.serving_latency import (
     ServingRequestTiming,
     select_native_overlap,
@@ -113,6 +118,22 @@ def _score(prediction):
     return result
 
 
+def _matches_receipt(actual: Any, expected: Any) -> bool:
+    # Follow only the known record shape. Plain equality accepts True for one paid update.
+    if type(actual) is not type(expected):
+        return False
+    if is_dataclass(expected):
+        return all(
+            _matches_receipt(getattr(actual, f.name), getattr(expected, f.name))
+            for f in fields(expected)
+        )
+    if isinstance(expected, tuple):
+        return len(actual) == len(expected) and all(
+            _matches_receipt(a, b) for a, b in zip(actual, expected, strict=True)
+        )
+    return bool(actual == expected)
+
+
 class _Stream:
     def __init__(self, arm: Row, budget: ToyBudgetSession):
         self.arm = arm
@@ -196,6 +217,35 @@ class _Stream:
             raise ValueError("unexpected reference action")
         return choice.action_id
 
+    def _check_poll(self, poll, index, row, *, denied=False):
+        # Only this fixed stream requires a single wake or a complete deferral.
+        action = row["choices"][-1]["action_id"]
+        woke = action == "wake1" and not denied
+        paid = index if woke else index - 1
+        applied = self.runtime.applied_updates
+        snapshot = self.shared.adaptation_snapshot()
+        decisions = snapshot.envelope.max_decisions - self.decisions
+        progress = AdaptationProgress(
+            decisions_attempted=decisions,
+            decisions_returned=decisions,
+            wake_admissions=paid,
+            native_attempts=paid,
+            native_completions=paid,
+            poll_updates_returned=paid,
+        )
+        if len(applied) != paid or self.budget.updates_completed != paid:
+            raise ValueError("unexpected applied TRAIN count")
+        training = TrainingPoll(applied[-1:] if woke else (), "serving_active" if denied else None)
+        if woke:
+            # Preserve the paid ledger even if the returned poll cannot be serialized.
+            row["training"] = asdict(training)
+        expected = AdaptationPoll(action, int(action == "wake1"), training, progress)
+        if not _matches_receipt(snapshot.progress, progress) or not _matches_receipt(
+            poll, expected
+        ):
+            raise ValueError("controller receipt diverged from mixed stream")
+        return training
+
     def _arrive(self, index, row):
         self.clock.advance_to(index * 10)
         batch = Experience(
@@ -208,9 +258,8 @@ class _Stream:
             ExperiencePermissions(training=True),
         )
         self.runtime.record_experience(batch)
-        waiting = self.shared.train_action(self._choose(row, 0)).training
-        if waiting.updates or waiting.deferred_reason is not None:
-            raise ValueError("wait unexpectedly consumed TRAIN")
+        waiting = self.shared.train_action(self._choose(row, 0))
+        self._check_poll(waiting, index, row)
         self._read(index, idle=True)
         self.clock.advance_to(self.clock.now() + DELAY[(index - 1) % len(DELAY)])
         labels = _feedback(index, self.arm["name"] == "corrupted")
@@ -227,10 +276,8 @@ class _Stream:
         )
         if index % 4 == 0:
             with self.gate.serving():
-                denied = self.shared.train_action(self._choose(row, 1)).training
-            row["deferred"] = denied.deferred_reason
-            if denied.updates or denied.deferred_reason != "serving_active":
-                raise ValueError("serving lease did not defer training")
+                denied = self.shared.train_action(self._choose(row, 1))
+            row["deferred"] = self._check_poll(denied, index, row, denied=True).deferred_reason
 
     def _wake(self, index, row, worker):
         self.observer.begin_block(index)
@@ -238,10 +285,9 @@ class _Stream:
         # A signal opens the serving window. Only measured interval overlaps count.
         if self.observer.started.wait(timeout=2):
             self._read(index, idle=False)
-        poll = future.result(timeout=2).training
-        row["training"] = asdict(poll)
-        if len(poll.updates) != 1 or len(self.requests) != 2 * index:
-            raise ValueError("missing wake or read")
+        poll = self._check_poll(future.result(timeout=2), index, row)
+        if len(self.requests) != 2 * index:
+            raise ValueError("missing shared read")
         receipt = poll.updates[0]
         if (
             receipt.episode_id != "mixed-train"
