@@ -92,3 +92,20 @@ These historical checks cover training decisions and work only. Workers
 left outer-selection, independent confirmation and final roles sealed. The
 export supplies no task scores, uncertainty estimates, efficiency ranking or
 release approval.
+
+## Verified local export
+
+The [bounded preflight export](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1030#issuecomment-8280388818)
+at `489e25cd` produced six files totaling 4,421,140 bytes in
+`artifacts/output/pdf/p63-factor-work-1030/` with Python 3.12.16 and
+ReportLab 4.4.10. The manifest SHA-256 is
+`3cb1dab6c9c839c333ef21faf846f5e148b232c53766bcf51898c32c477769f0`.
+
+A separate readback recovered each original result digest by serializing
+its full nested object as sorted, two-space indented ASCII-escaped JSON
+with one final LF. It matched all 18 identities and six worker summaries
+to the [audit receipt](p63-audit-links.md), counted 1,080 decisions and
+checked all 108 rows in both vector formats. All three pages were visually
+inspected. Combined workers each executed 1,530 updates, including 26
+rejected replay updates. Parent workers each paid for nine guarded events
+that requested no growth.
