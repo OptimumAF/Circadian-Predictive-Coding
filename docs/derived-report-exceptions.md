@@ -80,3 +80,41 @@ Rejected replay work still counts toward the
 [resource ledger](https://github.com/OptimumAF/Circadian-Predictive-Coding/blob/67859fc67160d29f51ba839ca7387ff97592ae69/docs/p610-resource-inventory.md#L60-L64), including 46 rejected
 executions among 15,210 optimizer calls. An algorithm rejecting an update
 does not imply that its reporting process failed.
+
+## Publication lookup
+
+Match the full path in `paths.csv` to read its `publication` label. The 22
+failed paths and five timeout paths include preservation records and copies.
+Count each path once, even when another row has the same digest. Keep the
+source snapshots and the passing precision tests separate from the failed
+checks they accompanied.
+
+| Registered path | Publication |
+| --- | --- |
+| `artifacts/runs/p610-outcome-costs-timeout-preservation.json` | timeout |
+| `artifacts/runs/p610-outcome-costs-validation-timeout.json` | timeout |
+| `artifacts/runs/p610-outcome-costs/outcome-costs.audit.json` | timeout |
+| `artifacts/runs/p610-outcome-costs/outcome-costs.request.json` | timeout |
+| `artifacts/runs/p610-outcome-costs/outcome-costs.result.json` | timeout |
+| `artifacts/runs/p612-confirmation-activity-source-dependency-failure.json` | failed |
+| `artifacts/runs/p612-confirmation-activity-source-preflight-failure.json` | failed |
+| `artifacts/runs/p612-development-findings-new-checks.json` | failed |
+| `artifacts/runs/p612-development-findings-static-checks.json` | failed |
+| `artifacts/runs/p67-pilot-audit-first-attempt-preservation.json` | failed |
+| `artifacts/runs/p67-pilot-audit-first-attempt/p67-pilot-audit-operation-v2.json` | failed |
+| `artifacts/runs/p67-pilot-audit-operation-v2.json` | failed |
+| `artifacts/runs/p67-pilot-closing-failed-attempt/p67-pilot-handoff-operation.json` | failed |
+| `artifacts/runs/p67-pilot-closing-preflight-failure.json` | failed |
+| `artifacts/runs/p67-pilot-closing-table-attempt/p67-pilot-handoff-operation-v3.json` | failed |
+| `artifacts/runs/p67-pilot-first-attempt-preservation.json` | failed |
+| `artifacts/runs/p67-pilot-first-attempt/artifacts/runs/p67-pilot-static-checks.json` | failed |
+| `artifacts/runs/p67-pilot-first-attempt/artifacts/runs/p67-pilot-tests-operation.json` | failed |
+| `artifacts/runs/p67-pilot-handoff-operation-v3.json` | failed |
+| `artifacts/runs/p67-pilot-handoff-operation.json` | failed |
+| `artifacts/runs/p67-pilot-static-checks.json` | failed |
+| `artifacts/runs/p67-pilot-tests-operation.json` | failed |
+| `artifacts/runs/p67-precision-first-attempt-preservation.json` | failed |
+| `artifacts/runs/p67-precision-first-attempt/artifacts/runs/p67-precision-static-operation.json` | failed |
+| `artifacts/runs/p67-precision-first-attempt/artifacts/runs/p67-precision-static-validation.json` | failed |
+| `artifacts/runs/p67-precision-static-operation.json` | failed |
+| `artifacts/runs/p67-precision-static-validation.json` | failed |
