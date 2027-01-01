@@ -68,3 +68,19 @@ and the scope of its source list.
 The receipt omits private commands, paths and process IDs. Result cells,
 scores, seed-level uncertainty and failure history need separate evidence.
 The ten families remain in Review.
+
+## Local readback
+
+The [link check](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1025#issuecomment-8280152015)
+at `822eec08` verified all 20 audits. A separate comparison with the saved
+identity receipt matched all 60 digests. All requests recorded Python 3.14.7
+and NumPy 2.4.6. Recorded work agreed across each pair of attempts. For
+example, schedule workers each executed 900 optimizer updates, combined
+workers 1,530 and parent workers 576. These counts apply to each worker
+separately. Four pilot attempts lack RSS. The largest of the 16 recorded
+peaks was 66,109,440 bytes in the first combined development worker.
+
+The local receipt `artifacts/runs/p63-audit-links-1025/stdout.log` has
+22,917 bytes and SHA-256
+`c2823fdbe62902b5b54bc20fb22aad7b7b004901c33ca4ae661df2f7a99f0ec4`.
+The offline checker used Python 3.12.16 and opened no result bodies.
