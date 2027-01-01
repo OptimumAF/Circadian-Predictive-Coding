@@ -146,9 +146,13 @@ class _Cycle:
             tuple(self._timings),
         )
 
+    def _check_owner(self) -> None:
+        """Only the guarded schedule adds checks between committed updates."""
+
     def _poll(self, packet: Packet, tick: int) -> TrainingPoll:
         self._tick.advance_to(tick)
         self._clock.check()
+        self._check_owner()
         self._decisions += 1
         index = packet.number - 1
         prior = self._inbox.applied_updates
@@ -200,11 +204,13 @@ class _Cycle:
                 raise RuntimeError("packet cycle already consumed")
             self._spent = True
 
+        self._check_owner()
         for index, packet in enumerate(self._packets):
             number = packet.number
             release = self._releases[index]
             wake = self._clock.wait(self._origin + SCHEDULE.writer_ns(packet.observation_tick))
             self._timings[index] = PacketTiming(observation_wake_ns=wake)
+            self._check_owner()
             self._tick.advance_to(packet.observation_tick)
             self._decisions += 1
             source = _observation(observe(number), number)
@@ -296,9 +302,29 @@ class GuardedCycle(_Cycle):
             budget=budget,
             train=train,
         )
-        self._guards = GuardMeter(guard, self._clock.check)
+        self._guards = GuardMeter(guard, self._checked_guard_time)
+
+    def _check_owner(self) -> None:
+        # At quiescent boundaries every returned sink call has a reconciled commit.
+        # Serving is allowed to remain active while the TRAIN owner stays exclusive.
+        expected = self._port.returned
+        snapshot = self._gate.snapshot()
+        if (
+            snapshot.training_active
+            or snapshot.admitted_updates != expected
+            or sum(count for _, count in snapshot.deferrals) != self._deferrals
+            or self._budget.updates_completed != expected
+            or self._budget.replay_examples_completed != 0
+        ):
+            raise ValueError("guarded TRAIN owner accounting changed")
+
+    def _checked_guard_time(self) -> int:
+        stamp = self._clock.check()
+        self._check_owner()
+        return stamp
 
     def _guard(self, number: int) -> None:
+        self._checked_guard_time()
         self._guards.evaluate(number)
 
     @property
