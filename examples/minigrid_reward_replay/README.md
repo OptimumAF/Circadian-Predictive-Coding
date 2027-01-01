@@ -22,7 +22,14 @@ MIT license. The [recorded #705 run](https://github.com/OptimumAF/Circadian-Pred
 used source commit `471ed4809ea4585ac06a890caccc0cf908b6cb82`.
 Its complete 1,744,975-byte report had SHA256
 `7539f23fa0f778e5ba9096ff49ee83acaef917072457a154b485396244fb95a4`.
-With that original file, reproduce the bundled projection using
+The wheel includes this guide and the recorded projection. You can inspect
+the comparison offline with the command above.
+
+Regenerating the projection requires a full Git checkout and a separate
+copy of the exact original report. From the checkout root, run the
+[exporter](https://github.com/OptimumAF/Circadian-Predictive-Coding/blob/112b2cdd06d91517b1a945845d3d83d2f036bf85/tools/export_minigrid_reward_replay.py)
+with the report path and a new output path in an existing directory. For example:
+
 `python -B tools/export_minigrid_reward_replay.py on-policy-705.json new.json`.
 The 211,807-byte projection has SHA256
 `4f4e23b23c6839a6487c0e3e52b335a4e16ce60d677726d922cece92b76aca91`.

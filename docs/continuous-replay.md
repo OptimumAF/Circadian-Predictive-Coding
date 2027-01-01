@@ -1,5 +1,19 @@
 # Continuous TRAIN replay
 
+## Check the saved controls on CPU
+
+From a checkout or installed package with NumPy, check the bundled controls
+without training:
+
+```powershell
+python -m scripts.continuous_replay_example --example-baseline --validate-baseline-only
+```
+
+Look for `"baseline_validated": true` and `"training_executed": false` in the JSON
+report. This checks the saved records for consistency. To inspect the recorded
+results, open the [four-family comparison](continuous-comparison-inspector.md).
+See [portable inputs](portable-continuous-comparison.md) for an explicit file.
+
 ## Fixed comparison example (accepted fixed pilot)
 
 `scripts/continuous_replay_example.py` reuses the accepted saved no-replay cohort
@@ -9,7 +23,10 @@ checkpoints retain raw baseline/replay values and signed differences. Acquisitio
 and recovery gains are larger-better; retention loss/deficit is smaller-better.
 Added replay is explicitly extra training/compute, not a matched-compute trial.
 
-After the separate frozen protocol, source review and correctness gates pass:
+The original study used the command below. Its single allowance is spent.
+Omitting `--validate-baseline-only` selects fresh training, even with
+`--example-baseline`. Fresh work requires its own prospective protocol,
+source review and correctness checks.
 
 ```powershell
 $env:OMP_NUM_THREADS = '1'
@@ -18,8 +35,10 @@ $env:OPENBLAS_NUM_THREADS = '1'
 .venv/Scripts/python.exe -X utf8 -B -m scripts.continuous_replay_example
 ```
 
-This fixed local comparison requires the original Windows Python3.14.7/NumPy2.4.6
-producer environment and the saved artifact already present in this checkout.
+Fresh execution requires the original Windows Python 3.14.7 and NumPy 2.4.6
+producer profile with the three thread settings above. The historical command
+uses neither input flag, so it looks for `remaining-arms.log` under the local
+`artifacts/runs/continuous-probe-continuation-20261020/` directory.
 It does not reconstruct old parameter matrices or train the baseline again.
 Do not rerun a spent invocation without a separately justified prospective scope.
 The single prospectively budgeted comparison completed and was independently
