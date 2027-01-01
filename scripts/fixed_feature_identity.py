@@ -63,6 +63,7 @@ def identity(backbone: Any, batches: FeatureBatches, view: View) -> str:
     torch = require_torch()
     if type(view) is not View:
         raise ValueError("Expected a fixed view")
+    view.__post_init__()
     if not isinstance(backbone, torch.nn.Module) or any(m.training for m in backbone.modules()):
         raise ValueError("Every backbone module must be in evaluation mode")
     parameters = tuple(backbone.named_parameters())

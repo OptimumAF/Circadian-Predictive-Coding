@@ -257,3 +257,31 @@ def test_failed_byte_observation_keeps_whole_batch_counts(monkeypatch):
     assert report["feature_bytes"] == report["label_bytes"] == 32
     assert report["stages"]["return_cpu"]["returns"] == 2
     assert report["stages"]["role"]["raised"] == 1
+
+
+def test_cpu_rng_and_outputs_match_with_and_without_observation(torch):
+    before = torch.random.get_rng_state()
+    batches = [(torch.ones(n, 2), torch.arange(n)) for n in (3, 1)]
+    device = torch.device("cpu")
+
+    def sample(images):
+        return images + torch.rand_like(images)
+
+    ordinary = matched._materialize_role_features(torch, sample, batches, device, 17)
+    assert torch.equal(before, torch.random.get_rng_state())
+    timer = timing.FeatureTiming(count().__next__)
+    observed = matched._materialize_role_features(torch, sample, batches, device, 17, timing=timer)
+    assert torch.equal(before, torch.random.get_rng_state())
+    for (x, y), (other_x, other_y) in zip(ordinary, observed, strict=True):
+        assert torch.equal(x, other_x) and torch.equal(y, other_y)
+    assert timer.snapshot()["examples"] == 4
+
+    def fail(images):
+        sample(images)
+        raise RuntimeError("scripted failure after CPU draw")
+
+    failed = timing.FeatureTiming(count().__next__)
+    with pytest.raises(RuntimeError, match="after CPU draw"):
+        matched._materialize_role_features(torch, fail, batches, device, 17, timing=failed)
+    assert torch.equal(before, torch.random.get_rng_state())
+    assert failed.snapshot()["stages"]["forward"]["raised"] == 1

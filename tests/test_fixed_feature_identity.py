@@ -127,3 +127,10 @@ def test_checked_bank_requires_cpu_features_even_with_matching_digest(inputs):
     features, labels = inputs[0]
     with pytest.raises(ValueError, match="CPU"):
         checked_bank(((features.flatten(1).to("meta"), labels),), "0" * 64)
+
+
+def test_revalidate_view_at_consumption(frozen, inputs):
+    view = replace(TRAIN)
+    object.__setattr__(view, "augmentation", "random-crop")
+    with pytest.raises(ValueError, match="augmentation"):
+        identity(frozen, inputs, view)
