@@ -25,9 +25,18 @@ invalid scalars null (never zero), and explicitly marks the detailed report,
 task outcomes, fitted policy and trial receipts unavailable. It cannot validate
 or reconstruct those details, admit more work, or renew an allowance. Accepted
 output bytes, exclusive output creation and other modes' limits remain unchanged.
-Fourteen metadata-only checks per platform qualified this failure path with
-zero model work; this does not recover the original failed fit. See
+Fourteen metadata-only checks per platform qualified the oversized-report
+path with zero model work. See
 `artifacts/runs/task-report-failure-20261023/RESULTS.md`.
+
+If the JSON encoder rejects the task report before its size is known, the
+CLI also saves a failure summary of at most 32 KiB. For example, a nonfinite
+number, a reference cycle or an unsupported object can trigger this path.
+The summary sets `report_bytes` and all `producer_error` fields to `null`.
+It retains valid work counters and uses a fixed error message to keep encoder
+details private. The command fails without calling the producer again. An
+interrupted process or failed file write can still leave an incomplete file.
+Neither failure summary recovers the original fit or authorizes a new trial.
 
 ## Procedure
 

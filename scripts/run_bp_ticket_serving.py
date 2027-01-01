@@ -2654,16 +2654,18 @@ def _reported_work_fields(record, fields):
 def _task_report_failure(report, report_bytes, byte_limit):
     """Keep scalar paid prefixes when detailed task-trial output cannot be saved.
 
-    Why this: an oversized report must fail without erasing all evidence of work.
+    Why this: a failed encoding or size check must retain evidence of paid work.
     These producer-reported totals are not validated trial receipts or a fit.
     Fixed fields/four trials bound storage without traversing outcome/state trees.
     """
+    report = report if type(report) is dict else {}
     work_fields = ("attempted_updates", "attempted_rows", "returned_updates")
     memory_fields = ("start_bytes", "peak_bytes", "sample_count", "interval_seconds")
 
     def costs(record):
         record = record if type(record) is dict else {}
-        error = record.get("error")
+        # Unencodable reports have no safe free-text projection.
+        error = record.get("error") if report_bytes is not None else None
         error = error[:512] if type(error) is str else None
         # JSON escapes can expand one Unicode character to twelve ASCII bytes.
         while error and len(json.dumps(error)) > 1024:
@@ -2713,7 +2715,11 @@ def _task_report_failure(report, report_bytes, byte_limit):
     return dict(
         definition="context_controller_task_trials_output_failure_v1",
         complete=False,
-        error="ValueError: serving report exceeds declared byte limit",
+        error=(
+            "ValueError: task-trial report cannot be encoded"
+            if report_bytes is None
+            else "ValueError: serving report exceeds declared byte limit"
+        ),
         report_bytes=report_bytes,
         report_byte_limit=byte_limit,
         detailed_report_available=False,
@@ -2723,6 +2729,28 @@ def _task_report_failure(report, report_bytes, byte_limit):
         work_summary_status="producer-reported only; null is unavailable; not validated evidence",
         reported=reported,
     )
+
+
+def _write_task_trial_report(path, report):
+    """Use the reserved output once. Never retry a paid producer."""
+    limit = 3 * 1024**2
+    try:
+        data = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode()
+    except (TypeError, ValueError, OverflowError, RecursionError):
+        # Leave the exception handler before reporting to avoid chaining
+        # potentially private encoder diagnostics into the public error.
+        size = None
+    else:
+        size = len(data)
+        if size <= limit:
+            path.write_bytes(data)
+            return 0 if report["complete"] else 1
+
+    failure = _task_report_failure(report, size, limit)
+    summary = (json.dumps(failure, indent=2, allow_nan=False) + "\n").encode()
+    if len(summary) <= 32 * 1024:
+        path.write_bytes(summary)
+    raise ValueError(failure["error"].removeprefix("ValueError: "))
 
 
 def main(argv=None):
@@ -3070,6 +3098,8 @@ def _main(argv, sources):
         data, complete = _boundary_report_bytes(report)
         args.output.write_bytes(data)
         return 0 if complete else 1
+    if args.context_controller_task_trials:
+        return _write_task_trial_report(args.output, report)
     data = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode()
     limit = (
         8
@@ -3096,8 +3126,6 @@ def _main(argv, sources):
         limit = 4 * 1024**2
     if args.context_controller_learning:
         limit = 2 * 1024**2
-    if args.context_controller_task_trials:
-        limit = 3 * 1024**2
     if args.context_task_feedback:
         limit = 3 * 1024**2
     if args.context_recipe_validation:
@@ -3105,11 +3133,6 @@ def _main(argv, sources):
     if args.context_stream_comparison:
         limit = (24 if args.context_withheld_orders else 12) * 1024**2
     if len(data) > limit:
-        if args.context_controller_task_trials:
-            failure = _task_report_failure(report, len(data), limit)
-            summary = (json.dumps(failure, indent=2, allow_nan=False) + "\n").encode()
-            if len(summary) <= min(limit, 32 * 1024):
-                args.output.write_bytes(summary)
         raise ValueError("serving report exceeds declared byte limit")
     args.output.write_bytes(data)
     return 0 if report["complete"] else 1

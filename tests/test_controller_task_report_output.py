@@ -1,6 +1,7 @@
 """CLI byte-boundary fixtures: metadata only, no source/learner/task execution."""
 
 import json
+from typing import Any
 
 import pytest
 
@@ -186,3 +187,98 @@ def test_should_bound_unicode_error_expansion_before_writing_failure(tmp_path, m
         assert prefix and error.startswith(prefix)
         assert len(prefix) <= 512
         assert len(json.dumps(prefix)) <= 1024
+
+
+@pytest.mark.parametrize("fault", ["unknown", "nan", "infinite", "cycle", "overflow", "deep"])
+def test_should_preserve_only_scalar_costs_after_task_encoding_failure(
+    fault, tmp_path, monkeypatch
+):
+    class PrivatePayload:
+        def __repr__(self):
+            raise AssertionError("must not render private input")
+
+    result: dict[str, Any] = dict(
+        training_work=dict(attempted_updates=1, attempted_rows=6, returned_updates=True),
+        task_readout_work=dict(before=dict(attempts=2, returns=1), after="PRIVATE TASK"),
+        budget=dict(updates=0, last_clock=-1, limits=dict(max_training_updates=1)),
+        error="PRIVATE TRIAL ERROR",
+    )
+    report: dict[str, Any] = dict(
+        complete=True,
+        error="PRIVATE PRODUCER ERROR",
+        training_work=dict(attempted_updates=1, attempted_rows=6, returned_updates=2**65),
+        trials=[dict(result=result)] * 5,
+        fitted_policy="PRIVATE FIT",
+    )
+    if fault == "unknown":
+        result["budget"]["last_clock"] = PrivatePayload()
+    if fault == "nan":
+        report["elapsed_seconds"] = float("nan")
+    if fault == "infinite":
+        result["memory"] = dict(peak_bytes=float("inf"))
+    if fault == "cycle":
+        report["trials"][0]["cycle"] = report
+    if fault in ("overflow", "deep"):
+        dumps = json.dumps
+
+        def reject_original(value, **kwargs):
+            if value is report:
+                kind = OverflowError if fault == "overflow" else RecursionError
+                raise kind("PRIVATE ENCODER DETAIL")
+            return dumps(value, **kwargs)
+
+        monkeypatch.setattr(json, "dumps", reject_original)
+
+    calls = []
+
+    def produce(path, **kwargs):
+        calls.append(kwargs)
+        return report
+
+    monkeypatch.setattr(learning, "run_study", produce)
+    output = tmp_path / "encoding-failed.json"
+    command = ["--source", "unused", "--context-controller-task-trials", "--output", str(output)]
+    with pytest.raises(ValueError, match="task-trial report cannot be encoded") as failure:
+        cli.main(command)
+    assert failure.value.__context__ is None
+    assert failure.value.__cause__ is None
+    assert calls == [dict(task_outcomes=True)]
+    saved = output.read_bytes()
+    assert len(saved) <= 32 * 1024 and b"PRIVATE" not in saved
+    record = json.loads(saved)
+    assert record["report_bytes"] is None and record["report_byte_limit"] == 3 * 1024**2
+    assert record["error"] == "ValueError: task-trial report cannot be encoded"
+    for key in (
+        "complete",
+        "detailed_report_available",
+        "task_outcomes_available",
+        "fitted_policy_available",
+        "trial_receipts_available",
+    ):
+        assert record[key] is False
+    paid = record["reported"]
+    assert paid["producer_error"] is None and paid["elapsed_seconds"] is None
+    assert paid["training_work"] == dict(
+        attempted_updates=1, attempted_rows=6, returned_updates=None
+    )
+    assert len(paid["trials"]) == 4 and paid["omitted_trial_count"] == 1
+    for row in paid["trials"]:
+        assert row["producer_error"] is None
+        assert row["training_work"] == paid["training_work"]
+        assert row["memory"]["peak_bytes"] is None
+        assert row["budget"]["last_clock"] is None and row["budget"]["updates"] == 0
+        assert row["budget"]["limits"]["max_training_updates"] == 1
+        assert row["task_readout_work"]["before"]["returns"] == 1
+        assert set(row["task_readout_work"]["after"].values()) == {None}
+    with pytest.raises(FileExistsError):
+        cli.main(command)
+    assert len(calls) == 1 and output.read_bytes() == saved
+    assert report["complete"] is True and result["error"] == "PRIVATE TRIAL ERROR"
+
+
+def test_should_leave_classifier_encoding_failure_unchanged(tmp_path, monkeypatch):
+    monkeypatch.setattr(learning, "run_study", lambda *a, **k: dict(complete=True, bad=object()))
+    path = tmp_path / "classifier.json"
+    with pytest.raises(TypeError):
+        cli.main(["--source", "unused", "--context-controller-learning", "--output", str(path)])
+    assert path.read_bytes() == b"{}\n"
