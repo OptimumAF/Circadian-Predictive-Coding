@@ -68,6 +68,7 @@ def _sheet(
     pale = HexColor("#F1F5F7")
     paper = HexColor("#FFFFFF")
     sea = HexColor("#E6F3F0")
+    light_sea = HexColor("#F4FAF9")
     sand = HexColor("#FCEDE5")
 
     def label(x, y, value, size=16, *, color=ink, bold=False, serif=False, align="start"):
@@ -177,7 +178,7 @@ def _sheet(
         absent = summary["interval_status"] == "zero_observed_variance"
         if i % 4 < 2:
             band(62, floor, 2476, pitch, pale)
-        band(1969, floor, 366, pitch, sea if i % 4 < 2 else "#F4FAF9")
+        band(1969, floor, 366, pitch, sea if i % 4 < 2 else light_sea)
         if absent:
             band(1587, floor + 1, 951, pitch - 2, sand)
         if i % 2 == 0:
