@@ -52,6 +52,7 @@ from src.core.dimension_validation import require_positive_integer_dimension
 from src.core.data_erasure import ReplayPayloadErasure
 from src.core.replay_write_origin import begin_replay_write
 from src.core.native_state_copy import copy_native_state
+from src.core.wake_phase_timing import WakePhaseTiming
 
 Array = NDArray[np.float64]
 NUMPY_CIRCADIAN_ENERGY_ID = "numpy_circadian_bce_plus_half_mean_final_hidden_error_sq_v1"
@@ -614,17 +615,33 @@ class CircadianPredictiveCodingNetwork:
         learning_rate: float,
         inference_steps: int,
         inference_learning_rate: float,
+        *,
+        phase_timing: WakePhaseTiming | None = None,
     ) -> CircadianTrainResult:
+        if phase_timing is not None:
+            if type(phase_timing) is not WakePhaseTiming:
+                raise ValueError("expected an exact WakePhaseTiming")
+            phase_timing._claim()
         pending_before = self.get_pending_prune_ids()
-        energy = self._run_training_step(
-            input_batch=input_batch,
-            target_batch=target_batch,
-            learning_rate=learning_rate,
-            inference_steps=inference_steps,
-            inference_learning_rate=inference_learning_rate,
-            update_epoch_state=True,
-            store_replay_snapshot=True,
-        )
+        # Existing wake and replay observers depend on the ordinary step's arguments.
+        step = self._run_training_step
+        if phase_timing is not None:
+            step = partial(step, phase_timing=phase_timing)
+        raised = True
+        try:
+            energy = step(
+                input_batch=input_batch,
+                target_batch=target_batch,
+                learning_rate=learning_rate,
+                inference_steps=inference_steps,
+                inference_learning_rate=inference_learning_rate,
+                update_epoch_state=True,
+                store_replay_snapshot=True,
+            )
+            raised = False
+        finally:
+            if phase_timing is not None:
+                phase_timing._finish(raised=raised)
         removed: tuple[int, ...] = ()
         if pending_before:
             active_ids = set(int(value) for value in self._neuron_ids)
@@ -644,6 +661,8 @@ class CircadianPredictiveCodingNetwork:
         inference_learning_rate: float,
         update_epoch_state: bool,
         store_replay_snapshot: bool,
+        *,
+        phase_timing: WakePhaseTiming | None = None,
     ) -> float:
         validate_positive_finite_learning_rate(learning_rate)
         if not isinstance(inference_steps, Integral) or inference_steps <= 0:
@@ -671,7 +690,10 @@ class CircadianPredictiveCodingNetwork:
         )
         prune_state = self._snapshot_active_prune_state()
         try:
-            return self._run_validated_training_step(
+            train = self._run_validated_training_step
+            if phase_timing is not None:
+                train = partial(train, phase_timing=phase_timing)
+            return train(
                 input_batch,
                 target_batch,
                 learning_rate,
@@ -780,6 +802,8 @@ class CircadianPredictiveCodingNetwork:
         inference_learning_rate: float,
         update_epoch_state: bool,
         store_replay_snapshot: bool,
+        *,
+        phase_timing: WakePhaseTiming | None = None,
     ) -> float:
 
         initial_hidden_dim = self.hidden_dim
@@ -791,6 +815,8 @@ class CircadianPredictiveCodingNetwork:
         if not wake_only_replay:
             self._apply_prune_decay_step()
 
+        if phase_timing is not None:
+            phase_timing._start("relaxation")
         pre_hidden_linears, pre_hidden_activations, adaptive_input = self._forward_pre_hidden(
             input_batch
         )
@@ -816,6 +842,8 @@ class CircadianPredictiveCodingNetwork:
             if not np.all(np.isfinite(hidden_state)):
                 raise FloatingPointError("nonfinite latent state during relaxation")
 
+        if phase_timing is not None:
+            phase_timing._start("update")
         output_linear = hidden_state @ self.weight_hidden_output + self.bias_output
         if not np.all(np.isfinite(output_linear)):
             raise FloatingPointError("nonfinite latent relaxation logits")
@@ -952,6 +980,8 @@ class CircadianPredictiveCodingNetwork:
         for old, new in zip(self._pre_hidden_biases, new_pre_biases):
             np.copyto(old, new)
         if not wake_only_replay:
+            if phase_timing is not None:
+                phase_timing._start("bookkeeping")
             self._record_hidden_traffic(hidden_state)
         if update_epoch_state:
             self._epoch_count += 1
