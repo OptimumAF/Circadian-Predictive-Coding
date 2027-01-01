@@ -38,6 +38,17 @@ Failed candidate work is not committed. Foreign changes are refused and remain
 visible; the helper never rolls them back. Caller charges attempts even when no
 diagnostic returns; a failed return is not a committed update or free work.
 
+For native BP, SGD serializes group positions as integers. A replacement
+parameter can have identical bytes and the same saved position while the
+optimizer points at a different object. The feature learner checks all four
+distinct parameters in head order before and after snapshot encoding and
+after loading an independent candidate. Every existing optimizer state key
+must identify a live parameter. The existing snapshot validator separately
+checks momentum membership, shapes, dtype and values against the update clock.
+The array helper also retains its donor identity checks across staging.
+The [inert controls](../tests/test_torch_bp_binding.py) exercise refusal
+without the optional native package.
+
 Only native BP is supported. PC/CPC and invalid input are refused before candidate
 construction. The original generic `train_batch` and raw296 invariant-game
 weighted episode port are unchanged. This separate adapter keeps their boundaries

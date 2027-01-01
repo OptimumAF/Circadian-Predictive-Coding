@@ -31,16 +31,7 @@ def _rng(torch: Any) -> tuple[Any, ...]:
 
 def _ownership(learner: native.TorchFeatureLearner) -> tuple[Any, ...]:
     optimizer = learner._optimizer
-    parameters = tuple(getattr(learner._head, n) for n in native._PARAMETERS)
-    if (
-        len(optimizer.param_groups) != 1
-        or type(optimizer.param_groups[0].get("params")) is not list
-        or len(optimizer.param_groups[0]["params"]) != len(parameters)
-        or any(
-            p is not q for p, q in zip(optimizer.param_groups[0]["params"], parameters, strict=True)
-        )
-    ):
-        raise ValueError("weighted BP donor optimizer binding changed")
+    parameters = native._bound_bp_parameters(learner._head, optimizer)
     return (
         id(learner._policy),
         id(learner._payload),

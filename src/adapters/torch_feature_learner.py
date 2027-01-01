@@ -379,6 +379,29 @@ def _components(policy: TorchFeaturePolicy) -> tuple[Any, Any]:
     ), None
 
 
+def _bound_bp_parameters(head: Any, optimizer: Any) -> tuple[Any, ...]:
+    """Validate live SGD references before serialization replaces them with ordinals."""
+    parameters = tuple(getattr(head, name) for name in _PARAMETERS)
+    groups = getattr(optimizer, "param_groups", None)
+    if type(groups) is not list or len(groups) != 1 or type(groups[0]) is not dict:
+        raise ValueError("native BP optimizer binding changed")
+    members = groups[0].get("params")
+    live = {id(p) for p in parameters}
+    if (
+        type(members) is not list
+        or len(members) != len(parameters)
+        or len(live) != len(parameters)
+        or any(p is not q for p, q in zip(members, parameters, strict=True))
+    ):
+        raise ValueError("native BP optimizer binding changed")
+    # Cold and momentum-free SGD can have no slots. Each slot that exists
+    # must belong to a live leaf. Tensor equality here can broadcast or raise.
+    state = getattr(optimizer, "state", None)
+    if not isinstance(state, dict) or any(id(owner) not in live for owner in state):
+        raise ValueError("native BP optimizer state binding changed")
+    return parameters
+
+
 def _state(
     head: Any, optimizer: Any, policy: TorchFeaturePolicy, updates: int, examples: int
 ) -> TorchFeatureSnapshot:
@@ -399,6 +422,8 @@ def _state(
         or head.device != torch.device("cpu")
     ):
         raise ValueError("native head metadata differs from the bound Torch feature policy")
+    if policy.method == "bp":
+        _bound_bp_parameters(head, optimizer)
     if isinstance(head, CircadianPredictiveCodingHead):
         state = head.snapshot_state()
     else:
@@ -422,7 +447,7 @@ def _state(
         if policy.method == "bp"
         else None
     )
-    return TorchFeatureSnapshot(
+    snapshot = TorchFeatureSnapshot(
         1,
         policy,
         state,
@@ -431,6 +456,10 @@ def _state(
         updates,
         examples,
     )
+    # SGD state_dict hooks can rebind the live group after packing its IDs.
+    if policy.method == "bp":
+        _bound_bp_parameters(head, optimizer)
+    return snapshot
 
 
 def _restore_components(snapshot: TorchFeatureSnapshot) -> tuple[Any, Any]:
@@ -452,6 +481,7 @@ def _restore_components(snapshot: TorchFeatureSnapshot) -> tuple[Any, Any]:
         for name in _PARAMETERS:
             value = snapshot.gradients[name] if snapshot.gradients is not None else None
             getattr(head, name).grad = None if value is None else value.detach().clone()
+        _bound_bp_parameters(head, optimizer)
     return head, optimizer
 
 

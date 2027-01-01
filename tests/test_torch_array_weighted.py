@@ -262,8 +262,28 @@ def test_should_refuse_same_valued_optimizer_parameter_rebinding(when, monkeypat
             torch.nn.Parameter(p.detach().clone(), requires_grad=p.requires_grad)
             for p in learner._optimizer.param_groups[0]["params"]
         ]
-        # Serialized parameter IDs normalize; value equality alone misses this.
-        assert _same_values(saved, learner.snapshot_state())
+        # Keep the original value-only counterexample, independent of public
+        # admission. Serialized SGD parameter IDs normalize to the same ordinals.
+        head = learner._head
+        raw = native.TorchFeatureSnapshot(
+            1,
+            learner.policy,
+            dict(
+                format_version=1,
+                feature_dim=head.feature_dim,
+                hidden_dim=head.hidden_dim,
+                num_classes=head.num_classes,
+                device=str(head.device),
+                **{name: getattr(head, name).detach() for name in native._PARAMETERS},
+            ),
+            learner._optimizer.state_dict(),
+            {name: getattr(head, name).grad for name in native._PARAMETERS},
+            learner.completed_updates,
+            learner.training_examples,
+        )
+        assert _same_values(saved, raw)
+        with pytest.raises(ValueError, match="optimizer binding changed"):
+            learner.snapshot_state()
 
     if when == "before":
         rebind()
