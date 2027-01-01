@@ -69,6 +69,40 @@ if ($x.episodes -ne 788 -or $x.actions -ne 10100 -or
 Get-Content scores.txt
 ```
 
+## Pair the installed replay with the current study plan
+
+For an opt-in candidate check, resolve the [checker](../tools/check_installed_reward_candidate.py)
+from the same trusted checkout **before** changing directories. Keep its path alongside
+the wheel digest and revision.
+
+```powershell
+$check = (Resolve-Path -LiteralPath 'tools/check_installed_reward_candidate.py').Path
+```
+
+After the base installation and dependency check above, stay in the fresh
+staging directory. Use this check in place of the isolated import snippet
+and the summary and trace commands when you want one replay and a plan receipt.
+
+```powershell
+& "$bin\python.exe" -I -B $check > candidate.json
+if ($LASTEXITCODE) { throw 'Installed comparison check failed' }
+Get-Content -Raw candidate.json
+```
+
+The checker takes no study arguments. It checks the registered console target
+in process with `--episode 788 --json` and calls the installed study parser
+with `--describe` alone. It checks the wheel's module and resource locations,
+the recorded trajectory digest, both arms' episode and success totals, the
+F penalties and returns, the last trace identity and the complete default
+plan including its limits. Keep this receipt with the candidate's own digest.
+An intentional change to the default plan requires review of the pinned
+expectations and the literal controls in the same revision.
+
+The separate console commands above exercise the launcher itself. The paired
+check describes the current fresh path without starting a simulator or fitting
+a model. A [fresh study](minigrid-key-door.md#fresh-reward-study-after-recorded-replay)
+still needs its own admission. The original #705 attempt is spent.
+
 ## Which wheel passed on Windows?
 
 The [#721 installation receipt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/721#issuecomment-8277063658)
