@@ -53,6 +53,27 @@ injected, the profile preserves its original sequence of readings and reports
 `baseline_clock=null` with unavailable training intervals for the two ordinary
 learners. The circadian counters cover wake and sleep only.
 
+## Profile requested files
+
+With `--profile-components`, requesting `--json-result` or `--resolved-config`
+adds `artifact_writes` to the stderr JSON. Without file requests the field is
+absent. The CLI attempts the result first, then the separate configuration,
+then emits the profile and prints the usual stdout summary. A broken stderr
+can therefore leave files already written.
+
+Each row identifies its `destination` as `result` or `config`. Its inclusive
+`writer` and nested `stages` carry `stage`, `elapsed_ns` and `raised`. The result
+starts with `convert`, including the resolved settings. The separate config
+is already prepared. Both use `encode` for JSON and `file` for exclusive open,
+write and close. A successful close gives no durability guarantee. These
+[writer intervals](local-result-timing.md) use a separate `perf_counter_ns`
+clock outside `experiment`. Count each writer total once. A missing duration
+is null. The rows contain only labels and observations.
+
+On a writer error the CLI stops and tries to report the attempted writes and
+reached stages before propagating the original error. Earlier files can remain.
+An existing destination rejected during preflight produces no write interval.
+
 ## Read shape and precision
 
 The eager CPU reference records the actual training input shape, input dtype,

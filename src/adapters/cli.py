@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
+from dataclasses import asdict, replace
 import json
 from pathlib import Path
 import sys
@@ -15,6 +15,7 @@ from src.app.indepth_comparison import (
 from src.app.experiment_runner import (
     TOY_LEGACY_PROTOCOL,
     TOY_VALIDATION_PROTOCOL,
+    ExperimentResult,
     format_experiment_result,
     run_experiment,
 )
@@ -32,6 +33,7 @@ from src.config.settings import load_settings_from_env
 from src.core.circadian_predictive_coding import CircadianConfig
 from src.infra.toy_result_files import write_toy_result_json
 from src.infra.local_result_json import write_local_json_payload
+from src.infra.local_result_timing import ResultWriteTiming
 
 
 def build_argument_parser(preset: ToyExperimentPreset | None = None) -> argparse.ArgumentParser:
@@ -48,7 +50,7 @@ def build_argument_parser(preset: ToyExperimentPreset | None = None) -> argparse
     parser.add_argument(
         "--profile-components",
         action="store_true",
-        help="Emit NumPy baseline experiment and circadian wake/sleep intervals as JSON on stderr.",
+        help="Report NumPy baseline intervals and any requested file writes as JSON on stderr.",
     )
     parser.add_argument(
         "--mode",
@@ -291,6 +293,45 @@ def build_argument_parser(preset: ToyExperimentPreset | None = None) -> argparse
     return parser
 
 
+def _publish_profiled_result(
+    result: ExperimentResult,
+    resolved_record: dict[str, object],
+    json_path: Path | None,
+    config_path: Path | None,
+    profile: ToyComponentProfile,
+) -> None:
+    report = profile.snapshot()
+    if json_path is None and config_path is None:
+        print(json.dumps(report, allow_nan=False), file=sys.stderr)
+        return
+
+    timing = ResultWriteTiming()
+    destinations: list[str] = []
+
+    def emit() -> None:
+        report["artifact_writes"] = [
+            {"destination": destination, **asdict(write)}
+            for destination, write in zip(destinations, timing.writes, strict=True)
+        ]
+        print(json.dumps(report, allow_nan=False), file=sys.stderr)
+
+    try:
+        if json_path is not None:
+            destinations.append("result")
+            write_toy_result_json(result, json_path, resolved_record, timing=timing)
+        if config_path is not None:
+            destinations.append("config")
+            write_local_json_payload(resolved_record, config_path, timing=timing)
+    except BaseException:
+        # A failed diagnostic must never replace the original writer exception.
+        try:
+            emit()
+        except BaseException:
+            pass
+        raise
+    emit()
+
+
 def main() -> None:
     """Run experiment from command line."""
     preset = get_toy_experiment_preset(load_settings_from_env())
@@ -434,13 +475,13 @@ def main() -> None:
             if arguments.profile_components:
                 profile = ToyComponentProfile()
                 result = run_experiment(config=config, component_profile=profile)
-                print(json.dumps(profile.snapshot(), allow_nan=False), file=sys.stderr)
+                _publish_profiled_result(result, resolved_record, json_path, config_path, profile)
             else:
                 result = run_experiment(config=config)
-            if json_path is not None:
-                write_toy_result_json(result, json_path, resolved_record)
-            if config_path is not None:
-                write_local_json_payload(resolved_record, config_path)
+                if json_path is not None:
+                    write_toy_result_json(result, json_path, resolved_record)
+                if config_path is not None:
+                    write_local_json_payload(resolved_record, config_path)
         else:
             assert state_path is not None
             result = run_budgeted_toy_cli(
