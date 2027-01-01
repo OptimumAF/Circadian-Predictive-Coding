@@ -8,6 +8,7 @@ from dataclasses import asdict
 import json
 
 from src.app.clm_reserved_probe import _require_work
+from src.app.continual_confirmation_json import same_json
 from src.core.temporal_decision_sequence import PHASES, temporal_examples
 from src.core.typed_decision import DecisionRequest
 
@@ -72,13 +73,17 @@ def _require_source_record(report, record):
     )
     if (
         type(source) is not dict
+        or report.get("training_replay_consent") is not True
         or source.get("complete") is not True
-        or source.get("events") != events
         or source.get("storage_bytes") != storage
-        or record.get("memory_source") != source
         or record.get("unscored_request_ids") != ["typed-after-return-unseen"]
     ):
         raise ValueError("original completed canonical TRAIN memory and unlabeled control required")
+    # JSON consent is boolean. Plain dict equality aliases True/False with 1/0,
+    # even if the source and its copy were both changed in the same way.
+    same_json(source.get("permissions"), events[0]["evidence"]["permissions"], "TRAIN consent")
+    same_json(source.get("events"), events, "original TRAIN events")
+    same_json(record.get("memory_source"), source, "copied TRAIN memory")
     _require_work(source.get("work"), source_work)
     _require_work(
         record.get("memory_binding_work"),
@@ -144,13 +149,16 @@ def require_memory_serving(report, record):
             raise ValueError("canonical known/unknown selection required")
         if known:
             item = items[0]
+            original = next((event for event in events if event == item), None)
             if (
-                item not in events
-                or item["evidence"]["policy_version"] != "v2"
-                or item["evidence"]["request"]["query"] != request.query.removesuffix(" please")
+                original is None
+                or original["evidence"]["policy_version"] != "v2"
+                or original["evidence"]["request"]["query"] != request.query.removesuffix(" please")
             ):
                 raise ValueError("selection is not eligible original TRAIN evidence")
-            target = item["evidence"]["target_id"]
+            # The rendered context deliberately omits permissions and the request schema.
+            same_json(item, original, "selected TRAIN event")
+            target = original["evidence"]["target_id"]
             if result["selected_id"] != target or result["probabilities"] != [
                 [candidate.candidate_id, float(candidate.candidate_id == target)]
                 for candidate in request.allowed_candidates
