@@ -60,6 +60,83 @@ _DECLARATIONS: _Row = {
     "original_fully_measured_matrix_acceptance_complete": False,
 }
 
+# Published in docs/p69-confirmation-matrix.md and docs/p67-confirmation-scoring-readback.md.
+# The scope pin matches SCOPE_ID in continual_findings_development.
+SOURCE_MAP_SHA256 = "4885420a055a3d23f852baddcd32fcc23416c614d33cd30091ac5f543cca7f92"
+SCORING_MANIFEST_SHA256 = "76cf873e5942a661bdb76e6fd7f28fc490fc6b8001e2ae0ccc4afe87063a4223"
+SCOPE_ID = {
+    "byte_count": 119067,
+    "sha256": "622feead54f155521928341151c8496c23c02a54b355b1b3b1e0f68b76c5772f",
+}
+
+# Mirror the producer's two public report references without importing its reader.
+_MARKDOWN = {
+    "byte_count": 2958568,
+    "sha256": "c989df16853868e910bf99303470927d17c6f01ed86e5dd004d35692bf03fddc",
+}
+REPORT_FILES = [
+    {
+        "directory": "artifacts/runs/p611-confirmation-report",
+        "files": {
+            "request": {
+                "byte_count": 26104,
+                "sha256": "57db44ded2fdc9a0011dac61ac8f0b11e55f6e831df21215ba2f98003054aff7",
+            },
+            "result": _DECLARATIONS["report_identity"],
+            "markdown": _MARKDOWN,
+            "audit": {
+                "byte_count": 4474,
+                "sha256": "5bd1f8d641b7658ef661ded7a633e1ce5a04026b64380215e91b1832f3585486",
+            },
+        },
+    },
+    {
+        "directory": "artifacts/runs/p611-confirmation-report-repeat",
+        "files": {
+            "request": {
+                "byte_count": 26111,
+                "sha256": "4e5bb5956f4a8d35274054bf08ec5cf32349ca43e999e93c1fa6ec4d9fa1733e",
+            },
+            "result": _DECLARATIONS["report_identity"],
+            "markdown": _MARKDOWN,
+            "audit": {
+                "byte_count": 4475,
+                "sha256": "0d6b2fd124c7029b52d86623533c6bef5ecac51cbdffae448c8a1fe777d0a31a",
+            },
+        },
+    },
+]
+
+
+def _validate_provenance(record: _Row) -> None:
+    """Check the stored reader's declaration without asserting a fresh source read."""
+    sources = record["source_sha256"]
+    if type(sources) is not dict or len(sources) != 112:
+        raise ValueError("historical matrix source coverage differs")
+    encoded = json.dumps(sources, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    if sha256(encoded.encode("utf-8")).hexdigest() != SOURCE_MAP_SHA256:
+        raise ValueError("historical matrix source map differs")
+    originals = record["inputs"]["original_inputs"]
+    if type(originals) is not dict or not originals:
+        raise ValueError("missing historical report inputs")
+    # Whole-file pins bind the nested originals. The links below also have
+    # independent tracked declarations, including each distinct request and audit.
+    expected = {
+        "validation_scope": "current_source_bound_complete_original_report_readback_and_stored_matrix",
+        "new_training_or_final_source_access": False,
+        "source_sha256": sources,
+        "source_map_sha256": SOURCE_MAP_SHA256,
+        "inputs": {
+            "report_files": REPORT_FILES,
+            "original_inputs": originals,
+            "scope_identity": SCOPE_ID,
+            "scoring_manifest_sha256": SCORING_MANIFEST_SHA256,
+            "analysis_contract_sha256": _DECLARATIONS["analysis_contract_sha256"],
+        },
+    }
+    if json.dumps(record, sort_keys=True) != json.dumps(expected, sort_keys=True):
+        raise ValueError("historical matrix provenance, report links or scope differs")
+
 
 def _unique(fields: list[tuple[str, Any]]) -> _Row:
     row = dict(fields)
@@ -100,10 +177,13 @@ def build_view(bodies: dict[str, bytes]) -> dict[str, Any]:
         rows = matrix["rows"]
         if type(rows) is not list or len(rows) != _DECLARATIONS["coverage"]["rows"]:
             raise ValueError("incomplete historical matrix rows")
-        declarations = {key: value for key, value in matrix.items() if key != "rows"}
+        declarations = {
+            key: value for key, value in matrix.items() if key not in ("rows", "provenance")
+        }
         # Compare JSON scalar types as well as values, including zero counts and false seals.
         if json.dumps(declarations, sort_keys=True) != json.dumps(_DECLARATIONS, sort_keys=True):
             raise ValueError("historical matrix identity, axes, coverage or scope differs")
+        _validate_provenance(matrix["provenance"])
         validate_rows(matrix)
     except (AttributeError, IndexError, KeyError, OverflowError, RecursionError, TypeError) as exc:
         raise ValueError("malformed historical matrix record") from exc
