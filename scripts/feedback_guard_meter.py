@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
-from threading import Lock
+from threading import Lock, get_ident
 
 from scripts.long_feedback_schedule import SCHEDULE
 from src.core.experience import require_tick
@@ -31,11 +31,19 @@ class GuardMeter:
         self._entry = Lock()
         self._active = self._failed = False
         self._work = GuardWork()
+        self._callback: tuple[int, int] | None = None
 
     @property
     def work(self) -> GuardWork:
         with self._entry:
             return replace(self._work)
+
+    def assessing(self, number: int) -> bool:
+        """Attempts alone cannot distinguish an active callback from one that raised."""
+        if type(number) is not int:
+            return False
+        with self._entry:
+            return not self._failed and self._callback == (number, get_ident())
 
     def evaluate(self, number: int) -> None:
         """Charge before calling out. Neither callback may reopen a spent slot."""
@@ -50,11 +58,16 @@ class GuardMeter:
                 raise ValueError("expected the next scheduled guard packet")
             self._active = True
             self._work = replace(prior, attempted=index + 1)
+            self._callback = (number, get_ident())
 
         # Leave the lock free across both ports. Even a swallowed reentry
         # invalidates the outer call without erasing work already returned.
         try:
-            verdict = self._guard(number)
+            try:
+                verdict = self._guard(number)
+            finally:
+                with self._entry:
+                    self._callback = None
             self._work = replace(self._work, returned=prior.returned + 1)
             if type(verdict) is not bool:
                 raise ValueError("expected an exact boolean guard verdict")

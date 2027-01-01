@@ -327,6 +327,10 @@ class GuardedCycle(_Cycle):
         self._checked_guard_time()
         self._guards.evaluate(number)
 
+    def assessing(self, number: int) -> bool:
+        """True only in the live guard callback for this committed prefix."""
+        return self._guards.assessing(number)
+
     @property
     def guards(self) -> GuardWork:
         return self._guards.work
