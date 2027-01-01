@@ -12,6 +12,56 @@ full-width owners. Partitioned ticks took longer in all six pairs. That
 allowance is spent. This handoff uses a different schedule with one serial
 reference per width and no repetitions.
 
+## The first source failed to start
+
+[The single #980 attempt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/980#issuecomment-8278930454)
+spent its allowance at `68fa300e`. DevGuard admitted 8 GiB in slot 3.
+The [preflight](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/980#issuecomment-8278879255)
+confirmed the 1,088-call declaration on Windows 10.0.26300 x64, CPython
+3.11.0 and NumPy 2.4.6 with scipy-openblas 0.3.31.188.0. The environment
+requested one math thread. The performance counter resolution was 100 ns.
+
+Two failures independently blocked the comparison.
+
+1. At width 300 all 64 serial ticks and 64 trace writes returned. The first
+   full-to-compact `source_setup` raised `ValueError` after 203,300 ns.
+   The meter charged one attempt and zero returns. The worker recorded
+   the phase and exception class only.
+2. The [host rule](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/980#issuecomment-8278872105)
+   required exactly three cumulative job processes. The supervisor counted
+   four. Launcher PID 47092 and reported worker PID 45084 were distinct.
+   The receipt cannot identify the extra process. Both commands exited 1.
+   The host reported zero active processes at settlement, no timeout and
+   no captured console output.
+
+The pinned source explains the setup error. The
+[input tuple](https://github.com/OptimumAF/Circadian-Predictive-Coding/blob/68fa300ead97722466b44c91e387e2eee4fdf761/scripts/run_compact_handoff.py#L163-L176)
+ends with `initial, drives`. The
+[shared constructor call](https://github.com/OptimumAF/Circadian-Predictive-Coding/blob/68fa300ead97722466b44c91e387e2eee4fdf761/scripts/run_compact_handoff.py#L262-L270)
+expands it positionally. The
+[runner](https://github.com/OptimumAF/Circadian-Predictive-Coding/blob/68fa300ead97722466b44c91e387e2eee4fdf761/src/core/partitioned_recurrence.py#L52-L74)
+expects `drives, initial` and checks the state first after graph validation.
+The [state validator](https://github.com/OptimumAF/Circadian-Predictive-Coding/blob/68fa300ead97722466b44c91e387e2eee4fdf761/src/core/sparse_recurrence.py#L15-L22)
+therefore receives the drive matrix of shape `(8, 300)` where it requires
+`(300,)`. Both directions use this same call.
+
+The worker recorded 87,802,400 ns elapsed and a peak of 35,414,016 bytes
+across 272 RSS samples. Host observation took 320,487,100 ns and cleanup
+took 59,600 ns. These costs cover a failed attempt. The worker verified
+zero states, advanced zero partition ticks and transferred zero frames.
+It never reached the reverse direction or width 3,000. The success-only
+auditor did not run. Byte continuity, recovery, relative speed and scaling
+remain unresolved. The protocol below records the planned work. The
+allowance is spent and permits no retry.
+
+The lead retained both files under `D:/Dev/_Temp/circadian-491-resume/`.
+The supervisor's worker digest matched the recorded digest.
+
+| Receipt | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `handoff-968.json` | 3,668 | `c676fb5609dc669244f3f228c2f54a5bc5b4959904f004b156b51630448f4bbb` |
+| `handoff-968-host.json` | 1,255 | `064353177e4b11d68154e4bde4ab28d76a5f093f25711e408c604830a9e7af86` |
+
 ## One trace and two directions per width
 
 Use the CPU float64 ring specified in the [earlier recorder](../scripts/run_partition_restart.py).
