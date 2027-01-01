@@ -17,6 +17,55 @@ SELECTION = {
 }
 
 
+# Keep the reviewed modules independent of the workflow. Pytest and the guard
+# could otherwise agree after replacing a file or exchanging files across groups.
+_REVIEWED = {
+    "TORCH_CPU_TESTS": (
+        "tests/test_resnet50_variants.py",
+        "tests/test_resnet50_benchmark.py",
+        "tests/test_matched_head_benchmark.py",
+        "tests/test_matched_head_capacity.py",
+        "tests/test_isolated_head_memory.py",
+        "tests/test_matched_head_tuning.py",
+        "tests/test_repeated_head_confirmation.py",
+        "tests/test_process_memory.py",
+        "tests/test_phase6_isolated_memory_cli_smoke.py",
+        "tests/test_phase6_multiseed_cli_smoke.py",
+        "tests/test_cifar_representative_confirmation.py",
+        "tests/test_cifar_representative_feasibility.py",
+        "tests/test_cifar_representative_restore.py",
+        "tests/test_cifar_representative_selection.py",
+        "tests/test_cifar_representative_study.py",
+    ),
+    "TORCH_REFERENCES": (
+        "tests/test_clm_head_learner.py",
+        "tests/test_clm_live_memory_fallback.py",
+        "tests/test_linear_pc_reference.py",
+        "tests/test_linear_pc_scaling.py",
+        "tests/test_matched_backprop.py",
+        "tests/test_residual_linear_pc.py",
+        "tests/test_attribution_stream_continuation.py",
+        "tests/test_categorical_pc_weighted.py",
+    ),
+    "TORCH_TICKETS": ("tests/test_ticket_ce_tasks.py",),
+    "RECURRENT_TESTS": (
+        "tests/test_minigrid_junction_gate.py",
+        "tests/test_minigrid_junction_protocol.py",
+        "tests/test_minigrid_two_decoy_layouts.py",
+        "tests/test_minigrid_two_decoy_transfer.py",
+        "tests/test_minigrid_on_policy.py",
+        "tests/test_minigrid_on_policy_runner.py",
+    ),
+}
+
+
+def _require_reviewed_roster(declared: dict[str, str]) -> None:
+    for key, reviewed in _REVIEWED.items():
+        selected = tuple(declared.get(key, "").split())
+        if selected != reviewed:
+            raise ValueError(f"{key}: expected ordered modules {reviewed}, found {selected}")
+
+
 def _write(path: Path, *classes: str) -> None:
     root = ET.Element("testsuites")
     suite = ET.SubElement(
@@ -45,6 +94,7 @@ def test_ci_binds_the_same_files_to_pytest_and_the_guard(tmp_path: Path) -> None
         assert all((root / file).is_file() for file in value.split())
         declared[key] = value
 
+    _require_reviewed_roster(declared)
     assert "--junitxml=torch-cpu.xml $TORCH_CPU_TESTS" in job
     assert "--junitxml=torch-references.xml $TORCH_REFERENCES" in job
     assert '--junitxml=torch-tickets.xml "$TORCH_TICKETS"' in job
@@ -56,6 +106,38 @@ def test_ci_binds_the_same_files_to_pytest_and_the_guard(tmp_path: Path) -> None
     for filename, files in reports.items():
         _write(tmp_path / filename, *(f"tests.{Path(file).stem}" for file in files))
     check_coverage(tmp_path, declared)
+
+
+@pytest.mark.parametrize(
+    ("group", "change"),
+    [
+        ("TORCH_CPU_TESTS", "substitute"),
+        ("TORCH_REFERENCES", "omit"),
+        ("TORCH_TICKETS", "swap_groups"),
+        ("RECURRENT_TESTS", "reorder"),
+    ],
+)
+def test_refuse_roster_drift_even_when_the_selected_modules_can_all_report(
+    group: str, change: str
+) -> None:
+    files = {key: list(paths) for key, paths in _REVIEWED.items()}
+    if change == "substitute":
+        # A real but unrelated module can pass the old count and existence checks.
+        files[group][-1] = "tests/test_torch_junit.py"
+    elif change == "omit":
+        files[group].pop()
+    elif change == "swap_groups":
+        recurrent = files["RECURRENT_TESTS"]
+        files[group][0], recurrent[0] = recurrent[0], files[group][0]
+    elif change == "reorder":
+        files[group].reverse()
+    else:
+        pytest.fail(f"unknown mutation {change}")
+
+    declared = {key: " ".join(paths) for key, paths in files.items()}
+    assert len(required_reports(declared)) == 9
+    with pytest.raises(ValueError, match=group):
+        _require_reviewed_roster(declared)
 
 
 def test_allow_nested_classes_parameters_and_repeated_subtest_names(tmp_path: Path) -> None:
