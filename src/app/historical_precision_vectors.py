@@ -42,10 +42,9 @@ def _summary(summary: _Row, seeds: list[int], bound: int) -> bool:
             raise ValueError("pilot difference outside original metric range")
         values.append(value)
     deviation = _number(summary["observed_sample_standard_deviation"])
+    _same([summary["planned_seed_count"], summary["observed_seed_count"]], [3, 3])
     if (
-        summary["planned_seed_count"] != 3
-        or summary["observed_seed_count"] != 3
-        or summary["interval_status"] != "descriptive_only"
+        summary["interval_status"] != "descriptive_only"
         or summary["marginal_interval"] is not None
         or summary["simultaneous_interval"] is not None
         or _number(summary["observed_minimum"]) != min(values)
@@ -63,17 +62,22 @@ def _precision(row: _Row, precision: _Row, seeds: list[int], metric: str) -> boo
     _same(precision["pilot"], projection)
     bound = 1 if metric == _METRICS[0] else 2
     spec = precision["spec"]
+    _same(
+        [
+            spec["statement_count"],
+            spec["candidate_seed_count"],
+            projection["confirmation_seed_count"],
+        ],
+        [116, 10, 10],
+    )
     if (
         spec["target_half_width"] != 0.05
         or spec["mean_family_alpha"] != 0.05
         or spec["pilot_variance_family_alpha"] != 0.05
-        or spec["statement_count"] != 116
         or _number(spec["lower_bound"]) != -bound
         or _number(spec["upper_bound"]) != bound
-        or spec["candidate_seed_count"] != 10
         or spec["simultaneous_critical"] != 5.403490569214909
         or spec["zero_deviation_tolerance"] != _TOLERANCE
-        or projection["confirmation_seed_count"] != 10
         or projection["zero_deviation_tolerance"] != _TOLERANCE
     ):
         raise ValueError("changed historical precision specification")
