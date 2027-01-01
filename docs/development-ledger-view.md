@@ -66,3 +66,18 @@ The fixed grid covers only part of the historical search. Earlier unsuccessful
 campaigns and the [separate synthesis failures](p612-complete-findings.md)
 remain part of the record. The family stays in Review. Human approval gates
 for reserved data and release still apply.
+
+## Verified local export
+
+The [bounded export](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1027#issuecomment-8280280005)
+at `ae1e56e2` used Python 3.12.16 with ReportLab 4.4.10. The 15 files under
+`artifacts/output/pdf/p612-development-ledger-1027/` total 1,112,947 bytes.
+The manifest SHA-256 is
+`7fb983a1e220504032cc42b283e74a6f4e7b312408d00917f45e29ba3a4219a3`.
+
+A separate readback matched the four source branches by digest. All 60 file
+identities and all 20 cost records matched the [audit receipt](p63-audit-links.md).
+The PDF and SVGs retained all 1,869 numeric or null fields, the nine absent
+gating ratios and every row pointer. All 12 rendered pages were inspected.
+The combined and parent tables are dense. Zoom in to read the full decimal
+values or use the JSON for exact comparisons.
