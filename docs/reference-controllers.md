@@ -11,6 +11,11 @@ fresh. This uses the qualified old-task source already required by the
 [serving demo](native-ticket-serving.md); no warmup is retrained. Omitting
 `--reference` retains its original full delayed-stream/publication behavior.
 
+To choose a policy setting before a held-out comparison, use the
+[validation selection API](reference-selection.md). It freezes one
+setting from a declared grid and keeps the costs of every trial.
+The serving command continues to use its explicitly supplied reference.
+
 ## What the chooser can observe
 
 `core/reference_controller.py` contains immutable scalar policies, observations,
