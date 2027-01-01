@@ -1,15 +1,19 @@
 # Context LM and causal LM: pinned native contracts
 
-This is source/metadata inspection, not model execution or task accuracy evidence.
-Context Language Models and Contrastive Language Models are separate families.
-No model weights, tokenizer vocabulary, dataset examples, packages or device state
-were loaded. Full R5.1 remains open. The original bounded R5.2 typed-decision
-baseline was accepted separately; that does not qualify these unexecuted native
-Context LM or causal interfaces.
+Context LM edits an agent’s working context. Contrastive LM embeds states and
+actions. The causal Qwen interface specifies text generation. Each needs its own execution
+evidence. [R5.1](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/24) remains open. The small typed-decision
+baseline accepted under R5.2 establishes neither trained Context LM behavior
+nor successful causal generation.
+
+The 2026-10-22 inspection covered source and metadata only. It loaded no
+weights, tokenizer vocabulary, dataset examples, packages or device state.
+The Context LM recheck and the [causal tokenizer failure](#where-the-causal-attempt-stopped)
+are separate observations.
 
 ## Official release metadata recheck — 2026-10-26
 
-[Issue189](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/189)
+[Issue #189](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/189)
 rechecked the public source/release metadata without model execution. The
 [current-commit response](https://api.github.com/repos/facebookresearch/context-language-models/commits?per_page=1)
 still returned `483198229ab7b90c0eed4651306ab3b3505aaf50` (2026-10-14), matching
@@ -29,13 +33,13 @@ from this bounded evidence. They remain **unresolved external prerequisites**,
 not permission to substitute random/unofficial weights or label a causal base
 as the trained RL result. Existing source and data terms remain separate.
 
-Five bounded direct requests returned32,347raw bytes, allHTTP200; request time
-2.568708s/network phase18.547254s. One ancillary official web view verified the
+Five bounded direct requests returned 32,347 raw bytes, all HTTP 200. Request time
+was 2.568708 s over an 18.547254 s network phase. One ancillary official web view verified the
 public repository; its transport bytes were not metered. Three unused requests
 were not repurposed into speculative model searches. No weights/vocabulary/
 dataset examples/upstream imports/model/RNG/device work or installs. This is a
 dated bounded finding, not a global absence claim or legal interpretation.
-[Protocol, request ledger, captured permitted metadata and self-review](../../artifacts/runs/contextlm-release-metadata-20261026/RESULTS.md).
+[Project receipt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/189#issuecomment-6411630210). The protocol and captured metadata are local to `artifacts/runs/contextlm-release-metadata-20261026/RESULTS.md`.
 
 ## Pinned records
 
@@ -113,25 +117,55 @@ identifies `Qwen3_5ForConditionalGeneration`, with a 24-layer hybrid text decode
 248,320 vocabulary entries, tied embeddings and a vision encoder. Its [card](https://huggingface.co/Qwen/Qwen3.5-2B/blob/15852e8c16360a2fea060d615a32b45270f8a8fc/README.md)
 describes causal pre/post-training and text-only chat use. It recommends compatible
 recent Transformers/vLLM/SGLang serving; its moving-latest install suggestion is
-not an exact local dependency pin. No framework version was installed or tested.
+not an exact local dependency pin. The initial inspection installed and tested no
+framework.
 
 The [tokenizer configuration](https://huggingface.co/Qwen/Qwen3.5-2B/blob/15852e8c16360a2fea060d615a32b45270f8a8fc/tokenizer_config.json)
 identifies Qwen2Tokenizer and special-token/chat settings; the [chat template](https://huggingface.co/Qwen/Qwen3.5-2B/blob/15852e8c16360a2fea060d615a32b45270f8a8fc/chat_template.jinja)
 handles role/tool/multimodal formatting and thinking configuration. Metadata and
 the template were read; full tokenizer JSON, merges and vocabulary were not.
-A future load must pin compatible code plus all required tokenizer artifacts and
-record the actual thinking/template/generation policy.
+Any future protocol must pin compatible code and all tokenizer assets and
+record the thinking, chat template and generation policy.
 
 Native outputs are generated tokens/text (and model-specific token logits), not
 project candidate probabilities. A task prompt, label-token mapping, sequence
 scoring/termination policy and calibration contract would need separate validation;
 no class softmax or raw candidate logits may be invented from a text reply.
-The [pure generated-ID contract](../causal-generated-decisions.md) now validates
-exact request/model/allowedID/stop/reported-usage bindings on zero-model fixtures,
-without probabilities. This is not tokenizer/template/provider/model execution
-or authentication of physical weights/work; those gates remain separate.
+The [generated-ID contract](../causal-generated-decisions.md) checks request,
+model, candidate ID, termination and usage fields on software fixtures. These
+checks leave template and provider behavior, model execution, actual weights
+and physical costs unverified.
 [The model LICENSE](https://huggingface.co/Qwen/Qwen3.5-2B/blob/15852e8c16360a2fea060d615a32b45270f8a8fc/LICENSE)
 is Apache-2.0; that does not license unrelated Context LM code or benchmark data.
+
+## Where the causal attempt stopped
+
+The [text bridge](../../src/adapters/causal_choice.py) preserves candidate order.
+It checks the prompt prefix and token bounds and recognizes only an explicit
+final end-of-sequence (EOS) token as a stop. [The offline decoder](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/190)
+accepts valid IDs on fixtures without assigning candidate probabilities.
+
+In [the single native attempt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/191#issuecomment-6416898677),
+nine cached files passed identity checks. The pinned runtime versions matched
+and the tokenizer loaded once. The protocol expected its EOS ID to equal
+248044, the value in the model text configuration. That assertion failed.
+The process exited with code 1 before model loading. It ran zero forward
+passes and generated zero tokens. The spent protocol permits no retry or
+substitute model.
+
+| Recorded field | Token | ID |
+|---|---|---|
+| Tokenizer configuration, EOS | `<\|im_end\|>` | 248046 |
+| Tokenizer configuration, padding | `<\|endoftext\|>` | 248044 |
+| Model text configuration, EOS | — | 248044 |
+| Tokenizer EOS at runtime | — | **Unrecorded** |
+
+The files contain metadata. The process never exported the tokenizer’s
+runtime EOS value, so it cannot be recovered from this receipt. The failure leaves
+the [termination policy](../causal-generated-decisions.md#tests-and-extension-boundary)
+unresolved. All 39 software checks passed on each of Windows and Linux.
+The failed attempt produced no selection, hardware-fit measurement or accuracy
+result. The original local report is `artifacts/runs/causal-native-selection-20261026/RESULTS.md`.
 
 ## Hardware and remaining qualification
 
@@ -140,17 +174,18 @@ weight-only estimate is 4,548,139,648 bytes; runtime/vision buffers, cache, load
 copies and output memory are additional. Against the stage's observed RTX3080
 10,240 MiB / 68,399,599,616-byte RAM, small text-only inference is a candidate,
 not a demonstrated fit. The advertised 262,144-token limit is not a claim that
-this context fits that GPU. BF16/kernel/framework compatibility is untested.
+this context fits that GPU. BF16 inference, kernel support and framework
+compatibility with a loaded model remain untested on the local hardware.
 The Context LM paper's 9B RL model or 27B serving examples exceed 10 GiB in
 unquantized two-byte weights alone (rough estimates); no offload/quantization or
 paid endpoint is authorized by this record.
 
-Evidence: [request ledger](../../artifacts/runs/native-decision-contracts-20261022/context/fetch-ledger.json)
-and [contract summary](../../artifacts/runs/native-decision-contracts-20261022/context/contract-summary.json).
+The initial metadata inspection left two local records, the request ledger at
+`artifacts/runs/native-decision-contracts-20261022/context/fetch-ledger.json`
+and the summary at `artifacts/runs/native-decision-contracts-20261022/context/contract-summary.json`.
 Exactly 20 bounded metadata requests returned 761,485 raw payload bytes; largest
 457,400 bytes, all within 20-second/512-KiB response and 1-MiB total limits. Web
 snippets/transport overhead were not metered. One local regex inspection emitted
-invalid-escape SyntaxWarnings but completed; no request failed or retried. No
-weights/vocabulary downloads, upstream imports, model/RNG/device work or execution
-accuracy are claimed. Next work is an explicitly reviewed native wire bridge or
-separately pinned execution protocol, not an inference claim from source alone.
+invalid-escape SyntaxWarnings but completed. No request failed or retried. That
+inspection downloaded no weights or vocabulary and performed no upstream imports,
+model calls, RNG or device work. The later tokenizer attempt is recorded above.
