@@ -15,6 +15,7 @@ from test_minigrid_joint_catalogue_route import FLAGS
 
 def test_should_run_public_joint_stream_readouts_and_isolated_return_without_final_data(
     monkeypatch,
+    torch,
 ):
     raw = tuple(
         pilot._packet(episode(context, cue, "train", f"minigrid-source-{context}-{cue}"))

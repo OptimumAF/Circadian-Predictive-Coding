@@ -75,7 +75,7 @@ def test_should_refuse_post_helper_callback_corruption_and_keep_paid_prefix(monk
 
 @pytest.mark.parametrize("method", ["pc", "neutral_cpc"])
 def test_should_run_joint_checkpoints_and_isolated_return_with_paid_pc_readouts(
-    monkeypatch, method
+    monkeypatch, torch, method
 ):
     raw = tuple(
         pilot._packet(episode(context, cue, "train", f"minigrid-source-{context}-{cue}"))

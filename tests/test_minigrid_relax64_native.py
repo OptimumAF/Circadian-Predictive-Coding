@@ -24,7 +24,7 @@ def training_sources():
     )
 
 
-def test_should_preserve_pc_neutral_assignment_parity_at_fixed64():
+def test_should_preserve_pc_neutral_assignment_parity_at_fixed64(torch):
     import numpy as np
 
     plan = pilot.joint.compose(pilot._history_packets(training_sources()))
@@ -56,6 +56,7 @@ def test_should_preserve_pc_neutral_assignment_parity_at_fixed64():
 
 
 @pytest.mark.parametrize("method", control.METHODS)
+@pytest.mark.usefixtures("torch")
 def test_should_complete_fixed64_joint_stream_and_disposable_f_return(monkeypatch, method):
     raw, probes = training_sources(), raw_probe_data()
     inputs = pickle.dumps((raw, probes))

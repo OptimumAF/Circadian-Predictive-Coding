@@ -136,6 +136,8 @@ def test_should_finish_train_gradients_before_separate_probes_or_preserve_failur
     monkeypatch, evaluator, failure
 ):
     fixture = environment(monkeypatch, evaluator)
+    # The gradient reader sees the same scripted snapshots as the pilot.
+    monkeypatch.setattr(gradients, "_same_state", pilot._same_state)
     calls = []
     holder = {}
     if failure == "late_cost":

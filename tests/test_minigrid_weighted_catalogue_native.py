@@ -19,7 +19,7 @@ from test_minigrid_invariant_learnability import episode
 
 
 @pytest.mark.parametrize("method", ["bp", "pc", "neutral_cpc"])
-def test_should_run_weighted_joint_train_and_ordinary_isolated_probes(monkeypatch, method):
+def test_should_run_weighted_joint_train_and_ordinary_isolated_probes(monkeypatch, torch, method):
     raw = tuple(
         pilot._packet(episode(context, cue, "train", f"minigrid-source-{context}-{cue}"))
         for context in ("A", "B", "C_train")

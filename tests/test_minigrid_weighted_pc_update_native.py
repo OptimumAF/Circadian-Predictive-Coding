@@ -20,7 +20,7 @@ from test_minigrid_invariant_learnability import episode
 
 @pytest.mark.parametrize("method", ["pc", "neutral_cpc"])
 def test_should_run_weighted_joint_and_probes_with_exact_checkpoint_diagnostics(
-    monkeypatch, method
+    monkeypatch, torch, method
 ):
     raw = tuple(
         pilot._packet(episode(context, cue, "train", f"minigrid-source-{context}-{cue}"))

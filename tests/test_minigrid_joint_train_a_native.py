@@ -13,7 +13,7 @@ from test_minigrid_relax64_native import (
 )
 
 
-def test_should_run_real_joint64_stream_then_two_zero_update_a_games(monkeypatch):
+def test_should_run_real_joint64_stream_then_two_zero_update_a_games(monkeypatch, torch):
     reports = []
     original = pilot.run_pilot
 
