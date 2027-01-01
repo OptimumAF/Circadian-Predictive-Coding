@@ -1,8 +1,21 @@
 # Find a row in the historical P6.12 findings
 
-Use `index.md` to choose a table or find a family and seed. Then use
+After a successful export, use `index.md` to choose a table or find a family and seed. Then use
 `rows.csv` to locate one of **4,732 data rows** in any of the four accepted
 `findings.md` copies. Only addresses and digests appear in the CSV.
+
+## Local verification stopped
+
+The [January 1 archive check](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1086)
+refused the local layout. Both `findings.result.json` and `findings.md` had
+three hard links in each of the two fixed directories and the first
+accepted publication directory. The expected lengths matched. Lengths
+alone cannot establish identity. No verified row index was published.
+
+Keep the original files and refusal intact. A later check requires an
+independently preserved archive that meets the physical requirements below
+and a separately authorized run. The 48 synthetic cases exercise the tool
+without establishing that the archived Markdown passes it.
 
 ## Which copy am I reading?
 
@@ -79,5 +92,3 @@ distinguishes 105 intervals containing zero from eleven unavailable ones.
 The [hypothesis map](hypothesis-crosswalk.md) keeps all four questions open.
 Count [decisions and shared offers](activity-view.md) separately. A matching
 row confirms a location in stored text. Scientific access gates remain in force.
-
-## Verified row index
