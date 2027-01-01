@@ -7,11 +7,12 @@ trees quiescent and preserve any incomplete files following a refusal.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import os
 from pathlib import Path
 import sys
 
-from scripts.derived_report_files import plan, verify
+from scripts.derived_report_files import Plan, plan, verify
 from scripts.derived_report_tables import render_csv, render_index
 from scripts.export_development_ledger import (
     _check_destination,
@@ -47,6 +48,12 @@ def _encode(text: str, limit: int) -> bytes:
     return data
 
 
+def _check_sources(check: Callable[[Path, Plan], object], root: Path, pins: Plan) -> None:
+    """The stream check may signal refusal but must never supply saved content."""
+    if check(root, pins.copy()) is not None:
+        raise ValueError("unexpected source content")
+
+
 def export(runs_dir: Path, output_dir: Path) -> None:
     """Bind each displayed identity and withhold the manifest until both passes finish."""
     _check_destination(runs_dir, output_dir)
@@ -54,8 +61,7 @@ def export(runs_dir: Path, output_dir: Path) -> None:
     if type(pins) is not dict or len(pins) != 190:
         raise ValueError("expected 190 registered paths")
     inputs = {name: {"bytes": pin[0], "sha256": pin[1]} for name, pin in pins.items()}
-    if verify(runs_dir, pins.copy()) is not None:
-        raise ValueError("unexpected source content during admission")
+    _check_sources(verify, runs_dir, pins)
     rows = project(pins.copy())
     if type(rows) is not list or len(rows) != len(pins):
         raise ValueError("incomplete derived report index")
@@ -90,8 +96,7 @@ def export(runs_dir: Path, output_dir: Path) -> None:
         if not os.path.samestat(folder, _directory(output_dir)):
             raise ValueError("destination changed during export")
         _write(output_dir / name, data)
-    if verify(runs_dir, pins.copy()) is not None:
-        raise ValueError("unexpected source content during completion")
+    _check_sources(verify, runs_dir, pins)
     if not os.path.samestat(folder, _directory(output_dir)):
         raise ValueError("destination changed before manifest")
     _write(output_dir / "manifest.json", manifest)
