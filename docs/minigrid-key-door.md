@@ -2972,3 +2972,73 @@ and sampled process RSS peaked at 346,681,344 bytes. D remained sealed.
 ```powershell
 python -B -m scripts.run_minigrid_on_policy --color-exchange --describe
 ```
+
+### Can the network use the cue without sacrificing turn timing? (#733)
+
+**All four seeds solved both cues in both A and C_train after returning
+to A with the GRU-context model.** This held with and without online
+learning. The running-total model also achieved 4/4 frozen, falling
+to 3/4 with online updates. The primary result gives no evidence that
+reward updates improved joint recall.
+
+Both models multiply current features by a 12-value history and learn
+the same 1,008 additional weights, for 5,655 trainable parameters each.
+The control uses the first 12 units of the previous GRU state. The
+association model carries 12 additional running totals of earlier public
+features. Both received the validated alternating color exchange from
+#713. Parameter counts and sampling schedules match. State storage
+differs. Swapped associations were present in demonstration training.
+
+Across five checkpoints, all four arms chose the correct key on time in
+all 80 greedy A and C_train episodes per arm. Seed 84's association model
+with reward updates failed twice on blue C_train after picking up the
+right key. It approached the door and kept walking forward without
+toggling it. The shorter B approach exposed a separate timing difference.
+
+| History and update | A and C at return | Correct on-time B turn | B wins | TRAIN wins / penalties / zeros | TRAIN return | Greedy wins | Greedy return |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| GRU frozen | 4/4 | 35/40 | 35/40 | 231 / 3 / 22 | 110.94375 | 129/136 | 63.30000 |
+| GRU REINFORCE | 4/4 | 38/40 | 38/40 | 247 / 0 / 9 | 121.84375 | 130/136 | 63.90625 |
+| Totals frozen | 4/4 | 0/40 | 10/40 | 194 / 2 / 60 | 92.43750 | 98/136 | 45.01250 |
+| Totals REINFORCE | 3/4 | 3/40 | 5/40 | 187 / 3 / 66 | 87.98125 | 92/136 | 44.58125 |
+
+Every on-time B turn chose the correct key. The other 12 B wins
+required 15 actions each. No greedy episode incurred a penalty.
+On B, GRU-context REINFORCE rose from 7/8 to 8/8 during its own
+stage, while its final F score was 4/8 versus 6/8 frozen.
+
+The TRAIN column counts sampled wins out of 16 in A, B, C_train and
+A return. The two greedy columns count wins out of two before those
+stages and after each. A was 2/2 throughout. E and F were probed only
+at the end. These are repeated observations on four seeds.
+
+| Seed | History | Online rule | TRAIN | Greedy B | Greedy C_train | E F |
+| ---: | --- | --- | --- | --- | --- | --- |
+| 84 | gru_context | frozen | 16 11 15 15 | 2 2 2 2 2 | 2 2 2 2 2 | 2 2 |
+| 84 | gru_context | reinforce | 16 15 15 14 | 2 2 2 2 2 | 2 2 2 2 2 | 2 1 |
+| 84 | association | frozen | 15 4 16 15 | 0 0 0 0 0 | 2 2 2 2 2 | 2 0 |
+| 84 | association | reinforce | 15 2 12 13 | 0 0 0 0 0 | 2 2 2 1 1 | 2 0 |
+| 85 | gru_context | frozen | 16 10 16 16 | 2 2 2 2 2 | 2 2 2 2 2 | 2 1 |
+| 85 | gru_context | reinforce | 16 15 16 16 | 2 2 2 2 2 | 2 2 2 2 2 | 2 1 |
+| 85 | association | frozen | 16 0 16 16 | 0 0 0 0 0 | 2 2 2 2 2 | 2 0 |
+| 85 | association | reinforce | 16 0 16 16 | 0 0 0 0 0 | 2 2 2 2 2 | 2 0 |
+| 86 | gru_context | frozen | 16 10 16 16 | 1 1 1 1 1 | 2 2 2 2 2 | 2 2 |
+| 86 | gru_context | reinforce | 16 14 16 16 | 1 1 2 2 2 | 2 2 2 2 2 | 2 1 |
+| 86 | association | frozen | 15 1 16 16 | 1 1 1 1 1 | 2 2 2 2 2 | 2 0 |
+| 86 | association | reinforce | 15 2 16 16 | 1 0 1 1 1 | 2 2 2 2 2 | 2 1 |
+| 87 | gru_context | frozen | 15 12 16 15 | 2 2 2 2 2 | 2 2 2 2 2 | 2 1 |
+| 87 | gru_context | reinforce | 16 15 16 15 | 2 2 2 2 2 | 2 2 2 2 2 | 2 1 |
+| 87 | association | frozen | 15 1 16 16 | 1 1 1 1 1 | 2 2 2 2 2 | 2 0 |
+| 87 | association | reinforce | 15 2 15 16 | 1 0 0 0 0 | 2 2 2 2 2 | 2 0 |
+
+The [protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/733#issuecomment-8275447382)
+kept timing out of the policy and D sealed. The
+[single CPU run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/733#issuecomment-8275476257)
+closed 1,572 episodes with 32 teacher, 10,351 sampled and 5,648 greedy
+actions. It used 768 Adam updates and 1,024 SGD steps in 27.17 seconds
+with 345,690,112 bytes peak sampled process RSS. The ordinary training
+default remains unchanged.
+
+```powershell
+python -B -m scripts.run_minigrid_on_policy --matched-history --describe
+```
