@@ -11,10 +11,11 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
 from math import isfinite
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 
+from src.app import difficulty_matched_benchmark as difficulty
 from src.app.structural_rank_trial import (
     PROTOCOL_ID,
     RankFactors,
@@ -29,19 +30,13 @@ from src.app.structural_rank_trial import (
     train_structural_rank_trial,
 )
 from src.core.assessment_roles import AssessmentBatch
-from src.infra.continual_roles import (
-    PhaseDecisionRoles,
-    PhaseSource,
-    release_final_test,
-    split_phase_decision_roles,
-)
 from src.infra.difficulty_streams import DifficultyPhaseSource
 
 
 @dataclass
 class UnscoredRankStudy:
     manifest: StructuralRankManifest
-    roles_by_seed: dict[int, dict[str, PhaseDecisionRoles]]
+    roles_by_seed: difficulty.DifficultyRoleGrid
     trials: tuple[TrainedRankTrial, ...]
 
 
@@ -73,26 +68,6 @@ def _manifest_digest(manifest: StructuralRankManifest) -> str:
     return sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _make_roles(
-    manifest: StructuralRankManifest,
-    source_factory: Callable[[int, str], PhaseSource],
-) -> dict[int, dict[str, PhaseDecisionRoles]]:
-    roles_by_seed: dict[int, dict[str, PhaseDecisionRoles]] = {}
-    for seed in manifest.seeds:
-        roles_by_seed[seed] = {}
-        for phase in ("a", "b"):
-            roles_by_seed[seed][phase] = split_phase_decision_roles(
-                source_factory(seed, phase),
-                phase=phase,
-                seed=seed,
-                split_seed=seed * 10 + (1 if phase == "a" else 2),
-                inner_guard_fraction=manifest.inner_guard_fraction,
-                outer_selection_fraction=manifest.outer_selection_fraction,
-                expected_final_count=manifest.final_count,
-            )
-    return roles_by_seed
-
-
 def _expected_work(
     manifest: StructuralRankManifest, train_count: int, *, after_a: bool
 ) -> RankWork:
@@ -111,7 +86,7 @@ def _expected_work(
 def _preflight_trial(
     manifest: StructuralRankManifest,
     trial: TrainedRankTrial,
-    phases: dict[str, PhaseDecisionRoles],
+    phases: difficulty.DifficultyPhases,
 ) -> None:
     facts = trial.facts
     expected_hashes = {
@@ -238,11 +213,11 @@ def preflight_unscored_study(study: UnscoredRankStudy) -> None:
 def train_unscored_structural_rank_study(
     manifest: StructuralRankManifest,
     *,
-    source_factory: Callable[[int, str], PhaseSource] = DifficultyPhaseSource,
+    source_factory: difficulty.DifficultySourceFactory = DifficultyPhaseSource,
 ) -> UnscoredRankStudy:
     """Train all 32 cells and preflight them without final data access."""
     _validate_manifest(manifest)
-    roles_by_seed = _make_roles(manifest, source_factory)
+    roles_by_seed = difficulty.prepare_difficulty_roles(manifest, source_factory)
     trials = tuple(
         train_structural_rank_trial(
             manifest,
@@ -278,15 +253,12 @@ def _accuracy(model: Any, backend: str, batch: AssessmentBatch) -> float:
 def run_structural_rank_comparison(
     manifest: StructuralRankManifest,
     *,
-    source_factory: Callable[[int, str], PhaseSource] = DifficultyPhaseSource,
+    source_factory: difficulty.DifficultySourceFactory = DifficultyPhaseSource,
 ) -> StructuralRankComparison:
     """Release common final roles only after all train-only cells freeze."""
     study = train_unscored_structural_rank_study(manifest, source_factory=source_factory)
     preflight_unscored_study(study)
-    released = {
-        seed: {phase: release_final_test(role) for phase, role in phases.items()}
-        for seed, phases in study.roles_by_seed.items()
-    }
+    released = difficulty.release_difficulty_roles(study.roles_by_seed)
     outcomes: list[RankOutcome] = []
     for trial in study.trials:
         facts = trial.facts

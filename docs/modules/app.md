@@ -419,6 +419,22 @@ opening final source fields. It does not tune settings, choose a heuristic,
 checkpoint, or write files; the `scripts` adapter writes local JSON
 (ADR-0112).
 
+The v11 owner also prepares the common v11 and v12 phase pairs. It calls
+the supplied factory in manifest seed order, A before B, and immediately
+partitions each development source using the original split seed, fractions
+and final count. Each study checks its own complete grid. V12 repeats that
+check after the unscored handoff. Only then does the shared operation pass
+the original phase objects to the release provider in mapping order. A
+provider error stops the operation before scoring. The caller enforces the
+seal. The read-only split plan supplies four settings and carries no authority.
+
+Both public comparisons still default to the original
+`DifficultyPhaseSource`. The [role provider](../../src/infra/continual_roles.py)
+owns the concrete classes, split hashes and deferred fields. Import those
+types from that module. V12 drops its incidental type and provider names.
+The [inert schedule checks](../../tests/test_difficulty_role_schedule.py)
+use opaque objects to verify order and failure handling without reading rows.
+
 `structural_rank_trial.py` runs one fixed v12 shallow-head factor cell on
 sealed A/B train roles and returns unscored post-A/post-B model states,
 reward scales, stable structural IDs, and actual work/capacity facts.

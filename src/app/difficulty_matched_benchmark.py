@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
 from math import isclose, isfinite
-from typing import Any, Callable
+from typing import Any, Callable, Protocol, TypeAlias
 
 import numpy as np
 
@@ -28,6 +28,27 @@ from src.infra.datasets import LabeledData
 from src.infra.difficulty_streams import DifficultyPhaseSource
 
 PROTOCOL_ID = "difficulty_matched_modulation_v11"
+
+
+DifficultySourceFactory: TypeAlias = Callable[[int, str], PhaseSource]
+DifficultyPhases: TypeAlias = dict[str, PhaseDecisionRoles]
+DifficultyRoleGrid: TypeAlias = dict[int, DifficultyPhases]
+
+
+class DifficultySplitPlan(Protocol):
+    """Only the fixed source-split fields shared by the v11 and v12 manifests."""
+
+    @property
+    def seeds(self) -> tuple[int, ...]: ...
+
+    @property
+    def inner_guard_fraction(self) -> float: ...
+
+    @property
+    def outer_selection_fraction(self) -> float: ...
+
+    @property
+    def final_count(self) -> int: ...
 
 
 @dataclass(frozen=True)
@@ -238,7 +259,7 @@ def _wake_work(model: Any, manifest: DifficultyManifest) -> WakeWork:
 
 def _train_trial(
     manifest: DifficultyManifest,
-    roles: dict[str, PhaseDecisionRoles],
+    roles: DifficultyPhases,
     *,
     seed: int,
     condition: str,
@@ -310,7 +331,7 @@ def _train_trial(
 def _preflight(
     manifest: DifficultyManifest,
     trials: list[_TrainedTrial],
-    roles_by_seed: dict[int, dict[str, PhaseDecisionRoles]],
+    roles_by_seed: DifficultyRoleGrid,
 ) -> None:
     expected = {
         (seed, condition, backend, modulated)
@@ -435,14 +456,11 @@ def _accuracy(model: Any, backend: str, batch: LabeledData) -> float:
     return float(np.mean((probabilities >= 0.5) == batch.target))
 
 
-def run_difficulty_comparison(
-    manifest: DifficultyManifest,
-    *,
-    source_factory: Callable[[int, str], PhaseSource] = DifficultyPhaseSource,
-) -> DifficultyComparison:
-    """Train and preflight all arms, then open final roles and score all."""
-    _validate_manifest(manifest)
-    roles_by_seed: dict[int, dict[str, PhaseDecisionRoles]] = {}
+def prepare_difficulty_roles(
+    manifest: DifficultySplitPlan, source_factory: DifficultySourceFactory
+) -> DifficultyRoleGrid:
+    """Bind A then B for each seed, leaving final fields unopened."""
+    roles_by_seed: DifficultyRoleGrid = {}
     for seed in manifest.seeds:
         roles_by_seed[seed] = {}
         for phase in ("a", "b"):
@@ -456,6 +474,26 @@ def run_difficulty_comparison(
                 outer_selection_fraction=manifest.outer_selection_fraction,
                 expected_final_count=manifest.final_count,
             )
+    return roles_by_seed
+
+
+def release_difficulty_roles(roles_by_seed: DifficultyRoleGrid) -> DifficultyRoleGrid:
+    """Bind all final roles in input order after the caller's global preflight."""
+    # Why: scoring starts only after every release succeeds, even for the first seed.
+    return {
+        seed: {phase: release_final_test(roles) for phase, roles in phases.items()}
+        for seed, phases in roles_by_seed.items()
+    }
+
+
+def run_difficulty_comparison(
+    manifest: DifficultyManifest,
+    *,
+    source_factory: DifficultySourceFactory = DifficultyPhaseSource,
+) -> DifficultyComparison:
+    """Train and preflight all arms, then open final roles and score all."""
+    _validate_manifest(manifest)
+    roles_by_seed = prepare_difficulty_roles(manifest, source_factory)
     trials = [
         _train_trial(
             manifest,
@@ -471,10 +509,7 @@ def run_difficulty_comparison(
         for modulated in manifest.modulation_arms
     ]
     _preflight(manifest, trials, roles_by_seed)
-    released = {
-        seed: {phase: release_final_test(roles) for phase, roles in phases.items()}
-        for seed, phases in roles_by_seed.items()
-    }
+    released = release_difficulty_roles(roles_by_seed)
     outcomes: list[DifficultyOutcome] = []
     for trial in trials:
         final_a = released[trial.seed]["a"].final_test
