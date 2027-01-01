@@ -2579,3 +2579,97 @@ seconds with 488,480,768 bytes peak sampled process RSS. The
 [balanced comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/677#issuecomment-8270804377)
 took 1,020.70 seconds with 488,615,936 bytes peak sampled process
 RSS. Neither study used final layout D or promoted a model.
+
+### Can the gate ignore a decoy and acquire the exit later on the same route?
+
+The frozen balanced policy solved **3,072/3,072 trials with a decoy**
+across 12 seeds. It waited for the real exit, stored its side on
+the first visible frame and used it six actions later. The
+capacity-matched control solved 2,432/3,072. Both models ignored
+the decoy. Their performance gap was just as large with a bare wall.
+
+#### What the agent saw
+
+[Study #680](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/680)
+combined two challenges previously tested on separate routes. Each
+new switchback had three versions. One had a wall beside the approach
+to the keys. The others replaced a wall cell on the left or right
+with a locked grey door one step before the key branch. Neither
+task key could open that door. Its side was independent of the real
+exit. The decoy was visible on every frame before the key branch.
+
+After three or four forward moves the agent had to turn toward the
+key matching the initial cue. After pickup it had to negotiate two
+corners separated by a two-cell crossing. The real exit started
+outside the original seven-by-seven camera. On seven-cell returns
+it appeared after one forward move into the return. On nine-cell
+returns it appeared after three. The time **before** first sight
+varied. The interval from first sight to choice stayed at six actions.
+
+The [frozen protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/680#issuecomment-8272106277)
+crossed these conditions with both approach directions, both exit
+sides and both key orders, giving 96 unseen layouts. Each was tested
+with both cues, both training splits and seeds 64–75. An initial
+synthetic check rejected a proposed 28-action route. The final
+layouts require 23–26 actions and preserve the existing ceiling.
+
+We reconstructed the two #677 policies from the same short training
+demonstrations. Both fit 4,032 parameters above the frozen cue policy
+with 96 gate and 192 route updates. The control used the same early
+distractor examples with unweighted loss. We verified both sets of
+policy hashes before opening the new probes. All 48 fit records
+matched #677. Neither model learned from these rooms.
+
+#### Successes and memory interventions
+
+| Early view relative to final choice | Trials | Balanced | Unweighted | Exchanged write | Erased trace |
+|---|---:|---:|---:|---:|---:|
+| Bare wall | 1,536 | 1,536 | 1,216 | 0 | 616 |
+| Decoy on the same side | 1,536 | 1,536 | 1,216 | 0 | 616 |
+| Decoy on the opposite side | 1,536 | 1,536 | 1,216 | 0 | 616 |
+
+On decoy routes each seed solved 128/128 trials with held turn
+orders and 128/128 with familiar orders. The control solved
+1,216/1,536 in each category. Seven control seeds solved all
+their decoy trials and seed 64 solved none. The balanced network
+solved both exits in all 1,536 pairs. The control solved both in
+1,152 pairs.
+
+Moving or removing the decoy changed the public images but left
+both policies' writes and actions unchanged. For opposite real
+exits we compared hashes of the full public observations and actions
+up to the frame before the exit appeared. All 9,216 pairs across
+the four conditions matched.
+
+The control never wrote prematurely. In the 3,072 decoy trials it
+made 2,368 correct first-frame writes, of which 2,304 led to
+success. It wrote one frame late in 64 trials and failed all 64.
+It made no write in 640 trials and solved 128 of them. The results
+support more reliable acquisition and use of delayed evidence with
+balanced training. They show no extra benefit specific to rejecting
+these decoys.
+
+Exchanging the balanced policy's write reversed all 4,608 exit
+choices without changing earlier actions. Erasing the trace between
+steps left the same choice for both exits in each pair. The agent
+then solved 1,848 trials and tried to move into the end wall in 912.
+
+#### Reproduction and costs
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --combined --describe
+python -B -m scripts.run_minigrid_turn_transfer --combined --output combined.json
+python -B -m pytest -q tests/test_minigrid_combined_layouts.py tests/test_minigrid_combined_transfer.py
+```
+
+All 18,432 evaluation episodes preserved cue choice, turn timing,
+pickup, realignment and both corners. Changing either the cue or
+the key order reversed the pickup direction. All 8,328 failures
+were timeouts after a wrong junction action in the control or the
+memory interventions.
+
+The [execution record and checksum](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/680#issuecomment-8272321533)
+cover 18,504 closed episodes, 940 teacher actions, 451,584 policy
+actions, 23,040 updates, 772.28 seconds and 444,145,664 bytes of
+peak sampled process RSS. This test used fixed two-corner routes
+and a single early decoy. It did not use final layout D.
