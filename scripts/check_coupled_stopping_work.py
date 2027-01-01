@@ -108,6 +108,7 @@ def _validate(trace: StoppingTrace, residual: bool, cap: int) -> None:
         or len(trace.updates) != len(trace.arrivals)
     ):
         raise ValueError("expected one complete aligned stopping trace")
+    policy = stopping.policy("residual")[1] if residual else None
     for d in trace.updates:
         if (
             type(d) is not CoupledInferenceDiagnostics
@@ -132,15 +133,16 @@ def _validate(trace: StoppingTrace, residual: bool, cap: int) -> None:
         stopping._check(d, trace.mode, cap)
         if d.accepted_steps == 0 and d.initial_energy != d.final_energy:
             raise ValueError("a rejected first proposal must retain the initial energy")
-        if (
-            residual
-            and d.initial_energy == d.final_energy
-            and (
-                d.accepted_steps > 2
-                or (d.accepted_steps == 2 and d.reason != "relative_energy_tolerance")
-            )
-        ):
-            raise ValueError("unchanged energy must trigger the first eligible residual check")
+        if policy is None or d.accepted_steps < policy.min_steps:
+            continue
+        # Every accepted drop is bounded by the full decrease, and each divisor
+        # is at least max(1, final). Keep the loop's subtraction then division:
+        # rounding these monotone operations preserves the upper bound.
+        upper_drop = (d.initial_energy - d.final_energy) / max(1.0, d.final_energy)
+        tolerance = policy.relative_energy_tolerance
+        if tolerance is not None and upper_drop <= tolerance:
+            if d.accepted_steps != policy.min_steps or d.reason != "relative_energy_tolerance":
+                raise ValueError("must stop at the first eligible residual check")
 
 
 def _phase(updates: tuple[CoupledInferenceDiagnostics, ...], residual: bool) -> PhaseWork:
