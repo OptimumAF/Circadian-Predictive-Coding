@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field as dataclass_field, fields
+from functools import partial
 from hashlib import sha256
 from math import isfinite
 from numbers import Integral
@@ -32,6 +33,7 @@ from src.core.replay_retention import (
     ReplayRetentionPolicy,
 )
 from src.core.sleep_clocks import SleepClockSnapshot, SleepEpochProgress
+from src.core.sleep_phase_timing import SleepPhaseTiming
 from src.core.sleep_telemetry import (
     ChemicalSummaries,
     ChemicalSummary,
@@ -993,8 +995,13 @@ class CircadianPredictiveCodingNetwork:
         *,
         max_replay_examples: int | None = None,
         max_hidden_width: int | None = None,
+        phase_timing: SleepPhaseTiming | None = None,
     ) -> SleepEventResult:
         """Consolidate structure; optionally trigger only when adaptive criteria fire."""
+        if phase_timing is not None:
+            if type(phase_timing) is not SleepPhaseTiming:
+                raise ValueError("expected an exact SleepPhaseTiming")
+            phase_timing._claim()
         _validate_hidden_width_limit(max_hidden_width)
         _check_hidden_width_limit(self.hidden_dim, max_hidden_width)
         if max_replay_examples is not None and (
@@ -1044,7 +1051,10 @@ class CircadianPredictiveCodingNetwork:
         before_chemistry = self._chemical_summaries()
         snapshot = self.snapshot_state()
         try:
-            return self._execute_sleep_event(
+            execute = self._execute_sleep_event
+            if phase_timing is not None:
+                execute = partial(execute, phase_timing=phase_timing)
+            return execute(
                 adaptation_policy=adaptation_policy,
                 split_budget=split_budget,
                 prune_budget=prune_budget,
@@ -1071,6 +1081,7 @@ class CircadianPredictiveCodingNetwork:
         started_at: float,
         max_replay_examples: int | None,
         max_hidden_width: int | None,
+        phase_timing: SleepPhaseTiming | None = None,
     ) -> SleepEventResult:
         # Why this: a rejected event must not transiently grow topology or run
         # any replay update before the caller can preserve its checked cursor.
@@ -1111,7 +1122,11 @@ class CircadianPredictiveCodingNetwork:
 
         lineage_before = self.get_neuron_lineage()
         proposed_ids = tuple(lineage_before.neuron_ids[index] for index in pruned_indices)
-        self._split_neurons(split_indices)
+        # Time reached calls, including empty selections, after all admission checks.
+        split = self._split_neurons
+        if phase_timing is not None:
+            split = phase_timing._wrap("split", split)
+        split(split_indices)
         split_lineage = self.get_neuron_lineage()
         split_pairs = tuple(
             (lineage_before.neuron_ids[index], child_id)
@@ -1119,17 +1134,26 @@ class CircadianPredictiveCodingNetwork:
                 split_indices, split_lineage.neuron_ids[old_hidden_dim:], strict=True
             )
         )
-        self._schedule_or_prune(pruned_indices)
+        prune = self._schedule_or_prune
+        if phase_timing is not None:
+            prune = phase_timing._wrap("prune", prune)
+        prune(pruned_indices)
         pending_ids = set(self.get_pending_prune_ids())
         scheduled_ids = tuple(value for value in proposed_ids if value in pending_ids)
         if self.config.sleep_mode == "legacy" or self.config.sleep_enable_homeostasis:
-            self._apply_homeostatic_downscaling()
+            homeostasis = self._apply_homeostatic_downscaling
+            if phase_timing is not None:
+                homeostasis = phase_timing._wrap("homeostasis", homeostasis)
+            homeostasis()
         replay_examples = replay_updates = 0
         if replay_enabled:
+            replay = self._run_replay_consolidation
+            if phase_timing is not None:
+                replay = phase_timing._wrap("replay", replay)
             if replay_snapshots is None:
-                replay_examples, replay_updates = self._run_replay_consolidation()
+                replay_examples, replay_updates = replay()
             else:
-                replay_examples, replay_updates = self._run_replay_consolidation(replay_snapshots)
+                replay_examples, replay_updates = replay(replay_snapshots)
 
         # Sleep partially clears chemistry after consolidation to reset plasticity gate.
         if self.config.sleep_mode == "legacy" or self.config.sleep_enable_chemical_reset:
