@@ -82,8 +82,13 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt -c constraints/windows-cpu-py314-2026-10-06.txt
 .\.venv\Scripts\python.exe -m pip install -r requirements-resnet.txt -c constraints/windows-cpu-py314-2026-10-06.txt --index-url https://download.pytorch.org/whl/cpu
 .\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m pytest -q -ra
+.\.venv\Scripts\python.exe -m pytest -q
 ```
+
+Run the last command from the repository root with `PYTEST_ADDOPTS` and
+`PYTEST_PLUGINS` unset so Windows can group the suite. Follow the
+[contributor guide](../CONTRIBUTING.md#required-checks-before-pr) for
+skip reasons in an individual file.
 
 Omit the optional requirements command for NumPy-only use. The interpreter's
 patch version must be checked separately; `py -3.14` selects the available 3.14

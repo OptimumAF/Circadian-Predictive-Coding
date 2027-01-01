@@ -49,8 +49,18 @@ clean-install checks separately and avoid upgrades during a benchmark campaign.
 ```powershell
 python -m ruff check .
 python -m mypy src tests scripts
-python -m pytest -q -ra
+python -m pytest -q
 ```
+
+On Windows, run the full suite from the repository root with `PYTEST_ADDOPTS`
+and `PYTEST_PLUGINS` unset. The [launcher](tests/conftest.py) starts a fresh
+process for each group of up to 24 files. This limits the memory carried
+over from earlier tests and keeps the configured `prospective_native` exclusion.
+
+Adding `-ra` to the full command disables grouping. For skip reasons, run
+one file separately, for example
+`python -m pytest -q -rs tests/test_matched_feature_timing.py`.
+That summary covers only the selected file.
 
 For changed Python files, also run `python -m ruff format --check` followed by
 their actual paths. Keep existing global formatting debt separate from the patch;
