@@ -149,7 +149,8 @@ def _steps(
     ):
         raise ValueError("each executed step needs one exact bool constraint flag")
     steps = tuple(_copy_transition(item) for item in trace.transitions)
-    if not steps and not requests[-1].refused:
+    # A previous request cannot supply the terminal step for an empty final prefix.
+    if requests[-1].executed == 0 and not requests[-1].refused:
         raise ValueError("zero executed steps require a first-command refusal")
     for index, step in enumerate(steps):
         if step.step != index or step.action != expected[index]:
