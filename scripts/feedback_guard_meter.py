@@ -38,7 +38,7 @@ class GuardMeter:
         with self._entry:
             return replace(self._work)
 
-    def assessing(self, number: int) -> bool:
+    def assessing(self, number: object) -> bool:
         """Attempts alone cannot distinguish an active callback from one that raised."""
         if type(number) is not int:
             return False
