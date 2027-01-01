@@ -30,6 +30,7 @@ from src.infra.minigrid_affine_example import example_affine_training
 from src.infra.minigrid_memory import _require_minigrid
 from src.shared.process_memory import ProcessRssSampler
 
+_A4_RESULT_MAX_BYTES = 8 * 1024**2
 SOURCE_BYTES = 428191
 SOURCE_SHA = "bce498c34c23d9ef128f9344bf7164a70edc6afa156d42e7534bb708b2e3c26f"
 
@@ -1117,12 +1118,12 @@ def handle_reference_cli(args, parser):
         raise FileExistsError("fresh A4 reference output already exists")
     result = run_fresh_adaptation(reference_policy=policy)
     payload = json.dumps(result, indent=2, allow_nan=False) + "\n"
-    if len(payload.encode("utf8")) > 8 * 1024**2:
+    if len(payload.encode("utf8")) > _A4_RESULT_MAX_BYTES:
         raise ValueError("fresh A4 reference exceeds8MiB; work must not retry")
     if args.output is not None:
-        with args.output.open("x", encoding="utf8") as output:
+        with args.output.open("x", encoding="utf8", newline="\n") as output:
             output.write(payload)
-    print(payload)
+    print(payload, end="")
     if result["status"] != "complete":
         raise SystemExit(2)
 
@@ -1163,11 +1164,11 @@ def handle_cli(args, parser):
         else run_adaptation(args.source)
     )
     payload = json.dumps(result, indent=2, allow_nan=False) + "\n"
-    if len(payload.encode("utf8")) > 8 * 1024**2:
+    if len(payload.encode("utf8")) > _A4_RESULT_MAX_BYTES:
         raise ValueError("A4 adaptation exceeds8MiB; work must not retry")
     if args.output is not None:
-        with args.output.open("x", encoding="utf8") as out:
+        with args.output.open("x", encoding="utf8", newline="\n") as out:
             out.write(payload)
-    print(payload)
+    print(payload, end="")
     if result["status"] != "complete":
         raise SystemExit(2)
