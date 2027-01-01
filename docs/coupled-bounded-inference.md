@@ -243,3 +243,45 @@ latent proposals and 3,240 energy evaluations including candidate checks.
 Elapsed time was 0.406 s with a sampled process peak of 40,513,536 bytes.
 These three paired seeds test fixed exposure. Timing variation, equal-time
 quality and learned initialization remain open. No threshold was retuned.
+
+## Checking phase work for a future comparison (#842)
+
+Use `scripts.check_coupled_stopping_work.compare_phases` on two completed
+training traces before looking at scores. Declare the fixed count in advance.
+The #723 fixed arms use `fixed2` and `fixed6`. The checker also accepts
+`fixed3`, `fixed4` and `fixed5` for designing a separate comparison. The
+`residual` arm assumes the original minimum of two, maximum of six and
+relative energy tolerance of 0.001. Each trace carries its model seed, method,
+initial parameter digest, ordered (context, unique batch ID) pairs and one
+`CoupledInferenceDiagnostics` per completed update. The caller binds those
+IDs to the same eight-row batches, settings and role assignments in both arms.
+The IDs and diagnostics alone cannot authenticate the underlying arrays or
+reconstruct intermediate energy drops.
+
+For the 2 → 12 → 8 → 1 geometry, latent initialization costs 120 dense
+multiply-accumulates (MACs) per row. Each energy and gradient evaluation
+costs 360. A successful update with k accepted steps uses one initial
+evaluation, k proposals and one parameter candidate check. Its cost is
+8 × (120 + 360 × (k + 2)) MACs. The checker reuses the
+[fixed-work derivation](coupled-attribution.md) and compares each six-update
+phase separately. A fallback withholds the phase MAC total because a failing
+evaluation may be incomplete. Attempted work and refusal counters remain visible.
+
+`comparison.matched` requires equal dense MACs, gradient norm counts and
+energy comparisons across both arms in each phase. Check
+`pair.residual.early_stops` in each of `comparison.phases` to see whether
+the criterion actually saved steps. A tolerance hit on step six counts as
+convergence with no savings. `pair.cap_only` marks six unconverged cap hits.
+Fixed counts carry no convergence requirement. The residual arm also computes
+a relative drop at every accepted step from two onward, reported separately.
+Matching dense work leaves those operations, memory traffic, orchestration
+and elapsed time outside the equality claim.
+
+As a synthetic example, residual counts 2, 6, 3, 5, 4, 4 sum to the same
+24 steps as six fixed-four updates. Both require 109,440 dense MACs in that
+phase. The residual arm also performs 18 tolerance checks. If the counts
+instead average two on A, six on B and four on the return to A, the final
+total still agrees but the first two phases fail. These examples use invented
+diagnostics. The historical #723 schedules, cap hits and results stand as
+reported. A prospective comparison must retain mismatched pairs and failures
+and predeclare its schedules before observing any outcomes.
