@@ -5266,14 +5266,19 @@ imports. V10 still reaches the role provider through v9. Core has no direct
 import of app, infra, adapters or config. Static counts cannot establish
 dynamic or native isolation across the project.
 
+The [R0.3i baseline audit](docs/r0-baseline-audit.md) records the G0
+engineering handoff. It supersedes the earlier R3.1 dependency notice below.
+R0.3h stays unchecked because it exceeded the original storage budget.
+[P9.4g acceptance at `65dc2f9b`](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/913#issuecomment-8277833063)
+covers one shared development intake port.
+
 The [phase intake port](src/core/phase_intake.py) owns the v11 to v13
 A/B request order. The [v13 command](scripts/run_sleep_trigger_comparison.py)
-injects the existing condition-aware factory on both paths. The v11
-application owner passes each phase handle and the original splitter
-through that port. The core cannot request final fields through its
-contract. Application callers retain release authority and the concrete
-Python source defaults. This increment leaves the 33 direct imports above
-in place. Further inversion must respect identity, pins and default callers.
+injects the existing condition-aware source factory on both paths. The v11
+application owner supplies the original splitter. The core passes opaque
+handles to that splitter. Each application checks its full trial grid
+and controls final release. The [isolation checks](tests/test_phase_intake.py)
+cover the inner schedule and the command handoff.
 
 The [training contract](src/core/training_roles.py) accepts original roles
 and batches by reference. The [assessment contract](src/core/assessment_roles.py)
@@ -5281,8 +5286,12 @@ exposes only the input and target arrays of a batch passed to a scorer.
 Both use structural typing. The same concrete class fits both shapes, so the
 outer caller still enforces the release order and owns all data. The v8
 resume path still reaches infrastructure through existing phase builders.
-Class paths and stored payloads stay intact. P9.4g remains open for those
-dependencies and the remaining app callers.
+Class paths and stored payloads stay intact.
+
+[The remaining boundary debt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/33)
+includes all 33 direct imports counted above, concrete Python defaults and
+indirect provider access. Further migrations must preserve caller contracts,
+serialization identities and [frozen source pins](scripts/run_p63_gating_pilot.py).
 
 ## Core Domain Components
 
