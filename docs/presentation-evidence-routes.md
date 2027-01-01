@@ -165,7 +165,7 @@ a different provenance and failure history from its inputs.
 | [derived-confirmation-report](p611-confirmation-report.md) | 10 | Review · confirmation report | Compare [paired intervals](intervals-view.md) and [eligibility](intervals-reading.md) with the matrix and cost join. Keep unresolved work visible. |
 | [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Review · confirmation findings | Read [each pair and its hypotheses](hypothesis-crosswalk.md) with the original claim limits. Retain negative and unobserved cases. |
 | [derived-development-findings](p612-development-findings.md) | 15 | Review · development findings | Inspect [the six fixed pilots](development-ledger-view.md) separately from later evaluation. |
-| [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Review · activity | Verify which counters are recorded. Do not estimate unseen operation durations. |
+| [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Review · activity | Check [guard outcomes by owner](activity-view.md) before counting attempts. Keep unmeasured durations unknown. |
 | [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | Bind the specific published snapshot before using any changed downstream summary. |
 | [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | Compare the original release identity with its included historical variants before joining claims. |
 | [derived-pilot-variability](p67-pilot-variability.md) | 41 | Review · pilot variability | Compare [the three pilot observations](precision-view.md) with conditional forecasts. They remain development evidence. |
