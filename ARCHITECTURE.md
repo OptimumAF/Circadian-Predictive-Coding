@@ -5255,16 +5255,16 @@ annotation imports. The v12, v13 and v14 scoring helpers removed another
 three. Moving the v13 wake stream and v14 identity check behind the
 development contract removed two more. The v10 replay comparison now uses
 the [v9 matched release operation](docs/modules/app.md) after its work audit.
-The v12 structural comparison also shares [v11's ordered A/B role split
-and release](docs/modules/app.md). These two changes remove two runtime
-imports and leave 34 direct imports across 30 app modules. Of these, 18
-supply phase role annotations and 16 supply runtime values. V12 keeps its
-concrete default source and reaches the role provider through v11. V13
-still constructs concrete batches. The v14 verifier and v10 comparison
-have no direct infrastructure imports. V10 still reaches the role provider
-through v9. Core has no direct import of app,
-infra, adapters or config. Static counts cannot establish dynamic or native
-isolation across the project.
+The v12 structural comparison and v13 sleep controls also share
+[v11's ordered A/B role split and release](docs/modules/app.md). These
+three changes remove three runtime imports and leave 33 direct imports
+across 30 app modules. Of these, 18 supply phase role annotations and 15
+supply runtime values. V12 and v13 retain their concrete default sources
+and reach the role provider through v11. V13 still constructs concrete
+batches. The v14 verifier and v10 comparison have no direct infrastructure
+imports. V10 still reaches the role provider through v9. Core has no direct
+import of app, infra, adapters or config. Static counts cannot establish
+dynamic or native isolation across the project.
 
 The [training contract](src/core/training_roles.py) accepts original roles
 and batches by reference. The [assessment contract](src/core/assessment_roles.py)

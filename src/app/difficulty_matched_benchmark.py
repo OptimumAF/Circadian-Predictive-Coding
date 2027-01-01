@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
 from math import isclose, isfinite
-from typing import Any, Callable, Protocol, TypeAlias
+from typing import Any, Callable, ParamSpec, Protocol, TypeAlias, TypeVar
 
 import numpy as np
 
@@ -30,13 +30,17 @@ from src.infra.difficulty_streams import DifficultyPhaseSource
 PROTOCOL_ID = "difficulty_matched_modulation_v11"
 
 
-DifficultySourceFactory: TypeAlias = Callable[[int, str], PhaseSource]
+_SourceArgs = ParamSpec("_SourceArgs")
+_GridKey = TypeVar("_GridKey", int, tuple[str, int])
+
+PhaseSourceFactory: TypeAlias = Callable[_SourceArgs, PhaseSource]
+DifficultySourceFactory: TypeAlias = PhaseSourceFactory[[int, str]]
 DifficultyPhases: TypeAlias = dict[str, PhaseDecisionRoles]
 DifficultyRoleGrid: TypeAlias = dict[int, DifficultyPhases]
 
 
 class DifficultySplitPlan(Protocol):
-    """Only the fixed source-split fields shared by the v11 and v12 manifests."""
+    """Only the fixed source-split fields shared by the v11, v12 and v13 manifests."""
 
     @property
     def seeds(self) -> tuple[int, ...]: ...
@@ -477,12 +481,14 @@ def prepare_difficulty_roles(
     return roles_by_seed
 
 
-def release_difficulty_roles(roles_by_seed: DifficultyRoleGrid) -> DifficultyRoleGrid:
+def release_difficulty_roles(
+    roles_by_seed: dict[_GridKey, DifficultyPhases],
+) -> dict[_GridKey, DifficultyPhases]:
     """Bind all final roles in input order after the caller's global preflight."""
     # Why: scoring starts only after every release succeeds, even for the first seed.
     return {
-        seed: {phase: release_final_test(roles) for phase, roles in phases.items()}
-        for seed, phases in roles_by_seed.items()
+        key: {phase: release_final_test(roles) for phase, roles in phases.items()}
+        for key, phases in roles_by_seed.items()
     }
 
 

@@ -11,10 +11,11 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 import json
 from math import isclose, isfinite
-from typing import Callable
+from typing import TypeAlias
 
 import numpy as np
 
+from src.app import difficulty_matched_benchmark as difficulty
 from src.app.sleep_trigger_trial import (
     PROTOCOL_ID,
     TrainedTriggerTrial,
@@ -30,19 +31,16 @@ from src.app.sleep_trigger_trial import (
 )
 from src.core.assessment_roles import AssessmentBatch
 from src.core.circadian_predictive_coding import CircadianPredictiveCodingNetwork
-from src.infra.continual_roles import (
-    PhaseDecisionRoles,
-    PhaseSource,
-    release_final_test,
-    split_phase_decision_roles,
-)
 from src.infra.trigger_streams import TriggerPhaseSource
+
+TriggerSourceFactory: TypeAlias = difficulty.PhaseSourceFactory[[int, str, str]]
+TriggerRoleGrid: TypeAlias = dict[tuple[str, int], difficulty.DifficultyPhases]
 
 
 @dataclass
 class UnscoredTriggerStudy:
     manifest: TriggerManifest
-    roles: dict[tuple[str, int], dict[str, PhaseDecisionRoles]]
+    roles: TriggerRoleGrid
     trials: tuple[TrainedTriggerTrial, ...]
 
 
@@ -79,23 +77,18 @@ def manifest_digest(manifest: TriggerManifest) -> str:
 
 def _make_roles(
     manifest: TriggerManifest,
-    source_factory: Callable[[int, str, str], PhaseSource],
-) -> dict[tuple[str, int], dict[str, PhaseDecisionRoles]]:
+    source_factory: TriggerSourceFactory,
+) -> TriggerRoleGrid:
+    # Why: one seed has separate phase objects for each distribution condition.
+    def for_condition(condition: str) -> difficulty.DifficultyRoleGrid:
+        return difficulty.prepare_difficulty_roles(
+            manifest, lambda seed, phase: source_factory(seed, phase, condition)
+        )
+
     return {
-        (condition, seed): {
-            phase: split_phase_decision_roles(
-                source_factory(seed, phase, condition),
-                phase=phase,
-                seed=seed,
-                split_seed=seed * 10 + (1 if phase == "a" else 2),
-                inner_guard_fraction=manifest.inner_guard_fraction,
-                outer_selection_fraction=manifest.outer_selection_fraction,
-                expected_final_count=manifest.final_count,
-            )
-            for phase in ("a", "b")
-        }
+        (condition, seed): phases
         for condition in manifest.conditions
-        for seed in manifest.seeds
+        for seed, phases in for_condition(condition).items()
     }
 
 
@@ -184,7 +177,7 @@ def _preflight_decisions(manifest: TriggerManifest, facts: UnscoredTriggerFacts)
 def _preflight_trial(
     manifest: TriggerManifest,
     trial: TrainedTriggerTrial,
-    roles: dict[str, PhaseDecisionRoles],
+    roles: difficulty.DifficultyPhases,
 ) -> None:
     facts = trial.facts
     expected_hashes = {
@@ -302,7 +295,7 @@ def preflight_unscored_trigger_study(study: UnscoredTriggerStudy) -> None:
 def train_unscored_trigger_study(
     manifest: TriggerManifest,
     *,
-    source_factory: Callable[[int, str, str], PhaseSource] = TriggerPhaseSource,
+    source_factory: TriggerSourceFactory = TriggerPhaseSource,
 ) -> UnscoredTriggerStudy:
     """Train all arms and preflight without accessing final fields."""
     _validate_manifest(manifest)
@@ -337,15 +330,12 @@ def _score(model: CircadianPredictiveCodingNetwork, batch: AssessmentBatch) -> t
 def run_trigger_comparison(
     manifest: TriggerManifest,
     *,
-    source_factory: Callable[[int, str, str], PhaseSource] = TriggerPhaseSource,
+    source_factory: TriggerSourceFactory = TriggerPhaseSource,
 ) -> TriggerComparison:
     """Release all common final roles only after every trial freezes."""
     study = train_unscored_trigger_study(manifest, source_factory=source_factory)
     preflight_unscored_trigger_study(study)
-    released = {
-        key: {phase: release_final_test(roles) for phase, roles in phases.items()}
-        for key, phases in study.roles.items()
-    }
+    released = difficulty.release_difficulty_roles(study.roles)
     outcomes: list[TriggerOutcome] = []
     for trial in study.trials:
         facts = trial.facts
