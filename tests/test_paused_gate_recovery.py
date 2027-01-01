@@ -291,7 +291,8 @@ def test_original_observation_and_independent_witness_must_agree_before_charging
     elif fault == "stale":
         lane.receipt = lane.before
     elif fault == "absent":
-        lane.receipt = None
+        # Deliberately violate the typed contract to exercise runtime refusal.
+        lane.receipt = None  # type: ignore[assignment]
     elif fault == "forged_manifest":
         original = lane.receipt.metadata
         other = replace(original.manifest, sharing_sha256="f" * 64)
