@@ -168,8 +168,8 @@ a different provenance and failure history from its inputs.
 | [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Review · activity | Verify which counters are recorded. Do not estimate unseen operation durations. |
 | [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | Bind the specific published snapshot before using any changed downstream summary. |
 | [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | Compare the original release identity with its included historical variants before joining claims. |
-| [derived-pilot-variability](p67-pilot-variability.md) | 41 | Review · pilot variability | Keep measured pilot variability separate from confirmation and from forecasts. |
-| [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Review · precision feasibility | Preserve feasibility failures and original budget assumptions. Projected precision supplies no new observations. |
+| [derived-pilot-variability](p67-pilot-variability.md) | 41 | Review · pilot variability | Compare [the three pilot observations](precision-view.md) with conditional forecasts. They remain development evidence. |
+| [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Review · precision feasibility | Read [why the precision checks failed](precision-reading.md) within the original work budget. Forecasts add no observations. |
 
 ## Vision studies and resource controls
 
