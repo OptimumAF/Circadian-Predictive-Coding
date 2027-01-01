@@ -227,6 +227,8 @@ def bounded_class_weighted_pc_update(
     )
     if policy.min_steps > inference_steps:
         raise ValueError("min_steps must not exceed inference_steps")
+    if timing is not None and timing._capture_metadata:
+        timing._record_metadata(features, targets, parameters)
     torch = require_torch()
     work: dict[str, Any] = dict.fromkeys(_WORK_FIELDS, 0)
     work.update(

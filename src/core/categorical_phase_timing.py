@@ -6,7 +6,7 @@ and counted diagnostics. No tensor dependency, authorization, study or IO.
 
 from collections.abc import Callable
 from time import perf_counter_ns
-from typing import Literal, ParamSpec, TypeVar
+from typing import Any, Literal, ParamSpec, TypeVar
 
 
 _P = ParamSpec("_P")
@@ -17,7 +17,13 @@ _Row = dict[str, str | bool | int | None]
 class CategoricalPhaseTiming:
     """Observe one synchronous proposal. Never retain inputs, results or exceptions."""
 
-    def __init__(self, clock: Callable[[], int] = perf_counter_ns) -> None:
+    def __init__(
+        self, clock: Callable[[], int] = perf_counter_ns, *, capture_metadata: bool = False
+    ) -> None:
+        if type(capture_metadata) is not bool:
+            raise ValueError("capture_metadata must be a bool")
+        self._capture_metadata = capture_metadata
+        self._metadata: dict[str, str | int] | None = None
         self._clock = clock
         self._last_ns = 0
         self._claimed = False
@@ -26,6 +32,22 @@ class CategoricalPhaseTiming:
     def snapshot(self) -> list[_Row]:
         """Return independent copies of the completed or failed intervals."""
         return [row.copy() for row in self._rows]
+
+    def metadata(self) -> dict[str, str | int] | None:
+        """Return a copy of admitted storage details if requested, even after later failure."""
+        return None if self._metadata is None else self._metadata.copy()
+
+    def _record_metadata(self, features: Any, targets: Any, parameters: tuple[Any, ...]) -> None:
+        # Admission guarantees one common parameter dtype and fixed matrix geometry.
+        self._metadata = {
+            "batch_rows": int(features.shape[0]),
+            "input_width": int(features.shape[1]),
+            "hidden_width": int(parameters[0].shape[1]),
+            "classes": int(parameters[2].shape[1]),
+            "feature_dtype": str(features.dtype),
+            "parameter_dtype": str(parameters[0].dtype),
+            "target_dtype": str(targets.dtype),
+        }
 
     def _claim(self) -> None:
         if self._claimed:
