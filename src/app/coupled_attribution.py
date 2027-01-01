@@ -36,6 +36,7 @@ from src.core.categorical_probability_scores import (
 from src.core.coupled_energy import Array
 from src.core.contextual_controller import FittedController, choose_contextual
 from src.core.demonstration_episode import DemonstrationEpisode, copy_episode, episode_arrays
+from src.core.native_update_origin import NativeUpdateStage
 from src.core.reference_controller import ReferencePolicy, ReferenceObservation, choose_reference
 from src.core.experience import (
     AppliedExperience,
@@ -282,6 +283,23 @@ class _CheckpointPredictor(Protocol):
 
 class _CheckpointScorer(Protocol):
     def fork(self) -> _CheckpointPredictor: ...
+
+
+@dataclass(slots=True)
+class WakeCalls:
+    """Count native wake dispatches only, independently of returns and replay."""
+
+    attempted: int = 0
+
+    def _observe(self, stage: NativeUpdateStage, _read_origin: Callable[[], object]) -> None:
+        # The inbox sends started after its guard, even if training never returns.
+        if stage == "started":
+            self.attempted += 1
+
+
+def _require_fresh_wakes(calls: WakeCalls) -> None:
+    if type(calls) is not WakeCalls or type(calls.attempted) is not int or calls.attempted != 0:
+        raise ValueError("wake_calls requires a fresh exact WakeCalls counter")
 
 
 @dataclass(slots=True)
@@ -856,8 +874,10 @@ class AttributionStream:
         runtime.with_candidate_snapshot(observe)
         self._check_original()
 
-    def run_until(self, completed_updates: int) -> None:
-        """Advance to an absolute committed-wake boundary without any final scoring."""
+    def run_until(self, completed_updates: int, *, wake_calls: WakeCalls | None = None) -> None:
+        """Advance to a committed-wake boundary, optionally counting this segment's calls."""
+        if wake_calls is not None:
+            _require_fresh_wakes(wake_calls)
         with self._exclusive():
             self._require_open()
             if type(completed_updates) is not int or not self._completed < completed_updates <= len(
@@ -879,7 +899,14 @@ class AttributionStream:
                         self._delay,
                         replay_consent=self._replay_consent,
                     )
-                    newly_completed = len(self._runtime.train_ready(max_updates=1))
+                    if wake_calls is None:
+                        newly_completed = len(self._runtime.train_ready(max_updates=1))
+                    else:
+                        newly_completed = len(
+                            self._runtime.train_ready(
+                                max_updates=1, native_observer=wake_calls._observe
+                            )
+                        )
                     self._completed += newly_completed
                     if self._rehearsal is not None and newly_completed:
                         batch = self._training[self._completed - 1]
@@ -1870,6 +1897,7 @@ def run_attribution_stream(
     training_only: bool = False,
     replay_consent: bool = False,
     score_calls: ScoreCalls | None = None,
+    wake_calls: WakeCalls | None = None,
 ) -> dict[str, Any]:
     """Train all delayed batches, then score fixed detached checkpoint states.
 
@@ -1889,9 +1917,13 @@ def run_attribution_stream(
     Joint shared-head and recurrent rehearsal require explicit replay consent.
     Explicit training_only requires an empty heldout tuple and seals receipts
     without scoring or returning checkpoint states; observers remain train-only.
+    A fresh wake_calls counter counts native wake attempts even on failure.
+    Wake budget completions remain separate. The counter reads no payload.
     An optional fresh score_calls counter observes only final prediction calls
     and returns. It retains no inputs, checkpoint state, predictions or scores.
     """
+    if wake_calls is not None:
+        _require_fresh_wakes(wake_calls)
     if score_calls is not None:
         _require_fresh_calls(score_calls)
         if training_only is not False:
@@ -1911,7 +1943,10 @@ def run_attribution_stream(
         training_only=training_only,
         replay_consent=replay_consent,
     )
-    stream.run_until(len(training))
+    if wake_calls is None:
+        stream.run_until(len(training))
+    else:
+        stream.run_until(len(training), wake_calls=wake_calls)
     if score_calls is not None:
         return stream.finish(score_calls=score_calls)
     return stream.finish()
