@@ -184,7 +184,7 @@ fault and send the evidence to the lead. An allowance cannot be reused.
 
 ## Engineering controls
 
-The [prospective controls](../tests/test_h8_forward_ledger.py) have five
+The [prospective controls](../tests/h8_forward_ledger_controls.py) have five
 single-operation cases and five arithmetic or literal cases. A shared meter
 charges each factory request, guard and fake operation on entry, including
 denials and exceptions. Reset, faulting advance and receipt each spend three
@@ -198,3 +198,7 @@ Six slots there express a movement count. The ledger checks 120 case records,
 four pair counts and one missing return without generating trajectories or
 invoking a circuit, teacher, solver, sampler or simulator. See #882 for the
 prospective engineering allowance and disposition.
+
+The single approved engineering process used all 12 debits. These controls
+are outside automatic discovery. Any new invocation needs a separate
+prospective allowance. The comparison itself has never run under this issue.
