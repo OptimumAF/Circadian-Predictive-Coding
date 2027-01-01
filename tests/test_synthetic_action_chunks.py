@@ -112,14 +112,15 @@ def test_only_bounded_synthetic_provenance_is_admitted(change):
 def test_roster_refuses_missing_arms_duplicate_sources_and_reused_calls(fault):
     case = _case()
     original = _roster(case)
-    with pytest.raises(ValueError):
+    message = "duplicate, unplanned or mismatched arm" if fault == "repeated" else None
+    with pytest.raises(ValueError, match=message):
         if fault == "empty":
             reconcile_action_chunks((), ())
         elif fault == "missing":
             reconcile_action_chunks((case,), original[:-1])
         elif fault == "repeated":
             duplicate = replace(original[0], requests=(ActionRequest("other", (_LOW,), 1, False),))
-            reconcile_action_chunks((case,), (duplicate, *original[1:]))
+            reconcile_action_chunks((case,), (original[0], duplicate, original[2]))
         elif fault == "unknown":
             _check_first(case, replace(original[0], arm="other"))
         elif fault == "reuse":
