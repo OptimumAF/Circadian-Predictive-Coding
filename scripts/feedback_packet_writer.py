@@ -38,9 +38,9 @@ _CANDIDATE = "pilot-new"
 
 
 def _identity(number: int) -> tuple[Packet, tuple[str, str], str]:
-    """Bind the pilot source names to the first three global schedule entries."""
-    if type(number) is not int or not 1 <= number <= 3:
-        raise ValueError("expected packet number 1, 2 or 3")
+    """Bind the pilot source names to one entry in the global schedule."""
+    if type(number) is not int or not 1 <= number <= len(SCHEDULE.packets):
+        raise ValueError("expected a packet number within the declared schedule")
     packet = SCHEDULE.packets[number - 1]
     return packet, ("pilot", f"packet-{packet.number}"), f"label-{packet.number}"
 
