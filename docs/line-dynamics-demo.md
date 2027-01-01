@@ -1,5 +1,8 @@
 # LineNavigation dynamics
 
+For the choice of controls, negative results and costs across all eight
+coordinate studies, see the [LineNavigation evidence report](reports/line-navigation-world-models.md).
+
 The existing CPU line environment supplies real next-state transitions for an
 affine dynamics baseline. The public representation contains normalized
 position and goal. One model also takes the proposed left or right action.
@@ -265,3 +268,46 @@ dynamics. The experiment exercises no learned visual representation,
 consolidation, or final data. The procedure is inspired by the imagined
 actor-critic updates in
 [Hafner et al., Mastering diverse control tasks through world models](https://www.nature.com/articles/s41586-025-08744-2).
+
+## When the model reverses the actuator
+
+The [mismatch command](../scripts/run_line_model_mismatch.py) trains one actor
+in a deliberately wrong simulator. It flips left and right, clips position to
+the legal interval and keeps the goal fixed. To inspect the recipe without
+training or stepping the simulator, use the first command. The second shows
+the historical execution form. It starts training and requires a fresh output
+path. The [fixed allowance](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/575)
+has already been used.
+
+```powershell
+python -m scripts.run_line_model_mismatch --describe
+python -m scripts.run_line_model_mismatch --output line-mismatch.json
+```
+
+The actor learned from 242 imagined transitions and 96 updates, with no
+simulator TRAIN steps or model fit. The two actor variants used the same frozen
+weights and chose the same first action on each of four development resets.
+The fallback compared the predicted position with the returned simulator
+position after each step. Once the absolute difference exceeded 0.25 in
+normalized coordinates, it chose legal moves toward the visible goal for the
+rest of that episode. That switch happened after the first step on all four
+resets, leaving eight fallback actions. The direct control used the goal
+offset from the start.
+
+| Decision rule | Goals reached | Simulator steps | Mean absolute position error |
+| --- | ---: | ---: | ---: |
+| Unrestricted actor | 2/4 | 17 | 0.794 |
+| Actor with fallback | 4/4 | 12 | 0.875 |
+| Direct goal direction | 4/4 | 10 | 0.900 |
+
+All three arms logged the same faulty model's prediction for each action
+they selected. The paths differed. The arm with the lowest mean
+forecast error missed two goals and predicted progress six times when the
+simulator showed none. No arm predicted a false immediate goal in 39 steps.
+The direct rule reached every goal in two fewer steps than the fallback.
+Keep it as the baseline for this observable task.
+
+The [fixed result](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/575#issuecomment-7396988443)
+records 0.0200 seconds elapsed, 36,167,680 bytes sampled peak RSS and a
+49,545-byte report with SHA-256
+`8e6ad38edc1ff799477f7d490b4a178b6512d6a7edea874700d74df09af0526b`.
