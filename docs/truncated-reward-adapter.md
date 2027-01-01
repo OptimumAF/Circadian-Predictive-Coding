@@ -9,6 +9,12 @@ and stages one update per episode. The existing
 whole episode. Its dispatch, snapshot format and optimizer settings stay
 intact. No runner selects the new function automatically.
 
+For retained TRAIN labels, see [demonstration replay](truncated-demonstration-replay.md).
+It fits the recorded actions by mean cross-entropy and charges replay rows.
+The reward update here weights on-policy action scores by discounted returns.
+The two paths share a window routine. A retained demonstration grants no
+authority to replay a stale reward packet.
+
 ## Opt in on one owned packet
 
 For a caller that already has admission, an exclusively owned candidate,

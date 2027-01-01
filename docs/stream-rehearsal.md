@@ -24,6 +24,12 @@ uses `--no-replay` for all four methods. The
 [fixed removal family](#independent-data-removal-family) includes both policies
 and rejects that flag.
 
+If a paired or removal arm fails, compare `known_native_train_calls` with
+`total_committed_updates` in the [work ledger](rehearsal-scoring-work.md).
+A wake call can raise before it commits. A held-out prediction can return
+before a later check rejects the score. Treat recorded calls as a lower
+bound and withhold the affected comparison.
+
 The historical results explain why retention deserves a separate comparison:
 
 - In the fixed removal family, rotating improved B gain and retention locally,
