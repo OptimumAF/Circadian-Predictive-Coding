@@ -159,7 +159,7 @@ a different provenance and failure history from its inputs.
 | --- | ---: | --- | --- |
 | [derived-matrix](p69-confirmation-matrix.md) | 11 | Review · comparison matrix | Trace [each measured endpoint](matrix-view.md) and [the missing stage](matrix-reading.md) through the three-endpoint contract. |
 | [derived-resources](p610-resource-inventory.md) | 11 | Review · resource records | Compare [the four process observations](resources-view.md) and [the 60 shared contexts](resources-reading.md) without assigning process peaks to arms. |
-| [derived-retention-costs](p610-retention-costs.md) | 11 | Review · retention | Keep retained-array capacity separate from total process memory and transient copies. |
+| [derived-retention-costs](p610-retention-costs.md) | 11 | Review · retention | Trace [owned arrays and shared queues](retention-view.md) across checkpoints. Keep [the four storage states](retention-reading.md) distinct from total process memory. |
 | [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Preserve stored uncertainty and both null reasons. Verify companion publications separately before extending this view. |
 | [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Review · joined costs | Reconcile arm keys and shared allocations before attributing costs. |
 | [derived-confirmation-report](p611-confirmation-report.md) | 10 | Review · confirmation report | Check each summary against the fixed matrix and cost join, including unresolved work. |
