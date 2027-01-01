@@ -43,8 +43,8 @@ def _rows() -> list[_Row]:
         applied_splits=None,
         proposed_prunes=None,
         applied_prunes=None,
-        proposed_replay=3,
-        applied_replay=3,
+        proposed_replay=2,
+        applied_replay=2,
     )
     combined = dict(
         boundary,
@@ -115,7 +115,7 @@ def test_csv_preserves_unrecorded_counts_zero_work_and_all_selector_snapshots() 
         "proposed_prunes,applied_prunes,proposed_replay,applied_replay,"
         "selector_calls_before,selector_calls_proposed,selector_calls_after\n"
         "0,structure_only,sleep,151,a,12,rolled_back,1,0,1,0,null,0,null,null,null\n"
-        "1,periodic,schedule,199,a,4,accepted,null,null,null,null,3,3,null,null,null\n"
+        "1,periodic,schedule,199,a,4,accepted,null,null,null,null,2,2,null,null,null\n"
         "2,full,combined,277,a,4,accepted,1,1,1,1,2,2,null,null,null\n"
         "3,usage_growth,parent,359,a,4,accepted,1,1,0,0,0,0,0,1,1\n"
         "4,usage_growth,parent,359,a,8,accepted,1,1,0,0,0,0,1,2,2\n"
@@ -138,7 +138,7 @@ def test_index_groups_nonadjacent_rejections_without_counting_offers_or_selector
         "| Family | Owner | Outcome | Decisions | Proposed splits | Applied splits | "
         "Proposed prunes | Applied prunes | Proposed replay | Applied replay |",
         "| sleep | structure_only | rolled_back | 1 | 1 | 0 | 1 | 0 | unknown | 0 |",
-        "| schedule | periodic | accepted | 1 | unknown | unknown | unknown | unknown | 3 | 3 |",
+        "| schedule | periodic | accepted | 1 | unknown | unknown | unknown | unknown | 2 | 2 |",
         "| combined | full | accepted | 1 | 1 | 1 | 1 | 1 | 2 | 2 |",
         "| parent | usage_growth | accepted | 2 | 2 | 2 | 0 | 0 | 0 | 0 |",
         "| parent | usage_growth | rolled_back | 2 | 2 | 0 | 0 | 0 | 0 | 0 |",
