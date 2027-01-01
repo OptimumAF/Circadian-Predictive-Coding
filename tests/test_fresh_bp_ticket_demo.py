@@ -16,7 +16,7 @@ def deny_history(*args, **kwargs):
 
 
 @pytest.fixture(scope="module")
-def completed():
+def completed(torch):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(study, "WARMUP", 1)
         patch.setattr(study.context, "BATCHES_PER_PHASE", 1)
@@ -105,7 +105,7 @@ def test_nontrain_teacher_still_refused_in_fresh_mode(monkeypatch):
     assert r["training_work"]["attempted_updates"] == 0
 
 
-def test_fresh_lost_second_update_keeps_paid_prefix(monkeypatch):
+def test_fresh_lost_second_update_keeps_paid_prefix(monkeypatch, torch):
     original = TorchFeatureLearner.train_batch
     calls = 0
 
@@ -128,7 +128,7 @@ def test_fresh_lost_second_update_keeps_paid_prefix(monkeypatch):
     assert [c["state"]["completed_updates"] for c in r["checkpoints"]] == [1]
 
 
-def test_unobserved_fresh_clock_change_is_refused_before_readout(monkeypatch):
+def test_unobserved_fresh_clock_change_is_refused_before_readout(monkeypatch, torch):
     original = study.AttributionStream.run_until
 
     def corrupt(self, point):
