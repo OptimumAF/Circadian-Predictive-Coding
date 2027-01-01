@@ -59,7 +59,7 @@ scope of each mismatch.
 | [legacy-cifar-full-48](../README.md) | 0 | Gap · [prose only](published-experiment-register.md) | Recover the exact run identity, original path and environment first. Keep the 48-epoch claim separate from subset work. |
 | [legacy-master-subset](../README.md) | 1 | Later · [b16 subset text](legacy-master-subset-figures.md) | Keep differences in trainable capacity and the throughput discrepancy. The seed ID is absent. |
 | [legacy-pareto](historical-benchmark-provenance.md) | 1 | Later · [b17 discrepancy check](legacy-pareto-figures.md), [trial tables](legacy-pareto-trial-report.md) | Retain saved means, standard deviations and ordered positions. Individual seed associations and memory use remain unknown. |
-| [legacy-policy-sweep](historical-benchmark-provenance.md) | 1 | Later · [b18 policy tables](legacy-policy-sweep-figures.md) | Keep the empty setup and lower-scoring cases. No per-seed uncertainty or baseline comparator is available. |
+| [legacy-policy-sweep](historical-benchmark-provenance.md) | 1 | Later · [b18 policy tables](legacy-policy-sweep-figures.md), [trial positions and costs](policy-trial-table.md) | Keep the empty setup and lower-scoring cases. No per-seed uncertainty or baseline comparator is available. |
 | [legacy-tuning-hardest](historical-benchmark-provenance.md) | 1 | Later · [b19 claim audit](legacy-hardest-tuning-figures.md) | Keep both disputed speed claims, their counterexamples and unmatched capacities. Loss and energy have different meanings. |
 | [legacy-pareto-summary](historical-benchmark-provenance.md) | 1 | Later · [b17 mismatched summary](legacy-pareto-figures.md) | Isolate the 14-epoch claims. Recover their actual source before claiming a relationship to the 20-epoch records. |
 | [legacy-continual-strength](historical-benchmark-provenance.md) | 1 | Later · [b20 tuned text](legacy-continual-strength-figures.md), [two-profile report](legacy-continual-profile-report.md) | Keep the undefined spread and missing per-seed costs. Avoid interpreting rounded differences as significance. |
@@ -196,15 +196,11 @@ of those used the same environment. Preserve device, wall-time and memory scopes
 ## Next evidence check
 
 Keep the chart and full-data gaps open until the original records surface.
-For a small extension with an identified source, inspect the
-[policy sweep guide](legacy-policy-sweep-figures.md). It preserves 18 trials,
-including one empty configuration, and two top-ten lists. The cited local image
-pairs are missing from the checkout. Check whether a compact table already
-connects each saved rank with training cost and accuracy in the same row.
-Declare a separate small engineering budget and verify the complete original
-against its registered identity before parsing. Present only missing views.
-Keep the test-informed policy search, empty parameter record, copied selections,
-absent per-seed uncertainty and unknown RSS explicit. Stop on any provenance gap.
+The [policy trial table](policy-trial-table.md) connects the two saved
+top-ten lists to the cost and accuracy of all 18 trials, including the empty
+configuration. The original local image pairs remain missing. The table
+does not recover the tie rule, seeds, uncertainty, peak memory or a matched
+baseline. Keep the test-informed search separate from confirmation.
 
 For a fast documentation-only readback of the family IDs, counts, claim targets
 and guide paths, run the following from the repository root.
