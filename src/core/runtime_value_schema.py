@@ -173,7 +173,7 @@ def validate_runtime_bound(value: Any, bindings: RuntimeSchemaBindings, context:
             runtime_integer(row[1], context + ".byte_count")
             runtime_hash(item, context + ".sha256")
             continue
-        runtime_integer(row[1], context + ".object_id", 1)
+        identity = runtime_integer(row[1], context + ".object_id", 1)
         if (
             type(item) is list
             and (not item or type(item[0]) is list)
@@ -191,3 +191,5 @@ def validate_runtime_bound(value: Any, bindings: RuntimeSchemaBindings, context:
                 work.extend(item)
         elif item is not None:
             validate_runtime_edge(item, bindings, context + ".opaque_reference")
+            # The producer takes both IDs from the same value. Opaque type names can collide.
+            require_runtime(item[1] == identity, context, "opaque reference object ID differs")
