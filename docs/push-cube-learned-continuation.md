@@ -11,9 +11,15 @@ the returned controls after it. A disagreement leaves the report incomplete,
 retains the returned prefix and records cleanup and frozen-source checks.
 
 The [scripted controls](../tests/test_push_completion_receipts.py) use literal
-predictions and fake ports. They grant no native execution or retry. The
-[original intervention](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/441)
-remains failed at its final evidence check. Its 50 controls ended in a miss.
+predictions and fake ports. They grant no native execution or retry.
+
+In the [frozen #441 intervention](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/441#issuecomment-6735737308),
+one teacher command restored the exact next TS12 observation and geometry.
+The rollout reached 50 controls with zero return. The
+[terminal receipt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/441#issuecomment-6735767127)
+records that the tuple/list comparison failed before the final teacher,
+source and pin checks. The attempt remains failed and spent. The receipt
+names the historical report `docs/reports/push17-first-command-native-20261109.md`.
 
 ## Explicit aggregated corrective study (2026-10-21)
 

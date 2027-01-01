@@ -340,14 +340,17 @@ Execution is paid model work, requiring a prospectively frozen local allowance;
 the sole recorded case uses exclusive output and no automatic retry. Tests with
 scripted native ports establish boundaries only; the separately budgeted H2
 native fixture checks exact direct-learner continuation and session parity.
-See [issue130](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/130)
-and [frozen native protocol](../artifacts/runs/public-cue-recurrent-20261024/NATIVE_PROTOCOL.md).
+For #130, the [protocol freeze](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/130#issuecomment-6393358997)
+and [launch limits](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/130#issuecomment-6393369534)
+summarize the local `artifacts/runs/public-cue-recurrent-20261024/NATIVE_PROTOCOL.md`.
 No existing raw/paired/history/default recipe or failed allowance is replaced.
 
-The sole130native attempt completed128fits/1152rows but exhausted its original
-TRAIN clock before any score or game. It remains incomplete/failed-spent; final
-preservation is unknown and falling pre-update CE is not task success. See
-[actual evidence](../artifacts/runs/public-cue-recurrent-20261024/RESULTS.md).
+The [sole attempt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/130#issuecomment-6393431384)
+completed 128 updates on 1,152 TRAIN rows. The original TRAIN clock expired
+during the initial preservation checks, before any endpoint score or game.
+Final source and actor preservation remain unknown. Falling pre-update CE
+does not establish task success. The failed attempt spent its allowance.
+The local report was `artifacts/runs/public-cue-recurrent-20261024/RESULTS.md`.
 
 For a future caller-owned workflow, the existing decoder can return original
 raw148 episodes without adding affine history:
