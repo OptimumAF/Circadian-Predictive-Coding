@@ -274,6 +274,30 @@ def _combined_rooms() -> dict[str, _Spacing]:
 
 _COMBINED_PROBES = MappingProxyType(_combined_rooms())
 
+
+def _post_pickup_rooms() -> dict[str, _Spacing]:
+    """Pair lateral decoys with a wall at the same position in each switchback."""
+    rooms: dict[str, _Spacing] = {}
+    # Keep the crossing outside the key-facing camera and every route within 26 actions.
+    for north, width in ((7, 4), (7, 5), (8, 4)):
+        corner = north + 1
+        branch = corner + 4
+        for suffix in ("n", "d"):
+            name = f"switch_p{north}_w{width}_{suffix}"
+            group = _switch_rooms(name, "probe_test", branch + 1, branch)
+            for context, room in group.items():
+                offset = width - 1 if room.exit_column == 4 else width + 1
+                rooms[context] = room._replace(
+                    exit_column=7 + room.switch_side * offset,
+                    corner_row=corner,
+                    lateral_steps=width,
+                    decoy_side=room.switch_side if suffix == "d" else 0,
+                )
+    return rooms
+
+
+_POST_PICKUP_PROBES = MappingProxyType(_post_pickup_rooms())
+
 # A context names one immutable physical orientation. Only square probe rooms rotate.
 _ORIENTED_PROBES = MappingProxyType(
     {
@@ -303,6 +327,7 @@ _SPACING = MappingProxyType(
         **_DELAY_PROBES,
         **_FORWARD_PROBES,
         **_COMBINED_PROBES,
+        **_POST_PICKUP_PROBES,
     }
 )
 
@@ -410,9 +435,22 @@ class MiniGridKeyDoorLayout:
 
     @property
     def decoy_side(self) -> int:
-        """Locate the locked pre-key decoy (-1 left, +1 right) or 0 for a wall."""
+        """First visible decoy side (-1 left, +1 right), or 0 for a wall."""
         spacing = _SPACING.get(self.context)
         return spacing.decoy_side if spacing is not None else 0
+
+    @property
+    def post_pickup_probe(self) -> bool:
+        return self.context in _POST_PICKUP_PROBES
+
+    @property
+    def decoy_cell(self) -> tuple[int, int] | None:
+        if not self.decoy_side:
+            return None
+        if self.post_pickup_probe:
+            # Four columns puts the lock outside the northbound 7x7 approach.
+            return self.center_column + 4 * self.switch_side, self.corner_row + 1
+        return self.center_column + self.decoy_side, self.branch_row + 1
 
     @property
     def corner_row(self) -> int:
@@ -427,7 +465,7 @@ class MiniGridKeyDoorLayout:
     @property
     def _uses_wide_grid(self) -> bool:
         # Combined probes share the crossing geometry but only allow the original camera.
-        return self.is_lateral_probe or self.context in _COMBINED_PROBES
+        return self.is_lateral_probe or self.context in _COMBINED_PROBES or self.post_pickup_probe
 
     @property
     def center_column(self) -> int:
@@ -579,6 +617,11 @@ def predefined_forward_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_combined_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Pair pre-key decoys with delayed exit views on the original camera."""
     return tuple(_spacing_layout(context) for context in _COMBINED_PROBES)
+
+
+def predefined_post_pickup_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Test unseen switchbacks with and without a lock after the first turn."""
+    return tuple(_spacing_layout(context) for context in _POST_PICKUP_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

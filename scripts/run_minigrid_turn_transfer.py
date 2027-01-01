@@ -107,6 +107,7 @@ def describe(
     distractors: bool = False,
     balanced: bool = False,
     combined: bool = False,
+    post_pickup: bool = False,
 ) -> Row:
     options = (
         factors,
@@ -120,11 +121,12 @@ def describe(
         distractors,
         balanced,
         combined,
+        post_pickup,
     )
     if sum(options) > 1:
         raise ValueError("choose one transfer protocol")
-    if combined:
-        return composite.protocol(describe(balanced=True))
+    if combined or post_pickup:
+        return composite.protocol(describe(balanced=True), post_pickup=post_pickup)
     if balanced:
         return movement.balanced_protocol(describe(distractors=True))
     if forward or distractors:
@@ -435,7 +437,9 @@ def _probe(
     distractors = forward and "distractor" in report["protocol"]["heads"]
     if forward:
         trials = (
-            composite.batches() if combined else movement.batches(PROBES, distractors=distractors)
+            composite.batches(post_pickup=report["protocol"]["study"] == composite.POST_PICKUP)
+            if combined
+            else movement.batches(PROBES, distractors=distractors)
         )
         schedule = [
             (f"{group}_{mode}", mode, "original", batch)
@@ -522,6 +526,7 @@ def run(
     distractors: bool = False,
     balanced: bool = False,
     combined: bool = False,
+    post_pickup: bool = False,
 ) -> Row:
     protocol = describe(
         factors=factors,
@@ -535,7 +540,9 @@ def run(
         distractors=distractors,
         balanced=balanced,
         combined=combined,
+        post_pickup=post_pickup,
     )
+    combined = combined or post_pickup
     forward = forward or distractors or balanced or combined
     key_fits = cycle_keys or exit_delay or forward
     seconds = protocol["limits"]["seconds"]
@@ -703,6 +710,9 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument(
         "--combined", action="store_true", help="Run #680 combined distractors and delayed exits"
     )
+    study.add_argument(
+        "--post-pickup", action="store_true", help="Run #683 with lateral decoys after pickup"
+    )
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -719,6 +729,7 @@ def main(argv: list[str] | None = None) -> int:
                     distractors=args.distractors,
                     balanced=args.balanced,
                     combined=args.combined,
+                    post_pickup=args.post_pickup,
                 ),
                 indent=2,
             )
@@ -737,6 +748,7 @@ def main(argv: list[str] | None = None) -> int:
             distractors=args.distractors,
             balanced=args.balanced,
             combined=args.combined,
+            post_pickup=args.post_pickup,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > report["protocol"]["limits"]["report_bytes"]:

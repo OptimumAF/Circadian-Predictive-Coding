@@ -211,9 +211,9 @@ def _make_key_door_environment(
                 self._tile_cell = rotate((center + owned.switch_side, owned.exit_row + 2))
                 self._tile = _return_floor(owned.return_cost)
                 self.put_obj(self._tile, *self._tile_cell)
-            if owned.decoy_side:
+            decoy = owned.decoy_cell
+            if decoy is not None:
                 # A native grey lock accepts neither task key and has no goal behind it.
-                decoy = (center + owned.decoy_side, owned.branch_row + 1)
                 self.put_obj(Door("grey", is_open=False, is_locked=True), *rotate(decoy))
             self.put_obj(NeutralDoor(), *rotate(door))
             self.put_obj(Goal(), *rotate(goal))
