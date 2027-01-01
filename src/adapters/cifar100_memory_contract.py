@@ -146,14 +146,22 @@ def review_worker_inputs(
             ):
                 raise ValueError("CIFAR-100 development identities must be distinct train rows")
             seen.add(item)
-    return _role_digest(plan, seed, head_name, loaders.split_hashes)
+    train_rows = len(loaders.sample_ids["train"])
+    return _role_digest(plan, seed, head_name, loaders.split_hashes, train_rows)
 
 
 def _role_digest(
-    plan: Cifar100MemoryPlan, seed: int, head_name: str, splits: Mapping[str, str]
+    plan: Cifar100MemoryPlan,
+    seed: int,
+    head_name: str,
+    splits: Mapping[str, str],
+    train_rows: int,
 ) -> str:
-    # A role map from another seed, worker or declaration cannot fill an omitted check.
-    return repeated._digest((plan.protocol_id, plan.manifest_digest, seed, head_name, dict(splits)))
+    # Matching reports can omit the same rows without changing the batch count.
+    # Bind the reviewed population as well as the worker and split identities.
+    return repeated._digest(
+        (plan.protocol_id, plan.manifest_digest, seed, head_name, dict(splits), train_rows)
+    )
 
 
 def verify_cifar100_memory_evidence(
@@ -190,11 +198,13 @@ def verify_cifar100_memory_evidence(
             raise ValueError("CIFAR-100 memory requires a keyed head collection")
         isolated._verify_isolated_reports(memory.reports)
         repeated._verify_memory_evidence(fixed, config.seed, memory)
-        _verify_untimed_work(config, trials, memory.reports)
+        train_rows = _verify_untimed_work(config, trials, memory.reports)
         for head in memory.reports.values():
-            expected_roles = _role_digest(plan, config.seed, head.head_name, head.split_hashes)
+            expected_roles = _role_digest(
+                plan, config.seed, head.head_name, head.split_hashes, train_rows
+            )
             if reviewed_roles[config.seed, head.head_name] != expected_roles:
-                raise ValueError("CIFAR-100 memory split differs from worker role review")
+                raise ValueError("CIFAR-100 split or untimed work differs from worker role review")
             if type(head.pid) is not int or head.pid <= 0 or head.pid in children:
                 raise ValueError("CIFAR-100 needs a fresh worker for every seed and head")
             children.add(head.pid)
@@ -205,7 +215,7 @@ def _verify_untimed_work(
     config: ResNet50BenchmarkConfig,
     trials: Mapping[tuple[int, str], tuning.HeadTuningTrial],
     reports: Mapping[str, isolated.IsolatedHeadMemoryReport],
-) -> None:
+) -> int:
     # Both callers train on complete epochs of the same frozen batches. The child
     # timeout rejects a missing result, unlike the separate wall-time comparison.
     epochs = config.epochs
@@ -221,7 +231,7 @@ def _verify_untimed_work(
     ):
         raise ValueError("CIFAR-100 untimed work requires integer epoch, batch and subset sizes")
     if rows == 0:
-        # All remaining rows. The split digest alone cannot tell us their count.
+        # Infer the shared claim here. The caller checks it against the role review.
         samples = trials[config.seed, "backprop_mlp"].seen_samples
         if type(samples) is not int or samples <= 0 or samples % epochs:
             raise ValueError("CIFAR-100 untimed work requires whole training epochs")
@@ -245,6 +255,7 @@ def _verify_untimed_work(
             work = (record.seen_samples, record.wake_batches, record.latent_relaxation_steps)
             if any(type(value) is not int for value in work) or work != expected:
                 raise ValueError(f"CIFAR-100 untimed work differs for seed {config.seed}, {name}")
+    return rows
 
 
 def _verify_observations(

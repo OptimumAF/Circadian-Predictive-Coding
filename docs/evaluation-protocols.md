@@ -813,8 +813,11 @@ and separate process and allocator observations. Each seed and head must
 report the same untimed training work in both records. Count the last short
 batch each epoch. Backprop has zero latent steps. Each predictive head uses
 its selected inference steps per wake batch. A zero training subset means
-all remaining rows, so the check can compare reported counts across heads
-within a seed but cannot infer the true count from the split digest.
+all remaining rows. Each worker review binds the number of training identities
+alongside the split hashes. Both reports must account for that many rows per
+epoch, even when a smaller population would produce the same batch count.
+Earlier review digests omitted the count and require a fresh worker review.
+The count alone cannot establish that the supplied identities cover the source.
 The wall-time comparison has its own stopping rule. Sleep decisions and
 their guard costs can vary independently between runs.
 
