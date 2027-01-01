@@ -22,6 +22,39 @@ from src.shared.process_memory import ProcessRssSampler
 COUNTS = dict(fake_updates=0, fake_rows=0, fake_forks=0, pure_dispatch=0)
 
 
+class SourceCharges:
+    """Ordinary module limits share the process ledger for explicit remaining work."""
+
+    def __init__(self, totals, *, updates, rows, dispatches, environ=None):
+        self.environ = os.environ if environ is None else environ
+        self.totals = totals
+        self.limits = dict(fake_updates=updates, fake_rows=rows, pure_dispatch=dispatches)
+        self.spent = dict.fromkeys(self.limits, 0)
+
+    def charge(self, **costs):
+        # Record the full attempt even if its first limit refuses admission.
+        for key, cost in costs.items():
+            self.totals[key] += cost
+            self.spent[key] += cost
+        for key in costs:
+            remaining = self.environ.get(REMAINING[key])
+            if remaining is None:
+                assert self.spent[key] <= self.limits[key], key
+            else:
+                assert self.totals[key] <= int(remaining), key
+
+
+REMAINING = {
+    "fake_updates": "CE_FAKE_UPDATES_REMAINING",
+    "fake_rows": "CE_FAKE_ROWS_REMAINING",
+    "pure_dispatch": "CE_DISPATCH_REMAINING",
+}
+
+# #339 guards and #343 rehearsal can share one pytest process. Keep each
+# module's ordinary source counters for its entire lifetime, including failures.
+GUARD_CHARGES = SourceCharges(COUNTS, updates=256, rows=1536, dispatches=4096)
+
+
 def forbidden(*args, **kwargs):
     raise AssertionError("genuine model operation forbidden in metadata tests")
 
@@ -53,7 +86,8 @@ class Fit:
 class Learner:
     """Counter-only implementation of the existing forkable port."""
 
-    def __init__(self, before, after, state=None):
+    def __init__(self, before, after, state=None, *, charges):
+        self.charges = charges
         self.before, self.after = before, after
         self.state = state or State(TorchFeaturePolicy("bp", 9, 3, 17, num_classes=6))
         self._payload = object()
@@ -68,7 +102,7 @@ class Learner:
 
     def fork(self):
         COUNTS["fake_forks"] += 1
-        return Learner(self.before, self.after, deepcopy(self.state))
+        return Learner(self.before, self.after, deepcopy(self.state), charges=self.charges)
 
     def snapshot_state(self):
         return deepcopy(self.state)
@@ -78,10 +112,7 @@ class Learner:
 
     def train_batch(self, features, targets):
         self.before(features)
-        COUNTS["fake_updates"] += 1
-        COUNTS["fake_rows"] += len(features)
-        assert COUNTS["fake_updates"] <= int(os.environ.get("CE_FAKE_UPDATES_REMAINING", "256"))
-        assert COUNTS["fake_rows"] <= int(os.environ.get("CE_FAKE_ROWS_REMAINING", "1536"))
+        self.charges.charge(fake_updates=1, fake_rows=len(features))
         self.state = replace(
             self.state,
             completed_updates=self.completed_updates + 1,
@@ -112,6 +143,10 @@ class CEReader:
 
 @pytest.fixture
 def metadata(monkeypatch):
+    return install_metadata(monkeypatch, GUARD_CHARGES)
+
+
+def install_metadata(monkeypatch, charges):
     errors = []
     sessions = []
     from scripts import run_ticket_workflow
@@ -119,8 +154,7 @@ def metadata(monkeypatch):
     dispatch = run_ticket_workflow.dispatch_workflow
 
     def observed_dispatch(*args, **kwargs):
-        COUNTS["pure_dispatch"] += 1
-        assert COUNTS["pure_dispatch"] <= int(os.environ.get("CE_DISPATCH_REMAINING", "4096"))
+        charges.charge(pure_dispatch=1)
         return dispatch(*args, **kwargs)
 
     monkeypatch.setattr(run_ticket_workflow, "dispatch_workflow", observed_dispatch)
@@ -131,7 +165,10 @@ def metadata(monkeypatch):
         return attach(session, memory)
 
     monkeypatch.setattr(ToyBudgetSession, "attach_memory", observed_attach)
-    factory = lambda method, dim, classes, before, after: Learner(before, after)
+
+    def factory(method, dim, classes, before, after):
+        return Learner(before, after, charges=charges)
+
     monkeypatch.setattr(tasks.native, "counted_learner", factory)
     monkeypatch.setattr(tasks.native, "same_state", _same_value)
     monkeypatch.setattr(
@@ -246,7 +283,9 @@ def test_actual_ordinary_stream_finish_and_final_report_complete_with_metadata_p
 def endpoint(metadata):
     """Explicit initial metadata counters, not executed source updates."""
     policy = TorchFeaturePolicy("bp", 9, 3, 17, num_classes=6)
-    source = Learner(lambda features: None, lambda: None, State(policy, 12, 72))
+    source = Learner(
+        lambda features: None, lambda: None, State(policy, 12, 72), charges=GUARD_CHARGES
+    )
     state = source.snapshot_state()
     with ProcessRssSampler(interval_seconds=0.02) as memory:
         budget = ToyBudgetSession(
@@ -865,3 +904,47 @@ def test_joint_fit_failure_keeps_exact_paid_rows_without_reader(endpoint, monkey
     assert paid["work"] == dict(fit_attempts=1)
     assert paid["fit_work"] == dict(backward_attempts=2, backward_rows=36)
     assert not paid["episodes"]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize(
+    "key,variable",
+    [
+        ("fake_updates", "CE_FAKE_UPDATES_REMAINING"),
+        ("fake_rows", "CE_FAKE_ROWS_REMAINING"),
+        ("pure_dispatch", "CE_DISPATCH_REMAINING"),
+    ],
+)
+def test_scripted_ce_source_accounting_isolates_defaults_and_shares_explicit_caps(
+    key, variable, reverse
+):
+    environ: dict[str, str] = {}
+    totals = {key: 0}
+    owners = [
+        SourceCharges(totals, updates=n, rows=n, dispatches=n, environ=environ) for n in (2, 3)
+    ]
+    if reverse:
+        owners.reverse()
+    for owner in owners:
+        owner.charge(**{key: owner.limits[key]})
+        with pytest.raises(AssertionError, match=key):
+            owner.charge(**{key: 1})
+    assert totals[key] == 7
+
+    # A supplied process cap includes previous work and refused charges.
+    environ[variable] = "8"
+    owners[0].charge(**{key: 1})
+    with pytest.raises(AssertionError, match=key):
+        owners[1].charge(**{key: 1})
+    assert totals[key] == 9
+
+
+def test_scripted_ce_source_accounting_retains_both_charges_on_update_refusal():
+    totals = dict(fake_updates=0, fake_rows=0)
+    meter = SourceCharges(
+        totals, updates=1, rows=6, dispatches=1, environ={"CE_FAKE_UPDATES_REMAINING": "0"}
+    )
+    with pytest.raises(AssertionError, match="fake_updates"):
+        meter.charge(fake_updates=1, fake_rows=6)
+    assert totals == dict(fake_updates=1, fake_rows=6)
+    assert meter.spent == dict(fake_updates=1, fake_rows=6, pure_dispatch=0)

@@ -13,10 +13,23 @@ from scripts import ticket_ce_updates as updates
 from scripts import ticket_native_probe as probe
 from src.app.coupled_attribution import _same_value
 from src.core.probe_update import ProbeUpdateFailed, ProbeUpdateReceipt
-from test_ticket_ce_task_guards import Fit, State, metadata as _metadata_fixture
+from test_ticket_ce_task_guards import (
+    COUNTS as SOURCE_COUNTS,
+    Fit,
+    State,
+    SourceCharges,
+    install_metadata,
+)
 
-metadata = _metadata_fixture
+# #343 has eight scripted 12-update, 72-row sources. Its separate callback
+# charges stay in COUNTS below. Shared teacher dispatches were 1140 - 756.
+SOURCE_CHARGES = SourceCharges(SOURCE_COUNTS, updates=96, rows=576, dispatches=384)
 COUNTS = dict(private_owners=0, callbacks=0, current_rows=0)
+
+
+@pytest.fixture
+def metadata(monkeypatch):
+    return install_metadata(monkeypatch, SOURCE_CHARGES)
 
 
 def forbidden(*args, **kwargs):
