@@ -1,26 +1,35 @@
 """Behavioral live-process controls; full fixtures execute in bounded subprocesses."""
 
 from dataclasses import replace
-import ctypes
 from pathlib import Path
 import subprocess
 import sys
 
 import pytest
 
+from runtime_observation_marks import CPYTHON_311, WINDOWS_64, requires_complete_observation
+
 from src.app.prospective_runtime_closure import validate_runtime_observation
 from src.core.prospective_runtime_closure import RuntimeCodeObservation
 
 
-@pytest.mark.skipif(
-    sys.platform != "win32" or ctypes.sizeof(ctypes.c_void_p) != 8,
-    reason="complete native runtime observations require 64-bit Windows",
-)
+@requires_complete_observation
 # Give the two independent failure/recovery sequences separate bounded children.
 @pytest.mark.parametrize(
     "group", ["positive", "python_a", "python_b", "native", "failure", "file_failure"]
 )
 def test_should_observe_or_deny_complete_live_runtime_without_science(group):
+    _run_group(group)
+
+
+if CPYTHON_311:
+
+    @pytest.mark.skipif(not WINDOWS_64, reason="native ownership requires 64-bit Windows")
+    def test_should_refuse_opaque_typing_aliases_before_entering_the_lease():
+        _run_group("opaque_typing")
+
+
+def _run_group(group):
     script = Path(__file__).with_name("prospective_runtime_fixtures.py")
     completed = subprocess.run(
         [sys.executable, "-B", str(script), group],
