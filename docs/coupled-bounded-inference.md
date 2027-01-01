@@ -285,3 +285,46 @@ total still agrees but the first two phases fail. These examples use invented
 diagnostics. The historical #723 schedules, cap hits and results stand as
 reported. A prospective comparison must retain mismatched pairs and failures
 and predeclare its schedules before observing any outcomes.
+
+### Which residual traces can the endpoints rule out? (#948 and #1054)
+
+A **miss** means the relative drop exceeded `0.001` and the loop could
+continue. Equality stops the loop. The checker asks whether the recorded
+endpoints allow every required miss within one update.
+
+Let `k` count accepted steps and `m` count the checks that had to miss.
+The first check follows step two. A hit at step six still counts as a
+tolerance stop, even though it saves no proposals.
+
+| Reported outcome | Checks that had to miss |
+| --- | --- |
+| Tolerance hit | All eligible checks before the hit, `k - 2` |
+| Cap without convergence | Every check from step two through six, five misses |
+| Safety fallback | Every eligible accepted step before rejection, `max(0, k - 1)` |
+
+A rejected proposal consumes work but adds no residual check. A first hit
+at step two requires no misses. Fixed-count traces have no residual rule.
+
+Consider a synthetic `max_steps` record with six accepted steps and energy
+falling from `0.0015` to `0`. One eligible drop could exceed `0.001`, but
+the five required drops would together exceed the entire decrease. The
+checker rejects the record even though it passes the single-miss bound.
+
+**Why the bound works.** For finite, nonnegative binary64 energies, the
+accepted sequence never increases. Its exact decreases telescope to the
+initial energy minus the final energy. The first guard uses that whole
+decrease as an upper bound on any one drop. For `m >= 2`, at least one of the
+required misses has an exact drop at most
+`(initial_energy - final_energy) / m`, even if step one consumed part of
+the decrease.
+
+The checker takes the exact difference of the saved endpoints as fractions
+and divides by `m` before rounding to binary64. It then divides the rounded
+drop by `max(1.0, final_energy)`. This divisor is no larger than the actual
+step's divisor. Both roundings preserve the upper bound, including at ties
+and for subnormal values. A bound at or below the tolerance rules out the
+record because that check would have stopped the loop.
+
+Passing leaves the hidden sequence unknown. This necessary check applies
+only to prospective work comparisons. It changes no learner, tolerance,
+work charge or historical #723 result.
