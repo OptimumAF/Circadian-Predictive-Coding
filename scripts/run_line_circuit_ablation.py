@@ -14,6 +14,7 @@ from math import isfinite
 import os
 from pathlib import Path
 import sys
+from threading import Lock
 from time import perf_counter
 from typing import Any, Callable
 
@@ -38,6 +39,7 @@ PAIRS = {
 }
 HEADS = {**PAIRS, "uniform": ("uniform",), "no_recurrence": ("no_recurrence",)}
 ARMS = tuple(name for members in HEADS.values() for name in members)
+CONSTRUCTION = ("shared_wiring", *ARMS)
 MAX_BYTES = 1024**2
 THREADS = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS")
 SOURCES = (
@@ -101,7 +103,7 @@ def describe() -> REPORT:
     if (line.SEED, line.RIDGE, line.LIMIT, line.WALL, line.RSS) != (28, 0.01, 6, 20, 256 * 1024**2):
         raise ValueError("original circuit constants changed")
     protocol = dict(
-        protocol_id="line_h8_prospective_ledger_v2",
+        protocol_id="line_h8_prospective_ledger_v3",
         role="synthetic_development_only",
         source_sha256=current,
         python=sys.version,
@@ -134,28 +136,75 @@ def describe() -> REPORT:
             development_ticks=2040,
             total_ticks=2500,
             resets=160,
+            shared_wiring_calls=1,
+            arm_constructors=10,
             wiring_receipts=10,
         ),
     )
     return dict(protocol=protocol, sha256=sha256(_encode(protocol)).hexdigest())
 
 
-def _circuits() -> dict[str, line.Circuit]:
-    sensory, matrices, command = line._wiring()
-    result: dict[str, line.Circuit] = {
-        "source": SignCircuit("source"),
-        "destination": SignCircuit("destination"),
-        "age_two": MatchedDelayCircuit(2),
-        "age_one": MatchedDelayCircuit(1),
-        "feedback": ActivityCircuit("feedback"),
-        "shadow": ActivityCircuit("shadow"),
-    }
-    for name in ("slow_cue_units", "slow_other_units", "uniform"):
+def _request_build(report: REPORT, name: str) -> REPORT:
+    """Retain the exact request even if resource admission or construction fails."""
+    report["phase"] = "construct:" + name
+    ledger = report["construction"]
+    index = len(ledger)
+    entry: REPORT = dict(component=name, attempted=False, returned=False)
+    ledger.append(entry)
+    if index >= len(CONSTRUCTION) or name != CONSTRUCTION[index]:
+        raise ValueError("unexpected or duplicate H8 constructor")
+    if index and ledger[index - 1]["returned"] is not True:
+        raise ValueError("previous H8 constructor outstanding")
+    return entry
+
+
+def _audit_construction(report: REPORT) -> None:
+    ledger = report["construction"]
+    if len(ledger) != len(CONSTRUCTION) or any(
+        row["component"] != name or row["attempted"] is not True or row["returned"] is not True
+        for row, name in zip(ledger, CONSTRUCTION, strict=True)
+    ):
+        raise ValueError("incomplete or reordered H8 construction ledger")
+
+
+def _build_arm(
+    name: str, sensory: Array, matrices: dict[str, Array], command: Array
+) -> line.Circuit:
+    if name == "source":
+        return SignCircuit("source")
+    if name == "destination":
+        return SignCircuit("destination")
+    if name == "age_two":
+        return MatchedDelayCircuit(2)
+    if name == "age_one":
+        return MatchedDelayCircuit(1)
+    if name == "feedback":
+        return ActivityCircuit("feedback")
+    if name == "shadow":
+        return ActivityCircuit("shadow")
+    if name in ("slow_cue_units", "slow_other_units", "uniform"):
         stats = dict(integration_attempts=0, integration_returns=0, maximum_absolute_state=0.0)
-        result[name] = TimescaleCircuit(
-            sensory, matrices["structured"], command, ALPHAS[name], stats
-        )
-    result["no_recurrence"] = line.FixedCircuit(sensory, matrices["no_recurrence"], command)
+        return TimescaleCircuit(sensory, matrices["structured"], command, ALPHAS[name], stats)
+    if name == "no_recurrence":
+        return line.FixedCircuit(sensory, matrices["no_recurrence"], command)
+    raise ValueError("unknown H8 constructor")
+
+
+def _circuits(report: REPORT, guard: Check) -> dict[str, line.Circuit]:
+    request = _request_build(report, "shared_wiring")
+    guard()
+    request["attempted"] = True
+    wiring = line._wiring()
+    request["returned"] = True
+    result: dict[str, line.Circuit] = {}
+    for name in ARMS:
+        request = _request_build(report, name)
+        guard()
+        request["attempted"] = True
+        circuit = _build_arm(name, *wiring)
+        request["returned"] = True
+        result[name] = circuit
+    _audit_construction(report)
     return result
 
 
@@ -263,7 +312,6 @@ def _teachers(report: REPORT, guard: Check) -> list[line.TeacherEpisode]:
         entry: REPORT = dict(case=case)
         report["teacher"].append(entry)
         episode = line._teacher_episode(*case, report["work"])
-        entry["rows"] = episode
         start, goal, delay = case
         prefix = _declared_prefix(start, goal, delay)
         label = int(goal > 0)
@@ -274,6 +322,7 @@ def _teachers(report: REPORT, guard: Check) -> list[line.TeacherEpisode]:
         )
         if episode != expected:
             raise ValueError("teacher history differs from the declared two-action trajectory")
+        entry["rows"] = episode
         episodes.append(episode)
     return episodes
 
@@ -450,6 +499,7 @@ def _new_report(pin: REPORT) -> REPORT:
         phase="preflight",
         reason=None,
         work=work,
+        construction=[],
         teacher=[],
         heads={},
         arms={name: _stats() for name in ARMS},
@@ -526,7 +576,7 @@ def _execute(report: REPORT, guard: Check) -> None:
     episodes = _teachers(report, guard)
     ports = {
         name: _Tracked(circuit, report["arms"][name], guard)
-        for name, circuit in _circuits().items()
+        for name, circuit in _circuits(report, guard).items()
     }
     if tuple(ports) != ARMS or len({id(p.circuit) for p in ports.values()}) != len(ARMS):
         raise ValueError("fixed H8 order or inventory changed")
@@ -565,6 +615,21 @@ def _live_rss() -> int:
     return _reading(read_process_rss_bytes())
 
 
+@dataclass
+class _RssFault:
+    """Preserve the first rejected observation even when subsequent readings recover."""
+
+    reason: str | None = None
+
+    def remember(self, error: Exception) -> None:
+        if self.reason is None:
+            self.reason = f"{type(error).__name__}: {str(error)[:320]}"
+
+    def require_healthy(self) -> None:
+        if self.reason is not None:
+            raise RuntimeError(f"earlier RSS observation failed: {self.reason}")
+
+
 def _boundary(current: int | None, peak: int, elapsed: float) -> None:
     if _reading(peak) < _reading(current):
         raise ValueError("sampled peak below current RSS")
@@ -580,12 +645,28 @@ def _suppress(report: REPORT) -> None:
 
 def _attempt(pin: REPORT) -> REPORT:
     report = _new_report(pin)
-    sampler = ProcessRssSampler(read_rss_bytes=_live_rss)
+    fault = _RssFault()
+    admission = Lock()
+
+    def read_current() -> int:
+        # The sampler's public snapshot can still contain a valid older peak
+        # after a background fault. Serialize both readers at the source.
+        with admission:
+            fault.require_healthy()
+            try:
+                return _live_rss()
+            except Exception as error:
+                fault.remember(error)
+                raise
+
+    sampler = ProcessRssSampler(read_rss_bytes=read_current)
     began = perf_counter()
 
     def guard() -> None:
         current = sampler.sample()
         snapshot = sampler.snapshot()
+        with admission:
+            fault.require_healthy()
         elapsed = perf_counter() - began
         report["elapsed_seconds"] = elapsed if isfinite(elapsed) else None
         _boundary(current, snapshot.peak_bytes, elapsed)
@@ -598,6 +679,7 @@ def _attempt(pin: REPORT) -> REPORT:
         with sampler, np.errstate(invalid="raise", over="raise", divide="raise"):
             guard()
             _execute(report, guard)
+            guard()
             _aggregate(report)
             guard()
         guard()
@@ -611,6 +693,7 @@ def _attempt(pin: REPORT) -> REPORT:
         elapsed = perf_counter() - began
         report["elapsed_seconds"] = elapsed if isfinite(elapsed) else None
     finally:
+        report["rss_observation_failure"] = fault.reason
         try:
             report["process_rss"] = asdict(sampler.snapshot())
         except RuntimeError:
@@ -627,13 +710,17 @@ def _bounded_receipt(report: REPORT) -> bytes:
         if len(raw) <= MAX_BYTES:
             return raw
         issue = "report exceeds one MiB"
-    except (ValueError, TypeError, OverflowError) as error:
+    except (ValueError, TypeError, OverflowError, RecursionError) as error:
         issue = f"strict report encoding failed: {type(error).__name__}"
 
     # A partial export cannot license a favorable subset. Drop every trajectory
     # together and preserve all attempted and returned operations for every arm.
     _suppress(report)
     report["export_failure"] = issue
+    # Malformed teacher data must never be re-encoded in the failure path.
+    # Physical step charges live in work, independently of the public rows.
+    for entry in report["teacher"]:
+        entry.pop("rows", None)
     for item in report["arms"].values():
         item["case_count_before_export_fault"] = len(item.pop("development"))
         item.pop("wiring", None)

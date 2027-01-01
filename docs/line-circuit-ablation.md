@@ -5,11 +5,19 @@ intervention against a matched alternative with a shared motor decoder.
 It defines a deterministic synthetic development comparison. This document
 contains the proposed protocol and no results.
 
-This is the forward-only engineering draft for [#882](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/882).
+**The ten-arm comparison is blocked.** [The feedback control](line-circuit-homeostasis.md)
+and [#824](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/824)
+require [G3](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/22)
+and [G4](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/23)
+before a separately authorized behavioral comparison. The fixed arm list
+includes feedback. Removing that pair would change the protocol and digest.
+
+This [#904 correction](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/904)
+follows the engineering draft for [#882](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/882).
 The [#860](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/860)
 fixture exceeded its prospective callback limits. Its source, disqualified
-checks and spent allowances stay with that incident. The new ledger checks
-have their own prospective budget. The proposed scientific comparison still
+checks and spent allowances stay with that incident. The #882 ledger checks
+remain spent. The proposed scientific comparison still
 requires an independent freeze and authorization.
 
 The [earlier rate study](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/570#issuecomment-7396571076)
@@ -146,6 +154,7 @@ The paid mode offers no arm, seed, task, budget or fitting overrides.
 | Complete attempt | Declared limit |
 | --- | ---: |
 | Teacher episodes and physical steps | 4 and 8 |
+| Shared wiring setup and top-level arm constructions | 1 and 10 |
 | Arm-specific TRAIN replays and ticks | 40 and 460 |
 | Labeled rows and ridge solves | 80 and 6 |
 | Development episodes and movements | 120 and at most 720 |
@@ -164,12 +173,23 @@ Label attempts and development circuit ticks are precharges in the replay
 and closed-loop drivers. Label returns count assembled feature rows. Physical
 movement and fit counters bracket their respective environment and solver calls.
 
+The `construction` list records one request per component in order, starting
+with `shared_wiring`. Each row is present before its resource check. A denied
+request keeps both flags false. Dispatch sets `attempted` and a normal return
+sets `returned`. The phase names the current component even on a raised call.
+Every preceding component must have returned. These charges count top-level
+factories. Adapter internals and their private wiring helpers remain part of
+the enclosing call. They add work without advancing the circuit clock.
+
 The cooperative clock starts after report and sampler construction, before
 thread admission and source revalidation. Require a fresh positive RSS reading
 at each boundary, including after sampler shutdown and the last source check.
-A past valid peak cannot satisfy the next request. Missing background samples
-also invalidate the comparison. The last accepted elapsed time includes the
-final reading and peak lookup. Imports, initial description, destination
+A past valid peak cannot satisfy the next request. The background observer
+and foreground guard share a first-fault record local to the runner. A missing,
+excessive or failed read closes the next admission even if memory recovers.
+Work already in progress can reach its next guard. The receipt preserves the
+first RSS error separately from the last valid sampled peak. The last accepted
+elapsed time includes the final reading and peak lookup. Imports, initial description, destination
 reservation, encoding and writes fall outside that clock. A
 sampler can miss transients. External process limits must cover the entire
 invocation. Logical payload bytes and sampled RSS answer different questions.
@@ -177,12 +197,21 @@ invocation. Logical payload bytes and sampled RSS answer different questions.
 On failure retain the incomplete receipt, phase, reason, counters and available
 partial cases. Any incomplete receipt suppresses every summary and paired
 comparison, even after a late source or resource failure. If encoding or
-the byte cap fails, the compact failure receipt
-drops every arm's trajectory together and retains paid counts. Preserve even
+the byte cap fails, the compact failure receipt drops each teacher's raw rows
+and every arm's trajectory together. Teacher identities, movement charges,
+construction records and per-arm counts survive. Preserve even
 an empty reserved output and external logs after interruption. Stop after a
 fault and send the evidence to the lead. An allowance cannot be reused.
 
 ## Engineering controls
+
+The [#904 controls](../tests/h8_resource_metadata_controls.py) check the first
+recorded reader fault, construction admission, ordered completion and a
+malformed teacher export using literal metadata. All four passed under
+[one prospective allowance](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/904#issuecomment-8277668129),
+now spent. They used zero real or substitute circuit ports. This leaves the
+threaded reader, factory dispatch and ten-arm protocol unexercised. A repeat
+needs a new allowance. No scientific attempt is authorized.
 
 The [prospective controls](../tests/h8_forward_ledger_controls.py) have five
 single-operation cases and five arithmetic or literal cases. A shared meter
