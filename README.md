@@ -747,6 +747,10 @@ This executes literal heads/fake encoder; native joint-serving quality and broad
 adaptation or CPC benefit remain unproven.
 
 
+> **Historical records.** Paths under `artifacts/runs/` below identify local run
+> records. The repository omits those files. The dates and results refer to
+> the original runs.
+
 The [typed memory wrapper](docs/decision-evidence.md) now has an explicit fallback
 mode: use eligible TRAIN evidence, otherwise call the existing frozen predictor
 once with its unchanged input.79checks/platform and scoped statics pass; existing
@@ -754,7 +758,7 @@ retrieval/context behavior remains covered. A separate native CLM observation
 completed12head updates with memory: head outputs/losses exactly unchanged,
 memory answered0/3/3/4 fixed requests across phases, correct wherever answered.
 This does not demonstrate native fallback quality, generalization or CPC benefit.
-[Native outcomes/costs](artifacts/runs/clm-train-evidence-memory-20261022/NATIVE_RESULTS.md).
+Native outcomes/costs (local `artifacts/runs/clm-train-evidence-memory-20261022/NATIVE_RESULTS.md`).
 
 
 The optional [CLM TRAIN evidence memory](docs/clm-catalog-learning.md#phase-delayed-train-evidence-memory)
@@ -775,7 +779,7 @@ admit the comparison. 224focused checks per platform, scoped statics and indepen
 pass. In one fixed native study, repeat reached4/4 at return while route stayed3/4;
 the simpler control was preferable. The collector failed after training; saved
 results received qualified acceptance, with timing/provenance limits retained.
-[All outcomes and failures](artifacts/runs/clm-catalog-support-learning-20261022/RESULTS.md).
+All outcomes and failures (local `artifacts/runs/clm-catalog-support-learning-20261022/RESULTS.md`).
 No reliable retention, recovery or circadian benefit is established.
 
 [Catalog-objective reserved-task probes](docs/clm-reserved-probes.md#optional-full-catalog-objective)
@@ -785,7 +789,7 @@ consent and budgets, preserved benchmark state, and scoring after all training.
 One frozen native case shows partial new-task learning and severe old-task damage
 inside B/return probes (3/4 to0/4); the benchmark learner remains isolated. No
 retention, recovery or circadian advantage is established.
-[Full outcomes/costs](artifacts/runs/clm-catalog-reserved-probe-20261022/RESULTS.md).
+Full outcomes/costs (local `artifacts/runs/clm-catalog-reserved-probe-20261022/RESULTS.md`).
 
 [Explicit full-catalog CLM training](docs/clm-catalog-learning.md) is now available
 as a default-off supervised recipe through the existing temporal stream. It uses
@@ -977,7 +981,7 @@ isolated Linux installation reproduced all 70 recorded commands without checkout
 imports or SDKs. Source-archive rebuilding and independent review passed. The
 initial Windows fixture-ID failure is preserved; this is a scoped alpha package.
 [Build, install, run and check](docs/cpu-memory-package.md) ·
-[Executed evidence and limits](artifacts/runs/cpu-memory-package-20261021/RESULTS.md).
+Executed evidence and limits (local `artifacts/runs/cpu-memory-package-20261021/RESULTS.md`).
 
 ## Run the portable CPU memory example
 
@@ -991,7 +995,7 @@ source/data copy reproduce all commands with independent acceptance. The recorde
 success scores are historical; this command runs no simulator. Initial admission
 and recorder/stdout-recovery failures remain documented.
 [Setup, files and checks](docs/taskspace-memory-demo.md) ·
-[Evidence and limitations](artifacts/runs/portable-memory-demo-20261021/RESULTS.md).
+Evidence and limitations (local `artifacts/runs/portable-memory-demo-20261021/RESULTS.md`).
 
 For an isolated known-training fit probe, supply your original qualified23 export:
 `python -m scripts.run_taskspace_memory_demo --training-probe "D:\Data\probe_train-model.json" --output private-fit.json`.
@@ -1014,7 +1018,7 @@ controls. The initial serialization failure and its costs are preserved. These
 known TRAIN resets establish this path's operation; clean installation, optional
 GPU mode, generalization and CPC benefit remain unproved.
 [Native setup, costs and failure](docs/taskspace-memory-demo.md#optional-native-fresh-run) ·
-[Executed evidence](artifacts/runs/native-memory-demo-20261021/RESULTS.md).
+Executed evidence (local `artifacts/runs/native-memory-demo-20261021/RESULTS.md`).
 
 ## Known-TRAIN Pick19 repaired with complete trajectory coverage
 
@@ -1024,7 +1028,7 @@ Windows/Linux; scoped statics and independent source/software/actual review pass
 Extra storage/data/appends are recorded. This does not establish neural,
 held-out, population reliability or circadian benefit. Prior failures remain.
 [Usage and checks](docs/taskspace-memory-control.md) ·
-[Commands, costs and evidence](artifacts/runs/b22-memory-repair-20261021/RESULTS.md).
+Commands, costs and evidence (local `artifacts/runs/b22-memory-repair-20261021/RESULTS.md`).
 
 ## Continued TRAIN memory within bounded storage
 
@@ -1043,17 +1047,17 @@ acceptance. The failed trajectory reproduces exactly; B22/B50 have no exact
 native-command conflict. Earlier coverage differs, while late stored actions
 agree. No repaired-control or circadian benefit is established.
 [Usage and safe extension](docs/pick19-memory-diagnosis.md) ·
-[Evidence, costs and next action](artifacts/runs/pick19-memory-diagnosis-20261021/RESULTS.md).
+Evidence, costs and next action (local `artifacts/runs/pick19-memory-diagnosis-20261021/RESULTS.md`).
 
 ## All198 supervision checked: no exact target conflicts
 
 A bounded grouped diagnostic now retains all19,503 input pairs and charges repeated work. **46 focused checks pass per Windows/Linux**, scoped statics and independent actual review pass. Three shared Push-reset pairs have identical targets; zero raw/native32 conflicts. This does not explain the earlier control failures or establish useful adaptation.
-[Usage, boundaries and commands](docs/aggregated-supervision-consistency.md) · [Evidence and next action](artifacts/runs/aggregated-supervision-consistency-20261021/RESULTS.md).
+[Usage, boundaries and commands](docs/aggregated-supervision-consistency.md) · Evidence and next action (local `artifacts/runs/aggregated-supervision-consistency-20261021/RESULTS.md`).
 
 ## All198-row corrective learning: negative native result
 
 The existing study now fits both correction batches with all old data retained. **337 focused checks pass per Windows/Linux** and independent review accepts the one fixed experiment. Every native TRAIN scene failed50; the previously successful Pick17 endpoint was lost. Better current-correction fit did not yield useful adaptation. Full goal remains active.
-[Evidence, commands, costs and next action](artifacts/runs/aggregated-correction-study-20261021/RESULTS.md).
+Evidence, commands, costs and next action (local `artifacts/runs/aggregated-correction-study-20261021/RESULTS.md`).
 
 ## Retain all correction data in explicit198-row learning (2026-10-21)
 
@@ -1064,7 +1068,7 @@ Windows/Linux**, including real198-row learning; scoped statics and independent
 actual100-row input acceptance pass. Task-level fitting and useful adaptation
 remain open; no physical/CPC benefit is claimed.
 [API, files and commands](docs/push-cube-learned-continuation.md) ·
-[Evidence, costs and next action](artifacts/runs/expanded-corrective-continuation-20261021/RESULTS.md).
+Evidence, costs and next action (local `artifacts/runs/expanded-corrective-continuation-20261021/RESULTS.md`).
 
 ## Current student supervision:50 new labels (2026-10-21)
 
@@ -1074,7 +1078,7 @@ reproduces;49 inputs lie outside the original correction packet's exact inputs.
 **268 focused checks pass per Windows/Linux**, scoped statics and independent
 actual review pass. No fitting of new labels or physical improvement yet.
 [Usage, modules and safe extension](docs/push-cube-corrections.md) ·
-[Commands, results, full costs and review](artifacts/runs/balanced-student-corrections-20261021/RESULTS.md).
+Commands, results, full costs and review (local `artifacts/runs/balanced-student-corrections-20261021/RESULTS.md`).
 
 ## Private velocity fit control: mixed negative result (2026-10-21)
 
@@ -1085,7 +1089,7 @@ actual review pass. Correction mean improves slightly, while first-action,
 expert Push and all three old-task means worsen. No new physical outcome or
 CPC advantage; useful adaptation and the full goal remain open.
 [Usage, files and extension](docs/push-cube-learned-continuation.md) ·
-[Commands, all results/costs and review](artifacts/runs/push-velocity-fit-20261021/RESULTS.md).
+Commands, all results/costs and review (local `artifacts/runs/push-velocity-fit-20261021/RESULTS.md`).
 
 ## Saved Push control gap (2026-10-21)
 
@@ -1094,7 +1098,7 @@ statics and independent actual review pass. Both expert and correction records
 match only the reset input, where action error remains0.343; later coverage is
 descriptive, with no invented action labels. No new model or simulator work.
 [Usage and commands](docs/learned-control-diagnosis.md) ·
-[Evidence and limits](artifacts/runs/push-control-gap-20261021/RESULTS.md).
+Evidence and limits (local `artifacts/runs/push-control-gap-20261021/RESULTS.md`).
 
 ## Fixed balanced corrective learning: Push still fails (2026-10-21)
 
@@ -1106,7 +1110,7 @@ Pick19/20 still fail50. First-action/expert fit improves while mean correction
 fit worsens. All groups, negative results and costs remain recorded. Useful
 adaptation and the full goal stay open; no CPC advantage is established.
 [Usage, modules and extension](docs/push-cube-learned-continuation.md) ·
-[Commands, results, entry failure and review](artifacts/runs/balanced-correction-study-20261021/RESULTS.md).
+Commands, results, entry failure and review (local `artifacts/runs/balanced-correction-study-20261021/RESULTS.md`).
 
 ## Weighted learning through the existing continuation (2026-10-21)
 
@@ -1117,7 +1121,7 @@ weighted updates, default equivalence and paid failures. Scoped statics and
 independent executed review pass. The fixed prefix/group-balanced study is
 reported above; useful overall adaptation and the full goal remain open.
 [API, files and safe extension](docs/push-cube-learned-continuation.md) ·
-[Commands, costs, outcomes and review](artifacts/runs/weighted-mixed-continuation-20261021/RESULTS.md).
+Commands, costs, outcomes and review (local `artifacts/runs/weighted-mixed-continuation-20261021/RESULTS.md`).
 
 ## Positive row weights in continuous BC (2026-10-21)
 
@@ -1129,7 +1133,7 @@ Scoped statics pass. The first Windows fixture failure is preserved. Recorded
 continuation integration and the fixed weighted study are reported above. This
 capability establishes no physical or CPC benefit.
 [API, modules and safe extension](docs/continuous-bc.md) ·
-[Commands, costs, failures and independent review](artifacts/runs/weighted-continuous-bc-20261021/RESULTS.md).
+Commands, costs, failures and independent review (local `artifacts/runs/weighted-continuous-bc-20261021/RESULTS.md`).
 
 ## Corrective fit diagnosis: means hide a worse first action (2026-10-21)
 
@@ -1140,7 +1144,7 @@ diagnosis shows correctionhalfMSE .04476→.00644, originalPush expert .03600→
 and first-action error .03275→.07349. This supplies learning evidence, not physical
 success; all four accepted120 native failures remain. No new dose or simulator
 scene. [Usage/tree/commands](docs/push-cube-learned-continuation.md) ·
-[Results, accounting and review](artifacts/runs/corrective-learnability-readouts-20261021/RESULTS.md).
+Results, accounting and review (local `artifacts/runs/corrective-learnability-readouts-20261021/RESULTS.md`).
 
 ## Corrective fit: all four fixed TRAIN scenes fail (2026-10-21)
 
@@ -1151,7 +1155,7 @@ Push17 and Pick17/19/20 all fail50 controls; Pick17 loses its prior112 success.
 200controls/1000known CONTROLphysics, plus fully charged training/reconstruction.
 Useful adaptation remains open; all negative results are retained.
 [Usage, tree and extension notes](docs/push-cube-learned-continuation.md) ·
-[Exact commands, results, costs and next action](artifacts/runs/mixed-correction-fit-20261021/RESULTS.md).
+Exact commands, results, costs and next action (local `artifacts/runs/mixed-correction-fit-20261021/RESULTS.md`).
 
 ## Push labels on student-visited states (2026-10-21)
 
@@ -1163,7 +1167,7 @@ cases pass; Windows183unchanged+51repaired module passes,
 with original2failures retained. Scoped statics and independent actual review pass.
 Useful Push acquisition and reliable retention remain open.
 [API/tree/commands](docs/push-cube-corrections.md) ·
-[Results, costs, failures and next action](artifacts/runs/push-on-policy-corrections-20261021/RESULTS.md).
+Results, costs, failures and next action (local `artifacts/runs/push-on-policy-corrections-20261021/RESULTS.md`).
 
 ## Fixed112 physical endpoint: acquisition still fails (2026-10-21)
 
@@ -1173,7 +1177,7 @@ scoped statics and independent actual review pass. Push still fails50controls;
 Pick17 succeeds41,19fails50,20fails50. Better TRAIN fit did not yield useful Push
 acquisition and further weakened retention.191new controls/955known CONTROLphysics,
 no extra training dose or tuning. [Usage](docs/push-cube-learned-continuation.md) ·
-[Exact results, costs, failures and next action](artifacts/runs/mixed-longer-native-endpoint-20261021/RESULTS.md).
+Exact results, costs, failures and next action (local `artifacts/runs/mixed-longer-native-endpoint-20261021/RESULTS.md`).
 
 ## Longer conventional TRAIN fit: a tradeoff (2026-10-21)
 
@@ -1184,7 +1188,7 @@ scoped statics and independent actual review pass. Push TRAIN half-MSE improves
 0.3482→0.0360, while all three old-task group errors grow. No new physical scene
 was run; useful acquisition and retention at the new endpoint remain open.
 [API and commands](docs/continuous-train-continuation.md) ·
-[Exact results, costs, failures and next action](artifacts/runs/mixed-longer-train-fit-20261021/RESULTS.md).
+Exact results, costs, failures and next action (local `artifacts/runs/mixed-longer-train-fit-20261021/RESULTS.md`).
 
 ## Isolated reserved-reset probes after mixed adaptation (2026-10-21)
 
@@ -1195,7 +1199,7 @@ Source/deployed learners remain unchanged, with zero new physical scenes.
 Scoped software and independent actual review pass: Linux143checks; Windows134
 unchanged passes plus9repaired passes, with the original9failures preserved.
 [Usage/tree/checks](docs/push-cube-learned-continuation.md) ·
-[Full endpoints, costs, failures, review and next action](artifacts/runs/mixed-remaining-learnability-20261021/RESULTS.md).
+Full endpoints, costs, failures, review and next action (local `artifacts/runs/mixed-remaining-learnability-20261021/RESULTS.md`).
 
 ## Per-group TRAIN fit diagnosis (2026-10-21)
 
@@ -1206,7 +1210,7 @@ scoped lint/format/types pass, and independent actual review accepts the one
 budgeted diagnosis. Mean Push fit improves, but its first gripper remains wrong
 and all three old-task TRAIN group errors grow. Useful adaptation is still open.
 [Usage/tree/commands](docs/push-cube-learned-continuation.md) ·
-[Results, costs, limitations and next action](artifacts/runs/push-train-fit-diagnosis-20261021/RESULTS.md).
+Results, costs, limitations and next action (local `artifacts/runs/push-train-fit-diagnosis-20261021/RESULTS.md`).
 
 ## Mixed retention: negative adaptation result (2026-10-21)
 
@@ -1215,7 +1219,7 @@ negative and exactly reproduces the paid source/mixed continuation before three
 new native scenes. Pick17/20 succeed in16/14controls; Pick19 fails50, versus source
 successes17/20/20. Push still fails. Final93checks/platform, scoped statics and
 independent actual review pass; this does not establish useful adaptation.
-[Commands, costs, failures and next fit diagnosis](artifacts/runs/mixed-pick-retention-20261021/RESULTS.md).
+Commands, costs, failures and next fit diagnosis (local `artifacts/runs/mixed-pick-retention-20261021/RESULTS.md`).
 
 ## Previous mixed Push study: negative endpoint, original retention unfinished (2026-10-21)
 
@@ -1227,7 +1231,7 @@ original terminal failure and costs remain. Initial54checks/platform passed;
 final19affected regression checks/platform and scoped statics passed, independently
 reviewed. Pick retention was unobserved in that run; the successor above observes
 its reproduced candidate.
-[Protocol, commands, failures, costs and exact acceptance](artifacts/runs/mixed-push-study-20261021/RESULTS.md).
+Protocol, commands, failures, costs and exact acceptance (local `artifacts/runs/mixed-push-study-20261021/RESULTS.md`).
 
 ## Private mixed-gripper continuation (2026-10-21)
 
@@ -1238,7 +1242,7 @@ remains. All **44 focused checks pass per platform**, with scoped statics and
 independent review. Controlled endpoint learning is verified; physical Push benefit
 remains unproven and the previous negative trial is preserved.
 [API, tree and commands](docs/continuous-train-continuation.md) ·
-[Results, costs and limits](artifacts/runs/mixed-gripper-continuation-20261021/RESULTS.md).
+Results, costs and limits (local `artifacts/runs/mixed-gripper-continuation-20261021/RESULTS.md`).
 
 ## Learned Push continuation: negative local result (2026-10-21)
 
@@ -1250,7 +1254,7 @@ original failures and costs remain; this is no circadian or generalization claim
 Next learning repair targets the observed gripper-label mismatch using existing
 mixed BP math, with the current head-GN default preserved.
 [Usage/tree/checks](docs/push-cube-learned-continuation.md) ·
-[Protocol, exact results/costs/failures/review](artifacts/runs/push-cube-learned-continuation-20261021/RESULTS.md).
+Protocol, exact results/costs/failures/review (local `artifacts/runs/push-cube-learned-continuation-20261021/RESULTS.md`).
 
 ## PushCube TRAIN supervision (2026-10-21)
 
@@ -1261,7 +1265,7 @@ qualified labels, with 90 known control-physics steps and 19 grasp queries.
 The original failed checks and their prospective repairs remain recorded.
 This proves hand-written supervision on one known reset; learned Push adaptation
 and retention remain next. [API, tree and commands](docs/push-cube-supervision.md) ·
-[Results, costs and limitations](artifacts/runs/push-cube-supervision-20261021/RESULTS.md).
+Results, costs and limitations (local `artifacts/runs/push-cube-supervision-20261021/RESULTS.md`).
 
 ## Explicit PushCube TRAIN boundary (2026-10-21)
 
@@ -1274,7 +1278,7 @@ steps, zero task success. Both earlier numerical-admission failures are preserve
 the reviewed correction permits bounded scalar quaternion roundoff with exactly
 zero rotation. Supervision is now accepted above; learned adaptation remains next. Pick defaults stay
 unchanged. [API](docs/push-cube-train-port.md) ·
-[Commands, costs and limitations](artifacts/runs/push-cube-train-port-20261021/RESULTS.md).
+Commands, costs and limitations (local `artifacts/runs/push-cube-train-port-20261021/RESULTS.md`).
 
 ## Continue an existing learned BP source (2026-10-21)
 
@@ -1285,7 +1289,7 @@ continuation and focused isolation checks are independently accepted: Windows26
 original passes plus one repaired case, Linux27PASS. The original fixture failure
 and all23GN/344row charges remain. This is software evidence, not new physical
 learning or circadian benefit. [API/tree/commands](docs/continuous-train-continuation.md) ·
-[Results and review](artifacts/runs/continuous-train-continuation-20261021/RESULTS.md).
+Results and review (local `artifacts/runs/continuous-train-continuation-20261021/RESULTS.md`).
 
 ## Ordinary fixed joint acquisition CLI (2026-10-21)
 
@@ -1299,9 +1303,9 @@ Tests spend no learner/SDK work. The separately budgeted actual native command
 now also passes independent review: known TRAIN17/19/20 succeed in17/20/20
 controls,57total/285known control physics. Full training reports reproduce the
 accepted acquisition experiment; all three old-group fit regressions remain.
-[Actual command, costs and limits](artifacts/runs/joint-acquisition-native-cli-20261021/RESULTS.md).
+Actual command, costs and limits (local `artifacts/runs/joint-acquisition-native-cli-20261021/RESULTS.md`).
 [Usage and boundaries](docs/learned-continuous-robot.md) ·
-[Commands, costs, failures and acceptance](artifacts/runs/joint-acquisition-cli-20261021/RESULTS.md).
+Commands, costs, failures and acceptance (local `artifacts/runs/joint-acquisition-cli-20261021/RESULTS.md`).
 
 
 ## Typed joint acquisition workflow (2026-10-21)
@@ -1314,7 +1318,7 @@ scoped statics and independent review accepted. These tests use fake native IO;
 CLI receipt intake and the separately budgeted actual command are now accepted. No new scientific
 benefit or repository-wide readiness claim.
 [API and example](docs/learned-continuous-robot.md) ·
-[Commands, costs, failures and review](artifacts/runs/joint-acquisition-workflow-20261021/RESULTS.md).
+Commands, costs, failures and review (local `artifacts/runs/joint-acquisition-workflow-20261021/RESULTS.md`).
 
 ## Frozen rehearsal learner passes one development guard (2026-10-21)
 
@@ -1324,7 +1328,7 @@ exactly before guard data is loaded, and training stays closed during scoring.
 Independent review accepted provenance, costs and all three +1 score differences.
 This is one reused development reset, not general reliability or a CPC advantage.
 The earlier renderer failure, negative31 and37 timeout remain preserved.
-[Exact commands, result, costs and review](artifacts/runs/train20-acquisition-guard31-20261021/RESULTS.md).
+Exact commands, result, costs and review (local `artifacts/runs/train20-acquisition-guard31-20261021/RESULTS.md`).
 
 ## Acquisition with old-reference rehearsal (2026-10-21)
 
@@ -1334,7 +1338,7 @@ lost17/19. All three old imitation losses rose slightly; added rehearsal exposur
 and costs are explicit. This fixed result is independently accepted, with no
 claim of unseen-reset reliability or circadian advantage. Production APIs and
 defaults are unchanged.
-[Results, exact commands, costs and review](artifacts/runs/train20-acquisition-rehearsal-20261021/RESULTS.md).
+Results, exact commands, costs and review (local `artifacts/runs/train20-acquisition-rehearsal-20261021/RESULTS.md`).
 
 ## Explicit old-information rehearsal control (2026-10-21)
 
@@ -1346,8 +1350,8 @@ unchanged.68 focused checks pass on each platform, independently accepted.
 The frozen native old-information control succeeds17/19 but fails20 at50controls;
 saved retained20 succeedsall3. Same130rows/eightupdates/solve shapes, different
 context weighting/data/costs; independently accepted, no CPC/generalization claim.
-[Native outcomes, exact commands, costs and review](artifacts/runs/native-old-information-rehearsal-20261021/RESULTS.md).
-[API](docs/joint-readiness-corrections.md) · [Checks, commands, costs and review](artifacts/runs/rehearsal-old-information-control-20261021/RESULTS.md).
+Native outcomes, exact commands, costs and review (local `artifacts/runs/native-old-information-rehearsal-20261021/RESULTS.md`).
+[API](docs/joint-readiness-corrections.md) · Checks, commands, costs and review (local `artifacts/runs/rehearsal-old-information-control-20261021/RESULTS.md`).
 
 ## Learned fixed-mass transfer and default return
 
@@ -1355,9 +1359,9 @@ The unchanged rehearsed BP policy succeeds under doubled cube mass and after a
 fresh default reset, in17controls each. Independent review accepts both outcomes,
 original mass/history evidence and costs. This fixed condition needed no new
 learning; it does not establish general robustness or circadian benefit.
-[Physical results and commands](artifacts/runs/learned-mass-transfer-20261021/RESULTS.md).
+Physical results and commands (local `artifacts/runs/learned-mass-transfer-20261021/RESULTS.md`).
 The explicit mass/history API passes169focused checks per Windows/Linux.
-[API examples](docs/pick-cube-mass-context.md) · [Software checks](artifacts/runs/taskspace-mass-binding-20261021/RESULTS.md).
+[API examples](docs/pick-cube-mass-context.md) · Software checks (local `artifacts/runs/taskspace-mass-binding-20261021/RESULTS.md`).
 
 ## Latest fixed private-update result (2026-10-21)
 
@@ -1366,7 +1370,7 @@ fresh-data update, in17/19/16controls. Reserved test24 fails before and after
 50controls, despite better imitation error. Independent review accepts all five
 outcomes, isolation and costs; this shows fixed-reset retention, not new-task
 success, generalization or circadian advantage. Production behavior is unchanged.
-[Results, exact commands and limits](artifacts/runs/rehearsed-probe-native-transfer-20261021/RESULTS.md).
+Results, exact commands and limits (local `artifacts/runs/rehearsed-probe-native-transfer-20261021/RESULTS.md`).
 
 ## Known A recovers while B remains successful (2026-10-21)
 
@@ -1374,58 +1378,58 @@ Eight fixed updates on all115 released TRAIN rows recover A17 in17 controls;
 B19 remains successful in18. Independent checks accept the native results,
 source isolation and costs. Old A imitation error worsened and remains recorded.
 This is one known-context result, not reliability, generalization or CPC benefit.
-[Results, commands and costs](artifacts/runs/returning-a-curated-corrections-20261021/RESULTS.md).
+Results, commands and costs (local `artifacts/runs/returning-a-curated-corrections-20261021/RESULTS.md`).
 
 The fixed old-data control now recovers A in15 controls but loses B after50,
 despite improved imitation errors. The curated recipe preserves both at the
 same update/context-row dose; data, stage distribution and historical query
 costs differ. Independent checks accept both outcomes; no generalization or
-CPC advantage follows. [Control evidence](artifacts/runs/matched-old-information-control-20261021/RESULTS.md).
+CPC advantage follows. Control evidence (local `artifacts/runs/matched-old-information-control-20261021/RESULTS.md`).
 One disposable SGD update from the corrected state improves reserved-reset
 training/test imitation error while old A/B fit worsens slightly. Independent
 checks accept isolation and all cached comparisons; the larger gain still leaves
 worse final error than several earlier checkpoints.
-[Probe evidence and limits](artifacts/runs/post-correction-fresh-probe-20261021/RESULTS.md).
+Probe evidence and limits (local `artifacts/runs/post-correction-fresh-probe-20261021/RESULTS.md`).
 The supported Python stream API now composes both correction stages at its
 existing detached B checkpoint and returns the adapted candidate.15 focused
 integration tests pass on Windows and Linux. A frozen run matches the original
 benchmark, all16 correction updates and all35 saved commands exactly; independent
 review accepts that scope. This adds no new physics or general reliability claim.
 [API and example](docs/joint-readiness-corrections.md) ·
-[Results and preserved review-tool failures](artifacts/runs/joint-readiness-stream-20261021/RESULTS.md).
+Results and preserved review-tool failures (local `artifacts/runs/joint-readiness-stream-20261021/RESULTS.md`).
 The existing rollout API now supports scoring-only reserved guard resets with
 48 focused checks passing per platform and independent acceptance. The native
 study is incomplete: reset31 failed after50 controls; reset37 has no returned
 result after timeout. Known-reset success therefore does not show transfer.
-[Guard API, observations, failures and costs](artifacts/runs/corrected-policy-guard-20261021/RESULTS.md).
+Guard API, observations, failures and costs (local `artifacts/runs/corrected-policy-guard-20261021/RESULTS.md`).
 An explicit TRAIN-only diagnostic now describes all115 released rows with
 34 focused checks passing per platform and independent acceptance. It reports
 marginal feature/history support without learner, query or native work. The
 curated A return has40 lift rows and no settle rows; this does not explain the
 guard failure causally. [API](docs/joint-readiness-corrections.md#train-only-feature-support) ·
-[Description and costs](artifacts/runs/train-feature-support-20261021/RESULTS.md).
+Description and costs (local `artifacts/runs/train-feature-support-20261021/RESULTS.md`).
 The optional recorded-stage sampler is now implemented and checked:90 focused
 cases pass per Windows/Linux, with independent acceptance. Its frozen comparison
 worsens all three final TRAIN losses. Native A17 still succeeds17controls; B19
 fails50, while the saved unbalanced recipe succeeded on both. The unbalanced
 default remains. [Sampling API](docs/joint-readiness-corrections.md#optional-recorded-stage-sampling-control) ·
-[TRAIN evidence](artifacts/runs/stage-balanced-corrections-20261021/RESULTS.md) ·
-[Physical negative result and costs](artifacts/runs/stage-balanced-known-context-20261021/RESULTS.md).
+TRAIN evidence (local `artifacts/runs/stage-balanced-corrections-20261021/RESULTS.md`) ·
+Physical negative result and costs (local `artifacts/runs/stage-balanced-known-context-20261021/RESULTS.md`).
 The existing isolated probe now exposes synchronous read-only before/after
 endpoints, with explicit reserved-test24 frozen serving.180 focused checks pass
 on each platform, scoped statics and independent acceptance. Original defaults
 and private probe updates remain; no learner is returned.
 [API and commands](docs/continuous-probe-endpoints.md) ·
-[Software evidence](artifacts/runs/continuous-probe-endpoints-20261021/RESULTS.md).
+Software evidence (local `artifacts/runs/continuous-probe-endpoints-20261021/RESULTS.md`).
 The frozen native before/after24 question completed: both endpoints fail after50
 controls, with zero physical gain despite exactly reproduced imitation gains.
 Independent review accepts the negative result, isolation and costs.
-[Native evidence](artifacts/runs/native-fresh-probe-endpoints-20261021/RESULTS.md).
+Native evidence (local `artifacts/runs/native-fresh-probe-endpoints-20261021/RESULTS.md`).
 The fixed old-context retention case also completed: A17 still succeeds in17
 controls; B19 in19 versus the cached source's18. Independent review accepts
 source/probe equivalence, physical outcomes and costs. This preserves both old
 successes in one case; reserved24 acquisition remains unsuccessful.
-[Retention evidence](artifacts/runs/native-probe-old-retention-20261021/RESULTS.md).
+Retention evidence (local `artifacts/runs/native-probe-old-retention-20261021/RESULTS.md`).
 The ordinary teacher and typed readiness reader now admit explicit TRAIN20,
 preserving17/19 and reserved-role gates. For a separately budgeted collection
 inside the existing optional native environment:
@@ -1437,13 +1441,13 @@ python -m scripts.maniskill_task_teacher_smoke --output fresh-teacher-20.json --
 The single budgeted TRAIN20 collection qualified and succeeded in15controls;
 the typed reader preserved its original episode, feedback and75knownphysics steps.
 Independent review accepts this demonstration coverage; no learner was run.
-[Collection and admission evidence](artifacts/runs/train-context-diversity-20261021/RESULTS.md).
+Collection and admission evidence (local `artifacts/runs/train-context-diversity-20261021/RESULTS.md`).
 Outputs are exclusive; an existing receipt is preserved. A mismatched returned
 TRAIN allocation remains recorded with its paid work and fails qualification.
 The existing action-history learner path now also admits declared20, with117
 focused checks passing per platform. Independent review verified all360 TS12
 coordinates and the original commands, clocks and costs from that demonstration.
-[Feature-admission evidence](artifacts/runs/train20-action-history-20261021/RESULTS.md).
+Feature-admission evidence (local `artifacts/runs/train20-action-history-20261021/RESULTS.md`).
 One fixed four-family A17→20→A17 run now completes through the existing stream.
 All families improve new-context imitation; old-context error also improves during
 the new phase and on return, so this does not demonstrate forgetting and recovery.
@@ -1455,11 +1459,11 @@ private TRAIN20 head updates now change native20 failure to success in19controls
 while previously successful17/19 both fail50. Source and actor remain unchanged.
 This fixed case demonstrates acquisition with forgetting; retained old skills,
 recurrence, generalization and circadian benefit remain unestablished.
-[Continuation results and costs](artifacts/runs/train20-corrected-continuation-20261021/RESULTS.md).
+Continuation results and costs (local `artifacts/runs/train20-corrected-continuation-20261021/RESULTS.md`).
 The fixed return case then applies eight existing joint old-context updates:
 TRAIN17/19 recover success in17/19controls, while TRAIN20 fails50. This records
 recovery after forgetting and a retention gap across the three known contexts.
-[Return evidence and costs](artifacts/runs/train20-context-return-20261021/RESULTS.md).
+Return evidence and costs (local `artifacts/runs/train20-context-return-20261021/RESULTS.md`).
 The joint API now supports an optional separately qualified TRAIN20 reference
 during return training. Independent functional acceptance covers179checks on each
 platform, including actual130-row native GN work and unchanged defaults. One
@@ -1471,9 +1475,9 @@ and more compute. Earlier20-only forgetting remains, and these known resets do
 not establish unseen-task learning, reliability or circadian benefit. Windows
 software memory-resource conformance remains unproven because RSS was not measured.
 [Optional rehearsal API](docs/joint-readiness-corrections.md) ·
-[Software checks and acceptance scope](artifacts/runs/joint-train20-rehearsal-20261021/RESULTS.md) ·
-[Accepted native results and costs](artifacts/runs/native-train20-rehearsal-20261021/RESULTS.md).
-[Matched diagnostic](artifacts/runs/train20-matched-learnability-20261021/RESULTS.md).
+Software checks and acceptance scope (local `artifacts/runs/joint-train20-rehearsal-20261021/RESULTS.md`) ·
+Accepted native results and costs (local `artifacts/runs/native-train20-rehearsal-20261021/RESULTS.md`).
+Matched diagnostic (local `artifacts/runs/train20-matched-learnability-20261021/RESULTS.md`).
 The private probe recipe and all closed studies remain unchanged.
 All earlier failures and negative results remain.
 
@@ -1487,7 +1491,7 @@ improves old19 fit. Both fresh gains and final errors are worse than the saved
 32-update probe. All21 comparisons and costs remain; no new native success or
 circadian benefit is established.
 [API, costs and checks](docs/continuous-fresh-task-probes.md).
-[Rehearsed-policy probe results](artifacts/runs/rehearsed-policy-fresh-probe-20261021/RESULTS.md).
+Rehearsed-policy probe results (local `artifacts/runs/rehearsed-policy-fresh-probe-20261021/RESULTS.md`).
 
 
 ## Saved A-return corrections with explicit new clocks (2026-10-21)
@@ -1500,7 +1504,7 @@ no training or simulation in that curation step. The subsequent known-context
 recovery result is above. A worker source-read
 engineering limit is unproven and preserved.
 [API and example](docs/saved-readiness-curation.md) ·
-[Executed evidence and costs](artifacts/runs/saved-readiness-curation-20261021/RESULTS.md).
+Executed evidence and costs (local `artifacts/runs/saved-readiness-curation-20261021/RESULTS.md`).
 
 
 ## Joint supervision preserves B but does not recover A (2026-10-21)
@@ -1509,7 +1513,7 @@ Eight joint A15+B50 TRAIN updates preserve B19 success in19 controls; A17 still
 fails at50, with40 grasp-positive observations. Recorded-label error decreases
 on both tasks. Independent checks validate the outcomes, isolation and costs;
 69 controls345 known physics. Earlier negatives and matched controls remain.
-[Results, exact commands and limitations](artifacts/runs/joint-supervised-corrections-20261021/RESULTS.md).
+Results, exact commands and limitations (local `artifacts/runs/joint-supervised-corrections-20261021/RESULTS.md`).
 
 The reviewer closeout's final conservative bound was60.21s against60s. Strict
 conformance is unproven and the full plan item stays unchecked; no experiment
@@ -1525,7 +1529,7 @@ all four GN checkpoints, with small mixed effects on old-task error. The origina
 GN benchmark remains exact. Independent review accepted all results and saved
 control comparisons; no simulator or baseline rerun. Probe gains are lower than
 the controls at8/24 and higher at16, without a uniform advantage.
-[Results, absolute errors, costs and commands](artifacts/runs/gn-checkpoint-probes-20261021/RESULTS.md).
+Results, absolute errors, costs and commands (local `artifacts/runs/gn-checkpoint-probes-20261021/RESULTS.md`).
 
 This is held-out-reset imitation learnability, not native control or a new physical
 task. Earlier failed rehearsal results remain. The TRAIN compatibility check and
@@ -1539,8 +1543,8 @@ pass per platform with scoped statics and independent acceptance. The fixed
 native experiment adds four replays of the original A bank to eight B updates.
 Both tasks fail at50controls. A remains lost and B loses its no-replay success;
 all three score changes are A0/B-1. No retry or tuning;100controls500knownphysics.
-[Software evidence](artifacts/runs/continuous-head-correction-replay-20261021/RESULTS.md) ·
-[Negative experiment, costs and limits](artifacts/runs/gn-reference-rehearsal-20261021/RESULTS.md).
+Software evidence (local `artifacts/runs/continuous-head-correction-replay-20261021/RESULTS.md`) ·
+Negative experiment, costs and limits (local `artifacts/runs/gn-reference-rehearsal-20261021/RESULTS.md`).
 
 The isolated learnability question completed above using the existing probe
 API and reserved data. Retention, reliability, unseen tasks and CPC benefit remain
@@ -1557,12 +1561,12 @@ total computation differs.
 The first control attempt stopped before simulation on an invalid bit-equality
 check between two equivalent MSE reductions. Its failure and charges remain.
 An explicitly reviewed amendment verified each reduction exactly, then completed
-the comparison. [Evidence, costs and limits](artifacts/runs/same-label-sgd-corrections-20261021/RESULTS.md).
+the comparison. Evidence, costs and limits (local `artifacts/runs/same-label-sgd-corrections-20261021/RESULTS.md`).
 
 GN now supports the existing reference rehearsal path.42 focused checks pass
 on each platform, with scoped statics and independent acceptance. Original wake
 and replay budgets and actual costs remain separate. The fixed old-A recovery question
-completed negatively above. [Software evidence](artifacts/runs/continuous-head-correction-replay-20261021/RESULTS.md).
+completed negatively above. Software evidence (local `artifacts/runs/continuous-head-correction-replay-20261021/RESULTS.md`).
 
 ## Arrived corrections acquire known B; retention remains open (2026-10-21)
 
@@ -1582,7 +1586,7 @@ CPC benefit remain open. Default SGD/head behavior stays unchanged.
 One fixed experiment used50arrived labels and8private updates. Known B19 changed
 from failure to success in18controls; A17 remained unsuccessful. All original
 negative results are retained.118controls/590knownphysics in total; no unseen-task,
-reliability, safety or circadian advantage claim. [Results, costs and limitations](artifacts/runs/gn-arrived-corrections-20261021/RESULTS.md).
+reliability, safety or circadian advantage claim. Results, costs and limitations (local `artifacts/runs/gn-arrived-corrections-20261021/RESULTS.md`).
 
 The same-label SGD comparison is now accepted above. Equal update/row exposure
 does not imply equal compute.
@@ -1598,7 +1602,7 @@ A fixed GN study found A success1→0 after B training, B success0→0, and A re
 from the accepted return-A run. Four newreturns used165controls825knownphysics.
 B acquired grasp/transport behavior but failed taskcompletion; no general
 adaptation or circadian advantage follows. All negative results, metrics and
-sampledjointviolations remain. [Study, costs and limitations](artifacts/runs/gn-native-adaptation-20261021/RESULTS.md).
+sampledjointviolations remain. Study, costs and limitations (local `artifacts/runs/gn-native-adaptation-20261021/RESULTS.md`).
 
 Arrived correction work is now accepted above. Reliability, unseen tasks, safety
 and repository readiness remain open.
@@ -1615,11 +1619,11 @@ This is one known-reset neural success, not reliability or generalization.
 Earlier failed controls and the offline acquisition/forgetting tradeoff remain:
 GN final A error .001915 vs SGD .060225, but B .086033 vs .064604. Solver and
 storage costs differ; no matched-compute or circadian advantage claim.
-[Native evidence, costs and limitations](artifacts/runs/bp-head-native-control-20261021/RESULTS.md).
+Native evidence, costs and limitations (local `artifacts/runs/bp-head-native-control-20261021/RESULTS.md`).
 
 Detached phase readouts now support the controlled native question above. [API/commands](docs/bp-head-gauss-newton.md) ·
-[Stream software](artifacts/runs/bp-head-stream-20261021/RESULTS.md) ·
-[All TRAIN metrics](artifacts/runs/bp-head-train-study-20261021/RESULTS.md).
+Stream software (local `artifacts/runs/bp-head-stream-20261021/RESULTS.md`) ·
+All TRAIN metrics (local `artifacts/runs/bp-head-train-study-20261021/RESULTS.md`).
 
 ## Fixed hidden features fit TRAIN references (2026-10-20)
 
@@ -1633,7 +1637,7 @@ interpretation: this is recorded-row fitting, with no head deployment or native
 success claim. All prior control negatives remain. Next is a bounded original-MSE
 BP head proposal, not a seed/dose sweep or circadian-advantage claim.
 [API and checks](docs/frozen-hidden-readout-fit.md) ·
-[Results, costs and limits](artifacts/runs/frozen-hidden-readout-fit-20261020/RESULTS.md).
+Results, costs and limits (local `artifacts/runs/frozen-hidden-readout-fit-20261020/RESULTS.md`).
 
 ## Explicit gripper execution; native check remains negative (2026-10-20)
 
@@ -1648,7 +1652,7 @@ The complete negative, prior soft result and working memory controls are retaine
 this establishes no CPC or general control benefit. Next is a bounded TRAIN-only
 readout-fit diagnostic before further native experiments.
 [API and commands](docs/gripper-action-decoding.md) ·
-[Native result and costs](artifacts/runs/gripper-decoded-control-check-20261020/RESULTS.md).
+Native result and costs (local `artifacts/runs/gripper-decoded-control-check-20261020/RESULTS.md`).
 
 ## Fixed-input memory retains robot control (2026-10-20)
 
@@ -1665,8 +1669,8 @@ A paired B19 check also passed independent review: A-only memory failed after
 50 controls; adding the delayed22 B rows produced success in22 controls from
 the same initial observation.
 [Usage and checks](docs/taskspace-memory-control.md) ·
-[Retained-A evidence](artifacts/runs/taskspace-memory-control-native-20261020/RESULTS.md) ·
-[B adaptation, costs and limits](artifacts/runs/taskspace-memory-b-adaptation-20261020/RESULTS.md).
+Retained-A evidence (local `artifacts/runs/taskspace-memory-control-native-20261020/RESULTS.md`) ·
+B adaptation, costs and limits (local `artifacts/runs/taskspace-memory-b-adaptation-20261020/RESULTS.md`).
 
 ## Offline learning still falls short of BP robot control (2026-10-20)
 
@@ -1676,7 +1680,7 @@ Independent review accepted this complete negative and preserved4sampled joint6
 limit violations. No learner/controller defaults changed. Positive imitation/probe
 gains do not establish autonomous control. Next is a same-taskspace memory control
 through existing nearest and frozen-serving components, after scoped checks.
-[Full results, costs and limitations](artifacts/runs/robot-learnability-control-check-20261020/RESULTS.md).
+Full results, costs and limitations (local `artifacts/runs/robot-learnability-control-check-20261020/RESULTS.md`).
 
 ## Learnability on recorded robot trajectories (2026-10-20)
 
@@ -1686,7 +1690,7 @@ imitation fit and all16one-step probes improved TRAIN/test error. BP had the
 smallest final A/B errors; PC and neutral matched; active CPC had mixed differences
 and no overall advantage.112updates/1952row exposures, extra diagnostics charged,
 independent actual review accepted. No new native rollout or learned-control claim.
-[Full metrics, protocol, costs, failures and next action](artifacts/runs/reserved-robot-learnability-20261020/RESULTS.md).
+Full metrics, protocol, costs, failures and next action (local `artifacts/runs/reserved-robot-learnability-20261020/RESULTS.md`).
 
 ## Reserved robot probe inputs (2026-10-20)
 
@@ -1699,8 +1703,8 @@ review. The existing probe plan is constructed but unexecuted: no learner,
 probe update or score was run. Held-out-reset expert inputs are not learned
 adaptation, a new physical task or circadian benefit.
 [Usage](docs/reserved-robot-probes.md) ·
-[Checks and failures](artifacts/runs/reserved-robot-probe-input-20261020/RESULTS.md) ·
-[Native evidence and next action](artifacts/runs/reserved-robot-probe-input-native-20261020/RESULTS.md).
+Checks and failures (local `artifacts/runs/reserved-robot-probe-input-20261020/RESULTS.md`) ·
+Native evidence and next action (local `artifacts/runs/reserved-robot-probe-input-native-20261020/RESULTS.md`).
 
 ## TRAIN input/target consistency (2026-10-20)
 
@@ -1712,7 +1716,7 @@ reset in each view with identical targets and no exact target conflicts.
 This does not explain the neural control failure or establish representation
 adequacy. No training or simulator work was added.
 [Usage](docs/readiness-label-separation.md) ·
-[Evidence, costs and next action](artifacts/runs/readiness-label-separation-20261020/RESULTS.md).
+Evidence, costs and next action (local `artifacts/runs/readiness-label-separation-20261020/RESULTS.md`).
 
 ## Student-prefix teacher completion (2026-10-20)
 
@@ -1724,7 +1728,7 @@ private updates still left the pure student unsuccessful and worsened both
 reference fits. Mixed success is not autonomous learning. Existing nearest-exemplar
 context adaptation remains accepted; this result concerns the neural state policy.
 [Usage](docs/readiness-roll-in.md) ·
-[Results and costs](artifacts/runs/student-prefix-teacher-completion-native-20261020/RESULTS.md).
+Results and costs (local `artifacts/runs/student-prefix-teacher-completion-native-20261020/RESULTS.md`).
 
 ## Stage-balanced TRAIN acquisition packets (2026-10-20)
 
@@ -1735,9 +1739,9 @@ intact; empirical weighting changes and extra selection/copy costs are reported.
 acceptance. Default uniform behavior is preserved. A separately frozen native
 trial was independently accepted as negative: grasp fit improved, but the student
 never entered the goal region and had zero task success. Useful control remains
-open. [Native evidence and costs](artifacts/runs/stage-balanced-acquisition-native-20261020/RESULTS.md).
+open. Native evidence and costs (local `artifacts/runs/stage-balanced-acquisition-native-20261020/RESULTS.md`).
 [Usage](docs/observed-grasp-corrections.md) ·
-[Checks, commands and costs](artifacts/runs/stage-balanced-acquisition-20261020/RESULTS.md).
+Checks, commands and costs (local `artifacts/runs/stage-balanced-acquisition-20261020/RESULTS.md`).
 
 ## First-step readiness diagnostics (2026-10-20)
 
@@ -1747,11 +1751,11 @@ scoped lint/format/typing and independent review accepted. Enabling the readout
 left the tiny fixture's default candidate, receipts and charges identical. Failed
 diagnostics retain the paid first update and stop further work. These checks do
 not establish robot usefulness; PC/CPC execution remains unqualified here.
-[Usage](docs/observed-grasp-corrections.md) · [Evidence and costs](artifacts/runs/readiness-correction-step-diagnostics-20261020/RESULTS.md).
+[Usage](docs/observed-grasp-corrections.md) · Evidence and costs (local `artifacts/runs/readiness-correction-step-diagnostics-20261020/RESULTS.md`).
 A separate no-simulator diagnosis found a first-step direction against old grasp
 fit on both references; inherited momentum points toward better warm grasp fit.
 These are local derivatives, not task success.
-[All stages and scientific limits](artifacts/runs/readiness-step-interference-20261020/RESULTS.md).
+All stages and scientific limits (local `artifacts/runs/readiness-step-interference-20261020/RESULTS.md`).
 
 ## Goal-consistent student-state corrections (2026-10-20)
 
@@ -1760,8 +1764,8 @@ supervision while preserving v1, source isolation, clocks and paid work.47 focus
 checks/platform, scoped statics and independent acceptance passed. A separate
 frozen native trial was accepted as negative: both episodes failed the task and
 both original TRAIN reference fits worsened. Useful learned recovery remains open.
-[Native outcome and costs](artifacts/runs/goal-consistent-readiness-recovery-20261020/RESULTS.md).
-[Usage](docs/observed-grasp-corrections.md) · [Commands and costs](artifacts/runs/goal-consistent-readiness-corrections-20261020/RESULTS.md).
+Native outcome and costs (local `artifacts/runs/goal-consistent-readiness-recovery-20261020/RESULTS.md`).
+[Usage](docs/observed-grasp-corrections.md) · Commands and costs (local `artifacts/runs/goal-consistent-readiness-corrections-20261020/RESULTS.md`).
 
 ## Goal-consistent observed teacher (2026-10-20)
 
@@ -1770,7 +1774,7 @@ existing teacher collector/CLI. Legacy behavior and evidence are preserved.
 122 focused checks/platform and independent acceptance passed. The teacher
 qualified at TRAIN17 in15controls, but its demonstration exactly matches v1.
 There is no new training coverage; useful learned control remains open.
-[Usage](docs/observed-grasp-teacher.md) · [Evidence](artifacts/runs/goal-consistent-observed-teacher-20261020/RESULTS.md).
+[Usage](docs/observed-grasp-teacher.md) · Evidence (local `artifacts/runs/goal-consistent-observed-teacher-20261020/RESULTS.md`).
 
 ## Opt-in held-cube translation bound for Pick23 (2026-11-09)
 
@@ -1792,7 +1796,7 @@ learned control or CPC advantage is established. A pure diagnosis also reproduce
 a teacher stopping region outside the native goal radius. Explicit v2 semantics
 are now implemented; teacher qualification did not establish learned control.
 Earlier failures remain.
-[Results, costs, failures and next action](artifacts/runs/observed-warm-fit-depth-20261020/RESULTS.md).
+Results, costs, failures and next action (local `artifacts/runs/observed-warm-fit-depth-20261020/RESULTS.md`).
 
 ## Explicit observed warm-source learning (2026-10-20)
 
@@ -1853,7 +1857,7 @@ adds separately charged consolidations and exposure. Defaults are unchanged.
 [API, costs and boundaries](docs/correction-reference-rehearsal.md). Final196
 focused checks per platform and independent review passed. A subsequent native
 trial remained negative: extra replay modestly reduced reference-fit damage but
-delivered no autonomous success. [Evidence](artifacts/runs/taskspace12-reference-rehearsal-acquisition-20261020/RESULTS.md).
+delivered no autonomous success. Evidence (local `artifacts/runs/taskspace12-reference-rehearsal-acquisition-20261020/RESULTS.md`).
 
 ## Optional fixed physical taskspace12 (2026-10-20)
 
@@ -1864,7 +1868,7 @@ actual-command history. No empiricalfit; raw42 and default47 paths retained.
 admissionfailure and repair. This establishes scoped softwarecorrectness. One subsequent pure native12 trial
 completed with zero success; useful autonomouscontrol remains open.
 [Usage and boundaries](docs/official-state-taskspace12.md) ·
-[Evidence](artifacts/runs/official-state-taskspace12-20261020/RESULTS.md).
+Evidence (local `artifacts/runs/official-state-taskspace12-20261020/RESULTS.md`).
 
 ## History-consistent readiness corrections (2026-10-20)
 
@@ -1873,7 +1877,7 @@ raw arrived labels, optional bounded teacher roll-in,8privateupdates and pure
 studentreturn. History follows actual commands; source/statistics stay frozen.
 62focusedchecks/platform and independent review pass. One subsequent native trial completed: assisted collection succeeded, but the
 updated pure student failed. Autonomous acquisition remains open. [Usage](docs/causal-action-history.md#readiness-corrections) ·
-[Scoped evidence](artifacts/runs/action-history-corrections-20261020/RESULTS.md).
+Scoped evidence (local `artifacts/runs/action-history-corrections-20261020/RESULTS.md`).
 
 ## Causal executed-action history (2026-10-20)
 
@@ -1883,7 +1887,7 @@ equal-width zero control, with fixed history scaling and original raw traces.
 The first native zero arm failed during final capture after50zero-reward controls;
 the originally unlaunched executed arm subsequently completed with zero success.
 The comparison remains incomplete; no comparative benefit is established.
-[Usage](docs/causal-action-history.md) · [Evidence](artifacts/runs/causal-action-history-20261020/RESULTS.md).
+[Usage](docs/causal-action-history.md) · Evidence (local `artifacts/runs/causal-action-history-20261020/RESULTS.md`).
 
 ## Readiness phase residual diagnostics
 
@@ -1891,7 +1895,7 @@ The existing learner now partitions residuals by original qualified TRAIN phases
 with owned row/source bindings and the same diagnostic prediction count. [Usage
 and commands](docs/readiness-stage-residuals.md). The final 106 focused checks pass
 on both platforms, with scoped static checks and independent review. Prior native results remain zero-success; phase
-fit for those old reports remains unavailable. [Evidence/limits](artifacts/runs/readiness-stage-residuals-20261020/RESULTS.md).
+fit for those old reports remains unavailable. Evidence/limits (local `artifacts/runs/readiness-stage-residuals-20261020/RESULTS.md`).
 
 ## Explicit frozen observation scale floors
 
@@ -1900,7 +1904,7 @@ floors while retaining empirical statistics and default behavior. [Usage and
 commands](docs/observation-scale-floors.md).77focusedcases/platform/statics and
 independent acceptance. One fixed native unit-floor case still scored zero;
 A imitation fit was worse than the reused empirical-scale control.
-[Negative evidence/costs](artifacts/runs/state42-scale-floor-acquisition-20261020/RESULTS.md).
+Negative evidence/costs (local `artifacts/runs/state42-scale-floor-acquisition-20261020/RESULTS.md`).
 
 ## Bounded readiness teacher roll-in
 
@@ -1909,7 +1913,7 @@ its frozen student. Every command records its behavior source and exact native
 float32 action. [Usage and commands](docs/readiness-roll-in.md).72focused cases
 per platform/statics and independent review pass. One native case broadened
 teaching coverage to grasp/lift, but pure updated student task success stayed0.
-[Negative evidence and costs](artifacts/runs/readiness-roll-in-acquisition-20261020/RESULTS.md).
+Negative evidence and costs (local `artifacts/runs/readiness-roll-in-acquisition-20261020/RESULTS.md`).
 
 ## Canonical readiness corrections
 
@@ -1917,7 +1921,7 @@ teaching coverage to grasp/lift, but pure updated student task success stayed0.
 canonical state42 and an explicit TRAIN17 acquisition route.130focusedcases per
 platform and independent functional review pass. One native correction case
 reduced training loss but still had zero task success; all50query labels were
-ALIGN. Useful learned control remains open. [Evidence](artifacts/runs/state42-canonical-acquisition-20261020/RESULTS.md).
+ALIGN. Useful learned control remains open. Evidence (local `artifacts/runs/state42-canonical-acquisition-20261020/RESULTS.md`).
 
 ## Explicit state42 quaternion features
 
@@ -1926,7 +1930,7 @@ TCP/object quaternion signs before training and frozen serving, preserving raw
 native traces.404focusedcases/platform and independent functional review pass.
 The single fixed-dose native control remains negative(zero task success); four
 sampled joint violations remain. Fixture shared-CPU scheduling conformity is
-withheld following a recorded overlap. [Evidence and limitations](artifacts/runs/state42-quaternion-recipe-20261020/RESULTS.md).
+withheld following a recorded overlap. Evidence and limitations (local `artifacts/runs/state42-quaternion-recipe-20261020/RESULTS.md`).
 
 ## Geometry-readiness teaching
 
@@ -1935,7 +1939,7 @@ TCP/cube/goal geometry to wait for approach, attempt closing and recover approac
 after lost proximity. It reuses the existing bounded robot collector and CLI,
 with distinct TRAIN provenance. The original fixed teacher remains available.
 Geometry alone does not establish grasp or off-reference expert quality.
-The [official state42 acquisition diagnostic](artifacts/runs/state-readiness-acquisition-20261020/RESULTS.md)
+The official state42 acquisition diagnostic (local `artifacts/runs/state-readiness-acquisition-20261020/RESULTS.md`)
 qualified two full-phase teachers but the fixed BP A-only learner still had zero
 native success. This accepted negative leaves useful learned control unresolved.
 A separately frozen larger dose improved fit but still failed control and recorded
@@ -1972,7 +1976,7 @@ live evaluations had zero success. First-pair accuracy worsened; avoiding two
 negative terminals cost10moresteps. The second pair was unchanged. The original
 bounded R4.3 criterion is met, with no demonstrated useful learning or circadian
 advantage. The earlier90s failure and all cumulative costs remain preserved;
-this retry is not independent replication. [Results and original criterion map](artifacts/runs/paired-wall-allowance-20261020/RESULTS.md).
+this retry is not independent replication. Results and original criterion map (local `artifacts/runs/paired-wall-allowance-20261020/RESULTS.md`).
 
 The [shared recorded inspector](docs/paired-inspector.md) now displays both paired
 arms, physical/native stages, all signed cells, costs and exact sources, including
@@ -1992,7 +1996,7 @@ scoped statics and independent source/actual review pass. One native camera tria
 changes return0→1 after its arrived labels; mass, lighting and A remain successful.
 Original R4.5 is accepted for the declared known-TRAIN sequence. Prior mass no-gain
 and eight failed-lighting sampled joint violations remain; no neural, heldout,
-safety or circadian benefit is established. [Results and costs](artifacts/runs/camera-stream-input-20261020/RESULTS.md).
+safety or circadian benefit is established. Results and costs (local `artifacts/runs/camera-stream-input-20261020/RESULTS.md`).
 
 ## Cumulative TRAIN context sequence
 
@@ -2003,7 +2007,7 @@ and serving actor. The default two-episode behavior is preserved. Scoped checks
 and independent source/result review pass. A fixed TRAIN native case acquired
 lighting success and retained A/mass success; mass already worked before learning.
 The failed lighting readout's eight sampled joint violations remain recorded.
-[Results and costs](artifacts/runs/continuous-context-sequence-20261020/RESULTS.md).
+Results and costs (local `artifacts/runs/continuous-context-sequence-20261020/RESULTS.md`).
 
 ## Fixed RGB-range nearest control
 
@@ -2039,7 +2043,7 @@ The existing stream now has a small [runnable comparison](docs/continuous-replay
 that reuses saved controls. Its fixed pilot improved warm-task retention but
 reduced new-task acquisition and worsened final fresh-task errors. All costs and
 negative results are retained; no overall replay/circadian benefit is established.
-[Exact results](artifacts/runs/continuous-replay-comparison-20261020/RESULTS.md).
+Exact results (local `artifacts/runs/continuous-replay-comparison-20261020/RESULTS.md`).
 
 
 ## Continuous TRAIN replay
@@ -2060,7 +2064,7 @@ native/generalization or circadian advantage.38focused cases/platform and scoped
 statics/independent review pass. Original failed invocation is unchanged; a
 66-versus69 forward-row estimate correction qualifies cost conformance.
 [Usage, file tree and checks](docs/continuous-fresh-task-probes.md) ·
-[All outcomes/costs/commands and next implementation](artifacts/runs/continuous-probe-continuation-20261020/RESULTS.md).
+All outcomes/costs/commands and next implementation (local `artifacts/runs/continuous-probe-continuation-20261020/RESULTS.md`).
 
 ## Latest functionality: reserved fresh-task inputs in the stream CLI
 
@@ -2071,7 +2075,7 @@ conversion or final/guard access.124focused cases pass/platform, scoped statics
 and independent engineering review accepted. No new scientific/native claim;
 original failed matched example remains open/spent. [Schema, command, file tree
 and checks](docs/continuous-fresh-task-probes.md) ·
-[Exact evidence/limitations/next action](artifacts/runs/continuous-probe-cli-20261020/RESULTS.md).
+Exact evidence/limitations/next action (local `artifacts/runs/continuous-probe-cli-20261020/RESULTS.md`).
 
 ## Latest functionality: paired disposable fresh-task control
 
@@ -2082,7 +2086,7 @@ pass; independent engineering acceptance. Sole example failed after BP on a JSON
 comparison defect, repaired with saved data only; other families unexecuted.
 Partial BP improved fresh gain while worsening old A retention; no CPC advantage.
 [API, file tree and checks](docs/continuous-fresh-task-probes.md) ·
-[Evidence and precise next action](artifacts/runs/continuous-probe-control-20261020/RESULTS.md).
+Evidence and precise next action (local `artifacts/runs/continuous-probe-control-20261020/RESULTS.md`).
 
 ## Latest functionality: learned continuous candidate to robot
 
@@ -2097,7 +2101,7 @@ allfour returned0/no task success, with0sampledjoint violations. PC/neutral raw
 episodes match exactly. This verifies runnable inference, not useful robot skill,
 generalization, continuous safety or circadian advantage. All budgets are spent.
 [API, file tree, run/test/check commands](docs/learned-continuous-robot.md) ·
-[Executed evidence and remaining work](artifacts/runs/continuous-learned-robot-20261020/RESULTS.md).
+Executed evidence and remaining work (local `artifacts/runs/continuous-learned-robot-20261020/RESULTS.md`).
 
 ## Latest evidence: matched continuous appearance adaptation
 
@@ -2107,7 +2111,7 @@ match exactly in common report fields; active CPC has higher final error on both
 contexts. No circadian benefit, new physical task, generalization or robot skill
 is established. Learner/probe/runtime functionality is unchanged.
 [Usage and boundaries](docs/continuous-mlp-learnability.md) ·
-[All results, commands, costs and preserved failures](artifacts/runs/matched-continuous-lighting-20261020/RESULTS.md).
+All results, commands, costs and preserved failures (local `artifacts/runs/matched-continuous-lighting-20261020/RESULTS.md`).
 
 ## Latest functionality: frozen PC/CPC robot inference
 
@@ -2118,7 +2122,7 @@ pass on Windows/Linux, scoped statics and independent review pass. One untrained
 activeCPC native smoke completed50controls with0updates/0sampledjointviolations,
 but0return/no task success. This establishes the path, not learned robot skill.
 [API, structure and commands](docs/frozen-bc-robot-rollout.md) ·
-[All evidence and remaining work](artifacts/runs/continuous-pc-rollout-20261020/RESULTS.md).
+All evidence and remaining work (local `artifacts/runs/continuous-pc-rollout-20261020/RESULTS.md`).
 
 ## Latest functionality: opt-in probe fit and step direction
 
@@ -2129,7 +2133,7 @@ scoped statics and independent review pass. The sole budgeted synthetic example
 is saved: later TRAIN and held-out gains are negative for all four families;
 local uphill directions do not prove a cause or circadian advantage.
 [API, structure and commands](docs/continuous-fresh-task-probes.md) ·
-[Executed evidence and next action](artifacts/runs/continuous-probe-direction-20261020/RESULTS.md).
+Executed evidence and next action (local `artifacts/runs/continuous-probe-direction-20261020/RESULTS.md`).
 
 ## Latest functionality: isolated continuous fresh-task probes
 
@@ -2140,7 +2144,7 @@ for the fixed synthetic integration (28updates total). Windows306+51 and Linux35
 checks, scoped statics and independent review pass. Later fresh gains are negative
 for every family; the cause and scientific benefit remain open.
 [API, file tree and commands](docs/continuous-fresh-task-probes.md) ·
-[All results and preserved failures](artifacts/runs/continuous-isolated-probe-20261020/RESULTS.md).
+All results and preserved failures (local `artifacts/runs/continuous-isolated-probe-20261020/RESULTS.md`).
 
 ## Latest functionality: continuous BP/PC/CPC through the existing stream
 
@@ -2151,7 +2155,7 @@ four-family sequence (12updates total).306focused checks pass on each platform,
 scoped statics and independent acceptance. PC/neutral match exactly; active results
 are mixed, with no advantage claim. Reserved continuous probes remain open.
 [API, file tree and commands](docs/continuous-mlp-learnability.md) ·
-[Executed evidence](artifacts/runs/continuous-learnability-modes-20261020/RESULTS.md).
+Executed evidence (local `artifacts/runs/continuous-learnability-modes-20261020/RESULTS.md`).
 
 ## Latest functionality: matched continuous CPC modes
 
@@ -2162,7 +2166,7 @@ state, atomic updates and detached fork/restore. Run
 acceptance. Exact neutral equivalence and active arithmetic are verified; useful
 adaptation/retention/recovery and scientific advantage remain open.
 [API, file tree and commands](docs/continuous-cpc.md) ·
-[Evidence and next integration](artifacts/runs/continuous-cpc-bridge-20261020/RESULTS.md).
+Evidence and next integration (local `artifacts/runs/continuous-cpc-bridge-20261020/RESULTS.md`).
 
 ## Latest functionality: owned continuous PC learner
 
@@ -2172,7 +2176,7 @@ isolated snapshot/restore/fork. Run `python -m scripts.continuous_pc_learner_exa
 for one fixed two-row/four-action update.177focused checks/platform plus50final
 repair checks/platform and independent acceptance pass. Task benefit and matched
 continuous CPC remain open. [API and commands](docs/continuous-pc-learner.md) ·
-[Executed evidence](artifacts/runs/continuous-pc-learner-20261020/RESULTS.md).
+Executed evidence (local `artifacts/runs/continuous-pc-learner-20261020/RESULTS.md`).
 
 ## Latest functionality: bounded continuous PC latent inference
 
@@ -2181,7 +2185,7 @@ latent inference with exact stopping-work counters. Unsafe proposals retain the
 last accepted state; parameters and target-free deployment remain unchanged.
 127focused cases/platform and independent review pass. An owned parameter-learning
 adapter and scientific comparison are still open. [API and check commands](docs/continuous-pc-inference.md) ·
-[Executed evidence/costs](artifacts/runs/continuous-pc-inference-20261020/RESULTS.md).
+Executed evidence/costs (local `artifacts/runs/continuous-pc-inference-20261020/RESULTS.md`).
 
 ## Latest functionality: continuous PC task energy
 
@@ -2191,7 +2195,7 @@ Run `python -m scripts.continuous_pc_example` for the fixed two-row/four-action
 math example.65focused cases pass on Windows/Linux with no skips, plus scoped
 statics and independent review. Continuous inference/learning and scientific
 benefit remain open. [API, equations and check commands](docs/continuous-pc-energy.md) ·
-[Executed evidence and costs](artifacts/runs/continuous-pc-energy-20261020/RESULTS.md).
+Executed evidence and costs (local `artifacts/runs/continuous-pc-energy-20261020/RESULTS.md`).
 
 ## Latest functionality: joint telemetry in ordinary frozen rollouts
 
@@ -2200,7 +2204,7 @@ in the existing smoke CLI. Reports retain signed position deviations and paid wo
 validate raw qpos after cleanup, and withhold failed corrections. Defaults unchanged.
 363focused checks on both platforms and independent review pass; no new native or
 scientific benefit claim. [Usage](docs/joint-position-telemetry.md) ·
-[Checks, failures and next action](artifacts/runs/joint-rollout-integration-20261019/RESULTS.md).
+Checks, failures and next action (local `artifacts/runs/joint-rollout-integration-20261019/RESULTS.md`).
 
 ## Latest functionality: optional physical joint-position telemetry
 
@@ -2211,7 +2215,7 @@ owned reset-time limits, bounded storage; default behavior preserved.
 TRAIN17 teacher recorded30samples/0observed violations; this is not a broader
 safety or learner-performance claim. Full R4.5/release remain open.
 [Usage and limits](docs/joint-position-telemetry.md) ·
-[Evidence, failures and next action](artifacts/runs/joint-position-telemetry-20261019/RESULTS.md).
+Evidence, failures and next action (local `artifacts/runs/joint-position-telemetry-20261019/RESULTS.md`).
 
 ## Latest evidence: matched lighting updates trade B fit for A retention
 
@@ -2222,7 +2226,7 @@ receipts and costs are retained; no overall or circadian advantage is establishe
 **The one-thread gate was not verified inside WSL, so full protocol acceptance is
 withheld.** Both runs remain spent; explicit Linux environment forwarding was
 verified without models for future commands. No native success claim follows.
-[Results, limitations and next implementation](artifacts/runs/lighting-mlp-joint-20261019/RESULTS.md).
+Results, limitations and next implementation (local `artifacts/runs/lighting-mlp-joint-20261019/RESULTS.md`).
 
 ## Latest integration: saved lighting data in the learning stream
 
@@ -2234,7 +2238,7 @@ validation precedes fitting; existing MLP diagnostics and A-only options compose
 No learner or simulator ran in this increment. Next freeze the lighting treatment
 and equal-exposure A-only control jointly before fitting; no neural/CPC claim.
 [Usage, structure and tests](docs/pick-cube-lighting-context.md#saved-lighting-teachers-in-the-existing-stream) ·
-[results and limits](artifacts/runs/lighting-stream-input-20261019/RESULTS.md).
+results and limits (local `artifacts/runs/lighting-stream-input-20261019/RESULTS.md`).
 
 ## Latest integration: native lighting acquisition and A return
 
@@ -2246,7 +2250,7 @@ and on fresh default A. Warm lighting return0 -> private return1; A return1.
 This is same-task/same-seed memory evidence, with doubled prototype storage; no
 neural generalization or circadian advantage. Full R4.5 remains open.
 [Structure, tests and extension](docs/pick-cube-lighting-context.md#fixed-lighting-acquisition-and-a-return) ·
-[six outcomes, commands and costs](artifacts/runs/lighting-context-return-20261019/RESULTS.md).
+six outcomes, commands and costs (local `artifacts/runs/lighting-context-return-20261019/RESULTS.md`).
 
 ## Latest integration: lighting-aware teacher and frozen rollout
 
@@ -2257,7 +2261,7 @@ checks pass on Windows and Linux, with scoped statics and independent review.
 Actual frozen MLP and nearest-actor inference is verified on fake IO; no new native
 simulation or training ran. Lighting adaptation and broader R4.5 remain open.
 [API, flags and commands](docs/pick-cube-lighting-context.md#teacher-and-frozen-rollout-integration) ·
-[checks and limitations](artifacts/runs/lighting-context-interfaces-20261019/RESULTS.md).
+checks and limitations (local `artifacts/runs/lighting-context-interfaces-20261019/RESULTS.md`).
 
 ## Latest integration: verified native lighting context
 
@@ -2269,7 +2273,7 @@ One zero-control native check observed the exact ambient change and changed pixe
 a fresh default scene restored the original frame and features exactly. This
 verifies an input boundary; adaptation, task success and CPC benefit remain open.
 [API, file tree and check commands](docs/pick-cube-lighting-context.md) ·
-[actual frames, results and costs](artifacts/runs/pick-cube-lighting-context-20261019/RESULTS.md).
+actual frames, results and costs (local `artifacts/runs/pick-cube-lighting-context-20261019/RESULTS.md`).
 
 ## Latest integration: matched A-only update control
 
@@ -2283,7 +2287,7 @@ labels: warm acquisition tied, five other original metrics favored A-only.
 Treatment had slightly better gripper residuals; large errors remain in both.
 This is saved-trajectory evidence, with no new native/generalization/CPC claim.
 [Usage and check commands](docs/pick-cube-mass-context.md#matched-a-only-control) ·
-[complete results and limits](artifacts/runs/mass-a-only-control-20261019/RESULTS.md).
+complete results and limits (local `artifacts/runs/mass-a-only-control-20261019/RESULTS.md`).
 
 ## Latest integration: qualified mass input and MLP learning diagnostics
 
@@ -2296,7 +2300,7 @@ half-MSE fell on both contexts; A improved during B, with no observed forgetting
 This is saved-trajectory learning, not native skill/generalization/CPC advantage;
 large gripper errors remain. A matched A-only continuation is the next control.
 [Usage, tests, lint and type commands](docs/pick-cube-mass-context.md) ·
-[all checkpoints, six metrics and costs](artifacts/runs/mass-mlp-learnability-20261019/RESULTS.md).
+all checkpoints, six metrics and costs (local `artifacts/runs/mass-mlp-learnability-20261019/RESULTS.md`).
 
 ## Latest integration: mass acquisition and original-task return
 
@@ -2310,7 +2314,7 @@ This demonstrates stored-trajectory memory on one training seed, not neural
 learning, generalization or circadian advantage. The original prephysics launch
 failure is retained alongside the reviewed corrected run. Full R4.5 and release
 remain open. [Files, checks and safe next extension](docs/pick-cube-mass-context.md) ·
-[outcomes, exact commands and limitations](artifacts/runs/mass-context-return-legacy-20261019/RESULTS.md).
+outcomes, exact commands and limitations (local `artifacts/runs/mass-context-return-legacy-20261019/RESULTS.md`).
 
 ## Latest integration: mass-aware teacher and frozen rollout
 
@@ -2345,7 +2349,7 @@ frozen-visual nearest-policy results. Neural generalization remains open.
 Next: R4.5 bounded object-mass context and drift/return through existing ports;
 full research, committed serving and release gates remain open.
 [Implementation/tree/commands/limits](docs/public-vector-mixed-native.md) ·
-[results and scientific limits](artifacts/runs/public-vector-mixed-native-20261019/RESULTS.md).
+results and scientific limits (local `artifacts/runs/public-vector-mixed-native-20261019/RESULTS.md`).
 
 ## Latest learner result: slight mean gains with mixed-gripper tradeoffs
 
@@ -2409,7 +2413,7 @@ platforms; scoped statics and independent review pass. Full learner state stays
 unchanged. No neural/CPC/generalization benefit established; all negatives kept.
 
 [Composition, tree, developer commands and limits](docs/public-vector-mlp-native.md) ·
-[exact outcomes/costs/review](artifacts/runs/public-vector-mlp-native-20261019/RESULTS.md).
+exact outcomes/costs/review (local `artifacts/runs/public-vector-mlp-native-20261019/RESULTS.md`).
 
 ## Latest learner result: public21 input reduces cost, final errors worsen
 
@@ -2420,7 +2424,7 @@ A/B errors than unchanged RGB-MSE despite lower model computation; all tradeoffs
 and earlier negatives remain. Final parameters/momentum are saved for a later
 native check without retraining. No native/generalization/CPC benefit claimed.
 [API/tree/run/test commands](docs/public-vector-mlp-learnability.md) ·
-[all outcomes/costs/failure/review](artifacts/runs/public-vector-mlp-learnability-20261019/RESULTS.md).
+all outcomes/costs/failure/review (local `artifacts/runs/public-vector-mlp-learnability-20261019/RESULTS.md`).
 
 ## Latest native control: A-only public21 memory suffices locally
 
@@ -2433,7 +2437,7 @@ This limits the earlier RGB-adaptation interpretation; no neural/CPC/generalizat
 benefit follows. Prior failures remain. Next: existing MLP learnability runner
 with fixed public21 TRAIN inputs, separately frozen before any comparison.
 [Tree/API/commands/costs/limits](docs/public-vector-camera-control.md) ·
-[exact evidence/review](artifacts/runs/public-vector-native-20261019/RESULTS.md).
+exact evidence/review (local `artifacts/runs/public-vector-native-20261019/RESULTS.md`).
 
 ## Latest implementation: explicit public21 model input
 
@@ -2445,7 +2449,7 @@ including59 new cases per platform; statics and independent review pass.
 No native comparison or neural/CPC benefit is established. Next is a separately
 frozen A29-only nearest camera control; all prior negative results remain valid.
 [API/tree/commands/limits](docs/pick-cube-public-vectors.md) ·
-[exact evidence/review](artifacts/runs/public-vector-projection-20261019/RESULTS.md).
+exact evidence/review (local `artifacts/runs/public-vector-projection-20261019/RESULTS.md`).
 
 ## Latest native result: camera memory acquisition and original-context return
 
@@ -2457,7 +2461,7 @@ scoped statics and independent source/gate/actual review pass. Extra labels,
 memory, interactions and computation are charged; prior negatives retained.
 This known-task memory result does not establish generalization or CPC benefit.
 [Tree/API/commands/costs/next control](docs/camera-context-acquisition.md) ·
-[exact artifacts/review](artifacts/runs/camera-context-return-20261019/RESULTS.md).
+exact artifacts/review (local `artifacts/runs/camera-context-return-20261019/RESULTS.md`).
 
 ## Latest implementation: one explicit TRAIN camera context
 
@@ -2468,7 +2472,7 @@ binding and paid failures. Final690 scoped tests pass on each platform, includin
 90 new zero-SGD cases; statics and independent review pass. Actual camera frames,
 native drift adaptation and recurrence remain unexecuted; prior failures retained.
 [API/tree/run/test commands](docs/pick-cube-camera-context.md) ·
-[results/limits/next native protocol](artifacts/runs/camera-drift-context-20261019/RESULTS.md).
+results/limits/next native protocol (local `artifacts/runs/camera-drift-context-20261019/RESULTS.md`).
 
 ## Latest validation: RGB-range learner has no native success
 
@@ -2478,7 +2482,7 @@ with0 return/no success; all action-bound and full-state checks pass.100 new
 cases pass on each platform, scoped statics and independent review accept the
 negative result. No neural/generalization/circadian benefit claim. Production
 source is unchanged; original failures and offline tradeoffs remain preserved.
-[Commands, artifacts, costs and next implementation](artifacts/runs/rgb-range-native-20261019/RESULTS.md).
+Commands, artifacts, costs and next implementation (local `artifacts/runs/rgb-range-native-20261019/RESULTS.md`).
 Next: explicit bounded camera-drift context using existing native paths and the
 working simple nearest-memory control; full research/release requirements open.
 
@@ -2491,7 +2495,7 @@ One fixed offline arm lowers final mean action errors in both contexts, but
 Bforgetting and several axis errors worsen; wrong-sign grip errors remain.
 No native task/generalization/CPC benefit established. All previous negatives kept.
 [API/tree/run/test commands](docs/pick-cube-rgb-standardization.md) ·
-[all results/tradeoffs/costs/next action](artifacts/runs/rgb-range-normalization-20261019/RESULTS.md).
+all results/tradeoffs/costs/next action (local `artifacts/runs/rgb-range-normalization-20261019/RESULTS.md`).
 
 ## Latest implementation: private corrective learning; native result negative
 
@@ -2503,7 +2507,7 @@ pass. One fixed native case completes, but source and both updated task rollouts
 all return0 with no success. Changed controls/lower pre-update losses did not
 produce native benefit. No circadian/generalization/query-necessity claim.
 [API/tree/run/test commands](docs/continuous-corrective-adaptation.md) ·
-[negative result/costs/next action](artifacts/runs/corrective-adaptation-20261019/RESULTS.md).
+negative result/costs/next action (local `artifacts/runs/corrective-adaptation-20261019/RESULTS.md`).
 
 ## Latest implementation: provisional labels on student-visited TRAIN states
 
@@ -2514,7 +2518,7 @@ state checks. 80 new/exact351 Windows+351 Linux focused cases and scoped statics
 pass; independent review accepted the implementation. No new native episode or
 learning benefit was tested; off-reference labels are provisional.
 [API/tree/run/test commands](docs/pick-cube-corrections.md) ·
-[checks/failures/costs/next action](artifacts/runs/train-corrective-queries-20261019/RESULTS.md).
+checks/failures/costs/next action (local `artifacts/runs/train-corrective-queries-20261019/RESULTS.md`).
 
 ## Latest implementation: explicit existing objective; matched visual tradeoff
 
@@ -2525,7 +2529,7 @@ the accepted MSE control: final old-task error slightly improves, new-task error
 worsens and both forgetting costs increase. Wrong-sign gripper errors remain.
 No native/held-out run, overall repair or circadian benefit is established.
 [API/tree/run/test commands](docs/continuous-learnability-objective.md) ·
-[complete evidence/costs/next action](artifacts/runs/visual-mlp-binary-control-20261019/RESULTS.md).
+complete evidence/costs/next action (local `artifacts/runs/visual-mlp-binary-control-20261019/RESULTS.md`).
 
 ## Latest implementation: owned MLP result; native task failures preserved
 
@@ -2536,7 +2540,7 @@ then both TRAIN17/19 failed at50 controls with zero return and unchanged state.
 Action bounds pass; other physical constraints remain unmeasured. No native skill,
 generalization or CPC benefit claim; all earlier negatives retained.
 [API/tree/commands](docs/continuous-learnability-result.md) ·
-[full evidence/costs/next action](artifacts/runs/visual-mlp-native-20261019/RESULTS.md).
+full evidence/costs/next action (local `artifacts/runs/visual-mlp-native-20261019/RESULTS.md`).
 
 ## Latest implementation: fixed MLP learning and return
 
@@ -2547,7 +2551,7 @@ saved-visual-data run. Both contexts fit; learning B worsens A, and returning A
 recovers A while worsening B. No simulator, guard/probe/final access or circadian/
 generalization claim. Previous negative guards remain preserved.
 [API/tree/run/test commands](docs/continuous-mlp-learnability.md) ·
-[full endpoints, costs and handoff](artifacts/runs/visual-mlp-learnability-20261019/RESULTS.md).
+full endpoints, costs and handoff (local `artifacts/runs/visual-mlp-learnability-20261019/RESULTS.md`).
 
 ## Latest implementation: TRAIN-only learner conditioning
 
@@ -2558,7 +2562,7 @@ read-only visual A/B initialization reports hidden saturation 0.43%/76.93% under
 frozen A-only statistics. This flags conditioning, not trained learning failure
 or benefit. No updates/guard/probe/final reads; prior native rejection preserved.
 [API/tree/commands](docs/continuous-bc-conditioning.md) ·
-[exact checks, costs, failures and next action](artifacts/runs/continuous-bc-conditioning-20261019/RESULTS.md).
+exact checks, costs, failures and next action (local `artifacts/runs/continuous-bc-conditioning-20261019/RESULTS.md`).
 
 ## Latest native result: guard rejects larger nearest candidate
 
@@ -2568,7 +2572,7 @@ all three frozen performance gates. Serving remains unchanged; zero new
 training/publication/serving rollout.294cases perplatform/scoped statics and
 independent actual readback accepted. This is a preserved negative, not a
 circadian/generalization benefit. [API/tree/commands](docs/native-guard-promotion.md) ·
-[full evidence/costs/next action](artifacts/runs/native-guard-promotion-20261019/RESULTS.md).
+full evidence/costs/next action (local `artifacts/runs/native-guard-promotion-20261019/RESULTS.md`).
 
 ## Latest implementation: isolated guard-only teacher data
 
@@ -2578,7 +2582,7 @@ refuse guard data; TRAIN17/19 defaults and probe/final reservations remain.
 96new/676Windows/exact676Linux cases and scoped statics independently accepted.
 Native guard collection/publication remain unverified; no scientific benefit.
 [API/tree/commands](docs/guard-only-teacher.md) ·
-[evidence, preserved failures and next action](artifacts/runs/guard-only-teacher-20261019/RESULTS.md).
+evidence, preserved failures and next action (local `artifacts/runs/guard-only-teacher-20261019/RESULTS.md`).
 
 ## Latest implementation: actual promotable actor controls
 
@@ -2590,7 +2594,7 @@ controls. Mid-rollout bundle changes refuse and retain completed work.66new/
 Fake robot IO only: native publication still needs legitimately allocated,
 arrived/disjoint inner_guard data. No new native or scientific benefit claim;
 all earlier negative results remain. [API/tree/commands](docs/promotable-actor-robot-boundary.md) ·
-[evidence/limits/next action](artifacts/runs/promotable-actor-robot-boundary-20261019/RESULTS.md).
+evidence/limits/next action (local `artifacts/runs/promotable-actor-robot-boundary-20261019/RESULTS.md`).
 
 ## Latest native result: visual candidate acquisition and A return
 
@@ -2603,7 +2607,7 @@ permanent charge verified. Serving remains unchanged; no promotion occurred.
 readback pass. This demonstrates stored-memory candidate acquisition/retention,
 not neural generalization, domain drift or circadian benefit. Baseline failures
 and all prior negative results remain. [Tree/commands](docs/visual-context-acquisition.md) ·
-[evidence, costs and open requirements](artifacts/runs/visual-context-return-20261019/RESULTS.md).
+evidence, costs and open requirements (local `artifacts/runs/visual-context-return-20261019/RESULTS.md`).
 
 ## Latest runtime input: released visual TRAIN labels
 
@@ -2614,7 +2618,7 @@ No new runner or learner.72new/333Windows+333Linux checks and scoped statics pas
 one synthetic CLI replay verifies delayed private update and frozen serving.
 This does not establish real visual adaptation or circadian benefit.
 [API/tree/run/test/lint/types](docs/continuous-delayed-stream.md) ·
-[evidence, costs and open requirements](artifacts/runs/visual-delayed-stream-20261019/RESULTS.md).
+evidence, costs and open requirements (local `artifacts/runs/visual-delayed-stream-20261019/RESULTS.md`).
 
 ## Latest robot input: frozen public RGB features
 
@@ -2629,7 +2633,7 @@ reviewed software-rendered TRAIN17 teacher and frozen nearest reconstruction
 both succeed in29controls with identical transitions. This establishes one
 trajectory reconstruction, not visual generalization or circadian benefit.
 [API/tree/run/test/lint/types](docs/pick-cube-rgb-features.md) ·
-[evidence, costs, failures and open requirements](artifacts/runs/pick-cube-rgb-features-20261019/RESULTS.md).
+evidence, costs, failures and open requirements (local `artifacts/runs/pick-cube-rgb-features-20261019/RESULTS.md`).
 Full visual adaptation/domain recurrence and repository/release goals remain open.
 
 ## Latest robot boundary: actual stable serving actor
@@ -2640,7 +2644,7 @@ native state are guarded around predictions/commands/cleanup. Candidate updates
 remain isolated. Existing learner/default/clock routes remain available.
 
 [API/tree/run/test/lint/type commands](docs/stable-actor-robot-boundary.md) ·
-[432Windows/432Linux checks and independent review](artifacts/runs/stable-actor-robot-boundary-20261019/RESULTS.md).
+432Windows/432Linux checks and independent review (local `artifacts/runs/stable-actor-robot-boundary-20261019/RESULTS.md`).
 Verified with fake native IO; this new actor route has no real simulator run.
 Promotion/visual/generalization/research/release and full goal remain open.
 
@@ -2653,7 +2657,7 @@ no simulator, promotion or optimizer in this example. All30 savedB actor actions
 still differ from labels; candidate reconstruction does not imply native success.
 
 [API/tree/run/test/lint/type commands](docs/continuous-delayed-stream.md) ·
-[236 Windows +236 Linux checks and independently reviewed replay](artifacts/runs/continuous-delayed-stream-20261019/RESULTS.md).
+236 Windows +236 Linux checks and independently reviewed replay (local `artifacts/runs/continuous-delayed-stream-20261019/RESULTS.md`).
 Full repository/scientific/release requirements remain open.
 
 ## Latest local robot behavior: fixed TRAIN acquisition and return
@@ -2665,7 +2669,7 @@ B succeed and retained A success on a fresh reset. This is same-task stored-memo
 acquisition/retention, not generalization or CPC benefit. Full goal remains active.
 
 See [API, file tree and run/test/lint/type commands](docs/pick-cube-train-contexts.md)
-and [822 WSL/139 Windows checks, fixed protocol, costs and independent review](artifacts/runs/continuous-context-return-20261019/RESULTS.md).
+and 822 WSL/139 Windows checks, fixed protocol, costs and independent review (local `artifacts/runs/continuous-context-return-20261019/RESULTS.md`).
 No new experiment is authorized by replaying these documentation examples.
 
 ## Nearest BC reconstructs one TRAIN robot trajectory
@@ -2676,7 +2680,7 @@ one native case pass independent review:29steps/reward1, with all29transitions
 exactly matching the teacher. This is same-initial-state reconstruction with
 stored data; strongBC/generalization/adaptation remain open. All negative MLP
 results stay preserved. [API, module tree and costs](docs/nearest-continuous-bc.md)
-· [exact commands and independent evidence](artifacts/runs/continuous-nearest-bc-20261019/RESULTS.md).
+· exact commands and independent evidence (local `artifacts/runs/continuous-nearest-bc-20261019/RESULTS.md`).
 
 ## Optional binary-gripper BC loss
 
@@ -2686,7 +2690,7 @@ MSE preserved.604 scoped tests/statics and a fixed matched TRAIN study pass
 independent review. Common final MSE improves .019050→.018535, but grasp/align
 and all translation-axis errors worsen; wrong-sign grasp grip remains. No new
 native case or robot skill is established. [API/math/compatibility](docs/binary-gripper-bc.md)
-· [commands, negatives and next control](artifacts/runs/continuous-bc-binary-gripper-20261019/RESULTS.md).
+· commands, negatives and next control (local `artifacts/runs/continuous-bc-binary-gripper-20261019/RESULTS.md`).
 
 ## Clocked BC native execution: both task outcomes negative
 
@@ -2695,7 +2699,7 @@ state through the existing robot smoke.109 focused WSL cases, platform collectio
 checks, scoped statics and independent source/actual review pass. Both fixed
 TRAINseed17 cases reach50steps with zero reward and no success; the small offline
 fit improvement did not deliver task success. StrongBC/adaptation remain open.
-[Exact commands, bounded costs, failures and next learner action](artifacts/runs/continuous-bc-clock-20261019/NATIVE_RESULTS.md).
+Exact commands, bounded costs, failures and next learner action (local `artifacts/runs/continuous-bc-clock-20261019/NATIVE_RESULTS.md`).
 
 ## Optional public episode-step input
 
@@ -2705,7 +2709,7 @@ tests, scoped statics and independent review pass. In one fixed matched TRAIN
 study, final half-MSE is .018974zero versus .018162elapsed; initial and some
 stage/axis errors worsen. No clocked native rollout or useful robot skill is
 established. All prior negatives remain. [API, ownership and limits](docs/continuous-episode-clock.md)
-· [commands and complete evidence](artifacts/runs/continuous-bc-clock-20261019/RESULTS.md).
+· commands and complete evidence (local `artifacts/runs/continuous-bc-clock-20261019/RESULTS.md`).
 
 ## Fixed1024 TRAIN optimization evidence
 
@@ -2713,7 +2717,7 @@ Both BC policies completed the matched continuation with full state/history
 preserved and independent acceptance. Final TRAIN half-MSE .025183raw versus
 .016886standardized; standardizeddescend-stage error worsened. No new robot
 rollout was performed and earlier task negatives remain. Useful robot BC and
-adaptation are still open. [Exact curves, costs and next phase-input question](artifacts/runs/continuous-bc-1024-20261019/RESULTS.md).
+adaptation are still open. Exact curves, costs and next phase-input question (local `artifacts/runs/continuous-bc-1024-20261019/RESULTS.md`).
 
 ## Optional frozen TRAIN input standardization
 
@@ -2737,7 +2741,7 @@ The existing learner completed one frozen continuation at64/128/256 updates:
 TRAIN half-MSE .062273→.042838→.032012, with all losses and action diagnostics
 retained and independently accepted. No new simulator/probe work or production
 learner change. Better fit on one demonstration does not establish robot skill;
-prior failed probes remain. [Commands, costs and limitations](artifacts/runs/continuous-bc-train-continuation-20261019/RESULTS.md).
+prior failed probes remain. Commands, costs and limitations (local `artifacts/runs/continuous-bc-train-continuation-20261019/RESULTS.md`).
 
 ## TRAIN BC action diagnostics
 
@@ -2779,14 +2783,14 @@ WSL Ubuntu using CPU physics and a software Vulkan device. Real Panda FK/IK,
 BC skill, adaptation and full-lifetime process-tree memory remain unverified.
 Windows/OpenMP and initial Linux failures are preserved.
 [Runnable configuration and limits](docs/maniskill-continuous.md) ·
-[Commands and evidence](artifacts/runs/maniskill-wsl-cpu-20261019/RESULTS.md).
+Commands and evidence (local `artifacts/runs/maniskill-wsl-cpu-20261019/RESULTS.md`).
 
 ## Earlier Windows runtime finding: OpenMP conflict isolated
 
 The isolated dependency setup and207boundary/guard tests pass, but Panda CPU IK
 aborts on conflicting OpenMP runtimes. No new robot rollout or BC skill is claimed.
 Windows failures remain preserved; the next supported route is WSL CPU simulation.
-[Evidence and next action](artifacts/runs/maniskill-cpu-ik-20261019/RESULTS.md).
+Evidence and next action (local `artifacts/runs/maniskill-cpu-ik-20261019/RESULTS.md`).
 
 ## Earlier ManiSkill port milestone: boundary verified, Windows startup blocked
 
@@ -2880,7 +2884,7 @@ BP fits51/54 actions, S64PC/neutral42/54, and S2PC/neutral30/54. Both PC recipes
 remain non-exact; no CPC benefit is established. All1,526 comparisons and costs
 are independently checked; the original learner defaults remain unchanged.
 [Comparison and limitations](docs/reports/h32-relax64-matched-controls-20261019.md) ·
-[Commands and evidence](artifacts/runs/h32-relax64-matched-controls-20261018/RESULTS.md).
+Commands and evidence (local `artifacts/runs/h32-relax64-matched-controls-20261018/RESULTS.md`).
 
 ## Explicit H32 fixed64 learner control
 
@@ -2898,7 +2902,7 @@ original PC/neutral joint F16/A16.525 focused checks and one native PC case pass
 benchmark/probe outputs match accepted evidence. Both detached proposals descend
 locally, while the learning plateau remains unexplained. No CPC benefit claim.
 [Preview, scope and costs](docs/pc-update-diagnostics.md#explicit-h32-composition) ·
-[Observed results and independent review](artifacts/runs/h32-pc-train-diagnostics-20261018/RESULTS.md).
+Observed results and independent review (local `artifacts/runs/h32-pc-train-diagnostics-20261018/RESULTS.md`).
 
 ## Matched native exposure: eight fixed observations
 
@@ -2907,7 +2911,7 @@ active CPC observations. PC and neutral match exactly; source128 PC-family fits
 stay5/9 percue, and active endpoint CE is higher. BP fits more actions but old-A
 red stillfailsfullrecovery. All curves/costs/signs are retained; no CPC advantage.
 [Human tables and limits](docs/reports/matched-exposure-controls-20261018.md) ·
-[Commands,24savedchecks and independent review](artifacts/runs/matched-exposure-controls-20261018/RESULTS.md).
+Commands,24savedchecks and independent review (local `artifacts/runs/matched-exposure-controls-20261018/RESULTS.md`).
 
 ## F48 exposure control and BP tradeoff
 
@@ -2917,7 +2921,7 @@ original input bounds and isolation.785focused checks/scopedstatics/independent
 review pass. One BP pair shows better F fit with F-only exposure but higher A CE;
 neither route fully recovers old A-red. No gameplay/CPC benefit is established.
 [Run/preview and costs](docs/f48-exposure-control.md) ·
-[Comparison/evidence/remaining work](artifacts/runs/f48-exposure-control-20261018/RESULTS.md).
+Comparison/evidence/remaining work (local `artifacts/runs/f48-exposure-control-20261018/RESULTS.md`).
 
 ## H32 old-A rehearsal on isolated learners
 
@@ -2927,7 +2931,7 @@ joint/F16/A16 route for the four original methods. One BP native case verifies
 472 focused checks and independent review pass. A-red fit still fails full
 retention/recovery; this is extra training exposure, not a comparative win.
 [Run/preview and limits](docs/minigrid-probe-rehearsal.md#explicit-h32-composition) ·
-[Evidence and next control](artifacts/runs/wide-old-a-rehearsal-20261018/RESULTS.md).
+Evidence and next control (local `artifacts/runs/wide-old-a-rehearsal-20261018/RESULTS.md`).
 
 ## Matched H32 adaptation observations
 
@@ -2937,7 +2941,7 @@ has zero goal successes. BP's single F-red success disappears after A-return.
 All costs, cues and signed comparisons are retained; no circadian benefit or
 full retention/recovery is established. Existing code and BP evidence were reused.
 [Results and cost tables](docs/reports/deferred-h32-controls-20261018.md) ·
-[Commands,22saved-data checks and independent review](artifacts/runs/deferred-h32-controls-20261018/RESULTS.md).
+Commands,22saved-data checks and independent review (local `artifacts/runs/deferred-h32-controls-20261018/RESULTS.md`).
 
 ## Deferred games on actual learned H32 endpoints
 
@@ -2948,7 +2952,7 @@ statics and independent review pass. One actual BP case completes under original
 40s/endpoint and180s/body limits. Only one game succeeds; that F-red success is
 lost after A-return. No retention/recovery or circadian advantage is established.
 [Run/preview and guard scope](docs/wide-neural-probe-games.md#games-after-all-isolated-training) ·
-[Exact evidence, costs and remaining work](artifacts/runs/deferred-h32-games-20261018/RESULTS.md).
+Exact evidence, costs and remaining work (local `artifacts/runs/deferred-h32-games-20261018/RESULTS.md`).
 
 ## Exact large packet checks
 
@@ -2956,7 +2960,7 @@ Known-task packet guards now compare large native arrays bit for bit through
 views, avoiding a full feature byte temporary. All metadata, owner, mutation and
 callback checks remain;166 scoped tests and independent review pass. Timing is
 inconclusive and the native game study remains incomplete.
-[Commands, evidence and limits](artifacts/runs/h32-preservation-components-20261018/OUTER_RESULTS.md).
+Commands, evidence and limits (local `artifacts/runs/h32-preservation-components-20261018/OUTER_RESULTS.md`).
 
 ## Native endpoint cost diagnosis
 
@@ -3006,7 +3010,7 @@ independent review accepted runtime and a later cleanup-preview correction.
 All16 synthetic games failed with zero return. Useful adaptation and circadian
 benefit remain unproven. Default40/180 limits and their failed qualification remain.
 [Usage and costs](docs/wide-neural-probe-games.md),
-[exact checks, failures, metadata correction and review](artifacts/runs/extended-wide-probe-budget-20261018/RESULTS.md).
+exact checks, failures, metadata correction and review (local `artifacts/runs/extended-wide-probe-budget-20261018/RESULTS.md`).
 
 ## Earlier implementation milestones
 
@@ -3134,7 +3138,7 @@ three-update TRAIN copy before F collection and reports the additional costs.
 237 distinct scoped checks and independent review pass. This engineering result
 does not establish real-source retention, recovery or circadian benefit.
 [Usage and commands](docs/bp-realized-update.md),
-[results and costs](artifacts/runs/minigrid-bp-update-route-20261018/RESULTS.md).
+results and costs (local `artifacts/runs/minigrid-bp-update-route-20261018/RESULTS.md`).
 
 ## Realized BP TRAIN updates
 
@@ -3143,7 +3147,7 @@ changes on a detached B/A/A TRAIN cycle. The public saved-TRAIN example runs;
 105scoped checks and independent review qualify its correctness. It does not
 explain the historical warm BP result or establish acquired retention.
 [Usage, structure and commands](docs/bp-realized-update.md),
-[results, costs and preserved failures](artifacts/runs/bp-realized-update-20261018/RESULTS.md).
+results, costs and preserved failures (local `artifacts/runs/bp-realized-update-20261018/RESULTS.md`).
 
 ## Old-A rehearsal: working comparison, mixed learning results
 
@@ -3153,7 +3157,7 @@ rehearsal worsened both F learning and old-A fit; PC/neutral improved those fit
 measures and matched each other. Old A remained unacquired, so acquired retention,
 recovery and circadian benefit remain unproven.111scoped checks and independent
 review pass. [Usage/results/costs](docs/minigrid-rehearsal-comparison.md),
-[all curves, exact commands and preserved failures](artifacts/runs/old-a-rehearsal-comparison-20261018/RESULTS.md).
+all curves, exact commands and preserved failures (local `artifacts/runs/old-a-rehearsal-comparison-20261018/RESULTS.md`).
 
 ## Public MiniGrid old-A rehearsal
 
@@ -3163,7 +3167,7 @@ budgets and public exposure/storage/compute costs are preserved.323scoped checks
 a complete native BP CLI run and independent review pass. No comparative benefit
 or acquired retention/recovery is established; existing negative results remain.
 [Usage, structure and commands](docs/minigrid-probe-rehearsal.md),
-[observed checks and costs](artifacts/runs/minigrid-rehearsal-cli-20261018/RESULTS.md).
+observed checks and costs (local `artifacts/runs/minigrid-rehearsal-cli-20261018/RESULTS.md`).
 
 ## Isolated fresh-task replay and old-task return
 
@@ -3173,7 +3177,7 @@ A return on the same candidate. All four native methods pass;1,079scoped cases
 and static/independent checks qualify. No comparative learning benefit is claimed.
 The callable API is also exposed by the subsequent public pilot/CLI increment.
 [Usage, structure, costs and commands](docs/isolated-probe-rehearsal.md),
-[executed evidence and preserved failures](artifacts/runs/isolated-probe-rehearsal-20261018/RESULTS.md).
+executed evidence and preserved failures (local `artifacts/runs/isolated-probe-rehearsal-20261018/RESULTS.md`).
 
 ## Fixed public old-A TRAIN rehearsal
 
@@ -3183,7 +3187,7 @@ learners, separate replay charges and ordinary continuation.263scoped cases pass
 including24native updates216rows with source/actor isolation. This verifies replay
 functionality; comparative learning benefit remains untested.
 [Usage, costs and checks](docs/minigrid-fixed-rehearsal.md),
-[executed evidence](artifacts/runs/minigrid-fixed-train-rehearsal-20261018/RESULTS.md).
+executed evidence (local `artifacts/runs/minigrid-fixed-train-rehearsal-20261018/RESULTS.md`).
 
 ## Real cue-relative BP adaptation result
 
@@ -3193,7 +3197,7 @@ only partly restored on return. The preserved invariant control has larger F
 gain and smaller old-A loss. Neither encoding establishes acquired old-A
 retention; the original default remains. No production code changed this session.
 [Results, costs and limits](docs/cue-relative-bp-adaptation.md),
-[exact commands/evidence](artifacts/runs/cue-relative-bp-adaptation-20261018/RESULTS.md).
+exact commands/evidence (local `artifacts/runs/cue-relative-bp-adaptation-20261018/RESULTS.md`).
 
 ## Cue-relative public fresh-task probes
 
@@ -3204,7 +3208,7 @@ four disposable F/A-return cases and a complete BP public integration. These
 synthetic checks establish functionality, not scientific adaptation benefit.
 Prior fit failures and unproven retention/recovery/CPC advantage remain.
 [Usage and check commands](docs/cue-relative-probe.md),
-[executed evidence](artifacts/runs/cue-relative-probe-20261018/RESULTS.md).
+executed evidence (local `artifacts/runs/cue-relative-probe-20261018/RESULTS.md`).
 
 ## Cue-relative constructive TRAIN recipe
 
@@ -3214,7 +3218,7 @@ independent review pass. One frozen128-update TRAIN run reaches48/54rows versus
 the preserved control45/54, but neither fits any complete trace. Full fit remains
 unmet; this establishes no retention, recovery or circadian advantage.
 [Usage, boundaries and checks](docs/constructive-train-fit.md),
-[executed evidence](artifacts/runs/cue-relative-fit-20261018/RESULTS.md).
+executed evidence (local `artifacts/runs/cue-relative-fit-20261018/RESULTS.md`).
 
 ## Optional public cue-relative key encoding
 
@@ -3226,7 +3230,7 @@ mapping is not idempotent. Saved54TRAIN mapping checks pass without a model.
 Pilot/CLI registration and learning/retention/recovery evidence remain open;
 the earlier52/54fit failure and absence of a circadian advantage are unchanged.
 [API, boundaries and checks](docs/cue-relative-encoding.md),
-[executed evidence](artifacts/runs/cue-relative-encoding-20261018/RESULTS.md).
+executed evidence (local `artifacts/runs/cue-relative-encoding-20261018/RESULTS.md`).
 
 ## Selected TRAIN cue-turn gradients
 
@@ -3237,7 +3241,7 @@ pass. One qualified reconstruction preserves all fit probabilities and finds
 near-opposed final cue-turn gradients; fit remains52/54 with both A errors.
 This diagnostic does not establish their cause or an adaptation advantage.
 [Usage and scope](docs/cue-turn-gradients.md),
-[executed evidence](artifacts/runs/cue-turn-gradients-20261018/RESULTS.md).
+executed evidence (local `artifacts/runs/cue-turn-gradients-20261018/RESULTS.md`).
 
 ## Disposable TRAIN fit with a fixed work cap
 
@@ -3247,7 +3251,7 @@ TRAIN scoring under one budget.197scoped cases/statics/independent review pass.
 The frozen512case reaches52/54rows and4/6exact traces; both A cues still miss
 step2. Full acquisition and useful old-A adaptation remain unestablished.
 [Usage and costs](docs/constructive-train-fit.md),
-[executed negative result](artifacts/runs/constructive-train-fit-20261018/RESULTS.md).
+executed negative result (local `artifacts/runs/constructive-train-fit-20261018/RESULTS.md`).
 
 ## TRAIN input bounds and fit gaps
 
@@ -3258,7 +3262,7 @@ The reports preserve original metrics and expose signed row-accuracy/CE gaps.
 conflicts, but the saved weighted-PC checkpoint fits only31/54rows. This reports
 underfit; finite-network capacity and useful adaptation remain unestablished.
 [Usage, mathematics and costs](docs/train-fit-bounds.md),
-[executed evidence](artifacts/runs/train-fit-bounds-20261018/RESULTS.md).
+executed evidence (local `artifacts/runs/train-fit-bounds-20261018/RESULTS.md`).
 
 ## Matched weighted MiniGrid probe recipes
 
@@ -3269,7 +3273,7 @@ warm checkpoint and native cap; original benchmark/control defaults remain.
 The paired PC case found no stopping reduction; neutral-CPC timed out, leaving
 the two-method comparison incomplete. No learning or circadian advantage is established.
 [CLI usage](docs/categorical-bounded-inference.md#minigrid-f16-and-a16-probe-recipes),
-[correctness and paired study evidence](artifacts/runs/minigrid-bounded-probe-route-20261018/RESULTS.md).
+correctness and paired study evidence (local `artifacts/runs/minigrid-bounded-probe-route-20261018/RESULTS.md`).
 
 ## Isolated bounded fresh-task probes
 
@@ -3279,7 +3283,7 @@ reserved roles, native clocks, source isolation and separate native/publication
 costs are preserved.628scoped checks and independent review pass; scientific
 learning/retention/recovery benefit remains unestablished.
 [Usage and checks](docs/categorical-bounded-inference.md#isolated-reserved-task-probe),
-[evidence and limitations](artifacts/runs/categorical-bounded-probe-20261018/RESULTS.md).
+evidence and limitations (local `artifacts/runs/categorical-bounded-probe-20261018/RESULTS.md`).
 
 ## Bounded scheduled TRAIN streams
 
@@ -3289,7 +3293,7 @@ with owned stopping diagnostics and separate native/publication work receipts.
 ordinary pause/resume. Fixed formats remain intact. Managed capture and isolated
 probe composition still need separate qualification; no learning benefit claimed.
 [Usage and checks](docs/categorical-bounded-inference.md#scheduled-train-stream),
-[all evidence](artifacts/runs/categorical-bounded-stream-20261018/RESULTS.md).
+all evidence (local `artifacts/runs/categorical-bounded-stream-20261018/RESULTS.md`).
 
 ## Atomic bounded TRAIN updates
 
@@ -3298,7 +3302,7 @@ bounded inference and owned stopping/work diagnostics.96scoped tests/statics/
 independent review pass. Scheduled bounded stream binding is still unfinished;
 fixed controls and prior negative results are preserved.
 [Usage and checks](docs/categorical-bounded-inference.md#atomic-train-episode-api),
-[executed evidence](artifacts/runs/categorical-bounded-adapter-20261018/RESULTS.md).
+executed evidence (local `artifacts/runs/categorical-bounded-adapter-20261018/RESULTS.md`).
 
 ## Bounded categorical PC core
 
@@ -3307,7 +3311,7 @@ its last accepted latent state, with rejected work and finalization counted.
 87 scoped math/regression tests, statics and independent review pass. The atomic
 bounded learner adapter remains unfinished; fixed controls are unchanged.
 [API example and checks](docs/categorical-bounded-inference.md),
-[executed evidence and limits](artifacts/runs/categorical-bounded-inference-20261018/RESULTS.md).
+executed evidence and limits (local `artifacts/runs/categorical-bounded-inference-20261018/RESULTS.md`).
 
 ## Paid-report runtime improvement
 
@@ -3315,8 +3319,8 @@ The scalar report guard preserves its original corruption checks and is 31.2%
 faster on a fixed saved receipt;346 focused tests and scoped statics pass.
 Native validation still times out: five games complete, one censored, ten unrun.
 The next learner increment is optional bounded categorical PC inference, with
-fixed controls preserved. [Checks](artifacts/runs/paid-report-guard-20261018/RESULTS.md),
-[all outcomes and costs](artifacts/runs/minigrid-paid-guard-games-20261018/RESULTS.md).
+fixed controls preserved. Checks (local `artifacts/runs/paid-report-guard-20261018/RESULTS.md`),
+all outcomes and costs (local `artifacts/runs/minigrid-paid-guard-games-20261018/RESULTS.md`).
 
 ## Deferred count-game runtime result
 
@@ -3324,15 +3328,15 @@ Qualified boundary composition passes224 focused tests and scoped statics while
 preserving original clock, state and paid-history checks. A frozen native case
 completed its first four games, then timed out during the return readout: five
 complete games, one censored, ten unrun. Full completion remains open; this is
-no circadian advantage claim. [Code and checks](artifacts/runs/deferred-qualified-boundary-20261018/RESULTS.md),
-[all native outcomes and costs](artifacts/runs/minigrid-qualified-deferred-games-20261018/RESULTS.md).
+no circadian advantage claim. Code and checks (local `artifacts/runs/deferred-qualified-boundary-20261018/RESULTS.md`),
+all native outcomes and costs (local `artifacts/runs/minigrid-qualified-deferred-games-20261018/RESULTS.md`).
 
 ## Weighted S64 comparison result
 
 The two frozen PC/neutral cases each fit31/54 TRAIN rows and0/6 exact traces,
 versus35/54 for the existing ordinary S64 controls and48/54 for weighted BP.
 All results and costs are retained; useful adaptation or circadian benefit is
-not established. [Full results](artifacts/runs/weighted-relax64-study-20261018/RESULTS.md).
+not established. Full results (local `artifacts/runs/weighted-relax64-study-20261018/RESULTS.md`).
 
 ## Existing fixed64 weighted catalogue controls
 
@@ -3341,7 +3345,7 @@ existing S64 policies, native PC/neutral methods and ordinary isolated probes.
 Original S2/default recipes stay unchanged.280 scoped cases pass, including both
 full S64 routes and an S2 regression; this establishes implementation correctness.
 [Preview command and costs](docs/weighted-categorical-pc.md#existing-fixed64-weighted-catalogue-controls),
-[executed evidence](artifacts/runs/weighted-catalogue-relax64-20261018/RESULTS.md).
+executed evidence (local `artifacts/runs/weighted-catalogue-relax64-20261018/RESULTS.md`).
 
 ## Weighted PC mechanistic result
 
@@ -3349,7 +3353,7 @@ One frozen original-recipe reconstruction matches the earlier negative run
 exactly. Both0/128 detached updates reduce ordinary/weighted CE and fixed-latent
 energy, while the learner still fits only16/54 rows and0/6 complete traces.
 This local-descent observation establishes no useful adaptation or circadian
-advantage. [Results and costs](artifacts/runs/weighted-pc-mechanistic-20261018/RESULTS.md).
+advantage. Results and costs (local `artifacts/runs/weighted-pc-mechanistic-20261018/RESULTS.md`).
 
 ## Weighted PC checkpoint readouts
 
@@ -3360,7 +3364,7 @@ and measures the exact detached proposal with separate costs and original guards
 284 current scoped cases qualify via retained failure/repair and native gates;
 this is engineering correctness, not learned benefit.
 [Command and limits](docs/weighted-categorical-pc.md#public-weighted-checkpoint-diagnostics),
-[evidence](artifacts/runs/weighted-pc-public-diagnostics-20261018/RESULTS.md).
+evidence (local `artifacts/runs/weighted-pc-public-diagnostics-20261018/RESULTS.md`).
 
 ## Exact weighted PC update diagnostics
 
@@ -3369,7 +3373,7 @@ exact detached weighted proposal, ordinary/weighted CE, gradient/delta geometry
 and fixed-final-latent energy. It does not train the source. None keeps the original
 unweighted API.93 numerical cases/statics/independent review pass; public weighted
 checkpoint composition is now accepted above. [Usage](docs/weighted-categorical-pc.md#exact-weighted-update-diagnostics),
-[executed checks and costs](artifacts/runs/weighted-pc-update-diagnostics-20261018/RESULTS.md).
+executed checks and costs (local `artifacts/runs/weighted-pc-update-diagnostics-20261018/RESULTS.md`).
 
 ## Explicit weighted joint catalogue API/CLI
 
@@ -3379,8 +3383,8 @@ separate from online episode flags; probes stay ordinary unweighted and isolated
 247 scoped cases/statics/CLI/review pass. The fixed real-data comparison now
 executes, with mixed/negative outcomes and no complete acquisition or benefit claim.
 [Command and limits](docs/weighted-categorical-pc.md#public-joint-catalogue-apicli),
-[engineering evidence](artifacts/runs/weighted-catalogue-public-20261018/RESULTS.md),
-[real-data outcomes and interpretation correction](artifacts/runs/weighted-joint-study-20261018/RESULTS.md).
+engineering evidence (local `artifacts/runs/weighted-catalogue-public-20261018/RESULTS.md`),
+real-data outcomes and interpretation correction (local `artifacts/runs/weighted-joint-study-20261018/RESULTS.md`).
 
 ## Weighted catalogue streams
 
@@ -3389,7 +3393,7 @@ one owned TRAIN catalogue to the existing delayed stream for BP/PC/neutral. Exac
 arrays/labels, aggregate weights, fixed prefix limits and native publication guards
 are verified alongside original episode/recurrent behavior. Public joint weighting uses the separate option above; scientific comparisons
 have scoped evidence above; broader benefit remains open. [Usage](docs/weighted-categorical-pc.md#catalogue-binding-to-the-existing-sequential-stream),
-[executed checks and failures](artifacts/runs/weighted-catalogue-stream-20261018/RESULTS.md).
+executed checks and failures (local `artifacts/runs/weighted-catalogue-stream-20261018/RESULTS.md`).
 
 ## Weighted TRAIN catalogue update API
 
@@ -3398,7 +3402,7 @@ and54 independent rows with their original spans. It derives distinct fixed
 catalogue weights and stages one atomic BP/PC/neutral update; all-one native
 state/continuation parity and atomic refusals are verified. Public weighted joint
 streams use the separate option above. [Usage and limits](docs/weighted-categorical-pc.md#typed-weighted-train-catalogues),
-[checks and retained failures](artifacts/runs/weighted-catalogue-adapter-20261018/RESULTS.md).
+checks and retained failures (local `artifacts/runs/weighted-catalogue-adapter-20261018/RESULTS.md`).
 
 The [explicit weighted PC/neutral API/CLI](docs/weighted-categorical-pc.md#explicit-online-apicli-composition)
 now runs the existing online TRAIN stream with isolated ordinary unweighted
@@ -3429,7 +3433,7 @@ The existing joint runner now supports
 frozen128/6912 checkpoint, including fixed64 controls.221 distinct scoped cases
 and static checks qualify wiring/accounting. One frozen real PC64 readout matches
 all270 reference probabilities exactly, then fails both known A games:16forward
-inputs each,0return, truncation. [Results and costs](artifacts/runs/joint64-a-live-study-20261018/RESULTS.md).
+inputs each,0return, truncation. Results and costs (local `artifacts/runs/joint64-a-live-study-20261018/RESULTS.md`).
 Independent review accepts the negative result; useful neural adaptation remains open.
 
 The existing runner now supports separately named
@@ -3438,7 +3442,7 @@ isolated fresh-task/old-task/return updates and explicit inference costs.
 166 distinct scoped cases, static checks and independent review qualify runtime
 behavior. Two frozen real-data cases improve some fit measures but reach35/54
 TRAIN actions and0/6 exact traces; useful acquired-skill retention/recovery remains
-open. [Results, costs and qualifications](artifacts/runs/relax64-acquisition-study-20261018/RESULTS.md).
+open. Results, costs and qualifications (local `artifacts/runs/relax64-acquisition-study-20261018/RESULTS.md`).
 Original S2 defaults and all negative results are preserved; no circadian advantage.
 
 The existing joint MiniGrid route now supports optional
@@ -3446,7 +3450,7 @@ The existing joint MiniGrid route now supports optional
 169 scoped cases, static checks and independent review pass. One frozen TRAIN-only
 replay reproduces all270 old probability rows exactly and measures local descent
 with nonzero latent residual; exact acquisition remains0/6. It does not establish
-the failure's cause or benefit. [Results and costs](artifacts/runs/pc-realized-train-replay-20261018/RESULTS.md).
+the failure's cause or benefit. Results and costs (local `artifacts/runs/pc-realized-train-replay-20261018/RESULTS.md`).
 
 The [TRAIN-only realized PC readout](docs/pc-update-diagnostics.md) now reports
 latent residuals, native update alignment and counterfactual CE from owned PC or
@@ -3458,20 +3462,20 @@ The existing [MiniGrid learnability API/CLI](docs/joint-train-catalogue.md#publi
 now runs explicit joint54-row TRAIN updates and isolated fresh-task/old-task/return
 checks. Defaults and final-data isolation are preserved.85 distinct scoped cases
 qualify through composite gates; final lint/format/type checks and independent
-review pass. [Commands, retained failures and costs](artifacts/runs/joint-catalogue-route-20261018/RESULTS.md).
+review pass. Commands, retained failures and costs (local `artifacts/runs/joint-catalogue-route-20261018/RESULTS.md`).
 
 Four fixed local cases completed: BP45/54 TRAIN actions, PC/neutral/active30/54,
 all0/6 exact traces. Fresh-task fit improves, but acquired-skill retention and
 circadian benefit remain unestablished. The frozen probability-recomputation
 criterion is partial because probe DTOs omit probabilities; all spent cases and
-negative results are preserved. [Results and qualification](artifacts/runs/joint-catalogue-study-20261018/RESULTS.md).
+negative results are preserved. Results and qualification (local `artifacts/runs/joint-catalogue-study-20261018/RESULTS.md`).
 
 The [isolated linear TRAIN-fit CLI](docs/linear-train-fit.md) now fits one fixed
 disposable least-squares head without changing the online learners.145 focused
 tests, scoped lint/format/type checks and independent review pass. The sole frozen
 case gets52/54 actions and4/6 traces exact: a negative all-label fit result, not
 proof of inseparability or adaptation. All original failed/incomplete comparisons
-and spent budgets remain preserved. [Commands and evidence](artifacts/runs/linear-train-fit-20261018/RESULTS.md).
+and spent budgets remain preserved. Commands and evidence (local `artifacts/runs/linear-train-fit-20261018/RESULTS.md`).
 
 
 Optional [TRAIN action margins](docs/minigrid-learnability.md#train-action-probability-margins)
@@ -3479,16 +3483,16 @@ now report target-versus-competitor probability gaps from existing paid predicti
 with all rows/classes and separate costs.208 distinct scoped cases qualify through
 retained/repaired evidence; four native methods preserve state and scores with
 zero extra forwards. Saved BP results expose an action tradeoff, while all exact
-traces remain0. [Commands, failures and evidence](artifacts/runs/train-action-margins-20261018/RESULTS.md).
+traces remain0. Commands, failures and evidence (local `artifacts/runs/train-action-margins-20261018/RESULTS.md`).
 
-The [weighted BP schedule checker](artifacts/runs/weighted-schedule-witness-20261018/RESULTS.md)
+The weighted BP schedule checker (local `artifacts/runs/weighted-schedule-witness-20261018/RESULTS.md`)
 now avoids repeated observation serialization while retaining complete mutation
 and copy checks.205 scoped tests, lint/format/type checks and independent review
 pass. Fixed model-free timing shows89%lower metadata-check cost, with added bounded
 witness memory/setup cost. Full learner runtime and scientific benefit remain
 unestablished; the earlier incomplete comparison and all negatives are preserved.
 
-The [first fixed weighted/unweighted BP recurring-task attempt](artifacts/runs/matched-weighted-bp-20261018/RESULTS.md)
+The first fixed weighted/unweighted BP recurring-task attempt (local `artifacts/runs/matched-weighted-bp-20261018/RESULTS.md`)
 is incomplete: ordinary BP completes, weighted BP reaches its body cap after the
 first F probe and two A-return updates. Both retain zero exact TRAIN traces.
 Saved arithmetic/matchedness checks preserve the partial; no full comparison or
@@ -3500,16 +3504,16 @@ now runs the original TRAIN stream with distinct weighted receipts and ordinary
 isolated probes.153 scoped cases qualify through152 retained passes plus one
 corrected native case; lint/format/type checks pass.128 weighted updates and16
 unweighted probe updates execute on synthetic frames. Scientific benefit remains
-open. [Commands and failure](artifacts/runs/weighted-learnability-route-20261018/RESULTS.md).
+open. Commands and failure (local `artifacts/runs/weighted-learnability-route-20261018/RESULTS.md`).
 
 The [weighted BP episode and stream adapter](docs/weighted-feature-bp.md) now
 runs through the existing delayed-label runtime with a sealed TRAIN schedule,
 owned fork/restore and distinct objective receipts.129 focused tests, scoped
 lint/format/type checks and independent review qualify this integration. A small
 three-update native sequence passes; learning benefit remains unproven.
-[Evidence and failures](artifacts/runs/weighted-feature-stream-20261018/RESULTS.md).
+Evidence and failures (local `artifacts/runs/weighted-feature-stream-20261018/RESULTS.md`).
 
-One [frozen trained-PC diagnostic](artifacts/runs/minigrid-pc-prior-diagnostic-20261017/RESULTS.md)
+One frozen trained-PC diagnostic (local `artifacts/runs/minigrid-pc-prior-diagnostic-20261017/RESULTS.md`)
 now completes with measured RSS and isolated fresh-task probes. CE improves, but
 TRAIN argmax selects action2 everywhere after32 updates:5/9 accuracy and no exact
 traces. Both probes also fail exact acquisition. This validates the diagnostic;
@@ -3519,7 +3523,7 @@ The optional [bound prior-gradient diagnostic](docs/minigrid-learnability.md#bou
 now reads TRAIN-only prediction gradients for the existing BP/PC/neutral/active
 heads without updating them.123 focused checks and scoped lint/type checks pass;
 full state, costs and isolation are guarded. This does not establish learning
-benefit or circadian advantage. [Evidence](artifacts/runs/minigrid-prior-gradients-20261017/RESULTS.md).
+benefit or circadian advantage. Evidence (local `artifacts/runs/minigrid-prior-gradients-20261017/RESULTS.md`).
 
 The [finite-capacity FIFO control](docs/minigrid-action-memory.md#optional-finite-capacity-fifo-control)
 now runs on the existing recurring stream.117 focused checks/scoped statics and
@@ -3527,7 +3531,7 @@ independent source review pass. The single native case preserves all 128 updates
 and five count states, but is incomplete at180 s. A succeeds at32 and64; saved-state
 arithmetic verifies its counts are lost at96 and relearned 128. Later live return
 and full B/C acquisition remain unverified. No retry or circadian-benefit claim.
-[Commands, partial evidence and costs](artifacts/runs/minigrid-recurring-fifo-20261017/RESULTS.md).
+Commands, partial evidence and costs (local `artifacts/runs/minigrid-recurring-fifo-20261017/RESULTS.md`).
 
 The existing [MiniGrid count runner](docs/minigrid-action-memory.md#optional-invariant-recurring-task-control)
 now supports `--invariant-memory` on its A/B/C_train/A stream.242 focused tests,
@@ -3535,7 +3539,7 @@ scoped lint/type checks and independent source review pass; raw defaults remain.
 The single native case exhausted180s and lost its report at a late wrapper check:
 it is failed/spent, with unknown learner outcomes. A future-only reporting repair
 passes12model-free checks; no retry or scientific benefit is claimed.
-[Evidence and next action](artifacts/runs/minigrid-recurring-invariant-20261017/RESULTS.md).
+Evidence and next action (local `artifacts/runs/minigrid-recurring-invariant-20261017/RESULTS.md`).
 
 Optional [post-training A/F games](docs/minigrid-learnability.md#optional-post-training-af-endpoint-games)
 now capture four paid states during fixed training and use frozen count readers.
@@ -3544,7 +3548,7 @@ incomplete: the first exposed a repaired entry-clock ordering bug; the second
 completed three games before its20s deadline. Cold A blue/red failed; Fblue
 succeeded. Fred's closing refusal keeps its outcome censored. Full16-game,
 generalization and circadian-benefit claims remain open. Both failures are kept.
-[Results, costs and next action](artifacts/runs/minigrid-deferred-probe-games-repaired-20261017/RESULTS.md).
+Results, costs and next action (local `artifacts/runs/minigrid-deferred-probe-games-repaired-20261017/RESULTS.md`).
 
 The [bounded invariant exact-memory control](docs/minigrid-learnability.md#bounded-invariant-exact-memory-adaptation-control)
 now runs the fixed A128/F16/A16 assay through the existing CLI.110 focused tests,
@@ -3553,16 +3557,16 @@ and distinct F teacher traces exactly, preserves A during F, and keeps both fits
 on return, using at most36keys/87264logical table bytes. This is finite trace fit;
 live F/return validation was unfinished at that stage; the partial game results
 above retain that limitation. All neural failures
-remain preserved. [Results and costs](artifacts/runs/minigrid-memory-control-20261017/RESULTS.md).
+remain preserved. Results and costs (local `artifacts/runs/minigrid-memory-control-20261017/RESULTS.md`).
 
 The [known TRAIN A128 live readout](docs/minigrid-learnability.md#known-train-a128-live-games)
 now runs through the existing learnability CLI and frozen neural evaluator.
 158focused checks/scopedstatics/independent review pass. In the fixed BP case,
 red succeeds and blue fails:1/2knownTRAINgames, meanreturn−.253125. All preceding
-TRAIN/probe numerical evidence is unchanged. [Results, costs and next simpler
-control](artifacts/runs/minigrid-train-a-rollout-20261017/RESULTS.md).
+TRAIN/probe numerical evidence is unchanged. Results, costs and next simpler
+control (local `artifacts/runs/minigrid-train-a-rollout-20261017/RESULTS.md`).
 
-The [matched A128/F16/A16 native assay](artifacts/runs/minigrid-matched-a-only-execution-20261017/RESULTS.md)
+The matched A128/F16/A16 native assay (local `artifacts/runs/minigrid-matched-a-only-execution-20261017/RESULTS.md`)
 now completes for PC, neutral CPC and active CPC, with exact PC-neutral numerical
 parity and an accepted BP reference. All acquisition gates still fail; active CPC
 shows no benefit in this fixed case. Useful live task skill remains unproven.
@@ -3575,18 +3579,18 @@ lint/format/type checks pass. The original comparative native grant failed befor
 model work at a PID-file lock and produced no comparison. Its SPENT failure and
 bounded dummy-process repair check remain preserved. The separately frozen fresh
 execution is completed in the current result above.
-[Original failure evidence](artifacts/runs/minigrid-matched-a-only-20261017/RESULTS.md).
+Original failure evidence (local `artifacts/runs/minigrid-matched-a-only-20261017/RESULTS.md`).
 
 The [learnability CLI](docs/minigrid-learnability.md#explicit-existing-method-qualifications)
 now selects any existing bound neural head while preserving the PC alias/defaults.
 The fixed BP control reached77.8% TRAIN accuracy versus PC55.6%, but neither met
-exact-sequence acquisition gates. [Evidence and costs](artifacts/runs/minigrid-bp-qualification-20261017/RESULTS.md).
+exact-sequence acquisition gates. Evidence and costs (local `artifacts/runs/minigrid-bp-qualification-20261017/RESULTS.md`).
 Useful retention/recovery and circadian benefit remain unproven.
 
 The existing [TRAIN activation diagnostics](docs/native-activation-health.md#encoding-bound-train-health)
 now support encoding-bound neural checkpoints, including the canonical-PC route.
 Zero-update native math/isolation and guarded readout behavior pass focused checks.
-A [frozen trained-PC measurement](artifacts/runs/minigrid-pc-health-measurement-20261017/RESULTS.md)
+A frozen trained-PC measurement (local `artifacts/runs/minigrid-pc-health-measurement-20261017/RESULTS.md`)
 found zero dead/saturated prior activations under fixed cutoffs, while acquisition
 still failed. Useful adaptation remains unproven; previous spent evidence is preserved.
 
@@ -3594,7 +3598,7 @@ The [single canonical-PC qualification](docs/minigrid-learnability.md#single-can
 now runs the existing TRAIN stream and isolated fresh-task probes. Its frozen local
 case completed, but no task reached exact-sequence acquisition (trained accuracy
 55.6%, all forward predictions). Retention, recovery and circadian benefit remain
-unproven. [Results and costs](artifacts/runs/minigrid-pc-qualification-20261017/RESULTS.md).
+unproven. Results and costs (local `artifacts/runs/minigrid-pc-qualification-20261017/RESULTS.md`).
 
 The existing [learnability route](docs/minigrid-learnability.md#encoding-bound-public-history-route)
 now supports bound neural TRAIN-fit diagnostics and separately budgeted disposable
@@ -3614,7 +3618,7 @@ establishes no matched effect, retention, recovery, independent generalization
 or circadian benefit. The sole
 comparison exhausted its300s limit after all8arms trained; canonical evaluation
 is incomplete/SPENT, with no matched result or retry.
-[Observed costs and failure](artifacts/runs/minigrid-neural-representation-comparison-20261017/RESULTS.md).
+Observed costs and failure (local `artifacts/runs/minigrid-neural-representation-comparison-20261017/RESULTS.md`).
 
 
 The [explicit public encoding control](docs/minigrid-invariant-encoding.md) now has
@@ -3676,20 +3680,20 @@ The [memory capacity mode](docs/key-door-action-memory.md#isolated-e16-capacity-
 uses existing isolated probe helpers after benchmark training. Both initial and
 mature copies fit reserved E16 packets without changing the benchmark; the fixed
 64-key cap stays intact. This is deterministic reserved fit, not generalization.
-[Executed checks and costs](artifacts/runs/action-memory-probes-20261017/RESULTS.md).
+Executed checks and costs (local `artifacts/runs/action-memory-probes-20261017/RESULTS.md`).
 
 The [bounded supervised memory control](docs/key-door-action-memory.md) uses the
 existing stream and live runner with exact public observation/action counts.
 Its fixed local case learns known TRAIN rooms, retains A through B/C and succeeds
 when A returns. Eight count-storage updates are not SGD; capacity and computation
-differ from neural controls. [Checks, costs and limits](artifacts/runs/bounded-action-memory-20261017/RESULTS.md).
+differ from neural controls. Checks, costs and limits (local `artifacts/runs/bounded-action-memory-20261017/RESULTS.md`).
 
 The [closed-loop history scenario](docs/key-door-public-history.md#closed-loop-train-layout-history)
 uses fresh public history and frozen native state per episode for the same four
 learners. It reports actual actions, returns, timeouts and partial costs through
 the existing episode runner. The native case completes but all120readouts stop
 on illegal actions with zero successes; useful acquisition remains unproved.
-[Commands, checks and outcomes](artifacts/runs/matched-history-live-20261017/RESULTS.md).
+Commands, checks and outcomes (local `artifacts/runs/matched-history-live-20261017/RESULTS.md`).
 
 The [matched history capacity scenario](docs/key-door-public-history.md#matched-fresh-task-capacity)
 adds isolated reserved E16 probes at genuine initial/end checkpoints of the same
@@ -3697,28 +3701,28 @@ four BP/PC/neutral CPC/active CPC learners. It reuses the existing stream/probe
 helpers, keeps separate charges and constructs no final data.
 All252focused checks and the one native case pass. Probe endpoints reach50%
 by predicting only the majority action; useful skill and CPC benefit remain unproved.
-[Protocol, executed checks and limitations](artifacts/runs/matched-history-probes-20261017/RESULTS.md).
+Protocol, executed checks and limitations (local `artifacts/runs/matched-history-probes-20261017/RESULTS.md`).
 
 The [matched public-history route](docs/key-door-public-history.md) gives existing
 BP/PC/neutral CPC/active CPC learners identical causal initial+current inputs
 through the existing TRAIN stream. All159focused checks and the one fixed native
 qualification pass; PC-neutral parity is exact. Eight updates produce no complete
 TRAIN sequence, so useful adaptation and circadian benefit remain unproved.
-[Executed checks, raw curves and costs](artifacts/runs/matched-public-history-20261017/RESULTS.md).
+Executed checks, raw curves and costs (local `artifacts/runs/matched-public-history-20261017/RESULTS.md`).
 
 The [quota learning-capacity route](docs/key-door-quota-probes.md) runs disposable
 E16 probes at genuine initial/end checkpoints, with separate charges and no final
 evaluation. The fixed native case completes: end-checkpoint E teacher-forced
 accuracy improves25%→62.5% while the original benchmark history stays unchanged.
 This is incomplete supervised fit; retention/recovery and circadian benefit remain
-unproved. [Checks, raw curves, failures and costs](artifacts/runs/quota-fresh-task-probes-20261017/RESULTS.md).
+unproved. Checks, raw curves, failures and costs (local `artifacts/runs/quota-fresh-task-probes-20261017/RESULTS.md`).
 
 The existing exact state comparator now avoids repeated Tensor/dataclass
 inspection for builtin records while still checking every value. All 354 combined
 checks pass. The local saved-record median falls from 18.7 ms to 10.4 ms; the full
 native qualifier still hits its original 240-second limit. Frozen readout finishes,
 reward readout remains partial, and useful joint adaptation is unproved.
-[Executed checks, costs and preserved failures](artifacts/runs/r43-exact-comparison-20261017/RESULTS.md).
+Executed checks, costs and preserved failures (local `artifacts/runs/r43-exact-comparison-20261017/RESULTS.md`).
 
 The [fixed TRAIN-prefix quota route](docs/acquired-quota-prefix.md) connects
 native recurrent demonstration training to mapped reward continuation. It checks
@@ -3731,7 +3735,7 @@ It pairs each trained recurrent policy with a frozen recurrent nonlearning polic
 each collecting its own96physical steps. Reports retain physical-stage curves,
 all failures and actual unequal computation costs. This does not supply trained
 BP/PC/CPC baselines or establish useful adaptation or circadian benefit.
-[Checks and experimental evidence](artifacts/runs/r43-repeated-reward-control-20261017/RESULTS.md).
+Checks and experimental evidence (local `artifacts/runs/r43-repeated-reward-control-20261017/RESULTS.md`).
 
 The [game quota runner has an explicit frozen recurrent control](docs/key-door-action-remapping.md#frozen-recurrent-nonlearning-control).
 It collects its own96physical steps with no optimizer updates, then evaluates
@@ -3741,7 +3745,7 @@ useful adaptation remain open requirements.
 428combined checks and61closing checks pass. The saved native report completes
 96steps with zero updates, but its parent launcher-exit check failed; that
 qualification remains failed/spent. All40live evaluations fail to reach the goal.
-[Evidence, failures and costs](artifacts/runs/r43-frozen-recurrent-control-20261017/RESULTS.md).
+Evidence, failures and costs (local `artifacts/runs/r43-frozen-recurrent-control-20261017/RESULTS.md`).
 
 The [existing game quota runner accepts explicit environment instances](docs/key-door-action-remapping.md#explicit-environment-instances):
 declare separate training and final-only catalogue indices while retaining learner
@@ -3753,14 +3757,14 @@ The [game runner can now fill shared physical-interaction quotas](docs/key-door-
 across fresh episodes.193focused checks and one reviewed native case pass:
 exactly96training steps, nine optimizer updates. All10B evaluations still time
 out; learned mapping and circadian benefit remain unproved.
-[Commands, trajectories and costs](artifacts/runs/r43-interaction-quota-20261017/RESULTS.md).
+Commands, trajectories and costs (local `artifacts/runs/r43-interaction-quota-20261017/RESULTS.md`).
 
 The [existing game/reward runner now supports explicit action remapping](docs/key-door-action-remapping.md).
 Only B's controls change; spatial observations keep their meaning.521focused
 checks and one reviewed eight-update engineering case pass. All greedy B readouts
 time out; the A/C outcomes include successes and wrong-key failures. These results
 do not establish learned remapping or a circadian advantage.
-[Full trajectories, costs and failures](artifacts/runs/r43-action-remapping-20261017/RESULTS.md).
+Full trajectories, costs and failures (local `artifacts/runs/r43-action-remapping-20261017/RESULTS.md`).
 
 The shared offline inspector compares saved coherent streams across all eight
 BP/PC/neutral-CPC/active-CPC arms. It shows A/B curves, signed old/new/return
@@ -3774,15 +3778,15 @@ The [existing rehearsal CLI now runs a fixed independent-data replay-removal fam
 all four methods, replay present/absent, original initialization and fixed fresh
 data.276focused checks and one reviewed192-update case pass. The original R2.8
 bounded study is accepted with an **unresolved bundle finding**: no equivalence
-or circadian advantage. [All outcomes, failures and costs](artifacts/runs/r28-removal-confirmation-20261017/RESULTS.md).
+or circadian advantage. All outcomes, failures and costs (local `artifacts/runs/r28-removal-confirmation-20261017/RESULTS.md`).
 
 The [rehearsal CLI now has an explicit no-replay control](docs/stream-rehearsal.md#explicit-no-replay-control).
 It removes replay allocations and updates while preserving delayed wake training
 and optional isolated C probes. 222 focused checks and 13 describe-only previews
 pass. Existing native evidence is reused within scope; no new native run or
-circadian advantage is claimed. [Results and limitations](artifacts/runs/r28-no-replay-control-20261017/RESULTS.md).
+circadian advantage is claimed. Results and limitations (local `artifacts/runs/r28-no-replay-control-20261017/RESULTS.md`).
 
-An [isolated C-task assay now reuses saved inversion checkpoints](artifacts/runs/r21-saved-inversion-probes-20261017/RESULTS.md)
+An isolated C-task assay now reuses saved inversion checkpoints (local `artifacts/runs/r21-saved-inversion-probes-20261017/RESULTS.md`)
 without repeating benchmark training.55restoration checks and one reviewed
 64-update probe run pass. All methods reduce C BCE slightly, with mixed accuracy;
 active CPC does not improve the gains. Benchmark B recovery remains censored.
@@ -3793,21 +3797,21 @@ through `--contrast-inversion --monitoring --heldout`. The original R4.6 bounded
 engineering criteria are accepted:279checks and one reviewed seven-case run.
 All B prearrival accuracy remained0 and recovery was censored; partial replay
 readout gains disappeared on return. No circadian advantage is established.
-[Results, costs and limitations](artifacts/runs/r46-contrast-inversion-20261017/RESULTS.md).
+Results, costs and limitations (local `artifacts/runs/r46-contrast-inversion-20261017/RESULTS.md`).
 
 The [shift pilot can measure isolated learning after replay](docs/shift-signals.md#isolated-learnability-after-replay)
 with `--calibrated --incidents --incident-replay --learnability`. Probe updates
 stay separate from benchmark training. Saved results show positive BP fresh-task
 gains and negative warm PC/CPC endpoints. Corrected source and offline checks are
 accepted; the original run failed an incorrect snapshot-size parity gate and
-remains marked incomplete. [Evidence](artifacts/runs/r21-incident-learnability-20261017/RESULTS.md).
+remains marked incomplete. Evidence (local `artifacts/runs/r21-incident-learnability-20261017/RESULTS.md`).
 
 The [shift pilot offers incident replay](docs/shift-signals.md#optional-incident-replay)
 with `--calibrated --incidents --incident-replay`. Its fixed stationary/recurring
 cases expose false-trigger costs and the tradeoff between learning B and retaining
 A. The 386 focused checks pass; all eight native cases finished, but the wrapper's tensor export
 failed, so native qualification remains incomplete. No circadian advantage is
-established. [Evidence and failure](artifacts/runs/r27-shift-incident-feedback-20261017/RESULTS.md).
+established. Evidence and failure (local `artifacts/runs/r27-shift-incident-feedback-20261017/RESULTS.md`).
 
 The [sensor CLI has a stationary monitoring control](docs/sensor-drift-demo.md#stationary-monitoring-control):
 `python -m scripts.run_sensor_drift_demo --describe --stationary --monitoring`.
@@ -3819,7 +3823,7 @@ through `--replay --monitoring --incident-replay`. An arrived feature onset can
 admit one later replay boundary; clears, continuation, paid failures and pause
 state are explicit.437focused checks/scoped statics/26old descriptor matches and
 one independently reviewed16SGD52row case pass. Allaccuracy1/no deficit; no
-recovery or circadian advantage. [Resource observation limitation](artifacts/runs/r27-incident-replay-20261017/RESOURCE_NOTE.md).
+recovery or circadian advantage. Resource observation limitation (local `artifacts/runs/r27-incident-replay-20261017/RESOURCE_NOTE.md`).
 
 The [offline inspector also opens stationary sensor controls](docs/key-door-inspector.md#stationary-sensor-controls),
 with explicit absent phases, null recovery, partial costs and source pointers.
@@ -3838,7 +3842,7 @@ with `--heldout`, after all training and requested probes finish. All 13 checkpo
 signed retention metrics and partial failure costs are retained. 375 focused
 checks, scoped statics and six independently reviewed native cases pass. All
 heldout accuracies remain 100%; no forgetting deficit, recovery or CPC advantage
-is established. [Exact evidence and costs](artifacts/runs/r46-sensor-heldout-20261017/RESULTS.md).
+is established. Exact evidence and costs (local `artifacts/runs/r46-sensor-heldout-20261017/RESULTS.md`).
 
 The [sensor demo now offers isolated fresh-task probes](docs/sensor-drift-demo.md#isolated-fresh-task-probes-and-activation-health)
 with `--learnability`. Existing probes and activation diagnostics observe fixed
@@ -3919,7 +3923,7 @@ failure costs.196focused plus4native qualification cases pass, with scoped stati
 checks. This establishes the component boundary; new-task/retention/recovery
 measurements and broader release gates remain open.
 
-The [endpoint-first paired measurement](artifacts/runs/r21-paired-endpoint-first-20261017/RESULTS.md)
+The endpoint-first paired measurement (local `artifacts/runs/r21-paired-endpoint-first-20261017/RESULTS.md`)
 observed one of two native goals and failed joint acquisition. The original
 control matched goals/returns and had a larger CE gain in this fixed case.
 Endpoint evidence is validated; the full five-readout run remains incomplete.
@@ -3930,13 +3934,13 @@ step/episode/row clocks. The explicit TRAIN stream/raw/live integration passes
 scoped checks. Preview the row-matched acquisition protocol with
 `python -m scripts.run_minigrid_paired_bc_smoke --describe`; execution is separately
 budgeted. Useful acquisition and broader scientific claims remain open.
-The [first recorded case](artifacts/runs/r21-paired-acquisition-20261017/RESULTS.md)
+The first recorded case (local `artifacts/runs/r21-paired-acquisition-20261017/RESULTS.md`)
 completed64updates but exhausted its diagnostic budget before endpoint readouts;
 acquisition is inconclusive. Its failed allowance is spent.
 Measured identity-comparison overhead has since been reduced with125focused
-cases passing; [the fake-route profile](artifacts/runs/r21-paired-readout-cost-20261017/RESULTS.md)
+cases passing; the fake-route profile (local `artifacts/runs/r21-paired-readout-cost-20261017/RESULTS.md`)
 does not establish native acquisition or completion within the readout limit.
-The [separately reviewed optimized native case](artifacts/runs/r21-paired-acquisition-optimized-20261017/RESULTS.md)
+The separately reviewed optimized native case (local `artifacts/runs/r21-paired-acquisition-optimized-20261017/RESULTS.md`)
 also exhausted20seconds before the endpoint. Both failures and their costs are
 retained; acquisition remains inconclusive.
 The explicit `--endpoint-first --describe` option previews fixed endpoint-first
@@ -4178,7 +4182,7 @@ from each released train episode. Original mean-CE/reward behavior and snapshot
 formats remain unchanged.147 focused cases plus24 native math/state/runtime cases
 pass scoped checks/review. The first native launch remains unknown with its full
 allowance reserved; the observed recovery is preserved separately. No learning
-benefit has been measured. [Commands, failures and costs](artifacts/runs/r42-weighted-demonstration-20261016/RESULTS.md).
+benefit has been measured. Commands, failures and costs (local `artifacts/runs/r42-weighted-demonstration-20261016/RESULTS.md`).
 
 [Key/door learnability diagnostics](docs/key-door-learnability.md) now run with
 `--scenario torch-key-door-learnability --probe-decision-diagnostics` (`--describe`
@@ -4194,7 +4198,7 @@ support, confusion, per-class metrics and ordered row/episode decisions from
 existing predictions. Defaults and native work stay unchanged.155 focused cases
 and one native equivalence check pass scoped lint/format/types and independent
 review. This establishes reporting correctness; useful adaptation remains open.
-[Commands and costs](artifacts/runs/r21-probe-decision-diagnostics-20261016/RESULTS.md).
+Commands and costs (local `artifacts/runs/r21-probe-decision-diagnostics-20261016/RESULTS.md`).
 
 [Matched warm-start control](docs/warm-start-control.md) now runs with
 `--scenario torch-key-door-warm-start-control` (`--describe` previews it). The
@@ -4211,7 +4215,7 @@ Typed packets share one native optimizer and one original runtime budget.
 exact owned continuation. Sampled rewards remain zero, and carried BC momentum
 moves weights. Its sixteen-update arm is now measured in the matched comparison
 above; useful learning remains unproven. Reserved per-decision/class diagnostics
-are available through the API above. [Phase engineering commands and costs](artifacts/runs/r42-demonstration-reward-phase-20261016/RESULTS.md).
+are available through the API above. Phase engineering commands and costs (local `artifacts/runs/r42-demonstration-reward-phase-20261016/RESULTS.md`).
 
 [Separate recurrent RL](docs/recurrent-rl-key-door.md) now runs through the existing
 runtime with `--scenario torch-key-door-rl`; `--describe` previews its protocol.
