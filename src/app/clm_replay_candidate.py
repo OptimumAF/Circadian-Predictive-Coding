@@ -107,6 +107,8 @@ def _history(history, source, policy, source_version, current_policy, at):
     _exact(source.policy, CLMHeadPolicy)
     if type(source.completed_updates) is not int or type(source.training_examples) is not int:
         raise ValueError("original replay source counts must be native integers")
+    if source.completed_updates > source.policy.max_updates:
+        raise ValueError("original replay source exceeds update schedule")
     original_rows = 0
     origins, keys = [], set()
     events: set[str] = set()
