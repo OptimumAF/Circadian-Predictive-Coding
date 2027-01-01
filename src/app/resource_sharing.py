@@ -126,6 +126,22 @@ class ServingPriorityGate:
             limits, 0, False, True, self._admitted, tuple(sorted(self._deferrals.items()))
         )
 
+    def _copy_paused_gate(
+        self, expected: SharingSnapshot, resource_available: Callable[[], bool]
+    ) -> "ServingPriorityGate":
+        """Build an unpublished gate only if the original paid pause still matches."""
+        with lease_payload_lock(self._gate, "paused sharing replacement"):
+            current = self._observe_paused_locked()
+            if self._resource is not resource_available or current != expected:
+                raise ValueError("original resource probe or paused sharing history changed")
+            # The fresh mutex and idle fields come from construction. A reservation
+            # remains paid even if its original learner never completed an update.
+            fresh = ServingPriorityGate(current.limits, resource_available=resource_available)
+            fresh._paused = True
+            fresh._admitted = current.admitted_updates
+            fresh._deferrals = dict(current.deferrals)
+            return fresh
+
     def pause(self) -> None:
         with self._gate:
             self._paused = True

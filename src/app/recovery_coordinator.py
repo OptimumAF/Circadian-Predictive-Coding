@@ -278,10 +278,21 @@ class RecoveryCoordinator:
             self._check()
             return value
 
-    def handoff(self, replacement: RecoveryRegistration, owner_id: str) -> None:
+    def handoff(
+        self,
+        replacement: RecoveryRegistration,
+        owner_id: str,
+        *,
+        expected: AuthorityRecord | None = None,
+    ) -> None:
+        """Optionally bind the exact independently acknowledged predecessor."""
         with self._exclusive():
             if not any(replacement is probe for probe in self._owned):
                 self._owned.append(replacement)
+            if expected is not None:
+                validate_authority_record(expected)
+                if expected != self._current:
+                    raise ValueError("handoff differs from the acknowledged predecessor")
             validate_process_identity(replacement.identity)
             if (
                 replacement.identity in (self._current.anchor, self._current.worker)
