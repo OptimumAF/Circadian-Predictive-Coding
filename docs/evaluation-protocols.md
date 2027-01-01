@@ -782,7 +782,7 @@ These markers alone cannot establish that the cache is intact.
 
 #### Prospective CIFAR-100 memory review
 
-The [v3 contract](../src/app/cifar100_memory_contract.py) checks a proposed
+The [v3 contract](../src/adapters/cifar100_memory_contract.py) checks a proposed
 memory scope offline. It cannot start a study or publish a result. The
 synthetic v1 and local CIFAR-10 v2 routes still reject CIFAR-100, including a
 previously saved request. The comparison would use 100 classes and one frozen

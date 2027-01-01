@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from src.app import cifar100_memory_contract as prospective
+from src.adapters import cifar100_memory_contract as prospective
 from src.app import isolated_head_memory as isolated
 from src.app import matched_head_benchmark as matched
 from src.app import matched_head_tuning as tuning
