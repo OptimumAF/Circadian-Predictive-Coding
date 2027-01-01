@@ -389,18 +389,24 @@ clocks, and returns unscored models plus per-method applied-work records.
 It does not open final tests, tune a policy, or checkpoint (ADR-0107).
 
 `continual_matched_replay_outcomes.py` takes one fixed all-policy/seed
-manifest, trains through the v9 runner, validates every unscored trace
-against newly derived train-only schedules, and releases all matched A/B
-final roles before scoring any model. It returns every seed's existing
+manifest, trains through the v9 runner and validates every unscored trace
+against newly derived train-only schedules. Its shared release operation
+takes one audited group of trials in policy and seed order. For each trial
+it passes the original phase A then phase B handles to
+[the role provider](../../src/infra/continual_roles.py) and returns the
+paired roles in that order. Each caller owns its audit and checks all
+returned identities before scoring. V9 returns every seed's existing
 continual-shift metrics, per-method applied replay work, and policy
 aggregates. It does not perform file IO, tune settings, or select a
 winner (ADR-0108).
 
 `continual_replay_side_effect_ablation.py` binds historical and opt-in
-wake-only replay to the same two v9 retention schedules. It verifies each
-unscored train-only trace, equal applied boundaries, and unchanged PC and
-backprop states before releasing any final role. It scores all eight
-policy/seed combinations with the existing metrics and returns every
+wake-only replay to the same two v9 retention schedules. It verifies all
+eight unscored traces, equal applied boundaries and unchanged PC and
+backprop states before calling the shared operation for either group.
+It compares final roles across side effects and retention policies before
+scoring any model. [Release checks](../../tests/test_replay_side_effect_ablation.py)
+exercise both entry points with opaque phase handles. V10 returns every
 outcome. It does not choose a policy, checkpoint, or write files; the
 bounded `scripts` adapter writes local JSON (ADR-0109).
 

@@ -5253,10 +5253,13 @@ one vision dataset). Counts include guarded and type-only statements.
 The [v12 training and v8 replay paths](docs/modules/app.md) removed three
 annotation imports. The v12, v13 and v14 scoring helpers removed another
 three. Moving the v13 wake stream and v14 identity check behind the
-development contract leaves 36 direct imports across 31 app modules. Of
-these, 18 supply phase role annotations and 18 supply runtime values. The
-v13 planner still constructs concrete batches. The v14 verifier has no
-remaining direct infrastructure import. Core has no direct import of app,
+development contract removed two more. The v10 replay comparison now uses
+the [v9 matched release operation](docs/modules/app.md) after its work audit.
+That removes one runtime import and leaves 35 direct imports across 30 app
+modules. Of these, 18 supply phase role annotations and 17 supply runtime
+values. The v13 planner still constructs concrete batches. The v14 verifier
+and v10 comparison have no direct infrastructure imports. V10 still reaches
+the role provider through v9. Core has no direct import of app,
 infra, adapters or config. Static counts cannot establish dynamic or native
 isolation across the project.
 

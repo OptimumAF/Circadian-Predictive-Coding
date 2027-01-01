@@ -85,13 +85,7 @@ def run_matched_replay_outcomes(
 
     # Why this: neither a failed training audit nor a missing trial may
     # release a final source. Compare all final roles before scoring any.
-    released = tuple(
-        tuple(
-            (release_final_test(trial.pending.phase_a), release_final_test(trial.pending.phase_b))
-            for trial in trials
-        )
-        for trials in trained
-    )
+    released = _release_matched_final_roles(trained)
     _validate_matched_final_roles(manifest.seeds, released)
     policies = tuple(
         _score_policy(manifest, policy, trials, roles)
@@ -281,6 +275,23 @@ def _validate_applied_boundary(
     )
     if actual.applied_by_method != expected_work:
         raise ValueError("matched replay applied replay work differs")
+
+
+def _release_matched_final_roles(
+    trained: tuple[tuple[MatchedReplayTrainingResult, ...], ...],
+) -> tuple[tuple[tuple[PhaseDecisionRoles, PhaseDecisionRoles], ...], ...]:
+    """Release one audited comparison in policy, seed and A/B order.
+
+    The caller owns the global seal. In v10 that includes auditing both
+    side-effect groups before passing either group here.
+    """
+    return tuple(
+        tuple(
+            (release_final_test(trial.pending.phase_a), release_final_test(trial.pending.phase_b))
+            for trial in trials
+        )
+        for trials in trained
+    )
 
 
 def _validate_matched_final_roles(

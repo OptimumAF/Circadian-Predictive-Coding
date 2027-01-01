@@ -20,7 +20,6 @@ from src.app.continual_matched_replay_runner import (
     run_matched_replay_training,
 )
 from src.core.circadian_predictive_coding import WAKE_ONLY_REPLAY_SIDE_EFFECT_POLICY
-from src.infra.continual_roles import release_final_test
 
 
 SIDE_EFFECT_ABLATION_PROTOCOL = "continual_replay_side_effect_ablation_v10"
@@ -91,19 +90,7 @@ def run_replay_side_effect_ablation(
 
     # Why this: no final label becomes available while another policy/seed
     # still trains, and every final role is compared before scoring starts.
-    released = tuple(
-        tuple(
-            tuple(
-                (
-                    release_final_test(trial.pending.phase_a),
-                    release_final_test(trial.pending.phase_b),
-                )
-                for trial in trials
-            )
-            for trials in groups
-        )
-        for groups in trained
-    )
+    released = tuple(outcomes._release_matched_final_roles(groups) for groups in trained)
     first = released[0]
     for other in released[1:]:
         for left, right in zip(first, other, strict=True):

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import ast
 from dataclasses import replace
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -16,6 +19,116 @@ from src.app.continual_matched_replay_runner import (
 )
 from src.core.circadian_predictive_coding import CircadianPredictiveCodingNetwork
 from src.core.replay_retention import ReplayRetentionPolicy
+
+
+def test_ablation_uses_matched_outcomes_as_its_release_boundary() -> None:
+    tree = ast.parse(Path(ablation.__file__).read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            assert not (node.module or "").startswith("src.infra")
+            assert not (node.module == "src" and any(item.name == "infra" for item in node.names))
+        if isinstance(node, ast.Import):
+            assert all(not item.name.startswith("src.infra") for item in node.names)
+    assert "release_final_test" not in vars(ablation)
+
+
+@pytest.mark.parametrize(
+    "version,failure",
+    [
+        (protocol, failure)
+        for protocol in ("v9", "v10")
+        for failure in ("none", "audit", "release", "identity")
+    ]
+    + [("v10", "work")],
+)
+def test_matched_release_order_and_seal_without_training(
+    monkeypatch: pytest.MonkeyPatch, version: str, failure: str
+) -> None:
+    """Use only opaque phase handles and declared identities for both entry points."""
+    outcomes = ablation.outcomes
+    manifest = _fixed_manifest()
+    expected: list[object] = []
+    opened: list[object] = []
+    scored: list[object] = []
+    audits = 0
+    comparisons = 2 if version == "v10" else 1
+    count = len(manifest.policies) * len(manifest.seeds) * comparisons
+
+    def train(bound: Any, *, seed: int, side_effect_policy: str = "historical") -> SimpleNamespace:
+        model = SimpleNamespace(get_replay_side_effect_policy=lambda: side_effect_policy)
+        phase_a, phase_b = object(), object()
+        expected.extend((phase_a, phase_b))
+        pending = SimpleNamespace(
+            phase_a=phase_a, phase_b=phase_b, state=SimpleNamespace(circadian_model=model)
+        )
+        return SimpleNamespace(pending=pending)
+
+    def audit(*args: Any, **kwargs: Any) -> None:
+        nonlocal audits
+        audits += 1
+        if failure == "audit" and audits == count:
+            raise ValueError("last trial rejected")
+
+    def release(handle: object) -> SimpleNamespace:
+        assert audits == count
+        assert handle is expected[len(opened)]
+        opened.append(handle)
+        if failure == "release" and len(opened) == 3:
+            raise ValueError("release refused")
+        seed = manifest.seeds[((len(opened) - 1) // 2) % len(manifest.seeds)]
+        digest = "changed" if failure == "identity" and len(opened) == 2 * count else "fixed"
+        return SimpleNamespace(
+            seed=seed,
+            sample_ids={"final_test": ()},
+            split_hashes={"final_test": digest},
+            handle=handle,
+        )
+
+    def score(config: Any, policy: Any, trials: Any, roles: Any) -> Any:
+        assert opened == expected
+        for trial, (left, right) in zip(trials, roles, strict=True):
+            assert left.handle is trial.pending.phase_a
+            assert right.handle is trial.pending.phase_b
+        scored.append(policy)
+        return policy
+
+    owner = ablation if version == "v10" else outcomes
+    monkeypatch.setattr(owner, "run_matched_replay_training", train)
+    monkeypatch.setattr(outcomes, "_validate_unscored_trial", audit)
+    monkeypatch.setattr(outcomes, "release_final_test", release)
+    monkeypatch.setattr(outcomes, "_score_policy", score)
+
+    def audit_work(groups: Any) -> None:
+        assert len(groups) == comparisons
+        assert audits == count
+        assert not opened
+        if failure == "work":
+            raise ValueError("work mismatch")
+
+    monkeypatch.setattr(ablation, "_validate_matched_work", audit_work)
+
+    def run() -> None:
+        if version == "v10":
+            ablation.run_replay_side_effect_ablation(
+                ablation.ReplaySideEffectAblationManifest(manifest)
+            )
+        else:
+            outcomes.run_matched_replay_outcomes(manifest)
+
+    if failure == "none":
+        run()
+        assert scored == list(manifest.policies) * comparisons
+    else:
+        message = {
+            "work": "work mismatch",
+            "audit": "last trial rejected",
+            "release": "release refused",
+            "identity": "final roles differ",
+        }[failure]
+        with pytest.raises(ValueError, match=message):
+            run()
+        assert not scored
+    assert len(opened) == {"work": 0, "audit": 0, "release": 3}.get(failure, 2 * count)
 
 
 def test_should_keep_historical_identity_and_score_all_eight_matched_trials() -> None:
@@ -68,7 +181,7 @@ def test_should_release_final_sources_only_after_all_trials_train(
     trained = 0
     releases = 0
     original_train = ablation.run_matched_replay_training
-    original_release = ablation.release_final_test
+    original_release = ablation.outcomes.release_final_test
 
     def record_train(*args: Any, **kwargs: Any) -> Any:
         nonlocal trained
@@ -83,7 +196,7 @@ def test_should_release_final_sources_only_after_all_trials_train(
         return original_release(*args, **kwargs)
 
     monkeypatch.setattr(ablation, "run_matched_replay_training", record_train)
-    monkeypatch.setattr(ablation, "release_final_test", record_release)
+    monkeypatch.setattr(ablation.outcomes, "release_final_test", record_release)
     ablation.run_replay_side_effect_ablation(
         ablation.ReplaySideEffectAblationManifest(_fixed_manifest())
     )
@@ -106,7 +219,7 @@ def test_should_reject_unmatched_replay_work_before_final_release(
 
     monkeypatch.setattr(ablation, "run_matched_replay_training", forge)
     monkeypatch.setattr(
-        ablation,
+        ablation.outcomes,
         "release_final_test",
         lambda *_: (_ for _ in ()).throw(AssertionError("final source opened")),
     )
