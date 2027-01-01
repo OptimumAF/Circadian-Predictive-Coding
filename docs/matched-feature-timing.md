@@ -3,8 +3,8 @@
 The [fixed-view CPU fixture](fixed-feature-reuse.md) can pass a fresh
 `FeatureTiming()` to `_materialize_role_features(..., timing=timer)` for
 each attempt. Read `timer.snapshot()` even on failure. The observer stores
-counters only. Its single-use limit keeps train, guard and validation totals
-separate, including after an initial clock failure.
+counters and dtype strings. Its single-use limit keeps train, guard and
+validation totals separate, including after an initial clock failure.
 
 The role clock starts inside the seeded CPU RNG fork. It includes gradient
 suppression, iteration, bookkeeping and tuple construction. The caller pays
@@ -41,5 +41,13 @@ tensor payloads of those same pairs, including a short final batch.
 These totals can include aliases and CPU transfers that perform no copy.
 Use separate measurements for allocator peaks or physical bus traffic.
 
+`batch_dtypes` follows the same completed batches in loader order. Each entry
+records the loaded `input`, returned CPU `feature` and returned CPU `target`
+storage dtype as a string or `null` when absent. Equal byte counts can hide a
+change of type. Each snapshot owns its entries. Reading this metadata inside
+the role adds no clock or synchronization boundaries. Arithmetic precision,
+autocast and compilation behavior require separate evidence.
+
 Run the scripted boundary checks from the project root with
 `python -m pytest -q tests/test_matched_feature_timing.py`.
+The isolated storage checks live in `tests/test_matched_feature_dtypes.py`.

@@ -15,6 +15,11 @@ def _payload_bytes(tensor: Any) -> int:
     return int(tensor.numel() * tensor.element_size())
 
 
+def _storage_dtype(tensor: Any) -> str | None:
+    dtype = getattr(tensor, "dtype", None)
+    return None if dtype is None else str(dtype)
+
+
 @dataclass
 class _Stage:
     attempts: int = 0
@@ -43,6 +48,7 @@ class FeatureTiming:
         self._input_bytes = 0
         self._feature_bytes = 0
         self._label_bytes = 0
+        self._batch_dtypes: list[dict[str, str | None]] = []
 
     def snapshot(self) -> dict[str, Any]:
         return {
@@ -52,6 +58,7 @@ class FeatureTiming:
             "input_bytes": self._input_bytes,
             "feature_bytes": self._feature_bytes,
             "label_bytes": self._label_bytes,
+            "batch_dtypes": [row.copy() for row in self._batch_dtypes],
         }
 
     def _boundary(self, stage: _Stage, sync: Callable[[], None] | None) -> int:
@@ -130,7 +137,13 @@ class FeatureTiming:
                     # Why: keep all work counts on the same completed batch prefix.
                     count = int(targets.shape[0])
                     sizes = tuple(_payload_bytes(t) for t in (images, features, targets))
+                    dtypes = {
+                        "input": _storage_dtype(images),
+                        "feature": _storage_dtype(features),
+                        "target": _storage_dtype(targets),
+                    }
                     batches.append((features, targets))
+                    self._batch_dtypes.append(dtypes)
                     self._batches += 1
                     self._examples += count
                     self._input_bytes += sizes[0]
