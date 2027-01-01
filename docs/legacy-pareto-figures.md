@@ -39,6 +39,23 @@ labels differ and identical score semantics are not inferred. JSON reports BP fo
 accuracy/train/inference globals and CPC for efficiency; summary reports BP for
 all four. Preserve both claims rather than tune or select a preferred result.
 
+## Inspect the individual observations
+
+The [tracked trial tables](legacy-pareto-trial-report.md) show every saved
+position alongside its trial aggregate and stored standard deviation. This
+projection uses the pinned JSON. It leaves the conflicting summary and the
+original figure record below intact.
+
+From the repository root, choose an unused output path.
+
+```powershell
+python -B tools/render_legacy_pareto_positions.py --output pareto-positions.md
+```
+
+The renderer verifies both registered originals before producing the table.
+It accepts their exact Git LF representation as well as the registered CRLF
+bytes. The three positions within each trial carry no individual seed IDs.
+
 ## All original trials
 
 | Family | Trial | Saved accuracy | Saved train SPS | Saved inference SPS | Trainable parameters | Exact original params |
