@@ -6,11 +6,13 @@ evidence of native endpoint validity or learning.
 
 from copy import deepcopy
 from dataclasses import replace
+from importlib.util import find_spec
 from types import SimpleNamespace
 
 import pytest
 
 from src.adapters import minigrid_probe_rollout as live
+from src.adapters import torch_feature_rehearsal_pilot as rehearsal
 from src.app.toy_execution_budget import ToyExecutionStopped
 
 
@@ -143,6 +145,11 @@ def paid_report():
 def fake_endpoints(monkeypatch):
     """Only orchestration/guards are real; no native snapshot claim is made."""
     calls = []
+    if find_spec("torch") is None:
+        # Preserve the real state comparator. The scripted weights contain only
+        # tuples of integers, so it needs a type tag but no tensor operations.
+        tag = SimpleNamespace(Tensor=type("UnusedTensor", (), {}))
+        monkeypatch.setattr(rehearsal, "require_torch", lambda: tag)
     monkeypatch.setattr(live, "monotonic", lambda: 1.0)
     monkeypatch.setattr(
         live, "_copy_wide_neural_probe_snapshot", lambda value, **options: deepcopy(value)

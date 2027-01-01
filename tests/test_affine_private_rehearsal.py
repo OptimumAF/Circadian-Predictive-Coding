@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from dataclasses import replace
+from itertools import count
 import json
 from pathlib import Path
 import pickle
@@ -261,6 +262,9 @@ def setup_fake(monkeypatch, prepared, fault=None):
 def test_should_preserve_two_finite_preallocated_arm_lifetimes_and_native_charges(
     monkeypatch, prepared
 ):
+    # A scripted arm can finish within one Windows monotonic clock tick.
+    ticks = count()
+    monkeypatch.setattr(study, "monotonic", lambda: next(ticks) / 1000)
     calls, old, probes = setup_fake(monkeypatch, prepared)
     r = study.compare_private_rehearsal(old, state(), probes)
     assert r["status"] == "complete" and len(calls) == 2
