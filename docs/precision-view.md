@@ -97,3 +97,17 @@ Use `scope` and `feasibility.work_budget` to check roles and costs. Ten
 replications per family would allow at most 15,620 optimizer updates within
 the 16,000 cap. Repeats add no independent observations. The sample-size
 decision and confirmation access remain outstanding.
+
+## Verified historical export
+
+The [bounded export](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1033#issuecomment-8280617217)
+at `09d36ff8` produced nine files totaling 874,120 bytes under
+`artifacts/output/pdf/p67-precision-1033/`. The manifest SHA-256 is
+`480f8407335fa5efd4bd19ff3a52ec11b68057b42b1b0bf55688f78772eba1b8`.
+
+Independent readback matched both complete report pairs and all 348 pilot
+observations in the [development ledger](development-ledger-view.md). All
+116 statements matched the PDF and SVGs in order. All six pages were
+inspected. Zoom in on the combined and parent tables for the small exponents.
+The 26 unresolved observations of spread and 90 forecasts above target
+leave the historical decision unchanged.
