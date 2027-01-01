@@ -17,6 +17,7 @@ import numpy as np
 from src.app import structural_rank_comparison as comparison
 from src.app import structural_rank_trial as trial
 from src.core import training_roles
+from src.infra import datasets
 from src.infra.continual_roles import PhaseDecisionRoles
 from src.infra.datasets import LabeledData
 
@@ -72,7 +73,8 @@ def test_existing_role_and_batch_keep_their_concrete_serialization_paths():
     saved = pickle.dumps(role)
     restored = pickle.loads(saved)
     assert type(restored) is comparison.PhaseDecisionRoles is PhaseDecisionRoles
-    assert type(restored.train) is comparison.LabeledData is LabeledData
+    assert type(restored.train) is datasets.LabeledData is LabeledData
+    assert b"src.infra.datasets" in saved and b"LabeledData" in saved
     assert PhaseDecisionRoles.__module__ == "src.infra.continual_roles"
     assert LabeledData.__module__ == "src.infra.datasets"
     assert pickle.dumps(restored) == saved

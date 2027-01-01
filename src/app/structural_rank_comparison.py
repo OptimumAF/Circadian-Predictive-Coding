@@ -28,13 +28,13 @@ from src.app.structural_rank_trial import (
     parameter_digest,
     train_structural_rank_trial,
 )
+from src.core.assessment_roles import AssessmentBatch
 from src.infra.continual_roles import (
     PhaseDecisionRoles,
     PhaseSource,
     release_final_test,
     split_phase_decision_roles,
 )
-from src.infra.datasets import LabeledData
 from src.infra.difficulty_streams import DifficultyPhaseSource
 
 
@@ -262,7 +262,7 @@ def train_unscored_structural_rank_study(
     return study
 
 
-def _accuracy(model: Any, backend: str, batch: LabeledData) -> float:
+def _accuracy(model: Any, backend: str, batch: AssessmentBatch) -> float:
     if backend == "numpy":
         probabilities = model.predict_proba(batch.input)
     else:

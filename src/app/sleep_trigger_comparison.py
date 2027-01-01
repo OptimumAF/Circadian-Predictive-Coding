@@ -28,6 +28,7 @@ from src.app.sleep_trigger_trial import (
     parameter_digest,
     train_trigger_trial,
 )
+from src.core.assessment_roles import AssessmentBatch
 from src.core.circadian_predictive_coding import CircadianPredictiveCodingNetwork
 from src.infra.continual_roles import (
     PhaseDecisionRoles,
@@ -35,7 +36,6 @@ from src.infra.continual_roles import (
     release_final_test,
     split_phase_decision_roles,
 )
-from src.infra.datasets import LabeledData
 from src.infra.trigger_streams import TriggerPhaseSource
 
 
@@ -324,7 +324,7 @@ def train_unscored_trigger_study(
     return study
 
 
-def _score(model: CircadianPredictiveCodingNetwork, batch: LabeledData) -> tuple[float, float]:
+def _score(model: CircadianPredictiveCodingNetwork, batch: AssessmentBatch) -> tuple[float, float]:
     probabilities = np.asarray(model.predict_proba(batch.input), dtype=np.float64)
     accuracy = float(np.mean((probabilities >= 0.5) == batch.target))
     clipped = np.clip(probabilities, 1e-8, 1.0 - 1e-8)

@@ -22,6 +22,7 @@ from src.app.continual_trigger_replay_training_study import (
     preflight_trigger_replay_training_study,
     run_trigger_replay_training_study,
 )
+from src.core.assessment_roles import AssessmentBatch
 from src.core.backprop_mlp import BackpropMLP
 from src.core.circadian_predictive_coding import (
     CircadianPredictiveCodingNetwork,
@@ -30,7 +31,6 @@ from src.core.circadian_predictive_coding import (
 from src.core.predictive_coding import PredictiveCodingNetwork
 from src.core.replay_retention import ReplayExposureSnapshot
 from src.infra.continual_roles import PhaseDecisionRoles, release_final_test
-from src.infra.datasets import LabeledData
 
 
 TRIGGER_REPLAY_OUTCOMES_PROTOCOL = "continual_trigger_replay_outcomes_v14"
@@ -206,8 +206,8 @@ def _score_method(
     method: str,
     after_a: Model,
     after_b: Model,
-    final_a: LabeledData,
-    final_b: LabeledData,
+    final_a: AssessmentBatch,
+    final_b: AssessmentBatch,
 ) -> MethodTriggerOutcome:
     a_after_a, a_after_a_bce = _score(after_a, final_a)
     a_after_b, a_after_b_bce = _score(after_b, final_a)
@@ -234,7 +234,7 @@ def _score_method(
     )
 
 
-def _score(model: Model, batch: LabeledData) -> tuple[float, float]:
+def _score(model: Model, batch: AssessmentBatch) -> tuple[float, float]:
     probabilities = np.asarray(model.predict_proba(batch.input), dtype=np.float64)
     if probabilities.shape != batch.target.shape or not np.all(np.isfinite(probabilities)):
         raise ValueError("v14 final prediction shape or values are invalid")

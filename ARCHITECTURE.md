@@ -5250,19 +5250,21 @@ modules. All ran at module scope. Of these, 26 supplied only annotations
 continual role, five dataset, two difficulty streams, one trigger stream,
 one vision dataset). Counts include guarded and type-only statements.
 
-The [v12 training boundary and v8 replay resume](docs/modules/app.md) remove
-two role and batch imports from v12 and one batch import from v8. The remaining
-41 direct statements in 32 app modules include 23 used only in annotations
-(20 phase roles and three scoring datasets). The core has no direct import of
-app, infra, adapters or config. These static counts describe direct Python
-imports. They cannot establish dynamic or native isolation across the project.
+The [v12 training and v8 replay paths](docs/modules/app.md) removed three
+annotation imports. The v12, v13 and v14 scoring helpers removed another
+three. This leaves 38 direct statements across 32 app modules. Twenty refer
+only to phase role annotations and 18 supply runtime values. Core has no
+direct import of app, infra, adapters or config. These static counts do not
+establish dynamic or native isolation across the project.
 
-The [training contract](src/core/training_roles.py) accepts the original
-roles and batches by reference. The comparison caller still builds and releases
-roles. The v8 resume code still reaches infrastructure through the existing
-phase builders. Keeping concrete classes in place preserves role identities
-and stored payloads. P9.4g remains open for those dependencies, scoring
-contracts and other app callers.
+The [training contract](src/core/training_roles.py) accepts original roles
+and batches by reference. The [assessment contract](src/core/assessment_roles.py)
+exposes only the input and target arrays of a batch passed to a scorer.
+Both use structural typing. The same concrete class fits both shapes, so the
+outer caller still enforces the release order and owns all data. The v8
+resume path still reaches infrastructure through existing phase builders.
+Class paths and stored payloads stay intact. P9.4g remains open for those
+dependencies and the remaining app callers.
 
 ## Core Domain Components
 

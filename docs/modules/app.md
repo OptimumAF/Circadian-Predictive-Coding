@@ -462,6 +462,16 @@ capacity, work, and paired arm contrast. It does not tune or choose an
 arm, alter historical protocols, or perform file IO; the `scripts`
 adapter saves the fixed local result (ADR-0118).
 
+The v12, v13 and v14 binary scorers share the
+[assessment contract](../../src/core/assessment_roles.py). They receive the
+original arrays after the caller's release checks. This interface describes
+two array properties. It cannot certify release or fetch a source. Training
+retains its separate contract. Import the concrete batch as
+`from src.infra.datasets import LabeledData`. The three scoring modules
+previously exposed that name through an annotation import. Those incidental
+aliases have been removed. Existing serialized roles still resolve the
+original class in `src.infra.datasets`.
+
 `versioned_v14_run.py` accepts the fixed study, scored comparison,
 their original-format JSON bytes, and execution facts. It assembles a
 P5.1 manifest with all source-role hashes and exact seed derivations,
