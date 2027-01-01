@@ -21,12 +21,12 @@ def test_registered_paths_partition_the_whole_ledger(report: ledger.Row) -> None
     assert summary["members_with_saved_assertions"] == 90
     assert summary["distinct_member_identities"] == 439
     assert len({item["path"] for item in report["members"] + report["unassigned"]}) == 724
-    assert summary["stages"] == {"Indexed": 13, "Later": 29, "Gap": 2, "Partial": 16, "Review": 2}
+    assert summary["stages"] == {"Indexed": 13, "Later": 31, "Gap": 2, "Partial": 14, "Review": 2}
     assert summary["paths_by_stage"] == {
         "Indexed": 54,
-        "Later": 114,
+        "Later": 126,
         "Gap": 9,
-        "Partial": 374,
+        "Partial": 362,
         "Review": 38,
     }
     assert sum(summary["mentions"].values()) == 589
@@ -41,6 +41,10 @@ def test_registered_paths_partition_the_whole_ledger(report: ledger.Row) -> None
 
 def test_pilot_bundle_coverage_stays_separate_from_derived_views(report: ledger.Row) -> None:
     stages = {row["id"]: row["stage"] for row in report["families"]}
+    assert {name for name in stages if name.startswith("p67-") and stages[name] == "Later"} == {
+        "p67-confirmation-train",
+        "p67-confirmation-scored",
+    }
     assert {name for name, stage in stages.items() if stage == "Review"} == {
         "derived-fixed-findings",
         "derived-current-findings",

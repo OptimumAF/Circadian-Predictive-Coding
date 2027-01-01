@@ -28,7 +28,8 @@ This guide splits those 49 according to the documentation available here.
 The January 1, 2027 review here updates the 25 families earlier guides
 described as **Review**. Ten P6.3 presentations checked both complete
 bundles. The growth-control guide accounts for nine implementation records.
-Twelve views cover selected results or leave supporting paths to reconcile.
+Two confirmation families now link all four process receipts to their inputs.
+Ten views cover selected results or leave supporting paths to reconcile.
 The two remaining reviews cover the fixed and current findings.
 The original index stays dated.
 The outcome and cost view has a separate P9.5a receipt.
@@ -36,9 +37,9 @@ The outcome and cost view has a separate P9.5a receipt.
 | Label | Families | What to do before extending the presentation |
 | --- | ---: | --- |
 | Indexed | 13 | Reuse the narrow scope already named in the dated index. Bind any additional variant separately. |
-| Later | 29 | Read the later saved checks even where the earlier index says pending. Verify the exact output is available before citing a figure. |
+| Later | 31 | Read the later saved checks even where the earlier index says pending. Verify the exact output is available before citing a figure. |
 | Gap | 2 | Recover the missing original evidence. Keep the existing material historical while recovery is blocked. |
-| Partial | 16 | Track which checks actually finished and preserve the outstanding or deferred steps. |
+| Partial | 14 | Track which checks actually finished and preserve the outstanding or deferred steps. |
 | Review | 2 | Begin with the original claim. Reconcile the exact saved inputs and existing outputs before proposing another view. |
 
 A linked guide can document a local figure under `artifacts/runs/` that a clean
@@ -151,8 +152,8 @@ Current tooling and smoke environments cannot supply missing original versions.
 | [p63-parent-factor-preflight](p63-parent-factor-preflight-results.md) | 6 | Later · [parent preflight](factor-work-view.md) | Separate the nine guarded zero-add events from applied splits across 24 cells and 216 decisions. |
 | [p63-parent-factor-development](p63-parent-factor-development-results.md) | 6 | Later · [parent development](factor-scores.md) | Use both guide lines per row for all five metrics. Check the 60 differences alongside guard work and changing widths. |
 | [p63-parent-acceptance](p63-parent-control-acceptance.md) | 9 | Later · [implementation records](growth-acceptance-records.md) | Distinguish the two operations and final log append. These nine files add no observations. |
-| [p67-confirmation-train](p67-confirmation-training-results.md) | 6 | Partial · [training](resources-reading.md) | Check both training triples against role, seed and source pins. The [work index](cost-index.md) cannot prove isolation or release. |
-| [p67-confirmation-scored](p67-confirmation-scored-results.md) | 6 | Partial · [scoring](matrix-view.md) | Check both scored triples against training references and release counts. Keep the two undefined ratios and the independent repetition receipt separate. |
+| [p67-confirmation-train](p67-confirmation-training-results.md) | 6 | Later · [training receipts](p67-receipts.md) | Both training triples kept final access sealed. Compare the [resource scope](resources-reading.md). The [work index](cost-index.md) cannot prove isolation or release. |
+| [p67-confirmation-scored](p67-confirmation-scored-results.md) | 6 | Later · [scoring receipts](p67-receipts.md) | Each worker referenced both training bundles and recorded 120 releases. See the [matrix](matrix-view.md). Keep the two undefined ratios and the independent repetition receipt separate. |
 
 ## Reports derived from earlier publications
 
