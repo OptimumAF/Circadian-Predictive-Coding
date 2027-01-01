@@ -55,3 +55,51 @@ def test_refusals_do_not_consume_more_history_and_memory_stop_precedes_recovery(
     with pytest.raises(FileExistsError):
         study.main()
     assert output.read_bytes() == saved
+
+
+@pytest.mark.parametrize("fault", [None, "counter", "rss", "reader"])
+def test_concurrent_receipt_requires_intact_progress_before_recovery(monkeypatch, tmp_path, fault):
+    monkeypatch.setattr(study, "ATTEMPTS", 4)
+    rss = 50000
+    monkeypatch.setattr(
+        study, "ProcessRssSampler", lambda: ProcessRssSampler(read_rss_bytes=lambda: rss)
+    )
+
+    def scripted(serve, refuse, checkpoint, report, *, max_calls):
+        nonlocal rss
+        assert max_calls == 20_000_000
+        report["pressure"] = {"reads": 0, "refusals": 0, "reader_stopped": False}
+        window = report["pressure"]
+        for index in range(6):
+            refuse(index)
+            window["refusals"] += 1
+            if index % 2:
+                serve()
+                window["reads"] += 1
+                if fault == "rss":
+                    rss += study.GROWTH_LIMIT + 1
+                checkpoint(index + 1)
+        window["reader_stopped"] = fault != "reader"
+        if fault == "counter":
+            window["reads"] += 1
+
+    monkeypatch.setattr(study, "pressure", scripted)
+    path = tmp_path / "concurrent.json"
+    monkeypatch.setattr(sys, "argv", ["measure", "--concurrent", "--output", str(path)])
+    assert study.main() == int(fault is not None)
+    receipt = json.loads(path.read_bytes())
+    assert receipt["budget"]["max_wall_seconds"] == 90
+    assert "blocks" not in receipt and "block_size" not in receipt
+    assert receipt["proposals"] == 4
+    assert receipt["reads"] == receipt["reads_attempted"]
+    if fault:
+        assert receipt["status"] == "incomplete" and receipt["updates"] == 0
+        assert "wake_receipts" not in receipt
+        assert ("RSS growth" if fault == "rss" else "accounting mismatch") in receipt["reason"]
+        assert receipt["refusals_attempted"] == (2 if fault == "rss" else 6)
+    else:
+        assert receipt["status"] == "complete"
+        assert receipt["wake_receipts"] == receipt["updates"] == 1
+        assert receipt["reads"] == 8 and receipt["last_refusal_revision"] == 10
+        assert receipt["duplicates"] == receipt["exhausted"] == 3
+        assert receipt["boundary_rss_bytes"] == [50000] * 4

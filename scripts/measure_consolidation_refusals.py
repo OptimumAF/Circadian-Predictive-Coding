@@ -9,6 +9,7 @@ from typing import Any
 
 import numpy as np
 
+from scripts.consolidation_pressure import pressure
 from src.adapters.perceptron_learner import PerceptronLearner
 from src.app.actor_shadow import ActorShadowRuntime
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
@@ -31,7 +32,9 @@ class _Refused(Exception):
     """Expected proposal failure, separate from runtime errors."""
 
 
-def _exercise(report: dict[str, Any], budget: ToyBudgetSession, memory: ProcessRssSampler) -> None:
+def _exercise(
+    report: dict[str, Any], budget: ToyBudgetSession, memory: ProcessRssSampler, concurrent: bool
+) -> None:
     source = PerceptronLearner(PerceptronPolicy(2, 3))
     initial = source.snapshot_state()
     clock = LogicalClock()
@@ -94,28 +97,27 @@ def _exercise(report: dict[str, Any], budget: ToyBudgetSession, memory: ProcessR
             raise ValueError("post-quota RSS growth")
         budget.before_final()
 
-    checkpoint()
-    for block in range(BLOCKS):
-        for index in range(block * BLOCK_SIZE, (block + 1) * BLOCK_SIZE):
-            duplicate = index % 2 == 0
-            event = f"try-{(index // 2) % ATTEMPTS + 1}" if duplicate else f"extra-{index}"
-            expected = (
-                "duplicate consolidation event_id"
-                if duplicate
-                else "consolidation attempt quota exhausted"
-            )
-            report["refusals_attempted"] += 1
-            try:
-                runtime.consolidate(event, propose)
-            except ValueError as exc:
-                if str(exc) != expected:
-                    raise
-            else:
-                raise ValueError("unexpected admission")
-            report["duplicates" if duplicate else "exhausted"] += 1
-            serve()
+    def refuse(index: int) -> None:
+        duplicate = index % 2 == 0
+        event = f"try-{(index // 2) % ATTEMPTS + 1}" if duplicate else f"extra-{index}"
+        expected = (
+            "duplicate consolidation event_id"
+            if duplicate
+            else "consolidation attempt quota exhausted"
+        )
+        report["refusals_attempted"] += 1
+        try:
+            runtime.consolidate(event, propose)
+        except ValueError as exc:
+            if str(exc) != expected:
+                raise
+        else:
+            raise ValueError("unexpected admission")
+        report["duplicates" if duplicate else "exhausted"] += 1
+
+    def verify(total: int) -> None:
         # Refusals advance the ownership revision, but cannot add IDs or receipts.
-        expected_revision = cursor.revision + (block + 1) * BLOCK_SIZE
+        expected_revision = cursor.revision + total
         if (
             runtime.capture_consolidation_cursor() != replace(cursor, revision=expected_revision)
             or runtime.candidate_snapshot() != candidate
@@ -123,6 +125,25 @@ def _exercise(report: dict[str, Any], budget: ToyBudgetSession, memory: ProcessR
             raise ValueError("refused work changed bounded history or state")
         report["last_refusal_revision"] = expected_revision
         checkpoint()
+
+    checkpoint()
+    if concurrent:
+        pressure(serve, refuse, verify, report, max_calls=20_000_000)
+        window = report["pressure"]
+        if (
+            not window["reader_stopped"]
+            or window["reads"] + ATTEMPTS != report["reads"]
+            or window["refusals"] != report["refusals_attempted"]
+            or report["last_refusal_revision"] != cursor.revision + window["refusals"]
+            or report["proposals"] != ATTEMPTS
+        ):
+            raise ValueError("concurrent refusal accounting mismatch")
+    else:
+        for block in range(BLOCKS):
+            for index in range(block * BLOCK_SIZE, (block + 1) * BLOCK_SIZE):
+                refuse(index)
+                serve()
+            verify((block + 1) * BLOCK_SIZE)
 
     runtime.record_experience(
         Experience(
@@ -145,16 +166,15 @@ def _exercise(report: dict[str, Any], budget: ToyBudgetSession, memory: ProcessR
         raise ValueError("wake recovery or source isolation failed")
 
 
-def run() -> dict[str, Any]:
-    budget = ToyBudgetSession(BUDGET, monotonic)
+def run(*, concurrent: bool = False) -> dict[str, Any]:
+    limits = replace(BUDGET, max_wall_seconds=90) if concurrent else BUDGET
+    budget = ToyBudgetSession(limits, monotonic)
     memory = ProcessRssSampler()
     report: dict[str, Any] = dict(
         status="incomplete",
-        budget=asdict(BUDGET),
+        budget=asdict(limits),
         growth_limit_bytes=GROWTH_LIMIT,
         attempts_limit=ATTEMPTS,
-        blocks=BLOCKS,
-        block_size=BLOCK_SIZE,
         proposals=0,
         failures=0,
         commits=0,
@@ -165,10 +185,12 @@ def run() -> dict[str, Any]:
         reads=0,
         boundary_rss_bytes=[],
     )
+    if not concurrent:
+        report.update(blocks=BLOCKS, block_size=BLOCK_SIZE)
     try:
         with memory:
             budget.attach_memory(memory)
-            _exercise(report, budget, memory)
+            _exercise(report, budget, memory, concurrent)
             budget.before_final()
         budget.complete_memory()
         budget.before_final()
@@ -188,9 +210,12 @@ def run() -> dict[str, Any]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--concurrent", action="store_true", help="serve during 12 five-second refusal intervals"
+    )
     args = parser.parse_args()
     with args.output.open("xb") as stream:
-        report = run()
+        report = run(concurrent=args.concurrent)
         data = (json.dumps(report, allow_nan=False, indent=2) + "\n").encode()
         if len(data) > 32768:
             raise ValueError("oversize receipt")
