@@ -78,6 +78,11 @@ initial policy without shared state or outside inputs. The check compares
 public trajectories and actions, with no private-state inspection. It caps
 each four-case matrix at 16 episodes and 96 moves.
 
+For a recurrent controller, the [H8 policy adapter](line-recovery-policy.md)
+resets the circuit for each branch and keeps one frozen motor readout.
+Its scripted checks cover the interface only. Comparing recovery across
+circuits requires a fresh baseline and separate approval.
+
 Run the [synthetic fixtures](../tests/test_line_perturbation_recovery.py) with
 `python -B -m pytest -q -p no:cacheprovider tests/test_line_perturbation_recovery.py`.
 The [existing sensorimotor comparison](sensorimotor-evidence.md) uses different

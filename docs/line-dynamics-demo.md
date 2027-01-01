@@ -88,6 +88,11 @@ has SHA-256
 `802e868e33d9ccc776601fe5a3c1c46ca30b9d2cce01fdba82022bde7a509975`.
 [Fixed protocol and held-out cases](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/536#issuecomment-7393931005).
 
+The planner above receives the goal with each observation. The proposed
+[H8 circuit comparison](line-circuit-ablation.md) supplies the goal cue once
+and asks how recurrent dynamics affect later choices. That ten-arm study
+remains blocked pending G3, G4, an independent protocol freeze and authorization.
+
 ## Recurring actuator adaptation
 
 ```powershell
