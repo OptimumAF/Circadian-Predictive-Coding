@@ -2468,3 +2468,114 @@ covers 24,648 closed episodes, 940 teacher actions, 525,312 policy
 actions, 23,040 updates, 896.30 seconds and 448,442,368 bytes peak
 sampled process RSS. All 5,392 failures timed out. No final-layout
 D episodes were used.
+
+### Can the gate ignore a misleading early glimpse?
+
+**The balanced gate solved all 11,520 trials, 960 per seed.** It
+recovered the 272 misses from #672 and another 528 at intermediate
+cue delays. On every previously successful trial the complete episode
+record matched the original policy on the same schedule. The gate
+still acquired the exit during forward movement on the first frame
+where it came into view.
+
+#### Teaching the gate to wait
+
+The [frozen study](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/675#issuecomment-8269252830)
+reconstructed the #672 forward policy as the control. Both models
+start from the same weights and fit 400 gate and 3,632 route
+parameters above the frozen cue policy. Both use 16 short TRAIN
+demonstrations per split, 240 examples per update, 96 gate updates
+and 192 route updates.
+
+We changed two examples in three of the four training variants.
+In the views at the cue and the key branch, we copied the door
+columns from the same demonstration's later approach. The label
+remained *wait*. In two variants we also copied the corridor walls
+beside the agent and varied the previous view. These synthetic
+examples preserve the empty cell under the agent before pickup.
+The online gate still has one write, the original seven-by-seven
+camera and no explicit pickup or timing rule.
+
+We tested both training splits and seeds 64–75. Each split holds
+out complete turn orders and their mirrors. In the two-cell
+switchbacks, the camera can see a door before the agent reaches
+the keys. A door near the center of the room appears on the
+opposite side of the agent after the crossing. We recorded the
+visible columns through the decision after closing each episode.
+The original cue delays were one and six moves. Four new groups
+fill in delays of two through five moves. Each delay covers both
+approach directions, both exits, both cues and both key orders.
+
+#### Why waiting alone failed
+
+In [#675](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/675#issuecomment-8270102635),
+the early examples eliminated all 800 premature writes. They also
+made the network miss useful evidence. On two-cell crossings it
+made no write in 576 trials, solving 240 of those by choosing the
+same action for opposing exits. Of the 272 original misses, only
+184 recovered with a correct write. Another 37 succeeded without
+one. On forward approaches it missed the write in 480 trials and
+wrote late in 32. Overall performance fell to 9,212/11,520.
+
+Each short demonstration has one write and fourteen waits. In
+[study #677](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/677#issuecomment-8270160283)
+we gave that write the same total weight in the cross-entropy loss
+as all fourteen waits together. Both models received exactly the
+same examples and labels as the #675 distractor model. Only the
+loss weights changed. The unweighted control reproduced all 24
+fits and all 11,520 intact episode records from #675.
+
+#### Results on the same routes
+
+| Route | Trials | Original forward | Early examples | Early examples and balanced loss |
+|---|---:|---:|---:|---:|
+| Two-cell switchbacks | 2,304 | 1,504 | 1,968 | 2,304 |
+| First sight during forward travel | 2,304 | 2,304 | 1,816 | 2,304 |
+| Other wide passages | 2,304 | 2,304 | 1,760 | 2,304 |
+| Narrow passages | 1,536 | 1,536 | 1,240 | 1,536 |
+| Immediate six-cell returns | 3,072 | 3,072 | 2,428 | 3,072 |
+| **All intact trials** | **11,520** | **10,720** | **9,212** | **11,520** |
+
+The first comparison added four cue delays to #672. The second
+reused the full schedule. It measures recovery on known layouts.
+The turn orders held out of training accounted for 5,760 trials.
+All 24 balanced route networks matched the original forward route
+weights. The learned acquisition gates changed.
+
+In every two-cell crossing the balanced gate ignored the early
+glimpse and stored the correct side immediately after the second
+turn. It used that information two actions later. In 1,152 trials
+the door had appeared on the opposite side before pickup. In the
+forward acquisition trials the write followed a forward action
+with no heading change. The delay to the choice was six actions
+in 1,920 trials and eleven in 384, including five blocked moves.
+
+Exchanging the stored side reversed all 4,608 tested choices and
+left every earlier action unchanged. Erasing the trace between steps
+made the agent choose the same action for opposing exits. It solved
+1,152/2,304 two-cell crossings and 728/2,304 forward trials. On 848
+forward trials it tried to move straight into the wall.
+
+Both studies preserved the correct cue turn, pickup timing,
+realignment and first corner on all 32,256 probes apiece, including
+the interventions. Changing either the cue or key order reversed the
+pickup direction. All failures timed out, 10,278 in the first study
+and 9,644 in the second. In the second study all failures were in
+the unweighted control or memory interventions.
+
+#### Reproduction and costs
+
+```powershell
+python -B -m scripts.run_minigrid_turn_transfer --distractors --describe
+python -B -m scripts.run_minigrid_turn_transfer --distractors --output distractors.json
+python -B -m scripts.run_minigrid_turn_transfer --balanced --describe
+python -B -m scripts.run_minigrid_turn_transfer --balanced --output balanced.json
+python -B -m pytest -q tests/test_minigrid_distractor_gate.py tests/test_minigrid_distractor_transfer.py tests/test_minigrid_early_layouts.py tests/test_minigrid_balanced_gate.py tests/test_minigrid_balanced_transfer.py
+```
+
+Each run closed 32,328 episodes and used 940 teacher actions,
+667,392 policy actions and 23,040 updates. The first took 1,283.85
+seconds with 488,480,768 bytes peak sampled process RSS. The
+[balanced comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/677#issuecomment-8270804377)
+took 1,020.70 seconds with 488,615,936 bytes peak sampled process
+RSS. Neither study used final layout D or promoted a model.
