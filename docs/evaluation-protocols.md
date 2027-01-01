@@ -780,8 +780,34 @@ local CIFAR-10 cache with downloading disabled. The cache check looks for
 `data_batch_1` and `test_batch` and runs again before launching workers.
 These markers alone cannot establish that the cache is intact.
 
-CIFAR-100 still needs a supported memory protocol and a study design frozen
-before final access. Report work, time and memory separately.
+#### Prospective CIFAR-100 memory review
+
+The [v3 contract](../src/app/cifar100_memory_contract.py) checks a proposed
+memory scope offline. It cannot start a study or publish a result. The
+synthetic v1 and local CIFAR-10 v2 routes still reject CIFAR-100, including a
+previously saved request. The comparison would use 100 classes and one frozen
+random backbone. Compare that setting separately from the pretrained study.
+
+Pass the explicit v3 identifier and a digest-checked declaration to
+`preflight_cifar100_memory`. The plan carries the selected settings for every
+declared confirmation seed and the existing 60-second child deadline.
+It requires an explicit CPU or CUDA device, zero loader workers, downloading
+disabled and a local cache. Each worker input review rechecks the
+`cifar-100-python/train`, `test` and `meta` file markers. They establish presence
+only. The supplied loader adapter must honor `include_final_test=False` and
+return disjoint train, guard and validation identities from the train source.
+This omits the final dataset constructor. An archive integrity check in a
+third-party dataset implementation could still inspect files on disk.
+
+The offline check pairs supplied per-seed reports to the fixed-data ledger,
+including split, feature, backbone and initial-head identities, fixed capacity
+and separate process and allocator observations. It cannot establish the
+origin of supplied records, a real timeout or cache integrity. A manifest
+digest detects drift. Before any execution or publication, a new study needs
+a signed prospective design and an independent way to verify it, including
+source and split provenance, validation-only selection, disjoint seeds,
+work limits, measured isolated-worker checks, and a final-access gate.
+The earlier CIFAR-10 results carry their original limits. P6.6 remains open.
 
 ### Candidate selection and confirmation
 

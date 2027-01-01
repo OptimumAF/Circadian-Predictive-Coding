@@ -444,10 +444,19 @@ def _verify_memory_pair(
     seed: int,
     report: isolated.ProcessIsolatedMemoryResult,
 ) -> None:
-    reference = next(row for row in fixed_data.trials if row.seed == seed)
     expected_protocol = isolated.memory_protocol_for_dataset(report.config)
     if report.protocol_id != expected_protocol:
         raise AssertionError("Capacity-memory scope used the wrong protocol.")
+    _verify_memory_evidence(fixed_data, seed, report)
+
+
+def _verify_memory_evidence(
+    fixed_data: tuning.MatchedHeadTuningResult,
+    seed: int,
+    report: isolated.ProcessIsolatedMemoryResult,
+) -> None:
+    """Check paired identities after the caller has enforced its own dataset protocol."""
+    reference = next(row for row in fixed_data.trials if row.seed == seed)
     if not isinstance(report.reports, dict) or report.reports.keys() != set(tuning.HEAD_NAMES):
         raise AssertionError("Capacity-memory head roster differs from fixed-data scope.")
     for name, head in report.reports.items():
