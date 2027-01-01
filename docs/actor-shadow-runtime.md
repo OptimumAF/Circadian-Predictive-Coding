@@ -359,3 +359,78 @@ Its SHA-256 is
 The runner at commit
 `b585c5eb670361f2e7aaf21188a08103878d6299` defines the protocol.
 No additional attempt was permitted after this pair.
+
+## Concurrent serving after the consolidation quota filled
+
+**The actor returned its original prediction in all 410,080 reads.**
+In the [single CPU run for #743](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/743#issuecomment-8275728600),
+one reader and one writer both made progress in every five-second window.
+The writer received 7,625,826 expected refusals. After the reader stopped,
+one delayed TRAIN label still triggered a candidate update.
+
+The [runner](../scripts/measure_consolidation_refusals.py) filled the quota
+of a two-feature, three-class perceptron with 256 distinct IDs. The quota
+counted 192 deliberate proposal failures and 64 commits of unchanged
+state, one on every fourth attempt. The writer then alternated old IDs
+with fresh ones across all twelve windows. It saw 3,812,913 duplicate-ID
+errors and 3,812,913 quota errors. No further proposal ran.
+
+### Reader and writer progress
+
+Each row pairs completed reads and refusals in the same window. The last
+column gives process RSS at the following checkpoint. Refusal counts include
+both kinds of error.
+
+| Window | Seconds | Actor reads | Refusals | RSS after window (bytes) |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 5.000 | 34,879 | 600,052 | 33,890,304 |
+| 2 | 5.000 | 33,344 | 607,058 | 33,894,400 |
+| 3 | 5.031 | 35,108 | 609,993 | 33,894,400 |
+| 4 | 5.000 | 33,271 | 608,950 | 33,894,400 |
+| 5 | 5.000 | 32,649 | 594,537 | 33,894,400 |
+| 6 | 5.047 | 34,194 | 652,266 | 33,894,400 |
+| 7 | 5.000 | 34,560 | 591,403 | 33,894,400 |
+| 8 | 5.016 | 33,683 | 727,822 | 33,894,400 |
+| 9 | 5.000 | 35,073 | 694,862 | 33,898,496 |
+| 10 | 5.000 | 32,915 | 638,347 | 33,898,496 |
+| 11 | 5.000 | 35,811 | 604,281 | 33,902,592 |
+| 12 | 5.000 | 33,159 | 696,255 | 33,841,152 |
+
+The windows account for 408,646 reads and every refusal in 60.094 seconds.
+The [reader](../scripts/consolidation_pressure.py) could also serve during
+startup, checkpoints and shutdown. Another 1,177 reads outside the window
+counters brought the concurrent total to 409,823 in
+60.188 seconds including startup and shutdown. The 256 fill reads and
+one final read bring the full count to 410,080. Every attempt returned
+version `actor` and the exact uniform three-class prediction for
+`[1.0, -1.0]`.
+
+At all twelve checkpoints the candidate matched the full-quota snapshot.
+The cursor retained the same IDs and receipts. Only its revision advanced,
+from 256 to 7,626,082, once per refusal. The reader stopped within the
+two-second join allowance. After that, one example at logical tick 1
+and its class-2 label at tick 3 produced one wake receipt, one training
+example and one mistake update. The serving and source models both
+retained their initial state.
+
+### Limits and receipt
+
+The complete run took 60.219 seconds against a 90-second budget checked
+at cooperative boundaries. Neither side reached the 20 million call cap.
+Process RSS started at 33,075,200 bytes and reached 33,726,464 bytes when
+the quota filled. Across 1,611 samples the observed peak was 33,902,592
+bytes, 172 KiB above that first boundary. Both the 128 MiB absolute limit
+and the 8 MiB growth limit held. The last boundary was 112 KiB above the
+first. Sampling targeted 5 ms and included explicit checks and the fill
+phase. Shorter peaks could have gone unseen.
+
+These counts establish progress by both threads within each window.
+They cannot show that individual calls overlapped, bound the longest wait,
+or establish scheduler fairness, uptime, long-term memory stability or
+recovery after restart.
+
+The original local `pressure-743.json` contains 2,461 bytes under a 32 KiB
+cap. Its SHA-256 is
+`5cc255529ceaf1529f2b4d646d54fba9fde1b8072514e382310ccb015cc9c20e`.
+The frozen runner used `--concurrent` at
+`8310253f854c30d0cad35a93a4c5cdd87263b0b6`. The measurement was never repeated.
