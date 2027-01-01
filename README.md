@@ -4945,6 +4945,13 @@ Interactive dashboard:
 - [Benchmark Dashboard (GitHub Pages)](https://optimumaf.github.io/Circadian-Predictive-Coding/)
 - [Dashboard Source](docs/index.html)
 
+Historical tables for two additional benchmarks
+
+- [Pareto trial observations](docs/legacy-pareto-trial-report.md) come from the
+  20-epoch records. The 14-epoch summary reports conflicting results.
+- [Continual shift profiles](docs/legacy-continual-profile-report.md) show both
+  tuned cases side by side. The summaries leave the meaning of `+/-` unspecified.
+
 Interactive Plotly chart files:
 
 - [Overview (interactive, compact)](https://optimumaf.github.io/Circadian-Predictive-Coding/figures/interactive_benchmark_overview.html)

@@ -8,6 +8,17 @@ code used final test data for early stopping and sleep rollback, and its heads
 and backbones were unmatched. Treat its rankings as legacy/test-informed until
 the corrected protocol in [DEVELOPMENT_PLAN.md](../DEVELOPMENT_PLAN.md) is run.
 
+## Historical result tables
+
+- [Pareto trial observations](legacy-pareto-trial-report.md) follow the order
+  of the saved JSON records. The Markdown summary reports conflicting results
+  for a different epoch count.
+- [Continual shift profiles](legacy-continual-profile-report.md) show the strength
+  and hardest cases side by side. Both profiles were tuned, and their per-seed
+  outcomes are missing.
+
+## Original artifacts
+
 | Artifact | Recoverable provenance | Unknowns and interpretation |
 |---|---|---|
 | [benchmark_pareto_hard_results.json](../benchmark_pareto_hard_results.json) | Added `6ecfcff`. JSON declares synthetic hard images, noise 0.08, 2,500 train/700 test, 10 classes, 96 px, CUDA, 20 epochs, and seeds 7/13/29. It contains 10 backprop, 12 PC, and 12 circadian trials with three seed reports per trial. `scripts/run_pareto_hard_tuning.py` writes this path and at that commit sets an ImageNet backbone, batch size 64, and further base settings. | Full resolved config, pretrained-weight hash, actual execution commit, GPU model, dependency versions, and dataset identities are absent. Its test-accuracy-based selection is legacy/test-informed. |
