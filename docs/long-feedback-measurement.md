@@ -36,8 +36,9 @@ admission.
 
 Each arm issued 32,000 four-row requests at fixed 9.975 ms intervals. The
 [reader](../src/app/segmented_serving.py) kept the original due times across
-all eight segments. All requests returned and passed their version and
-prediction checks. A response misses its budget above 40 ms from due time.
+[all eight segments](segmented-serving.md). All requests returned and passed
+their version and prediction checks. A response misses its budget above 40 ms
+from due time.
 
 Response time includes both the wait to start and the service interval.
 The table groups reads by whether service intersected a native update for

@@ -8,6 +8,10 @@ A second consumer could spend the same remaining allowance twice.
 
 ## What the survivor must retain
 
+Before the worker exits, a surviving supervisor with exclusive ownership can
+[bind the original gate and mutex](retained-paused-gate.md) for one preparation
+attempt.
+
 Keep the following independently of the lost worker and any proposed bytes.
 
 - The original [coordinator](recovery-coordinator.md) with its live anchor,
