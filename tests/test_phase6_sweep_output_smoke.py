@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from src.app.resnet50_benchmark import ModelDevelopmentReport
+from src.app.resnet50_benchmark import InferenceWork, ModelDevelopmentReport
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -32,9 +32,12 @@ def fixture_report(model_name: str, head_type: str) -> ModelDevelopmentReport:
         train_seconds=1.0,
         train_samples_per_second=8.0,
         mean_train_step_ms=1.0,
-        inference_latency_mean_ms=1.0,
-        inference_latency_p95_ms=1.0,
-        inference_samples_per_second=8.0,
+        inference_latency_mean_ms=5.0,
+        inference_latency_p50_ms=4.0,
+        inference_latency_p95_ms=10.1,
+        inference_samples_per_second=1100.0,
+        inference_seconds=0.020,
+        inference_work=InferenceWork(2, 1, 4, 22, (3, 8, 3, 8)),
         total_parameters=100,
         trainable_parameters=100,
         benchmark_track="unmatched_reference",
@@ -48,6 +51,65 @@ def fixture_report(model_name: str, head_type: str) -> ModelDevelopmentReport:
             else None
         ),
     )
+
+
+def assert_measured_forward(row: dict[str, Any]) -> None:
+    # These fixture observations deliberately differ from the sweep settings.
+    assert row["inference_latency_mean_ms"] == 5.0
+    assert row["inference_latency_p50_ms"] == 4.0
+    assert row["inference_latency_p95_ms"] == 10.1
+    assert row["inference_samples_per_second"] == 1100.0
+    assert row["inference_seconds"] == 0.020
+    assert row["inference_cached_batches"] == 2
+    assert row["inference_warmup_batches"] == 1
+    assert row["inference_measured_batches"] == 4
+    assert row["inference_measured_samples"] == 22
+    assert row["inference_batch_sizes"] == [3, 8, 3, 8]
+    assert row["inference_scope"] == "synchronized forward after transfer, excluding warmup"
+
+
+@pytest.mark.parametrize("script", [POLICY, PARETO])
+def test_missing_measurements_and_true_zeros_stay_distinct(script: Any) -> None:
+    legacy = replace(
+        fixture_report("backprop", "linear"),
+        inference_latency_p50_ms=None,
+        inference_seconds=None,
+        inference_work=None,
+    )
+    row = script.report_to_dict(legacy)
+    for key in (
+        "inference_latency_p50_ms",
+        "inference_seconds",
+        "inference_cached_batches",
+        "inference_warmup_batches",
+        "inference_measured_batches",
+        "inference_measured_samples",
+        "inference_batch_sizes",
+        "inference_scope",
+    ):
+        assert row[key] is None
+    assert row["inference_samples_per_second"] == 1100.0
+    assert row["inference_latency_p95_ms"] == 10.1
+
+    observed = replace(
+        legacy,
+        inference_latency_mean_ms=0.0,
+        inference_latency_p50_ms=0.0,
+        inference_latency_p95_ms=0.0,
+        inference_seconds=0.0,
+        inference_samples_per_second=0.0,
+        inference_work=InferenceWork(1, 0, 1, 2, (2,), scope="scripted CPU"),
+    )
+    measured = script.report_to_dict(observed)
+    assert measured["inference_warmup_batches"] == 0
+    assert measured["inference_scope"] == "scripted CPU"
+    assert measured["inference_batch_sizes"] == [2]
+    assert measured["inference_seconds"] == measured["inference_latency_p50_ms"] == 0.0
+    if script is PARETO:
+        summary = PARETO._aggregate_reports([row, measured])
+        assert summary["inference_samples_per_second"] == 550.0
+        assert "inference_latency_p50_ms" not in summary
+        assert "inference_seconds" not in summary
 
 
 def reject_nonfinite(token: str) -> Any:
@@ -169,6 +231,8 @@ def test_policy_stub_writer_preserves_full_grid_and_validation_only_rows(
     assert [row["params"] for row in result["trials"]] == original_candidates
     assert all(row["report"]["validation_accuracy"] == 0.5 for row in result["trials"])
     assert all("test_accuracy" not in row["report"] for row in result["trials"])
+    for trial in result["trials"]:
+        assert_measured_forward(trial["report"])
     assert len(result["top10_by_validation_accuracy"]) == 10
     assert len(result["top10_by_balanced_score"]) == 10
     assert math.isfinite(result["best_balanced"]["report"]["balanced_score"])
@@ -272,6 +336,10 @@ def test_pareto_stub_writer_preserves_all_family_rows_and_seed_identity(
             assert math.isfinite(trial["report"]["balanced_score"])
             assert "test_accuracy" not in trial["report"]
             assert all("test_accuracy" not in row for row in trial["seed_reports"])
+            for row in trial["seed_reports"]:
+                assert_measured_forward(row)
+            assert "inference_latency_p50_ms" not in trial["report"]
+            assert "inference_batch_sizes" not in trial["report"]
     assert all("test_accuracy" not in result[key] for key in result if key.startswith("global_"))
 
     before = output_path.read_bytes()

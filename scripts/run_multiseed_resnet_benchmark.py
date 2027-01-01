@@ -24,6 +24,7 @@ from src.app.resnet50_benchmark import (  # noqa: E402
     VISION_VALIDATION_UNMATCHED_PROTOCOL,
     run_resnet50_benchmark,
 )
+from src.app.resnet_inference_export import inference_fields  # noqa: E402
 from src.app.resnet_experiment_config import (  # noqa: E402
     MULTISEED_RESNET_PRESET_ID,
     build_resolved_multiseed_resnet_record,
@@ -234,7 +235,6 @@ def build_base_config(args: argparse.Namespace) -> ResNet50BenchmarkConfig:
 
 
 def report_to_row(seed: int, report: ModelSpeedReport) -> dict[str, Any]:
-    work = report.inference_work
     return {
         "seed": seed,
         "model_name": report.model_name,
@@ -252,17 +252,7 @@ def report_to_row(seed: int, report: ModelSpeedReport) -> dict[str, Any]:
         "train_seconds": float(report.train_seconds),
         "train_samples_per_second": float(report.train_samples_per_second),
         "mean_train_step_ms": float(report.mean_train_step_ms),
-        "inference_latency_mean_ms": float(report.inference_latency_mean_ms),
-        "inference_latency_p50_ms": _optional_float(report.inference_latency_p50_ms),
-        "inference_latency_p95_ms": float(report.inference_latency_p95_ms),
-        "inference_samples_per_second": float(report.inference_samples_per_second),
-        "inference_seconds": _optional_float(report.inference_seconds),
-        "inference_cached_batches": work.cached_batches if work else None,
-        "inference_warmup_batches": work.warmup_batches if work else None,
-        "inference_measured_batches": work.measured_batches if work else None,
-        "inference_measured_samples": work.measured_samples if work else None,
-        "inference_batch_sizes": list(work.batch_sizes) if work else None,
-        "inference_scope": work.scope if work else None,
+        **inference_fields(report),
         "total_parameters": int(report.total_parameters),
         "trainable_parameters": int(report.trainable_parameters),
         "epochs_ran": int(report.epochs_ran),

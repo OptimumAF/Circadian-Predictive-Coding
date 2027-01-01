@@ -22,6 +22,7 @@ from src.app.resnet50_benchmark import (  # noqa: E402
     _resolve_device,
     _set_seed,
 )
+from src.app.resnet_inference_export import inference_fields  # noqa: E402
 from src.app.sweep_work_estimate import (  # noqa: E402
     estimate_vision_candidate_work,
     require_planned_training_limit,
@@ -659,9 +660,7 @@ def report_to_dict(report: Any) -> dict[str, Any]:
         "train_seconds": report.train_seconds,
         "train_samples_per_second": report.train_samples_per_second,
         "mean_train_step_ms": report.mean_train_step_ms,
-        "inference_latency_mean_ms": report.inference_latency_mean_ms,
-        "inference_latency_p95_ms": report.inference_latency_p95_ms,
-        "inference_samples_per_second": report.inference_samples_per_second,
+        **inference_fields(report),
         "total_parameters": report.total_parameters,
         "trainable_parameters": report.trainable_parameters,
         "circadian_hidden_dim_start": report.circadian_hidden_dim_start,
