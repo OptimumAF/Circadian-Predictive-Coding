@@ -109,6 +109,10 @@ def run_arm(monkeypatch, ports):
     finish = app.AttributionStream.finish
 
     def prepared(source, training, heldout, *, budget, **options):
+        def ready(n, *, wake_calls):
+            assert n == 1 and type(wake_calls) is app.WakeCalls and wake_calls.attempted == 0
+            ports.log.append("ready")
+
         shell: Any = SimpleNamespace(
             _exclusive=nullcontext,
             _require_open=lambda: None,
@@ -129,7 +133,7 @@ def run_arm(monkeypatch, ports):
             _rehearsal=None,
             _renewal=None,
             _capacity=None,
-            run_until=lambda n: ports.log.append("ready"),
+            run_until=ready,
         )
 
         def seal(*, score_calls):
