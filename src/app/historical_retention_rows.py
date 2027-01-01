@@ -1,4 +1,4 @@
-"""Validate P6.10c checkpoint declarations and expose only named storage facts."""
+"""Validate P6.10b1 checkpoint declarations and expose only named storage facts."""
 
 from __future__ import annotations
 

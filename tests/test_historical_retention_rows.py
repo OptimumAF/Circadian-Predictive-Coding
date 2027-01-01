@@ -8,9 +8,10 @@ import src.app.historical_retention_rows as saved
 
 Row = dict[str, Any]
 STAGES = ("initial", "after_a", "after_b")
-ARMS = ("backprop_off", "pc_off", "circadian_off", "circadian_on")
+# Replay can be off while the arm still stores the shared examples.
+ARMS = ("backprop_off", "pc_off", "circadian_off")
 FAMILIES = {
-    "gating": ((101,), ("ordinary_pc",)),
+    "gating": ((101,), ("ordinary_pc", "neutral_circadian")),
     "replay": ((101,), ARMS),
     "combined": ((263,), ("full",)),
 }
@@ -90,9 +91,9 @@ def _owner(path: str, status: str) -> tuple[Row, list[Row]]:
 def _checkpoint(index: int, arm: str, stage: str) -> Row:
     path = f"/seed_results/{index}/{stage}/{arm}"
     status, view = BASE, None
-    if arm == "circadian_off":
+    if arm == "neutral_circadian":
         status = "disabled"
-    if arm in ("circadian_on", "full"):
+    if arm in ("circadian_off", "full"):
         status = EMPTY if stage == "initial" else HELD
         ids = [] if status == EMPTY else list(IDS)
         view = dict(retained_bytes=192 if ids else 0, example_count=len(ids), sample_ids=ids)
@@ -244,8 +245,8 @@ def test_public_projection(ledger: Row) -> None:
         for arm in arms:
             points = {}
             for stage in STAGES:
-                status = "disabled" if arm == "circadian_off" else BASE
-                if arm in ("circadian_on", "full"):
+                status = "disabled" if arm == "neutral_circadian" else BASE
+                if arm in ("circadian_off", "full"):
                     status = EMPTY if stage == "initial" else HELD
                 points[stage] = dict(
                     retention_status=status,
@@ -298,7 +299,7 @@ def test_refuse_wrong_stage_owner_scope_or_join(ledger: Row, path: str, value: o
     group = ledger["contexts"][1]
     aliases: Row = dict(
         base=rows[0]["checkpoints"]["after_a"],
-        off=rows[3]["checkpoints"]["initial"],
+        off=rows[1]["checkpoints"]["initial"],
         empty=points["initial"],
         last=points["after_b"],
         group=group,
