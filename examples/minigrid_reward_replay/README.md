@@ -35,7 +35,11 @@ The data retains all failures. It contains development probes and is
 for inspection only. It grants no permission to train, replay into a
 learner, select a model or evaluate final room D.
 
-For a separate fresh study, install the native and MiniGrid extras, set
-one CPU thread and inspect `python -B -m scripts.run_minigrid_on_policy --describe`.
-The runner accepts `--output` with a fresh path. That path runs models
-and environments. Only the original pinned report is bundled here.
+## Separate fresh study
+
+`python -B -m scripts.run_minigrid_on_policy --describe` prints the plan
+without starting a game. A fresh study requires a separate authorization,
+the native and MiniGrid extras, one CPU thread and an unused `--output` path.
+It trains new policies on live simulator episodes. The original #705 run
+is spent. See [the checkout guide](https://github.com/OptimumAF/Circadian-Predictive-Coding/blob/master/docs/minigrid-key-door.md#fresh-reward-study-after-recorded-replay)
+for the current source, resource limits and handling of incomplete results.

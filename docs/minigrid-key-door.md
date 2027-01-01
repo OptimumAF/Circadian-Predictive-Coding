@@ -2901,9 +2901,54 @@ The first command checks the outcomes of all 10,100 actions and prints
 scores. Episode 2 shows what happens when the teacher uses the wrong
 key. The JSON view includes greedy results in each room after each stage.
 The [replay guide](../examples/minigrid_reward_replay/README.md) gives
-the episode order, provenance and separate fresh-run path.
+the episode order, provenance and inspection limits.
 The replay reconstructs movement in unrotated coordinates. It runs no
 policy, simulator or training and supplies no new transfer evidence.
+
+### Fresh reward study after recorded replay
+
+`--describe` above prints the plan from the current checkout using the base
+dependencies. It opens no rooms. For a separately authorized **new study**,
+use a prepared Python 3.11+ checkout environment with the
+[`native` and `minigrid` extras](../pyproject.toml) (`.[native,minigrid]`).
+The runner needs Windows or Linux process RSS sampling and one Torch CPU
+thread. The [#721 installation check](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/721#issuecomment-8277063658)
+covered offline replay. [#733](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/733)
+subsequently extended the training source. Record the exact revision and
+environment for any new report.
+
+The [#705 protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/705#issuecomment-8274289222)
+allowed one run, which has finished. Secure a separate budget covering
+788 resets, up to 12,608 steps, 384 warm updates and 512 reward steps.
+The runner checks a 600-second cooperative limit, 1 GiB sampled process RSS
+and an 8 MiB report limit. Include setup costs and any host admission rules
+in the new plan.
+
+**Only after approval**, use PowerShell from the checkout root with the
+prepared environment active. Choose a unique file in an existing directory
+outside the checkout. This Windows example uses the project's D: admission
+wrapper and temporary directory. On other hosts, apply the approved resource
+limits to the same Python module and use the approved output path.
+
+```powershell
+$env:OMP_NUM_THREADS = $env:MKL_NUM_THREADS = $env:OPENBLAS_NUM_THREADS = '1'
+$env:TEMP = $env:TMP = 'D:/Dev/_Temp'
+$python = (Get-Command python.exe).Source
+& 'D:/Codex/DevGuard-20261227/dg.cmd' run --gib 1 -- $python -B `
+    -m scripts.run_minigrid_on_policy --output "D:/Dev/_Temp/fresh-reward-study.json"
+```
+
+This starts live MiniGrid simulation and CPU training. Omitting both
+`--color-exchange` and `--matched-history` selects the original four-seed
+design. Teachers collect fresh A demonstrations. Exclude the bundled replay
+and all development probes from training and model selection. Keep D sealed.
+
+The [runner](../scripts/run_minigrid_on_policy.py) reserves the output before
+work and refuses an existing file. Check the runner's exit code and JSON
+`status`. Exit 0 with `complete` means the study finished, regardless of scores.
+Exit 1 with `incomplete` keeps available work and a reason, withholding
+aggregate scores. A write or report size failure can leave an empty file.
+Keep failed outputs and logs. Stop without an automatic retry.
 
 ### Does exchanging all colors during demonstration training help? (#713)
 
