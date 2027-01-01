@@ -195,28 +195,30 @@ def _length_rooms() -> dict[str, _Spacing]:
 _LENGTH_PROBES = MappingProxyType(_length_rooms())
 
 
-def _lateral_rooms() -> dict[str, _Spacing]:
-    """Pair each wider crossing with both doors and key orders at two cue delays."""
+def _lateral_rooms(family: str, steps: int, delays: tuple[int, ...]) -> dict[str, _Spacing]:
+    """Pair a wider crossing with both doors and key orders at each cue delay."""
     rooms: dict[str, _Spacing] = {}
-    for family, make_rooms, widths in (
-        ("bend", _bend_rooms, (3, 5)),
-        ("switch", _switch_rooms, (2, 5)),
-    ):
-        for steps in widths:
-            for delay in (1, 6):
-                name = f"{family}_w{steps}_d{delay}"
-                group = make_rooms(name, "probe_test", 5 + delay, 5)
-                for context, room in group.items():
-                    side = room.switch_side or (-1 if room.exit_column < 4 else 1)
-                    # The return lane ends between the two switchback exits.
-                    offset = steps - 1 if room.switch_side and room.exit_column == 4 else steps + 1
-                    rooms[context] = room._replace(
-                        exit_column=7 + side * offset, lateral_steps=steps
-                    )
+    make_rooms = _switch_rooms if family == "switch" else _bend_rooms
+    for delay in delays:
+        name = f"{family}_w{steps}_d{delay}"
+        group = make_rooms(name, "probe_test", 5 + delay, 5)
+        for context, room in group.items():
+            side = room.switch_side or (-1 if room.exit_column < 4 else 1)
+            # The return lane ends between the two switchback exits.
+            offset = steps - 1 if room.switch_side and room.exit_column == 4 else steps + 1
+            rooms[context] = room._replace(exit_column=7 + side * offset, lateral_steps=steps)
     return rooms
 
 
-_LATERAL_PROBES = MappingProxyType(_lateral_rooms())
+_LATERAL_PROBES = MappingProxyType(
+    {
+        **_lateral_rooms("bend", 3, (1, 6)),
+        **_lateral_rooms("bend", 5, (1, 6)),
+        **_lateral_rooms("switch", 2, (1, 6)),
+        **_lateral_rooms("switch", 5, (1, 6)),
+    }
+)
+_EARLY_PROBES = MappingProxyType(_lateral_rooms("switch", 2, (2, 3, 4, 5)))
 
 
 def _delay_rooms(dimensions: tuple[tuple[int, int, int], ...]) -> dict[str, _Spacing]:
@@ -271,6 +273,7 @@ _SPACING = MappingProxyType(
         **_ORIENTED_PROBES,
         **_LENGTH_PROBES,
         **_LATERAL_PROBES,
+        **_EARLY_PROBES,
         **_DELAY_PROBES,
         **_FORWARD_PROBES,
     }
@@ -386,7 +389,7 @@ class MiniGridKeyDoorLayout:
 
     @property
     def is_lateral_probe(self) -> bool:
-        return self.context in _LATERAL_PROBES
+        return self.context in _LATERAL_PROBES or self.context in _EARLY_PROBES
 
     @property
     def center_column(self) -> int:
@@ -399,7 +402,7 @@ class MiniGridKeyDoorLayout:
     def lateral_steps(self) -> int:
         """Count forward moves between the first corner and the next turn."""
         if self.is_lateral_probe:
-            return _LATERAL_PROBES[self.context].lateral_steps
+            return _SPACING[self.context].lateral_steps
         if self.switch_side:
             return 1
         return 2 if self.geometry.startswith("bend_") else 0
@@ -518,6 +521,11 @@ def predefined_length_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_lateral_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Reserve longer lateral crossings with both mirrors, key orders and exit positions."""
     return tuple(_spacing_layout(context) for context in _LATERAL_PROBES)
+
+
+def predefined_early_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Reserve intermediate cue delays where the door appears before key pickup."""
+    return tuple(_spacing_layout(context) for context in _EARLY_PROBES)
 
 
 def predefined_delay_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:

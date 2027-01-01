@@ -43,3 +43,29 @@ class ForwardRecall(CycledRecall):
                 features[before, :, :14] = x[starts, :, :14]
             variants.append((features, labels))
         return tuple(variants)
+
+
+class DistractorRecall(ForwardRecall):
+    """Teach the same gate to wait when a side is visible on the way to the keys."""
+
+    @staticmethod
+    def training_batches(x: Any, y: Any) -> tuple[tuple[Any, Any], ...]:
+        batches = ForwardRecall.training_batches(x, y)
+        starts = (y != WAIT).nonzero().flatten()
+        cue = starts - starts % 15
+        # The first two slots are WAIT at the cue and the key branch. Reuse
+        # each demonstration's own door columns, varying the preceding scene
+        # without giving the gate a timestep or a pickup flag.
+        for variant, (features, _) in enumerate(batches):
+            if variant == 0:
+                continue
+            features[cue, :, :14] = x[starts, :, :14]
+            features[cue + 1, :, :14] = x[starts, :, :14]
+            if variant >= 2:
+                # Borrow just the flanks of the outgoing corridor. Keep the
+                # original empty center and the visible keys before pickup.
+                features[cue, :, 18:23] = x[cue + 5, :, 18:23]
+                previous = x[cue, :, 18:33] if variant == 2 else features[cue, :, 18:33]
+                features[cue, :, 33:] = previous
+                features[cue + 1, :, 33:] = features[cue, :, 18:33]
+        return batches

@@ -103,14 +103,23 @@ def describe(
     cycle_keys: bool = False,
     exit_delay: bool = False,
     forward: bool = False,
+    distractors: bool = False,
 ) -> Row:
-    if (
-        sum((factors, lengths, lateral, after_turn, learn_gate, cycle_keys, exit_delay, forward))
-        > 1
-    ):
+    options = (
+        factors,
+        lengths,
+        lateral,
+        after_turn,
+        learn_gate,
+        cycle_keys,
+        exit_delay,
+        forward,
+        distractors,
+    )
+    if sum(options) > 1:
         raise ValueError("choose one transfer protocol")
-    if forward:
-        return movement.protocol(describe(exit_delay=True), PROBES)
+    if forward or distractors:
+        return movement.protocol(describe(exit_delay=True), PROBES, distractors=distractors)
     if exit_delay:
         return delays.protocol(describe(cycle_keys=True))
     if cycle_keys:
@@ -326,7 +335,9 @@ def _verify_gates(report: Row, *, cycle_keys: bool = False, forward: bool = Fals
     if report["reconstructed"] != GATE_REFERENCE:
         raise ValueError("backbones differ from #660")
     fields: tuple[str, ...] = ("parameters", "examples", "gate_examples", "gate_updates", "updates")
-    if forward:
+    if forward and "distractor" in report["protocol"]["heads"]:
+        movement.verify_forward(report)
+    elif forward:
         delays.verify_weights(report)
     elif cycle_keys:
         keys.verify_control(report)
@@ -411,11 +422,12 @@ def _probe(
             for group, batch in corridors.batches(lateral=True).items()
             for glimpse, mode in corridors.LATERAL
         )
+    distractors = forward and "distractor" in report["protocol"]["heads"]
     if forward:
         schedule = [
             (f"{group}_{mode}", mode, "original", batch)
-            for group, batch in movement.batches(PROBES).items()
-            for mode in movement.modes(name, batch)
+            for group, batch in movement.batches(PROBES, distractors=distractors).items()
+            for mode in report["protocol"]["modes"][name][group]
         ]
     elif exit_delay:
         schedule = [
@@ -443,6 +455,8 @@ def _probe(
                 routes._audit(trace, row, room, camera)
                 if exit_delay or (forward and movement.is_return(group)):
                     delays.audit(trace, row, room)
+                elif distractors and movement.is_crossing(group):
+                    movement.audit_crossing(trace, row)
                 elif cycle_keys and key == "intact":
                     if not isinstance(model, GatedRecall) or model.fixed:
                         raise ValueError("key replay requires learned acquisition")
@@ -490,6 +504,7 @@ def run(
     cycle_keys: bool = False,
     exit_delay: bool = False,
     forward: bool = False,
+    distractors: bool = False,
 ) -> Row:
     protocol = describe(
         factors=factors,
@@ -500,7 +515,9 @@ def run(
         cycle_keys=cycle_keys,
         exit_delay=exit_delay,
         forward=forward,
+        distractors=distractors,
     )
+    forward = forward or distractors
     key_fits = cycle_keys or exit_delay or forward
     seconds = protocol["limits"]["seconds"]
     splits = tuple(protocol["partitions"])
@@ -511,6 +528,7 @@ def run(
         **GATE_HEADS,
         **keys.HEADS,
         **movement.HEADS,
+        **movement.DISTRACTOR_HEADS,
     }
     heads = {name: available[name] for name in protocol["heads"]}
     started = monotonic()
@@ -657,6 +675,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     study.add_argument("--exit-delay", action="store_true", help="Run #669 frozen delayed returns")
     study.add_argument("--forward", action="store_true", help="Run #672 forward acquisition")
+    study.add_argument("--distractors", action="store_true", help="Run #675 early door comparison")
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -670,6 +689,7 @@ def main(argv: list[str] | None = None) -> int:
                     cycle_keys=args.cycle_keys,
                     exit_delay=args.exit_delay,
                     forward=args.forward,
+                    distractors=args.distractors,
                 ),
                 indent=2,
             )
@@ -685,6 +705,7 @@ def main(argv: list[str] | None = None) -> int:
             cycle_keys=args.cycle_keys,
             exit_delay=args.exit_delay,
             forward=args.forward,
+            distractors=args.distractors,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > report["protocol"]["limits"]["report_bytes"]:
