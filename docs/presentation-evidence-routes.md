@@ -166,8 +166,8 @@ a different provenance and failure history from its inputs.
 | [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Review · confirmation findings | Read [each pair and its hypotheses](hypothesis-crosswalk.md) with the original claim limits. Retain negative and unobserved cases. |
 | [derived-development-findings](p612-development-findings.md) | 15 | Review · development findings | Inspect [the six fixed pilots](development-ledger-view.md) separately from later evaluation. |
 | [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Review · activity | Check [guard outcomes by owner](activity-view.md) before counting attempts. Keep unmeasured durations unknown. |
-| [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | Bind the specific published snapshot before using any changed downstream summary. |
-| [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | Compare the original release identity with its included historical variants before joining claims. |
+| [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | [Match the two report identities](findings-publication-links.md#match-the-report-bytes) before using a later summary. |
+| [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | [Follow the publication audit](findings-publication-links.md#follow-the-acceptance-decisions) and keep the first observer failure visible. |
 | [derived-pilot-variability](p67-pilot-variability.md) | 41 | Review · pilot variability | Compare [the three pilot observations](precision-view.md) with conditional forecasts. They remain development evidence. |
 | [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Review · precision feasibility | Read [why the precision checks failed](precision-reading.md) within the original work budget. Forecasts add no observations. |
 
