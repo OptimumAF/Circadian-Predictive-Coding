@@ -75,8 +75,9 @@ frozen configuration. Selection used 24 outer rows for A and 12 for B.
 The workers first finished A training and its outer score, then built B.
 Confirmation seeds and final roles stayed sealed.
 
-This transcription leaves the [family](presentation-evidence-routes.md)
-in Review. Regeneration still needs both original results checked against
-their registered identities and each request and audit matched to the
-selected IDs, role hashes and recorded work under a declared rendering
-budget.
+The [current route](presentation-evidence-routes.md#development-studies-and-confirmation)
+lists replay as **Later**. On January 1, 2027 the [verified export](pilot-pairs.md#verified-export)
+checked both replay bundles alongside the gating pair. All 24 replay rows
+and both replay worker records matched the [development ledger](development-ledger-view.md).
+For another authorized rendering, follow the [export checks](pilot-pairs.md#export-both-pairs)
+and verify the manifest before citing the tables.
