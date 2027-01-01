@@ -13,7 +13,7 @@ from typing import Any
 
 from src.adapters import learnability_pilot as learnability
 from src.adapters.coupled_attribution_pilot import build_learner, build_stream
-from src.app.coupled_attribution import ScoreCalls, run_attribution_stream
+from src.app.coupled_attribution import ScoreCalls, WakeCalls, run_attribution_stream
 from src.app.coupled_attribution_summary import METHODS, PLANNED_SEEDS
 from src.app.stream_rehearsal import RecentStreamReplayPolicy, StreamReplayPolicy, StreamRehearsal
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
@@ -296,6 +296,7 @@ def _run_one(
     )
     rehearsal = None
     final_calls = ScoreCalls()
+    wake_calls = WakeCalls()
     started = monotonic()
     try:
         wake.attach_memory(sampler)
@@ -353,7 +354,7 @@ def _run_one(
         if diagnose_learnability:
             options["observe_checkpoint"] = observer
         result = run_attribution_stream(
-            learner, training, final, score_calls=final_calls, **options
+            learner, training, final, score_calls=final_calls, wake_calls=wake_calls, **options
         )
         if pickle.dumps(learner.snapshot_state()) != before:
             raise RuntimeError("rehearsal changed the source learner")
@@ -370,6 +371,8 @@ def _run_one(
         )
     except Exception as error:
         row.update(status="failed", reason=f"{type(error).__name__}: {error}")
+        # Dispatch already includes committed wakes, even when a later guard fails.
+        row["wake_attempted_updates"] = max(wake_calls.attempted, wake.updates_completed)
         # Count paid prediction work even when a later guard withholds the
         # entire arm. No heldout scores or predictions belong in this receipt.
         if final_calls.attempted:
@@ -777,6 +780,10 @@ def _paired_facts(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], lis
 def _paired_totals(rows: list[dict[str, Any]]) -> dict[str, Any]:
     reports = [row["rehearsal"] for row in rows if row["rehearsal"] is not None]
     wake = sum(row["wake_updates"] for row in rows)
+    # Legacy failures only establish a lower bound from their committed prefix.
+    wake_attempts = sum(
+        max(row["wake_updates"], row.get("wake_attempted_updates", 0)) for row in rows
+    )
     charged = sum(row["replay_charged_examples"] for row in rows)
     attempted = sum(report["attempted_updates"] for report in reports)
     returned = sum(report["returned_updates"] for report in reports)
@@ -792,7 +799,7 @@ def _paired_totals(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if row["status"] == "failed" and "failed_score_calls" in row
     )
     complete = all(row["status"] == "complete" for row in rows)
-    return dict(
+    totals = dict(
         wake_updates=wake,
         replay_charged_examples=charged,
         replay_attempted_updates=attempted,
@@ -800,12 +807,15 @@ def _paired_totals(rows: list[dict[str, Any]]) -> dict[str, Any]:
         replay_committed_updates=committed,
         total_committed_updates=wake + committed,
         row_exposures_charged=8 * wake + charged,
-        known_native_train_calls=wake + attempted,
+        known_native_train_calls=wake_attempts + attempted,
         known_completed_score_forwards=forwards,
         native_train_calls=wake + attempted if complete else None,
         final_score_forwards=forwards if complete else None,
         partial_work_note="known counts retain reported wake/receipt and replay work; failed wake or scoring calls may contain additional unobserved work, never imputed as zero",
     )
+    if not complete:
+        totals["known_wake_attempted_updates"] = wake_attempts
+    return totals
 
 
 def run_paired_pilot() -> dict[str, Any]:
