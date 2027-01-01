@@ -253,7 +253,7 @@ def _arm(meter, tier, arrays, trace, direction, prior_frame):
     from src.core.sparse_recurrence import validate_recurrent_state
 
     width = tier["width"]
-    initial = arrays[3]
+    sources, destinations, weights, initial, drives = arrays
     source, target = direction
     arm: Row = dict(source=source, target=target, costs={}, verified_states=0)
     tier["arms"].append(arm)
@@ -265,7 +265,11 @@ def _arm(meter, tier, arrays, trace, direction, prior_frame):
             role + "_setup",
             PartitionedRecurrence,
             width,
-            *arrays,
+            sources,
+            destinations,
+            weights,
+            drives=drives,
+            initial=initial,
             owners=OWNERS,
             backend=backend,
         )
