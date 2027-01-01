@@ -1,5 +1,7 @@
 # Pinned local V-JEPA 2 features
 
+[Lane decision and total observed costs](reports/vjepa2-world-models.md)
+
 Use Meta's [V-JEPA 2 ViT-L checkpoint](https://huggingface.co/facebook/vjepa2-vitl-fpc64-256/tree/b3c1679b7c34d3255ef3547f27c7b226aefab26f).
 Its model listing declares MIT. The optional command verifies exactly the
 pinned Safetensors weights, model configuration and native video-processor
