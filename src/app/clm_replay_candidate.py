@@ -103,7 +103,9 @@ def _metadata(record):
 def _history(history, source, policy, source_version, current_policy, at):
     if type(history) is not tuple or not 1 <= len(history) <= 16:
         raise ValueError("bounded original replay history tuple required")
-    pins, keys = [], set()
+    origins, keys = [], set()
+    events: set[str] = set()
+    updates: set[int] = set()
     for record in history:
         _exact(record, CLMReplayRecord)
         record.__post_init__()
@@ -128,25 +130,38 @@ def _history(history, source, policy, source_version, current_policy, at):
             raise ValueError(
                 "replay requires current-policy, causally applied original TRAIN receipts"
             )
+        # The source inbox admits each label event once and assigns each
+        # completed update to one receipt. The child plan may reuse that receipt.
+        if label.event_id in events:
+            raise ValueError("duplicate original replay event ID")
+        if receipt.update_number in updates:
+            raise ValueError("duplicate original replay update number")
+        events.add(label.event_id)
+        updates.add(receipt.update_number)
         batch = e.features
         rows = len(label.targets.group_codes)
         if batch.identity != source.identity or not 2 <= rows <= policy.max_rows:
             raise ValueError("replay rows or frozen encoder identity differ")
-        for value in (batch.states, batch.actions):
-            _tensor_traits(value, (rows, source.identity.embedding_dim))
-        pins.append(
-            (
-                record,
-                e,
-                label,
-                receipt,
-                e.permissions,
-                batch,
-                label.targets,
-                deepcopy(_metadata(record)),
-                _feature_pin(batch),
-            )
+        original = (
+            record,
+            e,
+            label,
+            receipt,
+            e.permissions,
+            batch,
+            label.targets,
+            deepcopy(_metadata(record)),
         )
+        origins.append((batch, (rows, source.identity.embedding_dim), original))
+
+    # Check the entire history before the first feature scan, then recheck
+    # ownership: even a tensor method can change a later record during admission.
+    pins = []
+    for batch, shape, original in origins:
+        for value in (batch.states, batch.actions):
+            _tensor_traits(value, shape)
+        pins.append((*original, _feature_pin(batch)))
+    _require_history(history, pins)
     return tuple(pins)
 
 

@@ -42,6 +42,7 @@ src/adapters/clm_replay_candidate.py  separate native TRAIN state and source gua
 src/app/clm_replay_candidate.py       causal record admission, inbox and paid replay
 src/app/clm_temporal_sequence.py      existing delayed stream; optional native observer
 scripts/run_clm_temporal_sequence.py  opt-in composition and fixed replay recipe
+tests/test_clm_replay_history.py      source identity checks without a model
 tests/test_clm_replay_candidate.py    ownership, loss parity, consent and failure cases
 tests/test_clm_replay_stream.py       actual source-to-candidate/default/CLI behavior
 ```
@@ -51,6 +52,18 @@ using `CLMReplayRecord` directly must supply authentic original source records,
 receipts and policy-version semantics. Structural checks do not certify an
 external caller's provenance. The CLI obtains those records from the actual
 inbox observer, without rebuilding them from JSON.
+
+A history represents a subset of one source inbox. Each original record needs
+a distinct episode/sample pair, label event ID and paid update number. The inbox
+admits an event once across episodes. It charges one completed update before
+stamping its receipt, so two receipts at the same tick still have different
+numbers. A subset can have gaps or arrive in any order. The replay plan may
+select the same entry repeatedly. Each admitted attempt pays for its rows.
+
+The app checks the entire history before inspecting tensor values, saving a
+report or creating a candidate. This includes entries the plan does not select.
+A conflicting history leaves both budgets untouched. The same original
+metadata must still match after the feature scan.
 
 Update and replay budgets are separate existing `ToyBudgetSession` objects.
 Admitted replay rows are charged before the native call. An uncertain failure
@@ -67,6 +80,10 @@ explicit; comparing this child to a source with fewer updates is not matched
 computation or a circadian advantage.
 
 ## Checks and extension
+
+For the model-free admission checks alone, run
+`python -B -m pytest -q tests/test_clm_replay_history.py`. Literal fixtures
+stop at the factory boundary. No encoder, learner or native adapter is needed.
 
 ```powershell
 .venv/Scripts/python.exe -m pytest -q tests/test_clm_replay_candidate.py tests/test_clm_replay_stream.py
