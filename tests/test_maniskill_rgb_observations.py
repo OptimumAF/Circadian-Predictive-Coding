@@ -260,9 +260,9 @@ def test_should_separate_unreturned_native_step_from_observation_encoding_work(v
     session.close()
 
 
-def test_should_accept_detached_cpu_tensors_for_nested_rgb_and_public_vectors(visual_environment):
-    import torch
-
+def test_should_accept_detached_cpu_tensors_for_nested_rgb_and_public_vectors(
+    visual_environment, torch
+):
     environment, _ = visual_environment
     value = packet()
     for name in ("qpos", "qvel"):

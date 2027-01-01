@@ -143,9 +143,7 @@ def test_should_refuse_ambiguous_or_invalid_state_arrays(source):
 
 
 @pytest.mark.parametrize("dtype_name", ["float32", "float64"])
-def test_should_encode_cpu_torch_state_without_retaining_tensor_storage(dtype_name):
-    import torch
-
+def test_should_encode_cpu_torch_state_without_retaining_tensor_storage(dtype_name, torch):
     source = torch.tensor([[101.25, -50.5]], dtype=getattr(torch, dtype_name))
     actual = port.encode_state_observation(source)
     source.fill_(0)
@@ -154,9 +152,7 @@ def test_should_encode_cpu_torch_state_without_retaining_tensor_storage(dtype_na
 
 
 @pytest.mark.parametrize("case", ["integer", "gradient", "batch"])
-def test_should_refuse_torch_state_that_would_change_contract_or_detach_training(case):
-    import torch
-
+def test_should_refuse_torch_state_that_would_change_contract_or_detach_training(case, torch):
     source = torch.ones((1, 3))
     if case == "integer":
         source = source.to(dtype=torch.int64)
@@ -168,9 +164,7 @@ def test_should_refuse_torch_state_that_would_change_contract_or_detach_training
         port.encode_state_observation(source)
 
 
-def test_should_convert_cpu_tensor_step_outputs_without_implicit_squeezing(fake_environment):
-    import torch
-
+def test_should_convert_cpu_tensor_step_outputs_without_implicit_squeezing(fake_environment, torch):
     environment, _ = fake_environment
     environment.reset_observation = torch.tensor([[100.0, -50.0, 0.25]])
     session = open_episode()
@@ -195,13 +189,12 @@ def test_should_convert_cpu_tensor_step_outputs_without_implicit_squeezing(fake_
 @pytest.mark.parametrize("backend", ["numpy", "torch"])
 @pytest.mark.parametrize("success", [False, True])
 def test_should_preserve_native_sparse_boolean_reward_as_numeric_zero_or_one(
-    fake_environment, backend, success
+    fake_environment, backend, success, request
 ):
     environment, _ = fake_environment
     reward: object = np.array([success], dtype=np.bool_)
     if backend == "torch":
-        import torch
-
+        torch = request.getfixturevalue("torch")
         reward = torch.tensor([success], dtype=torch.bool)
     environment.output_override = (
         np.array([[101.0, -50.0, 0.25]], dtype=np.float32),
