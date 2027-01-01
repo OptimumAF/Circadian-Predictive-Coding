@@ -94,6 +94,12 @@ tuning. The prospective native allowance is one encoder forward, four sequences,
 another experiment allowance. Model load attempts and failures remain observable
 in partial output; wrapper/process termination evidence is recorded separately.
 
+The recorder checks agreement with the reference even under optimized Python.
+It includes the four reference tokenizations and their token visits in the
+limits of 12 calls and 2,048 visits. A mismatch, excess work or changed caller
+RNG leaves the report incomplete. The expected password choice is descriptive.
+Both decoders can agree on the wrong answer.
+
 ## Observed local qualification
 
 The released CPU request completed and passed source/token/reference/resource

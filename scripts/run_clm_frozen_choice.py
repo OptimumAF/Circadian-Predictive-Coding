@@ -33,6 +33,34 @@ def fixed_request() -> DecisionRequest:
     )
 
 
+def _check_reference(
+    raw_error: float,
+    norm_error: float,
+    probability_error: float,
+    token_match: bool,
+    selected_id_match: bool,
+    confidence_error: float,
+    token_visits: int,
+    tokenizations: int,
+) -> None:
+    # Keep the positive acceptance bounds so NaN also fails under optimized Python.
+    if not (raw_error == 0 and norm_error <= 2e-7 and probability_error <= 2e-6):
+        raise AssertionError("frozen CLM features or probabilities differ from the reference")
+    if not (token_match and selected_id_match):
+        raise AssertionError("frozen CLM token recipe or selected ID differs from the reference")
+    if not confidence_error <= 2e-6:
+        raise AssertionError("frozen CLM confidence differs from the reference")
+    if not token_visits <= 2048:
+        raise AssertionError("frozen CLM token visit allowance exceeded including the oracle")
+    if not tokenizations <= 12:
+        raise AssertionError("frozen CLM tokenizer call allowance exceeded including the oracle")
+
+
+def _check_rng(unchanged: bool) -> None:
+    if not unchanged:
+        raise AssertionError("frozen CLM readout changed the caller RNG")
+
+
 def run_case(model_dir: Path, head: Path, report: dict[str, Any], *, save=lambda: None) -> None:
     report["complete"] = False
     schema_code, recipe_code = choice_references()
@@ -193,14 +221,19 @@ def run_case(model_dir: Path, head: Path, report: dict[str, Any], *, save=lambda
                 k: readout[k] for k in ("token_ids", "retained_lengths", "padded_tokens")
             }
             report["descriptive_expected_password"] = result.selected_id == "password"
-            assert raw_error == 0 and norm_error <= 2e-7 and probability_error <= 2e-6
-            assert token_match and result.selected_id == answer["choice"]
-            assert abs(result.reported_confidence - answer["confidence"]) <= 2e-6
-            assert encoder.work["token_ids_visited"] + oracle_tokens <= 2048
-            assert encoder.work["tokenization_attempts"] + 4 <= 12
+            _check_reference(
+                raw_error,
+                norm_error,
+                probability_error,
+                token_match,
+                report["reference"]["selected_id_match"],
+                report["reference"]["confidence_abs_error"],
+                encoder.work["token_ids_visited"] + oracle_tokens,
+                encoder.work["tokenization_attempts"] + 4,
+            )
             before_step()
             report["caller_rng_unchanged"] = torch.equal(caller_rng, torch.get_rng_state())
-            assert report["caller_rng_unchanged"]
+            _check_rng(report["caller_rng_unchanged"])
             report["complete"] = True
         finally:
             if encoder is not None:
