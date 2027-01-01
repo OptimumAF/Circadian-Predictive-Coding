@@ -14,6 +14,7 @@ from src.core.circadian_predictive_coding import (
     SleepEventResult,
 )
 from src.core.sleep_phase_timing import SleepPhaseTiming
+from src.core.wake_phase_timing import WakePhaseTiming
 
 
 _P = ParamSpec("_P")
@@ -69,6 +70,7 @@ class ToyComponentProfile:
         *,
         baseline_clock: Callable[[], int] | None = None,
         sleep_clock: Callable[[], int] | None = None,
+        wake_clock: Callable[[], int] | None = None,
     ):
         self._clock = _Clock(clock)
         # Preserve the existing injected sequence, including the experiment end tick.
@@ -77,8 +79,11 @@ class ToyComponentProfile:
                 baseline_clock = perf_counter_ns
             if sleep_clock is None:
                 sleep_clock = perf_counter_ns
+            if wake_clock is None:
+                wake_clock = perf_counter_ns
         self._baseline_clock = _Clock(baseline_clock)
         self._sleep_clock = _Clock(sleep_clock)
+        self._wake_clock = _Clock(wake_clock)
         self._baseline_calls: list[dict[str, Any]] = []
         self._data_stages: list[dict[str, Any]] = []
         self._calls: list[dict[str, Any]] = []
@@ -130,6 +135,7 @@ class ToyComponentProfile:
             "data_stages": [row.copy() for row in self._data_stages],
             "baseline_clock": self._baseline_clock.name,
             "sleep_clock": self._sleep_clock.name,
+            "wake_clock": self._wake_clock.name,
             "baseline_calls": [row.copy() for row in self._baseline_calls],
             "baseline_counts": dict(Counter(row["stage"] for row in self._baseline_calls)),
             "missing_baseline_intervals": sum(
@@ -165,10 +171,18 @@ class ProfiledCircadianCalls:
         }
 
     def train_epoch(self, *, input_batch: Array, **kwargs: Any) -> CircadianTrainResult:
+        clock = self._profile._wake_clock.source
+        timing = None
+        if clock is not None:
+            if "phase_timing" in kwargs:
+                raise ValueError("profile owns phase_timing for observed wake")
+            timing = WakePhaseTiming(clock=clock)
+            kwargs["phase_timing"] = timing
         self._epoch += 1
         row = self._call("wake")
         width = row["width_before"]
         row.update(
+            wake_phases=[],
             batch_rows=int(input_batch.shape[0]),
             input_columns=int(input_batch.shape[1]),
             input_dtype=str(input_batch.dtype),
@@ -179,8 +193,13 @@ class ProfiledCircadianCalls:
             inference_steps=kwargs["inference_steps"],
         )
         self._wake_width = width
-        with self._profile.observe(row):
-            result = self._model.train_epoch(input_batch=input_batch, **kwargs)
+        try:
+            with self._profile.observe(row):
+                result = self._model.train_epoch(input_batch=input_batch, **kwargs)
+        finally:
+            # A rollback can restore model state while the reached phases still cost work.
+            if timing is not None:
+                row["wake_phases"] = timing.snapshot()
         row["width_after"] = self._model.hidden_dim
         return result
 
