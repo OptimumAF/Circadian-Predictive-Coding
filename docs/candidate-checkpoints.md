@@ -23,6 +23,17 @@ SHA-256. Policy covers learning rates/inference settings as applicable; native
 state includes parameters, aliases, RNG, replay and traffic. These are local
 trusted probes, not an arbitrary graph/source security certificate.
 
+Use an ordinary wrapper with `train_ready()`. The controller checks the runtime,
+gate and budget identities before copying and again before retiring the owner.
+On success the wrapper binds its training authority to the replacement and
+releases its reference to the retired runtime. The controller still holds
+prepared learners up to its declared attempt limit to prevent model reuse.
+
+A wrapper with an [adaptation action envelope](adaptation-actions.md) refuses
+capture before copying learner state. Candidate checkpoints omit the action
+ledger and its executor bindings. Continue using the live wrapper to inspect and
+spend its remaining decisions.
+
 Pause the original `ServingPriorityGate` before capture or restore. Entry refuses
 active training, currently admitted serving, another checkpoint or a busy
 candidate. Once preparation starts, new serving remains available through the

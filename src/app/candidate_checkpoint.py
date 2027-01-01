@@ -255,6 +255,23 @@ class CandidateCheckpointController(Generic[Features, Targets, Prediction, State
             raise ValueError("checkpoint requires original supported ProcessRssSampler")
         owner._validate_budget(budget)
 
+    def _require_shared_owner(self, owner, gate, budget) -> None:
+        shared = self._shared
+        if shared._action_envelope is not None or shared._action_pin is not None:
+            raise ValueError("candidate checkpoints cannot transfer adaptation action history")
+        authority = shared._action_authority
+        if (
+            shared._runtime is not owner
+            or shared._sharing is not gate
+            or type(authority) is not tuple
+            or len(authority) != 3
+            or authority[0] is not owner
+            or authority[1] is not gate
+            or authority[2] is not budget
+            or owner._budget is not budget
+        ):
+            raise ValueError("checkpoint sharing authority changed")
+
     def capture(self) -> CandidateCheckpoint:
         with self._exclusive():
             if len(self._pending) >= self._limit:
@@ -264,6 +281,7 @@ class CandidateCheckpointController(Generic[Features, Targets, Prediction, State
             owner, gate = self._shared._runtime, self._shared._sharing
             with owner._exclusive(), gate._checkpoint_lease():
                 self._supported(owner)
+                self._require_shared_owner(owner, gate, owner._budget)
                 if owner.actor._payload_registry._lifecycle is not None:
                     owner.actor._payload_registry._lifecycle._require_access()
                     owner.actor._payload_registry._lifecycle._before_checkpoint_capture(owner)
@@ -314,11 +332,13 @@ class CandidateCheckpointController(Generic[Features, Targets, Prediction, State
                 )
                 if owner.actor._payload_registry._lifecycle is not None:
                     owner.actor._payload_registry._lifecycle._require_access()
+                self._require_shared_owner(owner, gate, budget)
                 self._pending[token] = pending
                 return token
 
     def _check_current(self, pending):
         owner, gate, view = pending.owner, self._shared._sharing, pending.view
+        self._require_shared_owner(owner, gate, pending.budget)
         self._supported(owner)
         if owner.actor._payload_registry._lifecycle is not None:
             owner.actor._payload_registry._lifecycle._require_access()
@@ -326,12 +346,10 @@ class CandidateCheckpointController(Generic[Features, Targets, Prediction, State
         if _integrity(view) != pending.integrity:
             raise ValueError("checkpoint complete observation changed")
         if (
-            self._shared._runtime is not owner
-            or owner._revision != pending.revision
+            owner._revision != pending.revision
             or self._build is not pending.build
             or self._policy is not pending.policy
             or self._digest is not pending.state_probe
-            or owner._budget is not pending.budget
             or owner._inbox._clock is not pending.event_clock
             or owner._budget.clock is not pending.wall_clock
             or owner._budget.progress is not pending.progress
@@ -441,6 +459,7 @@ class CandidateCheckpointController(Generic[Features, Targets, Prediction, State
                     raise ValueError(
                         "checkpoint prepared model state/policy changed before publication"
                     )
+                authority = (prepared, gate, pending.budget)
                 with owner.actor._read_gate:
                     if _actor_stamp(owner.actor) != (
                         pending.view.actor_version,
@@ -448,10 +467,13 @@ class CandidateCheckpointController(Generic[Features, Targets, Prediction, State
                     ):
                         raise ValueError("checkpoint actor generation changed; stale checkpoint")
                     with checkpoint_publication_lease(self, owner, prepared, pending) as transition:
+                        # Probes can run callbacks. Recheck ownership after the last one.
+                        self._require_shared_owner(owner, gate, pending.budget)
                         # Single publication point; no callback/copy follows retirement.
                         owner._inbox._retire_ledger()
                         owner._retired = True
                         self._shared._runtime = prepared
+                        self._shared._action_authority = authority
                         self._pending.clear()
                         if transition is not None:
                             commit_replay_transition(transition)

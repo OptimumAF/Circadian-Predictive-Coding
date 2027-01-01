@@ -1,14 +1,17 @@
 """Complete owner transfer without native replay or cumulative quota renewal."""
 
 from concurrent.futures import ThreadPoolExecutor
+import gc
 import hashlib
 import pickle
 from threading import Event
+from weakref import ref
 
 import pytest
 
 from src.app.candidate_checkpoint import CandidateCheckpointController
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget, ToyExecutionStopped
+from src.core.adaptation_action import AdaptationAction, AdaptationEnvelope
 from src.core.experience import LabelArrival
 from src.shared.process_memory import ProcessRssSampler
 from test_actor_shadow import PausableLearner, consolidate, queue
@@ -66,6 +69,93 @@ def test_should_transfer_complete_history_retire_old_owner_and_resume_without_re
     assert [u.sample_id for u in wrapper.train_ready().updates] == ["s2"]
     assert budget.updates_completed == 2 and wrapper.train_ready().updates == ()
     assert [u.update_number for u in new.applied_updates] == [1, 2]
+
+
+def test_should_release_retired_owner_and_keep_original_charges_across_handoffs():
+    wrapper, current, clock, gate, _, budget = shared()
+    queue(current)
+    clock.advance_to(3)
+    assert len(wrapper.train_ready().updates) == 1
+    gate.pause()
+    paid = gate.snapshot()
+    actor = current.actor
+    control = controller(wrapper)
+    for _ in range(3):
+        retired = ref(current)
+        current = control.restore(control.capture())
+        gc.collect()
+        assert retired() is None
+        assert wrapper._action_authority[0] is current
+        assert wrapper._action_authority[1] is gate
+        assert wrapper._action_authority[2] is budget
+        assert wrapper._runtime is current and current.actor is actor
+        assert wrapper.predict(["x"]).prediction == [2, 2]
+        assert gate.snapshot() == paid and budget.updates_completed == 1
+    gate.resume()
+    assert wrapper.train_ready().updates == ()
+
+
+def test_should_refuse_action_checkpoint_before_copy_and_preserve_remaining_decisions(monkeypatch):
+    from test_adaptation_action import shared as with_actions
+
+    envelope = AdaptationEnvelope((AdaptationAction("wait"),), 2, 0)
+    wrapper, owner, _, gate, _, budget = with_actions(declared=envelope)
+    control = controller(wrapper)
+    paid = wrapper.train_action("wait").progress
+    gate.pause()
+    monkeypatch.setattr(owner._candidate, "snapshot_state", lambda: pytest.fail("unexpected copy"))
+    with pytest.raises(ValueError, match="adaptation"):
+        control.capture()
+    assert wrapper._runtime is owner and not owner._retired
+    assert wrapper.adaptation_snapshot().progress == paid
+    assert wrapper.predict(["x"]).prediction == [2, 2]
+    gate.resume()
+    assert wrapper.train_action("wait").progress.decisions_returned == 2
+    with pytest.raises(ValueError, match="decision quota"):
+        wrapper.train_action("wait")
+    assert budget.updates_completed == gate.snapshot().admitted_updates == 0
+
+
+@pytest.mark.parametrize("slot", [0, 1, 2])
+def test_should_refuse_stale_wrapper_authority_before_checkpoint_builder(slot):
+    control, wrapper, old, _, _, _, _ = prepared()
+    token = control.capture()
+    changed = list(wrapper._action_authority)
+    changed[slot] = object()
+    wrapper._action_authority = tuple(changed)
+    with pytest.raises(ValueError, match="authority"):
+        control.restore(token)
+    assert wrapper._runtime is old and not old._retired
+    assert control._attempts == 0
+    assert wrapper.predict(["x"]).prediction == [2, 2]
+
+
+def test_should_recheck_action_binding_after_final_prepared_state_probe(monkeypatch):
+    wrapper, owner, _, gate, _, _ = shared()
+    gate.pause()
+    envelope = AdaptationEnvelope((AdaptationAction("wait"),), 2, 0)
+
+    prepare = owner._prepare_handoff
+
+    def prepare_with_late_change(learner, cursor):
+        prepared = prepare(learner, cursor)
+        snapshot = learner.snapshot_state
+
+        def change_actions():
+            wrapper._action_envelope = envelope
+            return snapshot()
+
+        learner.snapshot_state = change_actions
+        return prepared
+
+    monkeypatch.setattr(owner, "_prepare_handoff", prepare_with_late_change)
+    control = controller(wrapper)
+    token = control.capture()
+    with pytest.raises(ValueError, match="adaptation"):
+        control.restore(token)
+    assert wrapper._runtime is owner and not owner._retired
+    assert wrapper._action_authority[0] is owner and control._attempts == 1
+    assert wrapper.predict(["x"]).prediction == [2, 2]
 
 
 @pytest.mark.parametrize("kind", ["foreign", "copy", "used"])
@@ -182,9 +272,11 @@ def test_should_keep_old_owner_on_failed_independent_native_preparation(failure)
         policy_digest=lambda learner: digest(getattr(learner, "changed", False)),
     )
     token = control.capture()
+    authority = wrapper._action_authority
     before = old.candidate_snapshot(), old._inbox.capture_cursor(), gate.snapshot()
     with pytest.raises((RuntimeError, ValueError)):
         control.restore(token)
+    assert wrapper._action_authority is authority
     assert wrapper._runtime is old and not old._retired and budget.updates_completed == 0
     assert (old.candidate_snapshot(), old._inbox.capture_cursor(), gate.snapshot()) == before
 
