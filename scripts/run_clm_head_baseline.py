@@ -40,6 +40,27 @@ def _equal(left, right, torch) -> bool:
     return bool(left == right)
 
 
+# Qualification checks must run under -O too, including the pre-label drain.
+def _check_updates(applied: tuple, *, labeled: bool) -> None:
+    if not labeled and applied:
+        raise AssertionError("an absent label must not update")
+    if labeled and len(applied) != 1:
+        raise AssertionError("a delayed label must apply exactly one update")
+
+
+def _record_parity(
+    rows: list[dict[str, Any]], update: int, loss: float, comparisons: dict[str, bool]
+) -> None:
+    rows.append(dict(update=update, loss=loss, parity=comparisons))
+    if not all(comparisons.values()):
+        raise AssertionError(rows[-1])
+
+
+def _check_preservation(source_unchanged: bool, rng_unchanged: bool) -> None:
+    if not source_unchanged or not rng_unchanged:
+        raise AssertionError("the caller's source heads, scale or RNG changed")
+
+
 def run_case(report: dict[str, Any] | None = None) -> dict[str, Any]:
     if report is None:
         report = {}
@@ -121,7 +142,7 @@ def run_case(report: dict[str, Any] | None = None) -> dict[str, Any]:
                         ExperiencePermissions(training=True),
                     )
                 )
-                assert not inbox.drain(), "an absent label must not update"
+                _check_updates(inbox.drain(), labeled=False)
                 clock.advance_to(2 * index + 1)
                 inbox.record_label(
                     LabelArrival(
@@ -140,7 +161,7 @@ def run_case(report: dict[str, Any] | None = None) -> dict[str, Any]:
                     receipts=[asdict(r) for r in inbox.applied_updates],
                 )
                 report["work"] = learner.work
-                assert len(applied) == 1
+                _check_updates(applied, labeled=True)
                 loss, _, _ = loss_function(*reference, batch.states, batch.actions, codes)
                 optimizer.zero_grad(set_to_none=True)
                 loss.backward()
@@ -157,14 +178,13 @@ def run_case(report: dict[str, Any] | None = None) -> dict[str, Any]:
                     scheduler=_equal(snapshot.scheduler_state, scheduler.state_dict(), torch),
                     loss=applied[0].diagnostic.value == float(loss.detach()),
                 )
-                rows.append(dict(update=index + 1, loss=float(loss.detach()), parity=comparisons))
-                assert all(comparisons.values()), rows[-1]
+                _record_parity(rows, index + 1, float(loss.detach()), comparisons)
                 budget.before_final()
             source_unchanged = _equal(
                 source, (state_head.state_dict(), action_head.state_dict(), scale.detach()), torch
             )
             rng_unchanged = torch.equal(caller_rng, torch.get_rng_state())
-            assert source_unchanged and rng_unchanged
+            _check_preservation(source_unchanged, rng_unchanged)
             budget.record_memory_snapshot()
             memory = asdict(sampler.snapshot())
         finally:

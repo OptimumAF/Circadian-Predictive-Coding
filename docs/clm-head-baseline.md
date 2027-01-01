@@ -53,7 +53,9 @@ The example compiles only the two inspected pinned function definitions from the
 local source artifacts, creates one seed23 tiny head pair, and sends four delayed
 TRAIN packets through the existing inbox. It compares all heads, scale, gradients,
 optimizer and scheduler state with the native update. Existing output is refused;
-ordinary failures retain an incomplete report and paid prefix.
+ordinary failures retain an incomplete report and paid prefix. The pre-label
+drain, single delayed update, seven parity comparisons and source/RNG checks
+also run under optimized Python. A failed comparison remains in the last row.
 
 This example is **not** a trained encoder/head checkpoint, useful task learning,
 consolidation, native serving qualification or a scientific comparison. Production
