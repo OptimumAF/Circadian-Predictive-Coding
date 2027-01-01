@@ -146,6 +146,20 @@ def _receipts(count):
 
 def _timings(case, decisions):
     # A committed update and a checked physical poll return are different facts.
+    # A rejected wake on the next packet preserves the preceding poll stamp
+    # even though the writer never reaches another decision.
+    checked_returns = {
+        "pre-cancel": 0,
+        "observe": 1,
+        "arrive": 2,
+        "backwards": 1,
+        "cancel-label": 1,
+        "deadline": 2,
+        "uncertain": 1,
+        "invalid": 1,
+        "post-deadline": 1,
+        "post-cancel": 2,
+    }[case]
     result = []
     for i in range(3):
         wake, label = WAKES[2 * i : 2 * i + 2]
@@ -165,7 +179,7 @@ def _timings(case, decisions):
                     observation_wake_ns=wake,
                     observation_return_ns=wake,
                     label_wake_ns=label,
-                    first_poll_return_ns=label if decisions > 2 * i + 2 else None,
+                    first_poll_return_ns=label if i < checked_returns else None,
                 )
             )
     return tuple(result)
