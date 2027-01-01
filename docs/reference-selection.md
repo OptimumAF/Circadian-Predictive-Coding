@@ -101,5 +101,7 @@ to copy evidence. A shallow copy of the live selector would share the same
 paid trials, so the selector refuses copying. Authority to read a
 held-out source, publish an actor or launch a study remains external.
 The [synthetic checks](../tests/test_reference_selection.py) cover ordering
-and refusal behavior. The real utility of tuned heuristics against existing
-controls remains unmeasured.
+and refusal behavior. The [binary shift comparison](controller-shift.md)
+uses these checks to pair a learned chooser with a validation-selected
+periodic reference across eight conditions. Its scripted controls verify
+the procedure. Measured utility needs a separate study.
