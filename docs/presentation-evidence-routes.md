@@ -162,29 +162,45 @@ named upstream version. Keep uncertainty at the same level of aggregation and
 retain unmeasured cases and the full comparison set. A parent report can have
 a different provenance and failure history from its inputs.
 
-For the eleven **Partial** families below, the [file inventory](derived-reports.md)
-checks all 190 paths against the register. The [result pairs](derived-report-pairs.md)
-show which nine pairs feed their views directly. The outcome figures and
-compact cost index use different inputs. The [exception table](derived-report-exceptions.md)
-records 22 failed paths and five timeout paths, including preserved copies.
-The [eight report receipts](report-receipts.md) link requests and audits
-to both copies of the matrix, resources, retention and confirmation reports.
+For the eleven **Partial** families, start with the [190 registered paths](derived-reports.md).
+Each family has two primary files. Nine [result pairs](derived-report-pairs.md)
+feed their views directly. The outcome figures and compact cost index use
+different inputs. The two **Review** families below fall outside this count.
+
+- **22 primary files** identify the paired reports. Read a repeat as a
+  consistency check. It adds no independent observations.
+- **16 requests and audits** link the [eight publications](report-receipts.md)
+  for the matrix, resources, retention and confirmation reports.
+- **Six further outcome files** connect the earlier JSON pair and four
+  later request and audit records to the [two table versions](outcome-lines.md).
+  The extra Markdown copies sit outside the register.
+- **33 support files** cover the [six P6.12 operations](p612-receipts.md),
+  their shared review records, and preserved failures. The first development
+  freeze remains catalogued separately from the accepted revision.
+- **113 other paths** have verified file identities here. Use the original
+  guides for their recorded claims. Verifying the bytes alone cannot establish
+  execution. The next separate check would link the five matrix support
+  records to the two audits and the corrected command.
+
+The [exception table](derived-report-exceptions.md) identifies 22 failed
+paths and five timeout paths within these counts, including preserved copies.
+Keep them in the inventory and out of successful trial counts.
 
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
 | [derived-matrix](p69-confirmation-matrix.md) | 11 | Partial · [comparison matrix](matrix-view.md) | Five supporting records remain beyond the checked report pairs. Preserve [560 unmeasured slots](matrix-reading.md) and both undefined ratios. |
 | [derived-resources](p610-resource-inventory.md) | 11 | Partial · [resource records](resources-view.md) | Review the remaining five supporting paths alongside [60 shared contexts](resources-reading.md). Preserve 1,980 unmeasured fields and four process-level peaks. |
 | [derived-retention-costs](p610-retention-costs.md) | 11 | Partial · [retention](retention-view.md) | Preserve the corrected command order and check five further records. Keep [storage states](retention-reading.md) separate and retain 300 gaps. |
-| [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Trace [560 outcomes](outcome-lines.md) to both tables in each version. Preserve uncertainty, both null reasons and the five timeout records. |
-| [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Partial · [joined costs](cost-index.md) | The compact input sits outside these five paths. Locate [60 shared contexts and 180 child values](context-addresses.md) in both inspections. Byte matches leave the interpretation of supplemental guards separate. |
+| [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Trace [560 outcomes](outcome-lines.md) to both tables in each version. Of 20 other paths, five concern the timeout. Preserve both null reasons and the stored uncertainty. |
+| [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Partial · [joined costs](cost-index.md) | The compact input sits outside these five paths. Both inspections match [60 shared contexts and 180 child values](context-addresses.md). Three support records remain separate. |
 | [derived-confirmation-report](p611-confirmation-report.md) | 10 | Partial · [confirmation report](intervals-view.md) | Trace [580 paired rows](paired-costs.md) to 470 of [560 cost rows](cost-index.md). Preserve the [11 unavailable bounds](intervals-reading.md). Keep the four remaining records and shared work separate. |
-| [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Partial · [confirmation findings](hypothesis-crosswalk.md) | Find [116 primary classifications and the complete appendix](primary-lines.md). Follow [six saved operations](p612-receipts.md) through validation, acceptance and handoff across all three findings and activity families. Keep all four decisions unresolved. |
+| [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Partial · [confirmation findings](hypothesis-crosswalk.md) | Find [116 primary classifications and the complete appendix](primary-lines.md). Keep all four decisions unresolved. |
 | [derived-development-findings](p612-development-findings.md) | 15 | Partial · [development findings](development-ledger-view.md) | Follow [168 development cells](development-roles.md) to six settings and both saved role declarations. Preserve the failed fixture and seven typing errors. |
 | [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Partial · [activity](activity-view.md) | Trace [proposals and selector calls](activity-proposals.md) across 3,650 decisions. Keep 60 replay offers separate. Retain both failed preflights and unknown commits. |
 | [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | Use “Match the report bytes” in the [identity guide](findings-publication-links.md). The [locator](findings-locator.md) refused hard-linked files. Both fixed outputs and three receipts still need verification. |
 | [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | Use “Follow the acceptance decisions” in the [publication guide](findings-publication-links.md). Separate the first observer failure from the four accepted operations. The later [locator refusal](findings-locator.md) concerns file layout. |
-| [derived-pilot-variability](p67-pilot-variability.md) | 41 | Partial · [pilot variability](precision-view.md) | Trace three observations per vector through [the original budget](precision-reading.md). Both reports were checked. Trace the failed gate separately through the 39 supporting paths. |
-| [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Partial · [precision feasibility](precision-reading.md) | Interpret 32 supporting records alongside [both reports](precision-view.md). All 90 conditional forecasts missed and 26 remain unresolved. No precision guarantee. |
+| [derived-pilot-variability](p67-pilot-variability.md) | 41 | Partial · [pilot variability](precision-view.md) | Trace three observations per vector through [the original budget](precision-reading.md). Both reports were checked. Of the 39 supporting paths, 13 document [failures and preserved copies](derived-report-exceptions.md). |
+| [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Partial · [precision feasibility](precision-reading.md) | The 32 supporting records include five failure paths. See [both reports](precision-view.md). All 90 conditional forecasts missed and 26 remain unresolved. No precision guarantee. |
 
 ## Vision studies and resource controls
 
