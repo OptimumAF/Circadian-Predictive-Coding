@@ -52,6 +52,26 @@ are recomputed on every readout.
 
 ## Run using prepared local assets
 
+Prepare a dedicated, flat encoder directory. The
+[local manifest](../src/infra/clm_local_loader.py) names the model config,
+five weight shards and index, tokenizer JSON and configuration, merges
+and vocabulary. The loader checks the names before hashing and again after
+verification. It also rechecks the directory immediately before the tokenizer
+and encoder each inspect the path.
+
+Keep the head separate as in the example below, or select one verified `.pt`
+file directly inside the encoder directory. Only that exact colocated name
+is allowed alongside the encoder files. An additional adapter, tokenizer
+override, alternate index, hidden entry or folder stops admission. Keep
+receipt outputs outside the encoder directory. If the prepared tree contains
+other files, leave that tree intact and use a separate reviewed layout.
+
+These checks assume a trusted, stable local directory for the whole load.
+The runtime opens files by path, so a concurrent writer could replace a
+verified file. The digest check and layout checks each cover the inputs
+visible when they run. The [synthetic controls](../tests/test_clm_loader_inputs.py)
+use invented files and block optional imports.
+
 Use the existing optional WSL environment; no dependency installation is needed
 in the existing local environment. Windows' default NumPy environment does not
 include Transformers. CPU BF16 is explicit; this path does not offload or quantize.

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import hashlib
+import os
 from pathlib import Path
 from typing import Any, Callable
 
@@ -108,11 +109,37 @@ def _verify(path: Path, specification: dict, before_step: Callable[[], None]) ->
         raise ValueError(f"pinned CLM asset digest mismatch: {path.name}")
 
 
+def _check_encoder_layout(model_dir: Path, head_path: Path) -> None:
+    """Only the pinned flat layout may be offered for automatic file discovery."""
+    if not model_dir.is_dir():
+        raise ValueError(f"missing or wrong-size pinned CLM asset directory: {model_dir.name}")
+    missing = set(ENCODER_FILES)
+    with os.scandir(model_dir) as entries:
+        for entry in entries:
+            if entry.name in missing:
+                missing.remove(entry.name)
+            elif (
+                entry.name != head_path.name
+                or head_path.suffix != ".pt"
+                or not head_path.parent.samefile(model_dir)
+            ):
+                # File identity alone could also admit an override under a second name.
+                raise ValueError(f"unexpected CLM encoder entry: {entry.name}")
+            if not entry.is_file():
+                raise ValueError(f"missing or wrong-size pinned CLM asset: {entry.name}")
+    if missing:
+        raise ValueError(f"missing or wrong-size pinned CLM asset: {min(missing)}")
+
+
 def validate_local_clm(model_dir: Path, head_path: Path, *, before_step=lambda: None) -> None:
     """Require the actual pinned local assets; never fetch or substitute weights."""
+    model_dir, head_path = Path(model_dir), Path(head_path)
+    _check_encoder_layout(model_dir, head_path)
     for name, specification in ENCODER_FILES.items():
-        _verify(Path(model_dir) / name, specification, before_step)
-    _verify(Path(head_path), dict(bytes=HEAD_BYTES, kind="sha256", digest=HEAD_SHA256), before_step)
+        _verify(model_dir / name, specification, before_step)
+    _verify(head_path, dict(bytes=HEAD_BYTES, kind="sha256", digest=HEAD_SHA256), before_step)
+    # Hashing all shards is lengthy and invokes the caller's resource monitor.
+    _check_encoder_layout(model_dir, head_path)
 
 
 @dataclass(frozen=True)
@@ -174,6 +201,7 @@ def load_local_clm(
     This Transformers plain-text TRAIN recipe does not attest vLLM kernel parity.
     Safe tensor-only checkpoint loading and no remote code are required.
     """
+    model_dir, head_path = Path(model_dir), Path(head_path)
     validate_local_clm(model_dir, head_path, before_step=before_step)
     progress(dict(event="assets_verified"))
     import torch
@@ -182,12 +210,14 @@ def load_local_clm(
     with torch.random.fork_rng(devices=[]):
         before_step()
         progress(dict(event="tokenizer_load_attempt"))
+        _check_encoder_layout(model_dir, head_path)
         tokenizer = AutoTokenizer.from_pretrained(
             str(model_dir), local_files_only=True, trust_remote_code=False, use_fast=True
         )
         progress(dict(event="tokenizer_loaded"))
         before_step()
         progress(dict(event="encoder_load_attempt"))
+        _check_encoder_layout(model_dir, head_path)
         model, loading = AutoModel.from_pretrained(
             str(model_dir),
             local_files_only=True,
