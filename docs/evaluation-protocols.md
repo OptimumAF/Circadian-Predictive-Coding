@@ -465,11 +465,19 @@ uses local earlier-layer updates, while circadian PC relaxes its final
 latent and differentiates earlier feedforward priors. A figure builder
 called without a known architecture reports
 `numpy_architecture_unknown_descriptive_v1`. No NumPy leaderboard or
-hardest-mode plot in these routes isolates a circadian mechanism. The
-one-hidden neutral-control fixture and separately matched Torch
-fixed-feature track are the available attribution foundations, within
-their stated budgets and validation gates. See ADR-0024; a common deeper
-algorithm and matched protocol remain P2.6a.
+hardest-mode plot in these routes isolates a circadian mechanism. ADR-0024
+preserves these historical scope labels. The shallow neutral fixture and
+the separately matched Torch fixed-feature track retain their own budgets
+and validation gates.
+
+The opt-in [coupled PC and CPC learners](coupled-neutral-control.md) share
+a deeper objective. Their neutral gate matches PC on the tested wake updates.
+That parity leaves the [P2.6a benchmark](learning-mathematics.md#p26a-shared-deeper-updates-and-comparison-limits)
+open. In the [fixed A/B/A comparison](coupled-attribution.md#can-rescheduling-alone-match-both-costs),
+the coupled arms each used 48 training examples once per phase.
+Backpropagation processed 48 rows per phase to match exposure.
+Matching dense matrix work required 152 row uses per phase, including
+repetitions. Neither schedule matched both costs.
 
 ## Cross-backend numerical fixture
 

@@ -67,6 +67,8 @@ other arguments fixed, **not gradients through the inference procedure**.
 fan-in Gaussian draws (`std = 1/sqrt(fan_in)`) and zero biases. This is a declared
 initialization choice, not the unimplemented published parameterization in R1.4.
 
+With the default `inference_policy=None`, training follows this fixed loop.
+
 1. Initialize all hidden latents with a target-free feedforward pass.
 2. For the requested fixed number of inference steps, recompute the energy and
    all latent partials at one common state, then update every latent
@@ -77,12 +79,22 @@ initialization choice, not the unimplemented published parameterization in R1.4.
 4. Validate candidate parameters and their energy before publishing the new
    parameter bundle. A failed step leaves model parameters unchanged.
 
-Both rates must be finite positive native numbers (not booleans); the inference
-count is a native integer in `[1,10000]`. A fixed finite count is a computation
-bound, not a wall-time or memory preemption guarantee. No adaptive convergence
-stop or fallback is implemented here (R1.5). Arbitrarily large finite rates are
-not guaranteed to lower energy or avoid a refusal. Tests check descent only in
-explicit small-step fixtures, not universal convergence.
+Both rates must be finite positive native numbers. The inference count
+must be a native integer in `[1,10000]`. Both checks reject booleans.
+In the default loop, `inference_steps` sets the exact count and
+`result.inference` is `None`.
+The loop checks finiteness but can accept an increase in energy.
+
+Coupled PC and CPC both accept an optional
+[`CoupledInferencePolicy`](coupled-bounded-inference.md) on each training call.
+With this policy, `inference_steps` caps proposals. A configured tolerance
+can stop inference once the minimum number of steps has been accepted.
+If a proposal is nonfinite, fails numerical evaluation or increases energy,
+the solver returns the last accepted state, possibly the feedforward
+initialization. An invalid initial evaluation raises an exception.
+A valid fallback can still lead to a parameter update if candidate checks
+pass. Neither path guarantees convergence, parameter-step descent or a
+wall-time or memory ceiling.
 
 Prediction performs target-free feedforward inference; it does not relax using
 evaluation labels. `snapshot_parameters` returns detached parameters;

@@ -41,13 +41,22 @@ before any later phase request.
 The implemented forward, relaxation, update, and diagnostic equations are
 specified in [learning mathematics](../learning-mathematics.md). Energy and
 update reconciliation is recorded in ADR-0021. One-hidden, deeper circadian,
-and gated float64 derivative checks pass under P2.3. The ordinary multilayer
-PC lower-latent update does not match the fixed-prior diagnostic gradient;
-its matched deeper formulation remains open under P2.6a. Stable relaxation and
-nonfinite boundaries for the local contract pass under P2.4 (ADR-0022);
-broader numerical input and post-update validation remains P2.8.
+and gated float64 derivative checks pass under P2.3. The legacy multilayer
+PC lower-latent update differs from the fixed-prior diagnostic gradient.
+Stable relaxation and nonfinite boundaries for the local contract pass
+under P2.4 (ADR-0022). The broader validation contract belongs to
+[P2.8](../learning-mathematics.md#completed-numerical-gates-and-remaining-mathematical-work).
 The named NumPy and Torch `matched_pc_control()` presets supply a shallow
-no-circadian parity control (ADR-0023); deeper NumPy parity is excluded.
+no-circadian parity control (ADR-0023). This control covers one hidden layer
+in the original NumPy learners.
+
+The separate [coupled learners](../coupled-predictive-coding.md) recompute
+each hidden prediction from the current lower state. Their
+[neutral CPC wake control](../coupled-neutral-control.md) matches PC at
+the tested depths of one, two and four hidden layers. The
+[P2.6a comparison](../learning-mathematics.md#p26a-shared-deeper-updates-and-comparison-limits)
+still requires matched exposure and work.
+
 The P2.7 float64 binary/two-class fixture compares executed NumPy and Torch
 one-hidden PC/circadian forward, hidden update, chemistry, and matched
 backprop MLP hidden SGD update, plus separate zero-noise
