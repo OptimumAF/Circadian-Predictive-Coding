@@ -15,7 +15,9 @@ class ReadmeLocalRecords(unittest.TestCase):
     def test_guides_do_not_link_to_local_markdown_records(self) -> None:
         root = Path(__file__).resolve().parents[1]
         for page in ("README.md", "docs/key-door-inspector.md"):
-            self.assertEqual(LOCAL_RECORD.findall((root / page).read_text(encoding="utf-8")), [], page)
+            self.assertEqual(
+                LOCAL_RECORD.findall((root / page).read_text(encoding="utf-8")), [], page
+            )
 
     def test_only_local_markdown_destinations_are_flagged(self) -> None:
         for link in (
