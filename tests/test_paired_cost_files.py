@@ -41,6 +41,10 @@ def test_public_members_and_exact_receiver_pins() -> None:
         ),
     }
     report_pin = (7_537_678, "363ed97dba808281d13224526b4b36614ae452188cade256992b530b6ab03088")
+    declaration = {"bytes": report_pin[0], "sha256": report_pin[1]}
+    assert files._identity(declaration, report_pin[0]) == report_pin
+    with pytest.raises(ValueError):
+        files._identity(declaration, report_pin[0] - 1)
     assert files.UPSTREAM == {
         INTERVALS: {
             "p611-confirmation-report/confirmation-report.result.json": report_pin,

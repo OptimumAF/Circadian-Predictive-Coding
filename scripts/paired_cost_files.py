@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 from pathlib import Path
+import re
 
 from scripts.check_p63_audit_links import _decode
 from scripts.check_p63_saved_identities import (
@@ -52,8 +53,10 @@ def _identity(entry: object, limit: int) -> tuple[int, str]:
     if type(entry) is not dict or entry.keys() != {"bytes", "sha256"}:
         raise VerificationError("invalid manifest entry")
     size, digest = entry["bytes"], entry["sha256"]
-    _check_identity(size, digest)
-    _require(size <= limit, "declared member exceeds its export bound")
+    # This describes upstream bytes, some larger than any physical input
+    # admitted by verify(). Never pass a declaration to the file reader.
+    _require(type(size) is int and 0 < size <= limit, "invalid declared member size")
+    _require(type(digest) is str and re.fullmatch("[a-f0-9]{64}", digest) is not None, "bad digest")
     return size, digest
 
 
