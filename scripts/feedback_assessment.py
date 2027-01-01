@@ -107,8 +107,15 @@ class FeedbackAssessment:
             if owner.returned(receipts) is not True:
                 raise ValueError("expected the original cycle return")
             owner._check_owner()
+            work = owner.work
+            # The inbox returns a new tuple view. Its entries must still be
+            # the exact updates returned by this run, in their original order.
+            if len(receipts) != len(work.applied) or any(
+                old is not live for old, live in zip(receipts, work.applied, strict=True)
+            ):
+                raise ValueError("committed updates changed after the writer returned")
             return checked_completion(
-                work=owner.work,
+                work=work,
                 guards=owner.guards,
                 reports=self.reports,
                 origin_ns=owner._origin,

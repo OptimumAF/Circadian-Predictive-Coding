@@ -1,5 +1,7 @@
 """Completion belongs to the settled writer and its actual return, never a prefix."""
 
+from dataclasses import replace
+
 import pytest
 from feedback_assessment_fixtures import make_assessed
 from guarded_cycle_fixtures import GuardedScenario
@@ -125,3 +127,13 @@ def test_nested_writer_attempt_cannot_settle_a_prefix(monkeypatch):
     with pytest.raises(ValueError):
         assessment.require_completion(cycle, cycle.work.applied)
     assert len(assessment.reports) == 1 and assessment.attempted == assessment.returned == 4
+
+
+def test_changed_live_receipt_invalidates_the_original_return(completed, monkeypatch):
+    cycle = completed.cycle
+    work = cycle.work
+    applied = (replace(work.applied[0]), *work.applied[1:])
+    assert applied == completed.receipts and applied[0] is not completed.receipts[0]
+    monkeypatch.setattr(type(cycle), "work", property(lambda _: replace(work, applied=applied)))
+    with pytest.raises(ValueError, match="committed updates"):
+        completed.assessment.require_completion(cycle, completed.receipts)
