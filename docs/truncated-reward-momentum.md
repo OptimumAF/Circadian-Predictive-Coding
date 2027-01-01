@@ -1,5 +1,15 @@
 # One recurrent update with stored momentum
 
+**The single Windows attempt failed its exit checks.** At `64da39d5`,
+the [supervised run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/946#issuecomment-8278582023)
+recorded a passing setup, call and teardown. The worker reported four
+paid steps, three publications and one late refusal. The supervisor
+encountered Windows error 5, marked the console capture incomplete and
+could not establish the interpreter's exit code. It exited with code 125.
+The attempt is spent. The printed assertions cannot qualify the update.
+
+## Original proposal
+
 [Issue #932](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/932)
 proposes a [CPU software check](../tests/test_truncated_reward_momentum.py).
 This draft grants **zero executions**, including collection. The prior

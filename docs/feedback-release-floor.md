@@ -2,9 +2,9 @@
 
 [Issue #957](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/957)
 adds an [opt-in timing helper](../scripts/feedback_release_floor.py) for a
-future writer. The [recorded pair](long-feedback-pair.md) used absolute
-opportunities. If an observation returns late, its label can still arrive
-on schedule while the physical gap shrinks. The new gate keeps both
+future writer. The [recorded pair](long-feedback-measurement.md) used
+absolute [opportunities](long-feedback-pair.md). After a late observation,
+a label can arrive on schedule while the gap shrinks. The new gate keeps both
 constraints. It has no connection to the spent pair.
 
 ## One packet, one owner

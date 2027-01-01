@@ -4,6 +4,13 @@ This candidate check reproduces the scores of [study #705](minigrid-key-door.md#
 from actions. It also tests the console entry point in the base wheel. The
 package is a development build. No release or publication is implied.
 
+**Windows qualification remains open for `ea1e8d49`.** The
+[candidate check](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/943#issuecomment-8278455507)
+stopped before the build. PowerShell combined two Git executable paths
+into a single invalid filename. That attempt produced no wheel, installation
+or replay result. The [earlier installed check](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/721)
+covers its own revision only. The procedure below grants no retry.
+
 ## Check the bundle in the checkout
 
 Use PowerShell with Python 3.11 and the base requirements from the repository
