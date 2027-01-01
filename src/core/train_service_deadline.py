@@ -5,7 +5,7 @@ mutation, acknowledgement, retry loop or access to later packets lives here.
 """
 
 from dataclasses import dataclass
-from typing import cast
+from typing import cast, get_args
 
 from src.core.contextual_controller import ARMS, training_context
 from src.core.experience import require_identifier, require_tick
@@ -14,6 +14,7 @@ from src.core.reference_controller import (
     ReferenceDecision,
     ReferenceObservation,
 )
+from src.core.resource_sharing import DeferReason
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,8 @@ class ServiceDecision:
             return SimulatedService(self, "wait", None, 0, 0, 0)
         if type(outcome) is not str:
             raise ValueError("wake requires an explicit simulated outcome")
-        if outcome in ("serving_active", "resource_unavailable", "training_active", "work_quota"):
+        # The gate can pause after selection, including during a resource probe.
+        if outcome in get_args(DeferReason):
             return SimulatedService(self, "deferred", outcome, 0, 0, 0)
         if outcome == "applied":
             return SimulatedService(self, outcome, None, 1, self.examples, 1)
