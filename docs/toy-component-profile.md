@@ -46,6 +46,35 @@ The comparison and historical train/test routes reject it before training.
   inspect `component_profile.snapshot()` after a failure to see `raised` and
   partial observations. Each snapshot copies its nested phase rows.
 
+## Read a wake call
+
+Find a `stage="wake"` entry in `calls`. Its inclusive `elapsed_ns` covers
+the circadian model's entire `train_epoch`. Read `wake_phases` in order.
+Each completed or failed phase has `stage`, `elapsed_ns` and `raised`.
+
+| Stage | Where it starts | What it includes |
+| --- | --- | --- |
+| `relaxation` | Before the first hidden forward pass | Earlier hidden layers, hidden prior, state initialization and every latent inference iteration |
+| `update` | Before the final output calculation after inference | Final errors and energy, gradients, adaptive changes, proposals, finite checks, cooldown decay and parameter copies |
+| `bookkeeping` | Before recording hidden activity | Traffic, epoch and example counts, neuron ages, energy history and saving the replay snapshot |
+
+Validation, backup for pending removals and prune decay precede the first phase.
+The model identifies removed units and builds the return value after the last
+phase. The outer wake time includes those costs and the timing overhead.
+Replay training during sleep belongs to the enclosing `replay` phase.
+
+Four clock readings bracket all three phases. Consecutive phases share a
+boundary. For example, a bad tick between relaxation and update leaves both
+durations null. Bookkeeping can still have a valid duration. Inspect each
+row directly since `missing_call_intervals` counts only whole calls.
+
+With timing enabled, a failure before relaxation leaves `wake_phases=[]`.
+If an update fails, the snapshot contains the completed `relaxation` and
+an `update` with `raised=true`. Bookkeeping is absent. The last interval
+includes any restoration inside the training step. Check the outer `raised`
+flag too, since the call can fail after phase recording ends. Profiles
+predating this observer, including #874, have no wake breakdown.
+
 ## Read a sleep call
 
 Find a `stage="sleep"` entry in `calls`. Its `elapsed_ns` covers the entire
@@ -79,21 +108,26 @@ the enclosing call's `raised` flag before interpreting a change as committed.
 
 ## Choose the observation clock
 
-The CLI uses `perf_counter_ns`. When you inject just an experiment clock into
-`ToyComponentProfile`, it preserves the outer tick sequence. The snapshot
-shows `baseline_clock=null` and `sleep_clock=null`, unavailable ordinary
-learner times and empty phase lists. Supply `baseline_clock=` for the ordinary
-learners or `sleep_clock=` for sleep phases. A custom sleep clock appears as
-`injected_ns`.
+The CLI uses `perf_counter_ns`. Passing just a custom experiment clock to
+`ToyComponentProfile` preserves the outer tick sequence. The snapshot shows
+`baseline_clock=null`, `sleep_clock=null` and `wake_clock=null`. Ordinary learner
+durations are unavailable and both phase lists are empty. Supply a separate
+`baseline_clock=`, `sleep_clock=` or `wake_clock=` to time the corresponding
+path. A custom source appears as `injected_ns`.
 
-Direct callers can pass a fresh
-[SleepPhaseTiming](../src/core/sleep_phase_timing.py) as `phase_timing=` to
-`sleep_event` and inspect its `snapshot()` even after failure. The profiled
-wrapper supplies its own timer when enabled. One attempt consumes the timer,
-including a skip. Reuse raises `ValueError`. Use a trusted synchronous clock
-returning nonnegative Python integers in nanoseconds. An ordinary clock
-exception, boolean, invalid type or backwards tick makes that interval null.
-The timer checks each tick against the last valid reading in that attempt.
+Direct callers can pass a fresh timer as the keyword `phase_timing=` and
+inspect its `snapshot()` even after a failure. Use
+[WakePhaseTiming](../src/core/wake_phase_timing.py) for `train_epoch` and
+[SleepPhaseTiming](../src/core/sleep_phase_timing.py) for `sleep_event`.
+The model checks the exact timer type before claiming it. Each attempt
+consumes its timer, including a validation failure or a skip. Reuse raises
+`ValueError`. The profiled wrapper supplies its own timer for each enabled
+path and rejects a conflicting `phase_timing=` before recording a call.
+
+Use a trusted synchronous clock returning nonnegative Python integers in
+nanoseconds. An ordinary clock exception, boolean, invalid type or backwards
+tick invalidates that boundary. Each timer compares the next reading with
+the last valid tick in that attempt. Equal readings give a valid zero.
 
 ## Profile requested files
 

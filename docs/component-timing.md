@@ -9,9 +9,10 @@ Read `experiment.elapsed_ns` for the wall time from dataset construction through
 evaluation and report construction. It excludes argument parsing, console
 formatting and file output. To see where time went inside that total, check
 `data_stages` for generation and splitting, `baseline_calls` for backpropagation
-and predictive coding, and `calls` for wake and sleep. A training call includes
-its parameter update. Wake also includes latent relaxation. A sleep call with
-`performed=false` still took time. For topology changes or replay, expand the
+and predictive coding, and `calls` for wake and sleep. Expand a
+[wake call](toy-component-profile.md#read-a-wake-call) to see `wake_phases`.
+Its inclusive time also covers validation and prune preparation. A sleep call
+with `performed=false` still took time. For topology changes or replay, expand the
 [sleep call](toy-component-profile.md#read-a-sleep-call) under `calls`.
 Its `sleep_phases` show the methods reached. The `replay_elapsed_ns` field
 copies a returned replay interval. Keep this value separate from the update
@@ -29,6 +30,7 @@ enables only the baseline profile.
 
 | Question | Where to look | What the interval includes |
 | --- | --- | --- |
+| Which part of a wake took time? | [NumPy wake phases](toy-component-profile.md#read-a-wake-call) · `WakePhaseTiming` | `relaxation` includes the hidden prior and inference loop. `update` includes the final prediction and parameter copies. `bookkeeping` includes replay storage. |
 | Which native sleep calls ran? | [NumPy sleep phases](toy-component-profile.md#read-a-sleep-call) · `SleepPhaseTiming` | Read `split`, `prune`, `homeostasis` and `replay` in order. A prune can schedule later work. Use `raised` on both the phase and its enclosing sleep to check completion. |
 | Was the loader, transfer or backbone expensive? | [Fixed features](matched-feature-timing.md) · `FeatureTiming` | Within `role`, compare `load`, `transfer`, `forward` and `return_cpu`. The last load detects exhaustion. CUDA synchronization can change overlap. |
 | How much time went into latent inference and the proposed update? | [Bounded categorical TRAIN](categorical-phase-timing.md) · `CategoricalPhaseTiming` | `relaxation` includes the hidden prior. `proposal` includes gradients, candidate parameters and final diagnostics. Publication falls outside both. |
