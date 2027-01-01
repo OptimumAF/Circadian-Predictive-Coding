@@ -7,8 +7,10 @@ vision-language-action (VLA) and image-generation updates. The
 must show transfer or a scoped lack of benefit. Missing admission evidence
 cannot answer that question.
 
-This [R6.8 review](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/857) uses tracked reports and issue receipts
-at `b8749b35`. The [runtime](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/22), [simulation](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/23)
+The [original review](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/857) used tracked reports and issue receipts
+at `b8749b35`. This [R6.8 reconciliation](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/961)
+includes the later cache clarification and synthetic action checks.
+The [runtime](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/22), [simulation](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/23)
 and [external-model](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/24) trackers govern G3 and the relevant
 working G4/G5 integration. A bounded robot baseline and a working routing
 head support specific controls. The [installed game qualification](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/96)
@@ -38,6 +40,14 @@ including that failure, used 126.494 host seconds and 71.900 download seconds
 records the checkpoint's MIT listing and verifies its pinned assets. Those
 terms apply only to the reviewed component.
 
+The [#931 clarification](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/25#issuecomment-8278092621)
+marks the [cached example](../vjepa2-local-features.md#state-dependent-line-dynamics-from-saved-train-features)
+as historical. The [#530 receipt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/530#issuecomment-7393450214)
+supplied the independent digest. Four fits reused twelve transitions from
+ten cached TRAIN observations. The [visual ledger](vjepa2-world-models.md#observed-cost-across-five-invocations)
+already includes those 48 row exposures, 4.280 host seconds and zero new
+encoder calls. The later dependency check supplied no forecasts.
+
 **[LineNavigation](line-navigation-world-models.md).** Keep action
 sensitivity, short actor training and actuator reversal as failure controls.
 After a common 12-step fit, 233 imagined training transitions matched the
@@ -51,10 +61,23 @@ Repeating the current transition tied replay on goals. Active gating worsened
 gain error against neutral gating. Hidden switches dropped success to 0/2.
 Two stored models recovered after one label, tying a single stored gain.
 Retain the cheaper control and archive the added gate and routing machinery
-for this task. Six of eight cases account for 303 calibration or training steps,
-347 development steps, 1,627 forecasts and about 1.225 seconds under mixed
-timers. [#556](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/556) and [#562](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/562) each used 24 updates
-per learner. Their development work and elapsed costs remain incomplete.
+for this task.
+
+The [cost ledger](line-navigation-world-models.md#cost-ledger) records
+**351 calibration or training steps across eight studies**. Six complete
+rows contribute 303. The [single-model](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/556)
+and [routed](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/562)
+studies each add 24 shared simulator steps across three phases of eight
+arrivals. Each of four learners per study used those same steps for 24
+updates and 48 row exposures.
+
+The six complete rows alone cover 347 development steps, 1,627 forecasts,
+513,768 report bytes and about 1.225 seconds. The timers mix host time with
+in-process time for #575. The largest observed process peak was 38,719,488 bytes.
+The single-model and routed studies planned 324 and 216 development episodes
+respectively. Their development steps, planner totals, elapsed time, peak
+memory and report sizes remain unknown. Each protocol capped time at 30
+seconds, sampled RSS at 256 MiB and report size at 2 MiB.
 
 The actor used visible coordinates with reward and termination calculated
 from position. This leaves learned latent sequences and reward prediction untested. [#802](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/802), [#831](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/831)
@@ -76,6 +99,17 @@ each at zero reward. The assisted case took 12.430 host seconds. The
 controls with zero reward in 10.316 host seconds and failed its terminal
 evidence gate. Its attempt is spent. These costs belong to the
 state-policy studies.
+
+The [synthetic command check](../../src/core/synthetic_action_chunks.py)
+matches three arms for each of 1–16 invented cases. Each arm allows up to
+16 requests of up to 16 commands each. A first-command refusal costs one
+request and zero steps. The unused tail excludes that refusal.
+The [Python 3.11 check stopped](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/938#issuecomment-8278312487)
+after 11 passes when a fixture intended to repeat an arm supplied a valid
+roster. The [remaining Python 3.14 invocation](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/938#issuecomment-8278333204)
+passed 52/52 with the corrected fixture. The 3.11 attempt remains spent.
+These checks cover accounting on supplied traces. Native policy performance
+remains unmeasured.
 
 Review an official small implementation and pin its code, weights, processor,
 action encoding, units, bounds, stopping rule and native loss. Verify the source,
