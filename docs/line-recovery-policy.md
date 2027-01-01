@@ -18,6 +18,12 @@ for every branch and replay. Use the same motor throughout those episodes.
 A failure invalidates the factory and all its issued callbacks. Discard the
 comparison and preserve the charged work.
 
+Use the factory and its callbacks serially. While `reset` or `advance` is
+running, a nested request for a new episode or a command raises `ValueError`
+and invalidates the whole comparison. If the port catches that error and
+returns, the outer call also raises `ValueError` before inspecting the
+returned buffers. Every sibling callback stays invalid.
+
 Each callable begins at an eight-value zero state. It consumes the public
 center cue once, then triples of normalized position, absent cue and measured
 displacement. Each triple contains three bounded native floats. A quiet
@@ -48,6 +54,13 @@ counts as soon as the port responds, before its output is validated. A
 command counts only after a finite score. Quiet-tick preferences count here
 even when the evaluator withholds motion. A rejected input costs no port
 call. These counters exclude setup, fitting, elapsed time and simulator costs.
+
+For example, suppose `advance` calls a sibling policy, catches the refusal
+and returns a valid pair. The outer call adds one to `advance_attempts` and
+`advance_returns`. The sibling incurs no port call, and neither request adds
+a score or command. The same rule applies to the reset counters if a nested
+request interrupts `reset`. If the port raises instead of returning, its
+exception propagates and only the attempt counts.
 
 ## What a future comparison would need
 

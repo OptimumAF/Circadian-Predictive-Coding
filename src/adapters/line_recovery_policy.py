@@ -7,7 +7,7 @@ belong to the paired evaluator. There is no task construction, fitting or IO.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol
 
 import numpy as np
 
@@ -61,7 +61,7 @@ class RecoveryPolicyFactory:
         self._circuit = circuit
         self._weights = _vector(weights, 5, "readout").copy()
         self._weights.setflags(write=False)
-        self._available = True
+        self._gate: Literal["ready", "reserved", "failed"] = "ready"
         self.reset_attempts = 0
         self.reset_returns = 0
         self.advance_attempts = 0
@@ -69,12 +69,22 @@ class RecoveryPolicyFactory:
         self.score_attempts = 0
         self.commands = 0
 
-    def _begin(self) -> None:
-        if not self._available:
+    def _require_gate(self, expected: Literal["ready", "reserved"]) -> None:
+        # A port can catch a nested refusal and return a valid buffer. The
+        # enclosing request must see that failure before it can use the buffer.
+        if self._gate != expected:
+            self._gate = "failed"
             raise ValueError("recovery comparison already failed or is active")
+
+    def _begin(self) -> None:
+        self._require_gate("ready")
         # Why this: a port or numerical error can occur after an irreversible
         # call. Reopen only after a fully validated result, never on exception.
-        self._available = False
+        self._gate = "reserved"
+
+    def _finish(self) -> None:
+        self._require_gate("reserved")
+        self._gate = "ready"
 
     def __call__(self) -> Policy:
         self._begin()
@@ -83,11 +93,12 @@ class RecoveryPolicyFactory:
         self.reset_attempts += 1
         initial = self._circuit.reset()
         self.reset_returns += 1
+        self._require_gate("reserved")
         state = _vector(initial, 8, "reset state").copy()
         if state.any():
             raise ValueError("expected zero initial state")
         ticks = 0
-        self._available = True
+        self._finish()
 
         def policy(observation: Observation) -> int:
             nonlocal state, ticks
@@ -99,6 +110,7 @@ class RecoveryPolicyFactory:
             self.advance_attempts += 1
             result = self._circuit.advance(observation, state)
             self.advance_returns += 1
+            self._require_gate("reserved")
             if type(result) is not tuple or len(result) != 2:
                 raise ValueError("expected a state and command pair")
             successor, commands = result
@@ -109,9 +121,9 @@ class RecoveryPolicyFactory:
                 score = float(np.append(commands, 1.0) @ self._weights)
             if not np.isfinite(score):
                 raise ValueError("nonfinite recovery motor score")
+            self._finish()
             ticks += 1
             self.commands += 1
-            self._available = True
             return int(score > 0.0)
 
         return policy
