@@ -167,16 +167,17 @@ checks all 190 paths against the register. The [result pairs](derived-report-pai
 show which nine pairs feed their views directly. The outcome figures and
 compact cost index use different inputs. The [exception table](derived-report-exceptions.md)
 records 22 failed paths and five timeout paths, including preserved copies.
-The remaining checks concern what those records establish for each view.
+The [eight report receipts](report-receipts.md) link requests and audits
+to both copies of the matrix, resources, retention and confirmation reports.
 
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
-| [derived-matrix](p69-confirmation-matrix.md) | 11 | Partial · [comparison matrix](matrix-view.md) | Check both request/audit pairs and five supporting records. Preserve [560 unmeasured slots](matrix-reading.md) and both undefined ratios. |
-| [derived-resources](p610-resource-inventory.md) | 11 | Partial · [resource records](resources-view.md) | Check the nine supporting paths alongside [60 shared contexts](resources-reading.md). Preserve 1,980 unmeasured fields and four process-level peaks. |
-| [derived-retention-costs](p610-retention-costs.md) | 11 | Partial · [retention](retention-view.md) | Check the nine companion paths including the corrected command order. Keep [storage states](retention-reading.md) separate and retain 300 gaps. |
+| [derived-matrix](p69-confirmation-matrix.md) | 11 | Partial · [comparison matrix](matrix-view.md) | Five supporting records remain beyond the checked report pairs. Preserve [560 unmeasured slots](matrix-reading.md) and both undefined ratios. |
+| [derived-resources](p610-resource-inventory.md) | 11 | Partial · [resource records](resources-view.md) | Review the remaining five supporting paths alongside [60 shared contexts](resources-reading.md). Preserve 1,980 unmeasured fields and four process-level peaks. |
+| [derived-retention-costs](p610-retention-costs.md) | 11 | Partial · [retention](retention-view.md) | Preserve the corrected command order and check five further records. Keep [storage states](retention-reading.md) separate and retain 300 gaps. |
 | [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Trace [560 outcomes](outcome-lines.md) to both tables in each version. Preserve uncertainty, both null reasons and the five timeout records. |
 | [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Partial · [joined costs](cost-index.md) | The compact input sits outside these five paths. Locate [60 shared contexts and 180 child values](context-addresses.md) in both inspections. Byte matches leave the interpretation of supplemental guards separate. |
-| [derived-confirmation-report](p611-confirmation-report.md) | 10 | Partial · [confirmation report](intervals-view.md) | Trace [580 paired rows](paired-costs.md) to 470 of [560 cost rows](cost-index.md). Preserve the [11 unavailable bounds](intervals-reading.md). Check the requests, audits and complete shared work separately. |
+| [derived-confirmation-report](p611-confirmation-report.md) | 10 | Partial · [confirmation report](intervals-view.md) | Trace [580 paired rows](paired-costs.md) to 470 of [560 cost rows](cost-index.md). Preserve the [11 unavailable bounds](intervals-reading.md). Keep the four remaining records and shared work separate. |
 | [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Partial · [confirmation findings](hypothesis-crosswalk.md) | Find [116 primary classifications and the complete appendix](primary-lines.md). Check acceptance records separately. Keep all four decisions unresolved. |
 | [derived-development-findings](p612-development-findings.md) | 15 | Partial · [development findings](development-ledger-view.md) | Follow [168 development cells](development-roles.md) to six settings and both saved role declarations. Preserve the failed fixture and seven typing errors. |
 | [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Partial · [activity](activity-view.md) | Trace [proposals and selector calls](activity-proposals.md) across 3,650 decisions. Keep 60 replay offers separate. Retain both failed preflights and unknown commits. |
