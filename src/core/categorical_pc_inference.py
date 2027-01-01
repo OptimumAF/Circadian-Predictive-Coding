@@ -1,4 +1,4 @@
-"""TRAIN-only bounded categorical PC proposals, without publication or clocks.
+"""TRAIN-only bounded categorical PC proposals with optional phase observation.
 
 The direction is B*dE/dz for the existing weighted objective. Safety returns the
 last accepted latent state without retries. Costs include rejected attempts and
@@ -10,6 +10,7 @@ import math
 from typing import Any
 
 from src.core.categorical_pc_weighted import OBJECTIVE, CategoricalPCUpdate, _finish, _inputs
+from src.core.categorical_phase_timing import CategoricalPhaseTiming
 from src.core.coupled_inference import (
     CoupledInferencePolicy,
     _convergence_reason,
@@ -196,6 +197,7 @@ def bounded_class_weighted_pc_update(
     inference_learning_rate: float,
     role: str,
     policy: CoupledInferencePolicy,
+    timing: CategoricalPhaseTiming | None = None,
 ) -> BoundedCategoricalPCUpdate:
     """Propose at last accepted z, holding z fixed for parameter differentiation.
 
@@ -204,10 +206,15 @@ def bounded_class_weighted_pc_update(
     Finalization counters record arithmetic returns before final finite checks.
     Failed calls carry owned work; unexpected errors conservatively flag unknown
     work. Input admission errors precede numerical work and remain ValueError.
+    A fresh optional timer observes only relaxation and guarded finalization.
     """
     if type(role) is not str or role != "train":
         raise ValueError("bounded PC proposals require explicit train role")
     _validate_policy(policy)
+    if timing is not None:
+        if type(timing) is not CategoricalPhaseTiming:
+            raise ValueError("expected an exact CategoricalPhaseTiming")
+        timing._claim()
     weights = _inputs(
         features,
         targets,
@@ -230,7 +237,12 @@ def bounded_class_weighted_pc_update(
             owned_features = features.detach().clone()
             owned_targets = targets.detach().clone()
             owned_parameters = tuple(value.detach().clone() for value in parameters)
-            final, scalars = _relax(
+            relax = _relax
+            finish = _finish
+            if timing is not None:
+                relax = timing._wrap("relaxation", relax)
+                finish = timing._wrap("proposal", finish)
+            final, scalars = relax(
                 torch,
                 owned_features,
                 owned_targets,
@@ -242,7 +254,7 @@ def bounded_class_weighted_pc_update(
                 work,
             )
             prior, state, one_hot, target_weights, factors, uniform = final
-            update = _finish(
+            update = finish(
                 torch,
                 owned_features,
                 owned_targets,
