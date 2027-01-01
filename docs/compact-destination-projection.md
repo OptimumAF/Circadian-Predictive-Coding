@@ -8,6 +8,10 @@ boundary. The default stays `"full"`. The
 [restart comparison](partition-restart-measurement.md) retains the
 full-width work in its published costs.
 
+The [checkpoint handoff between layouts](compact-handoff.md) failed during
+the first partition setup, before any partition tick or frame transfer.
+The allowance is spent. Continuity and relative speed remain unverified.
+
 Instantiate `CompactDestinationProjection(width, sources, destinations, weights,
 owners=3)` and call `project(state)`. Keep inputs quiescent during the call.
 Construction delegates global edge admission to the existing
