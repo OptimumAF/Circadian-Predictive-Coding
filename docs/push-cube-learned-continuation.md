@@ -1,5 +1,20 @@
 # Fixed known-TRAIN PushCube continuation study
 
+## Checking a frozen PushCube report
+
+Before `roll_push` marks a BP or affine rollout complete, it verifies that
+the exported TRAIN episode has the expected ID, reset context and TS12 spec.
+The step log is a list. The episode stores its transitions in a tuple. The
+runner compares the ordered rows by converting only the outer log to a tuple.
+This check includes the executed teacher action in a Push17 intervention and
+the returned controls after it. A disagreement leaves the report incomplete,
+retains the returned prefix and records cleanup and frozen-source checks.
+
+The [scripted controls](../tests/test_push_completion_receipts.py) use literal
+predictions and fake ports. They grant no native execution or retry. The
+[original intervention](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/441)
+remains failed at its final evidence check. Its 50 controls ended in a miss.
+
 ## Explicit aggregated corrective study (2026-10-21)
 
 The existing study supports `--aggregated-correction-fit` only with

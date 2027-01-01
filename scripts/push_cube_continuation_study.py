@@ -735,6 +735,24 @@ def _own_push17_first_command(teacher: ContinuousEpisode) -> ContinuousTransitio
     return _validate_encoded_history(owned, PickCubeTaskSpaceHistoryRecipe()).transitions[0]
 
 
+def _checked_push_export(
+    episode: ContinuousEpisode, label: str, seed: int, transitions: list[dict[str, Any]]
+) -> dict[str, Any]:
+    owned = copy_continuous_episode(episode)
+    if (
+        owned.episode_id != f"push-frozen-{label}"
+        or owned.context != f"push-cube-train-{seed}"
+        or owned.role != "train"
+        or owned.spec != cube_taskspace_spec()
+    ):
+        raise ValueError("frozen Push export differs from the declared TRAIN episode")
+    exported = asdict(owned)
+    # Compare the two receipts in memory. Only the outer step ledger is a list.
+    if exported["transitions"] != tuple(transitions):
+        raise ValueError("frozen Push export differs from the returned controls")
+    return exported
+
+
 def roll_push(
     learner,
     *,
@@ -934,7 +952,7 @@ def roll_push(
             _require(learner, pin)
             if row.terminated or row.truncated:
                 break
-        report["episode"] = asdict(port.episode())
+        report["episode"] = _checked_push_export(port.episode(), label, seed, report["transitions"])
         report["complete"] = True
     except Exception as error:
         report["error"] = f"{type(error).__name__}: {error}"
