@@ -331,7 +331,7 @@ separate, untimed call, bringing each arm to 385 serving calls.
 
 Pairing by packet, shared reads took longer in 132 of 192 clean pairs
 and 123 of 192 corrupted pairs, with one tie in the corrupted arm.
-Median paired increases were 10.6 and 5.5 µs respectively. The smallest
+Nearest-rank p50 increases were 10.6 and 5.5 µs respectively. The smallest
 gap from native completion to shared request start was 23.0 µs clean
 and 24.6 µs corrupted. The [overlap check](../src/core/serving_latency.py)
 requires a positive intersection in the same block. Both overlap counts
