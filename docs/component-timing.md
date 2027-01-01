@@ -11,8 +11,11 @@ formatting and file output. To see where time went inside that total, check
 `data_stages` for generation and splitting, `baseline_calls` for backpropagation
 and predictive coding, and `calls` for wake and sleep. A training call includes
 its parameter update. Wake also includes latent relaxation. A sleep call with
-`performed=false` still took time. Sleep includes topology decisions and replay.
-The replay counters describe work, so `replay_elapsed_ns` stays null.
+`performed=false` still took time. For topology changes or replay, expand the
+[sleep call](toy-component-profile.md#read-a-sleep-call) under `calls`.
+Its `sleep_phases` show the methods reached. The `replay_elapsed_ns` field
+copies a returned replay interval. Keep this value separate from the update
+count and from the inclusive sleep duration.
 
 If you request [a result or resolved configuration](toy-component-profile.md#profile-requested-files)
 with `--json-result` or `--resolved-config`, check `artifact_writes` on stderr.
@@ -26,6 +29,7 @@ enables only the baseline profile.
 
 | Question | Where to look | What the interval includes |
 | --- | --- | --- |
+| Which native sleep calls ran? | [NumPy sleep phases](toy-component-profile.md#read-a-sleep-call) · `SleepPhaseTiming` | Read `split`, `prune`, `homeostasis` and `replay` in order. A prune can schedule later work. Use `raised` on both the phase and its enclosing sleep to check completion. |
 | Was the loader, transfer or backbone expensive? | [Fixed features](matched-feature-timing.md) · `FeatureTiming` | Within `role`, compare `load`, `transfer`, `forward` and `return_cpu`. The last load detects exhaustion. CUDA synchronization can change overlap. |
 | How much time went into latent inference and the proposed update? | [Bounded categorical TRAIN](categorical-phase-timing.md) · `CategoricalPhaseTiming` | `relaxation` includes the hidden prior. `proposal` includes gradients, candidate parameters and final diagnostics. Publication falls outside both. |
 | How long did replay training take? | [Continuous replay](continuous-replay.md#time-the-replay-learner-call) · `profile_replay=True` | With a replay plan, pair `replay_timing.intervals` with scheduled events. Each attempted `train_batch` starts after the exposure charge. The runner’s `elapsed_seconds` already includes the call. |

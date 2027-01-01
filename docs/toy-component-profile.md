@@ -38,20 +38,62 @@ The comparison and historical train/test routes reject it before training.
   A returned sleep with `performed=false` still consumed a call. The existing
   sleep decision timer has a wider boundary that includes runner bookkeeping.
 - Each wake includes relaxation and the parameter update. Sleep includes
-  topology decisions and replay. The profile reports applied replay updates
-  and examples when available. `replay_elapsed_ns` is null because a counter
-  cannot determine a duration. Avoid adding nested durations to the experiment.
+  topology decisions and replay. Avoid adding nested durations to the
+  experiment.
 - `elapsed_ns=null` marks an unavailable or invalid clock boundary.
-  `missing_call_intervals` counts such nested calls. A valid zero interval
+  `missing_call_intervals` counts such wake and sleep calls. A valid zero
   means the clock returned equal ticks. A caller using `run_experiment` can
   inspect `component_profile.snapshot()` after a failure to see `raised` and
-  partial observations.
+  partial observations. Each snapshot copies its nested phase rows.
 
-Both clocks normally use `perf_counter_ns`. A caller injecting an experiment
-clock can supply `baseline_clock=` separately. With only the experiment clock
-injected, the profile preserves its original sequence of readings and reports
-`baseline_clock=null` with unavailable training intervals for the two ordinary
-learners. The circadian counters cover wake and sleep only.
+## Read a sleep call
+
+Find a `stage="sleep"` entry in `calls`. Its `elapsed_ns` covers the entire
+native call, including observer overhead. Under `sleep_phases`, read the
+methods that returned or raised in call order. Each row has `stage`,
+`elapsed_ns` and `raised`. A method can return without changing the model.
+Earlier profiles, including the frozen #874 record, lack these phase rows.
+Their null `replay_elapsed_ns` gives no separate replay measurement.
+
+| Stage | Native call | Scope |
+| --- | --- | --- |
+| `split` | `_split_neurons` | Apply the selected splits. An empty selection can return immediately. |
+| `prune` | `_schedule_or_prune` | Remove now or mark for later removal. Subsequent wake decay falls outside sleep. |
+| `homeostasis` | `_apply_homeostatic_downscaling` | Apply enabled downscaling and target norm adjustments. |
+| `replay` | `_run_replay_consolidation` | Include training and any snapshot selection inside the call. A replay cap moves planning before this interval. |
+
+The enclosing sleep also covers index selection, width checks, state backup,
+lineage bookkeeping, chemical reset, post-state checks and any rollback.
+These costs fall outside the four intervals. A skip or early refusal leaves
+an empty list. In component mode, disabling homeostasis or replay omits that
+call. Split and prune can still appear with empty selections at zero budget.
+
+`replay_elapsed_ns` copies the duration of a returned replay call, even when
+it applied zero updates. It is null if replay never ran, raised or lacked a
+valid interval. Check `replay_updates` and `replay_examples` for applied work
+when telemetry is available.
+
+A failed phase can have a valid interval and `raised=true`. After a failure,
+the snapshot keeps the reached phases even when the model rolls back. Check
+the enclosing call's `raised` flag before interpreting a change as committed.
+
+## Choose the observation clock
+
+The CLI uses `perf_counter_ns`. When you inject just an experiment clock into
+`ToyComponentProfile`, it preserves the outer tick sequence. The snapshot
+shows `baseline_clock=null` and `sleep_clock=null`, unavailable ordinary
+learner times and empty phase lists. Supply `baseline_clock=` for the ordinary
+learners or `sleep_clock=` for sleep phases. A custom sleep clock appears as
+`injected_ns`.
+
+Direct callers can pass a fresh
+[SleepPhaseTiming](../src/core/sleep_phase_timing.py) as `phase_timing=` to
+`sleep_event` and inspect its `snapshot()` even after failure. The profiled
+wrapper supplies its own timer when enabled. One attempt consumes the timer,
+including a skip. Reuse raises `ValueError`. Use a trusted synchronous clock
+returning nonnegative Python integers in nanoseconds. An ordinary clock
+exception, boolean, invalid type or backwards tick makes that interval null.
+The timer checks each tick against the last valid reading in that attempt.
 
 ## Profile requested files
 
