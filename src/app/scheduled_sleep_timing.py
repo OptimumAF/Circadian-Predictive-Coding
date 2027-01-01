@@ -16,9 +16,11 @@ from src.core.circadian_predictive_coding import (
     CircadianPredictiveCodingNetwork,
     SleepEventResult,
 )
+from src.core.sleep_phase_timing import SleepPhaseTiming
 
 
 SleepStage = Literal["attempt", "snapshot", "guard_pre", "core", "guard_post", "restore"]
+SleepPhase = Literal["split", "prune", "homeostasis", "replay"]
 
 
 @dataclass(frozen=True)
@@ -31,24 +33,41 @@ class SleepInterval:
 
 
 @dataclass(frozen=True)
+class SleepPhaseInterval:
+    """One reached native phase inside the inclusive core call."""
+
+    stage: SleepPhase
+    elapsed_ns: int | None
+    raised: bool
+
+
+@dataclass(frozen=True)
 class SleepAttemptTiming:
-    """An inclusive attempt and the nested calls in completion order."""
+    """An inclusive attempt. Native phases, when present, overlap the core stage."""
 
     global_epoch: int
     attempt: SleepInterval
     stages: tuple[SleepInterval, ...]
+    phases: tuple[SleepPhaseInterval, ...] = ()
 
 
 class _ObservedModel:
     """Delegate to the original model so the pinned runner still owns all decisions."""
 
-    def __init__(self, model: CircadianPredictiveCodingNetwork, clock: Callable[[], int]) -> None:
+    def __init__(
+        self,
+        model: CircadianPredictiveCodingNetwork,
+        clock: Callable[[], int],
+        profile_phases: bool,
+    ) -> None:
         self._model = model
         self._clock = clock
+        self._profile_phases = profile_phases
         self._last = 0
         self._after_core = False
         self.started_ns: int | None = None
         self.intervals: list[SleepInterval] = []
+        self.phases: tuple[SleepPhaseInterval, ...] = ()
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._model, name)
@@ -64,6 +83,12 @@ class _ObservedModel:
             return None
         self._last = tick
         return tick
+
+    def _phase_tick(self) -> int:
+        # Share the attempt's last good tick across both sides of the core
+        # boundary. The native timer treats a negative sample as missing.
+        tick = self._tick()
+        return -1 if tick is None else tick
 
     @contextmanager
     def _measure(self, stage: SleepStage) -> Iterator[None]:
@@ -90,8 +115,24 @@ class _ObservedModel:
             return self._model.compute_accuracy(inputs, targets)
 
     def sleep_event(self, **kwargs: Any) -> SleepEventResult:
-        with self._measure("core"):
-            result = self._model.sleep_event(**kwargs)
+        timer = SleepPhaseTiming(self._phase_tick) if self._profile_phases else None
+        if timer is not None:
+            kwargs["phase_timing"] = timer
+        try:
+            with self._measure("core"):
+                result = self._model.sleep_event(**kwargs)
+        finally:
+            # A failed native operation also closes its interval. Keep only
+            # scalar receipts, never the timer with its bound model adapter.
+            if timer is not None:
+                self.phases = tuple(
+                    SleepPhaseInterval(
+                        cast(SleepPhase, row["stage"]),
+                        cast(int | None, row["elapsed_ns"]),
+                        cast(bool, row["raised"]),
+                    )
+                    for row in timer.snapshot()
+                )
         self._after_core = True
         return result
 
@@ -104,17 +145,22 @@ class _ObservedModel:
         start = self.started_ns
         elapsed = end - start if start is not None and end is not None else None
         return SleepAttemptTiming(
-            epoch, SleepInterval("attempt", elapsed, raised), tuple(self.intervals)
+            epoch, SleepInterval("attempt", elapsed, raised), tuple(self.intervals), self.phases
         )
 
 
 class ScheduledSleepTiming:
-    """Collect one record per attempted call, including failed attempts."""
+    """Keep one receipt per attempt, optionally timing operations inside native sleep."""
 
-    def __init__(self, clock: Callable[[], int] = perf_counter_ns) -> None:
+    def __init__(
+        self, clock: Callable[[], int] = perf_counter_ns, *, profile_phases: bool = False
+    ) -> None:
         if not callable(clock):
             raise TypeError("scheduled sleep timing requires a callable nanosecond clock")
+        if type(profile_phases) is not bool:
+            raise TypeError("profile_phases must be a bool")
         self._clock = clock
+        self._profile_phases = profile_phases
         self._attempts: list[SleepAttemptTiming] = []
 
     @property
@@ -125,7 +171,7 @@ class ScheduledSleepTiming:
         self, *, model: CircadianPredictiveCodingNetwork, global_epoch: int, **kwargs: Any
     ) -> tuple[int, int, int]:
         """Forward the runner's keyword arguments and retain one receipt per due attempt."""
-        observed = _ObservedModel(model, self._clock)
+        observed = _ObservedModel(model, self._clock, self._profile_phases)
         raised = True
         try:
             # The runner takes the concrete class, but uses only its delegated
