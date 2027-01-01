@@ -26,11 +26,17 @@ A scripted total of 0.020 seconds gives 22 / 0.020 = 1,100 samples per second.
 Use the recorded visits for this calculation. Multiplying four by the configured
 batch size would count ten extra visits.
 
+Timed ResNet forwards require a CPU or CUDA device. `auto` selects CUDA when
+available and CPU otherwise. Explicit indices such as `cuda:1` select the
+device to synchronize. Unsupported backends such as MPS and XPU raise a
+`ValueError` before timing. An asynchronous forward would otherwise risk
+reporting only the time to submit work.
+
 Image transfer finishes before the forward clock starts. CPU operations run
 synchronously and CUDA uses an explicit device barrier at both boundaries.
-The synchronization helper covers CUDA only. Other asynchronous backends need
-their own timing verification before comparing throughput. Loading, transfer,
-warmup and scoring lie outside the measured forward interval.
+Loading, transfer, warmup and scoring lie outside the measured forward interval.
+These batch times describe model inference. For end-to-end request accounting,
+see [serving a loaded CPU checkpoint](checkpoint-files.md#target-free-prediction-from-an-adapted-checkpoint).
 
 The Pareto trial summary preserves its existing across-seed means and standard
 deviations. Its mean samples per second averages individual seed rates. A

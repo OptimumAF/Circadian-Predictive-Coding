@@ -372,6 +372,7 @@ def benchmark_validation_candidate(
     }
     if variant not in trainers:
         raise ValueError(f"Unknown benchmark variant: {variant}")
+    _require_inference_timing_device(device)
     if config.protocol_id == VISION_SEEDED_UNMATCHED_PROTOCOL:
         outcome = _train_seeded_variant(variant, torch, device, loaders, config)
     else:
@@ -402,8 +403,9 @@ def run_resnet50_benchmark(
             config, training_order, checkpoint_store, resume_from_checkpoint
         )
     torch = require_torch()
-    _set_seed(torch, config.seed)
     device = _resolve_device(torch, config.device)
+    _require_inference_timing_device(device)
+    _set_seed(torch, config.seed)
     loaders = _build_benchmark_loaders(config)
     if config.protocol_id in GUARD_SEPARATED_VISION_PROTOCOLS:
         if "guard" not in loaders.split_hashes or loaders.guard_loader is loaders.validation_loader:
@@ -1022,6 +1024,7 @@ def _benchmark_backprop(
     config: ResNet50BenchmarkConfig,
 ) -> ModelSpeedReport:
     """Compatibility entry point for historical single-variant scripts."""
+    _require_inference_timing_device(device)
     training_loaders = _training_loaders(loaders)
     outcome = (
         _train_seeded_variant("backprop", torch, device, training_loaders, config)
@@ -1120,6 +1123,7 @@ def _benchmark_predictive(
     config: ResNet50BenchmarkConfig,
 ) -> ModelSpeedReport:
     """Compatibility entry point for historical single-variant scripts."""
+    _require_inference_timing_device(device)
     training_loaders = _training_loaders(loaders)
     outcome = (
         _train_seeded_variant("predictive", torch, device, training_loaders, config)
@@ -1210,6 +1214,7 @@ def _benchmark_circadian(
     config: ResNet50BenchmarkConfig,
 ) -> ModelSpeedReport:
     """Compatibility entry point for historical single-variant scripts."""
+    _require_inference_timing_device(device)
     training_loaders = _training_loaders(loaders)
     outcome = (
         _train_seeded_variant("circadian", torch, device, training_loaders, config)
@@ -2012,6 +2017,13 @@ def _finalize_validation_report(
     )
 
 
+def _require_inference_timing_device(device: Any) -> None:
+    # Why this: CPU forwards complete synchronously. The runtime only fences
+    # CUDA, so another asynchronous backend could report just dispatch cost.
+    if str(device).partition(":")[0] not in {"cpu", "cuda"}:
+        raise ValueError("Synchronized ResNet inference timing requires a CPU or CUDA device.")
+
+
 def _benchmark_inference(
     torch: Any,
     device: Any,
@@ -2023,6 +2035,7 @@ def _benchmark_inference(
     if benchmark_batches <= 0:
         raise ValueError("benchmark_batches must be positive.")
 
+    _require_inference_timing_device(device)
     cached_batches = list(loader)
     if not cached_batches:
         raise ValueError("Inference loader is empty.")

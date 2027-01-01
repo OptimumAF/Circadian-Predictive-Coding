@@ -7,7 +7,89 @@ from types import SimpleNamespace
 
 import pytest
 
+from src.app import practical_backprop_benchmark as practical
 from src.app import resnet50_benchmark as vision
+
+
+@pytest.mark.parametrize("route", [vision, practical])
+def test_unsupported_resolved_device_stops_before_seeding_or_loading(route, monkeypatch):
+    class Unsupported:
+        type = "mps"
+
+        def __str__(self):
+            return "mps:0"
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("Unsupported timing backend reached benchmark preparation")
+
+    runtime = SimpleNamespace(device=lambda request: Unsupported())
+    monkeypatch.setattr(route, "require_torch", lambda: runtime)
+    monkeypatch.setattr(route, "_set_seed", forbidden)
+    monkeypatch.setattr(route, "_build_benchmark_loaders", forbidden)
+    run = (
+        vision.run_resnet50_benchmark
+        if route is vision
+        else practical.run_practical_backprop_benchmark
+    )
+    with pytest.raises(ValueError, match="timing requires a CPU or CUDA device"):
+        run(vision.ResNet50BenchmarkConfig(device="mps:0"))
+
+
+def test_checkpoint_preflight_keeps_its_own_earlier_device_boundary(monkeypatch):
+    runtime = SimpleNamespace(device=lambda request: SimpleNamespace(type="mps"))
+    monkeypatch.setattr(vision, "require_torch", lambda: runtime)
+    with pytest.raises(ValueError, match="vision checkpoints require a CPU or CUDA device"):
+        vision.run_resnet50_benchmark(
+            vision.ResNet50BenchmarkConfig(device="mps"), checkpoint_store=SimpleNamespace()
+        )
+
+
+@pytest.mark.parametrize("variant", ["backprop", "predictive", "circadian"])
+def test_validation_refuses_an_unsynchronized_candidate_before_fitting(variant, monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("Unsupported candidate started training")
+
+    monkeypatch.setattr(vision, f"_train_{variant}", forbidden)
+    loaders = vision._TrainingLoaders(object(), object(), object(), 2)
+    with pytest.raises(ValueError, match="timing requires a CPU or CUDA device"):
+        vision.benchmark_validation_candidate(
+            variant, None, "xpu:1", loaders, vision.ResNet50BenchmarkConfig()
+        )
+
+
+@pytest.mark.parametrize("device", ["mps", "xpu:0", "meta", "cuda_alias:0", "auto"])
+def test_direct_inference_rejects_unverified_backends_before_loading(device):
+    class SealedLoader:
+        def __iter__(self):
+            pytest.fail("Timing opened a loader before checking synchronization support")
+
+    with pytest.raises(ValueError, match="timing requires a CPU or CUDA device"):
+        vision._benchmark_inference(None, device, SealedLoader(), lambda _: None, 1, 1)
+
+
+@pytest.mark.parametrize("variant", ["backprop", "predictive", "circadian"])
+def test_compatibility_routes_refuse_unsupported_device_before_requesting_data(variant):
+    run = getattr(vision, f"_benchmark_{variant}")
+    with pytest.raises(ValueError, match="timing requires a CPU or CUDA device"):
+        run(None, "mps", None, vision.ResNet50BenchmarkConfig())
+
+
+@pytest.mark.parametrize(
+    "requested,available,resolved",
+    [
+        ("auto", False, "cpu"),
+        ("auto", True, "cuda"),
+        ("cpu", True, "cpu"),
+        ("cpu:0", False, "cpu:0"),
+        ("cuda", True, "cuda"),
+        ("cuda:2", True, "cuda:2"),
+    ],
+)
+def test_timed_device_resolution_retains_cpu_and_cuda_choices(requested, available, resolved):
+    runtime = SimpleNamespace(device=str, cuda=SimpleNamespace(is_available=lambda: available))
+    device = vision._resolve_device(runtime, requested)
+    assert device == resolved
+    vision._require_inference_timing_device(device)
 
 
 @pytest.mark.parametrize("validation", [False, True])

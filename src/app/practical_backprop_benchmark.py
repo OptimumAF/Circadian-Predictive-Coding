@@ -16,6 +16,7 @@ from src.app.resnet50_benchmark import (
     VISION_GUARD_SEPARATED_UNMATCHED_PROTOCOL,
     _build_benchmark_loaders,
     _finalize_test_report,
+    _require_inference_timing_device,
     _resolve_device,
     _set_seed,
     _train_backprop,
@@ -47,8 +48,9 @@ def run_practical_backprop_benchmark(
         raise ValueError("Practical route requires a trainable backbone.")
 
     torch = require_torch()
-    _set_seed(torch, config.seed)
     device = _resolve_device(torch, config.device)
+    _require_inference_timing_device(device)
+    _set_seed(torch, config.seed)
     loaders = _build_benchmark_loaders(config)
     if "guard" not in loaders.split_hashes or loaders.guard_loader is loaders.validation_loader:
         raise ValueError("Practical route requires a distinct guard loader.")
