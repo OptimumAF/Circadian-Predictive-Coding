@@ -770,15 +770,18 @@ prevents an implicit download. The
 [selection record](adr/ADR-0081-frozen-representative-validation-selection.md)
 documents the check against constructing the final dataset.
 
-Check all three scopes before starting a CIFAR-100 comparison. The loader
-accepts CIFAR-100, but [repeated confirmation](../src/app/repeated_head_confirmation.py)
-runs fixed-data and wall-time scoring before it requests
-[isolated memory](../src/app/isolated_head_memory.py). That last step
-accepts only synthetic data or local CIFAR-10, with zero loader workers.
-A CIFAR-100 request can therefore reach final scoring before it fails.
-Expansion still needs a supported memory protocol, checks that reject
-unsupported requests before scoring, and a study design frozen before
-final access. Report work, time and memory separately for any such study.
+The general loader accepts CIFAR-100. After verifying the frozen manifest,
+[repeated confirmation](../src/app/repeated_head_confirmation.py) checks
+the mandatory [isolated memory](../src/app/isolated_head_memory.py)
+configuration before fixed-data or wall-time work can start. This prevents
+an unsupported request from reaching final scoring first. Use an explicit
+CPU or CUDA device, zero loader workers and either synthetic inputs or a
+local CIFAR-10 cache with downloading disabled. The cache check looks for
+`data_batch_1` and `test_batch` and runs again before launching workers.
+These markers alone cannot establish that the cache is intact.
+
+CIFAR-100 still needs a supported memory protocol and a study design frozen
+before final access. Report work, time and memory separately.
 
 ### Candidate selection and confirmation
 
