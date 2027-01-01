@@ -2904,3 +2904,71 @@ The [replay guide](../examples/minigrid_reward_replay/README.md) gives
 the episode order, provenance and separate fresh-run path.
 The replay reconstructs movement in unrotated coordinates. It runs no
 policy, simulator or training and supplies no new transfer evidence.
+
+### Does exchanging all colors during demonstration training help? (#713)
+
+**The two exchanged policies each finished with 2/8 A successes. Both
+ordinary policies finished with 8/8.** No arm solved B. On C_train the
+exchanged REINFORCE policy went from 3/8 immediately before its own
+stage to 1/8 afterward. The exchanged frozen control stayed at 2/8.
+An occasional success on the swapped layout did not establish reliable
+cue use. The default training path remains unchanged.
+
+A follow-up check of the recorded greedy traces compared the two cue
+colors at each checkpoint for A and C_train. In all 80 exchanged pairs
+the first five actions were identical across cues. All 80 ordinary pairs
+differed at the third action. These are repeated observations across four
+seeds, two update settings, two rooms and five checkpoints. They describe
+actions and cannot determine whether the hidden state retained the cue.
+
+The [frozen protocol](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/713#issuecomment-8274602598)
+paired two fits from the same 4,647-parameter GRU initialization for each
+seed. Both used the same two correct and two negative A demonstrations.
+The second fit exchanged blue and red across whole sequences on alternate
+Adam updates. Each fit saw 32 positions per update for 96 updates. The
+exchange included the swapped association during training, so these
+results do not measure zero-shot transfer. Each fit then forked into
+zero-rate and 0.05 REINFORCE controls with matched sampling draws,
+discount 0.95 and all seven actions available.
+
+| Warm fit | Online rule | TRAIN wins / penalties / zeros | TRAIN return | Greedy wins / penalties / zeros | Greedy return |
+| --- | --- | --- | ---: | --- | ---: |
+| Ordinary | Frozen | 120 / 2 / 134 | 57.13750 | 48 / 0 / 88 | 23.70000 |
+| Ordinary | REINFORCE | 119 / 3 / 134 | 55.64375 | 48 / 0 / 88 | 23.70000 |
+| Exchanged | Frozen | 42 / 47 / 167 | −26.26250 | 23 / 22 / 91 | −11.03750 |
+| Exchanged | REINFORCE | 42 / 49 / 165 | −28.26250 | 27 / 27 / 82 | −13.66875 |
+
+TRAIN counts below are wins per 16 sampled episodes in A, B, C_train
+and A return. Greedy counts are wins out of two before online training
+and after each of those stages. B was zero at every checkpoint.
+The last column gives the two final development probes per room.
+
+| Seed | Warm fit | Online rule | TRAIN | Greedy A | Greedy C_train | E F |
+| ---: | --- | --- | --- | --- | --- | --- |
+| 80 | ordinary | frozen | 16 0 0 15 | 2 2 2 2 2 | 0 0 0 0 0 | 2 0 |
+| 80 | ordinary | reinforce | 16 0 0 15 | 2 2 2 2 2 | 0 0 0 0 0 | 2 0 |
+| 80 | exchanged | frozen | 7 0 6 3 | 1 1 1 1 1 | 0 0 0 0 0 | 1 0 |
+| 80 | exchanged | reinforce | 7 0 6 2 | 1 1 0 1 1 | 0 1 0 0 1 | 1 0 |
+| 81 | ordinary | frozen | 14 0 0 16 | 2 2 2 2 2 | 0 0 0 0 0 | 2 0 |
+| 81 | ordinary | reinforce | 14 0 0 16 | 2 2 2 2 2 | 0 0 0 0 0 | 2 0 |
+| 81 | exchanged | frozen | 4 0 3 1 | 1 1 1 1 1 | 0 0 0 0 0 | 1 0 |
+| 81 | exchanged | reinforce | 5 0 6 1 | 1 1 1 1 0 | 0 1 1 1 0 | 0 0 |
+| 82 | ordinary | frozen | 16 0 0 15 | 2 2 2 2 2 | 0 0 0 0 0 | 2 0 |
+| 82 | ordinary | reinforce | 16 0 0 13 | 2 2 2 2 2 | 0 0 0 0 0 | 2 0 |
+| 82 | exchanged | frozen | 4 0 3 4 | 0 0 0 0 0 | 1 1 1 1 1 | 0 1 |
+| 82 | exchanged | reinforce | 3 0 2 4 | 0 1 1 0 1 | 1 1 1 0 1 | 1 0 |
+| 83 | ordinary | frozen | 13 0 0 15 | 2 2 2 2 2 | 0 0 0 0 0 | 2 0 |
+| 83 | ordinary | reinforce | 14 0 0 15 | 2 2 2 2 2 | 0 0 0 0 0 | 2 0 |
+| 83 | exchanged | frozen | 2 0 2 3 | 0 0 0 0 0 | 1 1 1 1 1 | 0 0 |
+| 83 | exchanged | reinforce | 2 0 2 2 | 0 1 1 0 0 | 1 1 1 0 0 | 0 0 |
+
+The [complete run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/713#issuecomment-8275294222)
+closed 1,572 episodes. It used 32 teacher, 13,262 sampled and 7,248
+greedy actions, 768 Adam and 1,024 SGD steps. Of 256 SGD steps per
+learning arm, 122 changed ordinary weights and 91 changed exchanged
+weights. Neither frozen control changed. Wall time was 28.256 seconds
+and sampled process RSS peaked at 346,681,344 bytes. D remained sealed.
+
+```powershell
+python -B -m scripts.run_minigrid_on_policy --color-exchange --describe
+```
