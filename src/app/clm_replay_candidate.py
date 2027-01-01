@@ -104,6 +104,10 @@ def _metadata(record):
 def _history(history, source, policy, source_version, current_policy, at):
     if type(history) is not tuple or not 1 <= len(history) <= 16:
         raise ValueError("bounded original replay history tuple required")
+    _exact(source.policy, CLMHeadPolicy)
+    if type(source.completed_updates) is not int or type(source.training_examples) is not int:
+        raise ValueError("original replay source counts must be native integers")
+    original_rows = 0
     origins, keys = [], set()
     events: set[str] = set()
     application_ticks: dict[int, int] = {}
@@ -141,8 +145,11 @@ def _history(history, source, policy, source_version, current_policy, at):
         application_ticks[receipt.update_number] = receipt.applied_at
         batch = e.features
         rows = len(label.targets.group_codes)
-        if batch.identity != source.identity or not 2 <= rows <= policy.max_rows:
+        if batch.identity != source.identity or not 2 <= rows <= min(
+            policy.max_rows, source.policy.max_rows
+        ):
             raise ValueError("replay rows or frozen encoder identity differ")
+        original_rows += rows
         original = (
             record,
             e,
@@ -160,6 +167,13 @@ def _history(history, source, policy, source_version, current_policy, at):
     for earlier, later in pairwise(sorted(application_ticks)):
         if application_ticks[later] < application_ticks[earlier]:
             raise ValueError("original replay application tick decreased in update order")
+
+    # Count each supplied origin once, regardless of child plan reuse. Every
+    # omitted logical commit must still fit one paired batch in the source ledger.
+    omitted_updates = source.completed_updates - len(origins)
+    omitted_rows = source.training_examples - original_rows
+    if not 2 * omitted_updates <= omitted_rows <= source.policy.max_rows * omitted_updates:
+        raise ValueError("original replay rows disagree with source totals")
 
     # Check the entire history before the first feature scan, then recheck
     # ownership: even a tensor method can change a later record during admission.
