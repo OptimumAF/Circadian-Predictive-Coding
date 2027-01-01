@@ -1,7 +1,7 @@
 """Real nonblocking owner leases over empty, inert records. No examples or consent."""
 
 import pytest
-from paused_retention_fixture import options
+from paused_retention_fixture import assert_no_grant, options
 from test_actor_shadow import PausableLearner
 from test_managed_data_lifecycle import policy
 from test_managed_sharing_observation import fixture
@@ -14,6 +14,7 @@ from src.core.data_lifecycle import LifecycleLimits
 from src.core.lifecycle_codec_policy import LifecycleCodecPolicy
 from src.core.managed_lifecycle_state import LifecycleCaptureLimits
 from src.core.managed_record_codec_policy import ManagedRecordCodecPolicy
+from src.core.managed_record_state import ManagedRecordCapture
 
 
 @pytest.fixture
@@ -58,7 +59,7 @@ def test_new_detachment_keeps_the_original_owner_interval_and_returns_no_permiss
     locks = _locks(paused)
     prior = paused["original"]
     capture = pause._capture_managed_records_leased
-    repeats = []
+    repeats: list[ManagedRecordCapture] = []
 
     def trace(owner, lifecycle, holders, limits):
         assert not repeats and all(lock.locked() for lock in locks)
@@ -70,7 +71,7 @@ def test_new_detachment_keeps_the_original_owner_interval_and_returns_no_permiss
         return records
 
     monkeypatch.setattr(pause, "_capture_managed_records_leased", trace)
-    assert require_current_paused_retention(**paused) is None
+    assert_no_grant(require_current_paused_retention, **paused)
     (fresh,) = repeats
     assert fresh is not prior.records and fresh.metadata is not prior.records.metadata
     assert fresh.metadata == prior.records.metadata

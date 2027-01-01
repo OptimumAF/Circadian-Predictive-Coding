@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from paused_retention_fixture import literal, options
+from paused_retention_fixture import assert_no_grant, literal, options
 
 from src.adapters import paused_retention_check as adapter
 
@@ -29,7 +29,7 @@ def test_fresh_reference_slots_can_still_name_the_original_ports(monkeypatch):
     refs = tuple(replace(ref) for ref in original.records.authority)
     repeat = replace(original, records=replace(original.records, authority=refs))
     seen = _observe(monkeypatch, repeat)
-    assert adapter.require_current_paused_retention(**options(original)) is None
+    assert_no_grant(adapter.require_current_paused_retention, **options(original))
     assert seen == [True]
 
 

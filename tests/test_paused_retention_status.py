@@ -7,13 +7,13 @@ import pytest
 from src.core.managed_lifecycle_state import RetentionDriverRecord
 from src.core.paused_retention import require_paused_retention
 from src.core.retention_driver import RetentionDriverLimits
-from paused_retention_fixture import literal
+from paused_retention_fixture import assert_no_grant, literal
 
 
 @pytest.mark.parametrize("elapsed", [False, True])
 def test_current_ready_candidate_passes_status_checks(elapsed):
     state = literal(elapsed=elapsed).records.metadata
-    assert require_paused_retention(state, tick=4, seconds=4.0 if elapsed else None) is None
+    assert_no_grant(require_paused_retention, state, tick=4, seconds=4.0 if elapsed else None)
 
 
 @pytest.mark.parametrize(
@@ -60,8 +60,11 @@ def test_refuse_either_independent_withdrawal(withdrawal):
     state = literal().records.metadata
     life = state.lifecycle
     declaration = life.owner.catalog[0]
-    value = declaration.provenance.subject_id if withdrawal == "opted_out" else declaration.key
-    owner = replace(life.owner, **{withdrawal: (value,)})
+    owner = (
+        replace(life.owner, opted_out=(declaration.provenance.subject_id,))
+        if withdrawal == "opted_out"
+        else replace(life.owner, revoked_keys=(declaration.key,))
+    )
     with pytest.raises(ValueError):
         require_paused_retention(
             replace(state, lifecycle=replace(life, owner=owner)), tick=4, seconds=None

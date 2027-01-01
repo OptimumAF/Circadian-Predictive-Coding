@@ -4,7 +4,7 @@ from dataclasses import replace
 from math import inf, nan, nextafter
 from sys import float_info
 
-from paused_retention_fixture import literal
+from paused_retention_fixture import assert_no_grant, literal
 import pytest
 
 from src.core.paused_retention import require_paused_retention
@@ -12,15 +12,15 @@ from src.core.paused_retention import require_paused_retention
 
 def test_logical_clock_alone_allows_floor_and_refuses_unconfigured_elapsed():
     metadata = literal().records.metadata
-    assert require_paused_retention(metadata, tick=4, seconds=None) is None
+    assert_no_grant(require_paused_retention, metadata, tick=4, seconds=None)
     with pytest.raises(ValueError):
         require_paused_retention(metadata, tick=4, seconds=4.0)
 
 
 def test_joint_clocks_allow_last_observation_and_last_instant_before_expiry():
     metadata = literal(elapsed=True).records.metadata
-    assert require_paused_retention(metadata, tick=4, seconds=4.0) is None
-    assert require_paused_retention(metadata, tick=6, seconds=nextafter(7.0, 0.0)) is None
+    assert_no_grant(require_paused_retention, metadata, tick=4, seconds=4.0)
+    assert_no_grant(require_paused_retention, metadata, tick=6, seconds=nextafter(7.0, 0.0))
 
 
 def test_inbox_can_hold_the_later_logical_floor():
@@ -28,7 +28,7 @@ def test_inbox_can_hold_the_later_logical_floor():
     current = replace(metadata, owner=replace(metadata.owner, inbox_last_tick=6))
     with pytest.raises(ValueError):
         require_paused_retention(current, tick=5, seconds=None)
-    assert require_paused_retention(current, tick=6, seconds=None) is None
+    assert_no_grant(require_paused_retention, current, tick=6, seconds=None)
 
 
 @pytest.mark.parametrize(("tick", "seconds"), [(7, 4.0), (8, 4.0), (4, 7.0), (4, 8.0)])
@@ -47,7 +47,7 @@ def test_auxiliary_epoch_zero_expires_first_even_without_declarations(empty):
         owner = replace(owner, catalog=(), declaration_ticks=(), declaration_seconds=())
     accounting = replace(life.lifecycle, auxiliary_started_at=0.0)
     current = replace(metadata, lifecycle=replace(life, owner=owner, lifecycle=accounting))
-    assert require_paused_retention(current, tick=4, seconds=nextafter(5.0, 0.0)) is None
+    assert_no_grant(require_paused_retention, current, tick=4, seconds=nextafter(5.0, 0.0))
     with pytest.raises(ValueError):
         require_paused_retention(current, tick=4, seconds=5.0)
 

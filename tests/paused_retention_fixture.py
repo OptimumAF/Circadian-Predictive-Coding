@@ -1,8 +1,9 @@
 """Invented paused records and independently pinned inputs for retention controls."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from hashlib import sha256
-from typing import Any
+from typing import Any, ParamSpec
 
 from test_managed_paused_checkpoint_codec import AUTHORITY, BINDING, CAPTURE, LIMITS, invented
 
@@ -15,6 +16,14 @@ from src.core.managed_lifecycle_state import LifecycleCaptureLimits
 from src.core.managed_paused_capture import ManagedPausedCapture
 from src.core.managed_record_codec_policy import ManagedRecordCodecPolicy
 from src.core.recovery_admission import RecoveryManifest
+from src.core.resource_sharing import SharingLimits
+
+_P = ParamSpec("_P")
+
+
+def assert_no_grant(check: Callable[_P, object], *args: _P.args, **kwargs: _P.kwargs) -> None:
+    """Even a successful refusal check must never return a capability."""
+    assert check(*args, **kwargs) is None
 
 
 def literal(*, elapsed: bool = False) -> ManagedPausedCapture:
@@ -50,6 +59,7 @@ def options(original: ManagedPausedCapture) -> dict[str, Any]:
     """Pin the supplied original before a separate observation, even after withdrawal."""
     refs = {entry.path: entry.value for entry in original.records.authority}
     policy = refs["lifecycle._sharing_limits"]
+    assert type(policy) is SharingLimits
     metadata = original.records.metadata
     life = metadata.lifecycle
     limits = LifecycleCaptureLimits(64, 128)

@@ -4,7 +4,7 @@ from dataclasses import replace
 from math import nextafter
 
 import pytest
-from paused_retention_fixture import literal, options
+from paused_retention_fixture import assert_no_grant, literal, options
 
 from src.adapters import paused_retention_check as adapter
 
@@ -27,8 +27,11 @@ def test_pinned_declaration_still_requires_current_authority(
         metadata = original.records.metadata
         lifecycle = metadata.lifecycle
         declaration = lifecycle.owner.catalog[0]
-        key = declaration.key if withdrawal == "revoked_keys" else declaration.provenance.subject_id
-        owner = replace(lifecycle.owner, **{withdrawal: (key,)})
+        owner = (
+            replace(lifecycle.owner, opted_out=(declaration.provenance.subject_id,))
+            if withdrawal == "opted_out"
+            else replace(lifecycle.owner, revoked_keys=(declaration.key,))
+        )
         updated = replace(metadata, lifecycle=replace(lifecycle, owner=owner))
         original = replace(original, records=replace(original.records, metadata=updated))
     kwargs = options(original)
@@ -37,7 +40,7 @@ def test_pinned_declaration_still_requires_current_authority(
         adapter, "capture_managed_paused_records", lambda *args, **kw: replace(original)
     )
     if reason is None:
-        assert adapter.require_current_paused_retention(**kwargs) is None
+        assert_no_grant(adapter.require_current_paused_retention, **kwargs)
     else:
         with pytest.raises(ValueError, match=reason):
             adapter.require_current_paused_retention(**kwargs)
