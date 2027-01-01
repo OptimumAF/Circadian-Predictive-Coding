@@ -104,6 +104,7 @@ def describe(
     exit_delay: bool = False,
     forward: bool = False,
     distractors: bool = False,
+    balanced: bool = False,
 ) -> Row:
     options = (
         factors,
@@ -115,9 +116,12 @@ def describe(
         exit_delay,
         forward,
         distractors,
+        balanced,
     )
     if sum(options) > 1:
         raise ValueError("choose one transfer protocol")
+    if balanced:
+        return movement.balanced_protocol(describe(distractors=True))
     if forward or distractors:
         return movement.protocol(describe(exit_delay=True), PROBES, distractors=distractors)
     if exit_delay:
@@ -336,7 +340,7 @@ def _verify_gates(report: Row, *, cycle_keys: bool = False, forward: bool = Fals
         raise ValueError("backbones differ from #660")
     fields: tuple[str, ...] = ("parameters", "examples", "gate_examples", "gate_updates", "updates")
     if forward and "distractor" in report["protocol"]["heads"]:
-        movement.verify_forward(report)
+        movement.verify_control(report)
     elif forward:
         delays.verify_weights(report)
     elif cycle_keys:
@@ -505,6 +509,7 @@ def run(
     exit_delay: bool = False,
     forward: bool = False,
     distractors: bool = False,
+    balanced: bool = False,
 ) -> Row:
     protocol = describe(
         factors=factors,
@@ -516,8 +521,9 @@ def run(
         exit_delay=exit_delay,
         forward=forward,
         distractors=distractors,
+        balanced=balanced,
     )
-    forward = forward or distractors
+    forward = forward or distractors or balanced
     key_fits = cycle_keys or exit_delay or forward
     seconds = protocol["limits"]["seconds"]
     splits = tuple(protocol["partitions"])
@@ -529,6 +535,7 @@ def run(
         **keys.HEADS,
         **movement.HEADS,
         **movement.DISTRACTOR_HEADS,
+        **movement.BALANCED_HEADS,
     }
     heads = {name: available[name] for name in protocol["heads"]}
     started = monotonic()
@@ -676,6 +683,7 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument("--exit-delay", action="store_true", help="Run #669 frozen delayed returns")
     study.add_argument("--forward", action="store_true", help="Run #672 forward acquisition")
     study.add_argument("--distractors", action="store_true", help="Run #675 early door comparison")
+    study.add_argument("--balanced", action="store_true", help="Run #677 balanced training")
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -690,6 +698,7 @@ def main(argv: list[str] | None = None) -> int:
                     exit_delay=args.exit_delay,
                     forward=args.forward,
                     distractors=args.distractors,
+                    balanced=args.balanced,
                 ),
                 indent=2,
             )
@@ -706,6 +715,7 @@ def main(argv: list[str] | None = None) -> int:
             exit_delay=args.exit_delay,
             forward=args.forward,
             distractors=args.distractors,
+            balanced=args.balanced,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > report["protocol"]["limits"]["report_bytes"]:

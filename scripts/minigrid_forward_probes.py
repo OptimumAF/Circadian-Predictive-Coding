@@ -1,4 +1,4 @@
-"""Original-camera replays for forward acquisition and early distractors (#672, #675)."""
+"""Original-camera replays for forward acquisition and early distractors (#672, #675, #677)."""
 
 from hashlib import sha256
 
@@ -8,7 +8,7 @@ from scripts.run_minigrid_cue_reward import CUES
 from scripts.run_minigrid_exit_memory import _mask
 from scripts.run_minigrid_key_balance import Row
 from src.adapters.minigrid_exit_gate import CycledRecall
-from src.adapters.minigrid_forward_gate import DistractorRecall, ForwardRecall
+from src.adapters.minigrid_forward_gate import BalancedRecall, DistractorRecall, ForwardRecall
 from src.adapters.minigrid_gate_pixels import gate_pixels
 from src.adapters.minigrid_return_gru import Episode
 from src.core.minigrid_key_door import (
@@ -24,16 +24,41 @@ DISTRACTOR_MODES = {"forward": ("intact",), "distractor": ("intact", "swapped", 
 FORWARD = "226d95a111f350e9664fe3be2bdcf681b5023632f225f13ef728b32d9cc7862d"
 
 
-def verify_forward(report: Row) -> None:
+BALANCED_HEADS = {"distractor": DistractorRecall, "balanced": BalancedRecall}
+DISTRACTOR = "468a67b5827772d331ce57192f7bdd1d5eca0113b39e127a853b006ad32cda5f"
+
+
+def balanced_protocol(previous: Row) -> Row:
+    """Hold the #675 schedule fixed and change only the gate loss."""
+    result = dict(previous)
+    del result["forward_reference"]
+    result.update(
+        study="R4.2-677",
+        heads=tuple(BALANCED_HEADS),
+        distractor_reference=DISTRACTOR,
+        training_variants="same #675 early views, balanced policy gives writes and waits equal total weight",
+    )
+    for key in ("interventions", "modes"):
+        result[key] = dict(
+            distractor=previous[key]["forward"],
+            balanced=previous[key]["distractor"],
+        )
+    return result
+
+
+def verify_control(report: Row) -> None:
     """Bind the control to the original 24 full policy digests before evaluation."""
+    control = report["protocol"]["heads"][0]
+    expected, source = {"forward": (FORWARD, 672), "distractor": (DISTRACTOR, 675)}[control]
     hashes = "".join(
-        report["fits"][f"{split}_forward"][seed]["weights"]
+        report["fits"][f"{split}_{control}"][seed]["weights"]
         for split in report["protocol"]["partitions"]
         for seed in report["protocol"]["seeds"]["model"]
     )
-    report["forward_digest"] = sha256(hashes.encode("ascii")).hexdigest()
-    if report["forward_digest"] != FORWARD:
-        raise ValueError("forward control differs from #672")
+    digest = sha256(hashes.encode("ascii")).hexdigest()
+    report[f"{control}_digest"] = digest
+    if digest != expected:
+        raise ValueError(f"{control} control differs from #{source}")
 
 
 def batches(

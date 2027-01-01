@@ -137,6 +137,10 @@ class GatedRecall(LateRecall):
     def training_batches(x: Any, y: Any) -> tuple[tuple[Any, Any], ...]:
         return ((x, y),)
 
+    @staticmethod
+    def gate_loss(logits: Any, labels: Any) -> Any:
+        return require_torch().nn.functional.cross_entropy(logits, labels)
+
     def fit_bends(self, demos: tuple[Episode, ...], guard: Callable[[], None]) -> dict[str, float]:
         if (
             self.gate_attempted
@@ -166,7 +170,7 @@ class GatedRecall(LateRecall):
                 batch = cycle_keys(batch, update % 3)
             sides = self.gate(batch).squeeze(-1)
             logits = torch.cat((sides, torch.zeros_like(sides[:, :1])), dim=1)
-            loss = torch.nn.functional.cross_entropy(logits, labels_for_update)
+            loss = self.gate_loss(logits, labels_for_update)
             loss.backward()
             if not torch.isfinite(loss) or any(
                 not torch.isfinite(p.grad).all() for p in self.gate.parameters()

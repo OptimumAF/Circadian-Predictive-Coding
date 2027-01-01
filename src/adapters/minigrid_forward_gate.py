@@ -3,6 +3,7 @@
 from typing import Any
 
 from src.adapters.minigrid_exit_gate import CycledRecall, WAIT
+from src.shared.torch_runtime import require_torch
 
 
 class ForwardRecall(CycledRecall):
@@ -69,3 +70,13 @@ class DistractorRecall(ForwardRecall):
                 features[cue, :, 33:] = previous
                 features[cue + 1, :, 33:] = features[cue, :, 18:33]
         return batches
+
+
+class BalancedRecall(DistractorRecall):
+    """Give the single acquisition and all waits equal total weight per demonstration."""
+
+    @staticmethod
+    def gate_loss(logits: Any, labels: Any) -> Any:
+        # targets() provides one write and fourteen waits per 15-action trace.
+        weights = logits.new_tensor((14.0, 14.0, 1.0))
+        return require_torch().nn.functional.cross_entropy(logits, labels, weight=weights)
