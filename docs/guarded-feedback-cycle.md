@@ -50,8 +50,10 @@ For example, packet 8 is due at +4,280 ms. An observation recorded at
 +4,300 ms pushes its label to at least +4,400 ms. A qualifying refusal
 returning at +4,410 ms puts the next poll at +4,510 ms or later. After a
 successful poll the writer reconciles the receipt and all paid work, then
-calls `guard(8)` before observing packet 9. Even a slow guard leaves packet
-9 due at +4,880 ms.
+checks time, cancellation and ownership before calling `guard(8)`.
+It checks them again before crediting the verdict. Packet 9 stays due at
++4,880 ms even if the guard runs late. For detached comparisons at these
+boundaries, bind the [assessment callback](feedback-assessment.md) directly.
 
 ## Read the two receipts
 
