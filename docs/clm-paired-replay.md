@@ -57,8 +57,11 @@ A history represents a subset of one source inbox. Each original record needs
 a distinct episode/sample pair, label event ID and paid update number. The inbox
 admits an event once across episodes. It charges one completed update before
 stamping its receipt, so two receipts at the same tick still have different
-numbers. A subset can have gaps or arrive in any order. The replay plan may
-select the same entry repeatedly. Each admitted attempt pays for its rows.
+numbers. In increasing update order, application ticks may tie or increase.
+The inbox clock cannot move backward. This check permits gaps and preserves
+the caller's input order so that replay indices still refer to the supplied
+records. The plan may select the same entry repeatedly. Each admitted attempt
+pays for its rows.
 
 The app checks the entire history before inspecting tensor values, saving a
 report or creating a candidate. This includes entries the plan does not select.

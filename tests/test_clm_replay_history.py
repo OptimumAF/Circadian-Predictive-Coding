@@ -18,7 +18,7 @@ from src.core.experience import AppliedExperience, Experience, ExperiencePermiss
 from src.core.learner_ports import TrainingDiagnostic
 
 
-def origin(episode, event, update, batch):
+def origin(episode, event, update, batch, *, applied_at=6):
     # Both records can share a sample name, actor, tick, feature payload and loss.
     source = Experience(
         "sample",
@@ -38,7 +38,7 @@ def origin(episode, event, update, batch):
         "original",
         4,
         5,
-        6,
+        applied_at,
         update,
         TrainingDiagnostic(OBJECTIVE, 0.5),
     )
@@ -84,17 +84,22 @@ def admission():
 
 @pytest.mark.parametrize("reverse", [False, True])
 @pytest.mark.parametrize(
-    "event, update, reason",
+    "event, update, first_tick, reason",
     [
-        ("first", 9, "event ID"),
-        ("second", 5, "update number"),
+        ("first", 9, 6, "event ID"),
+        ("second", 5, 6, "update number"),
+        ("second", 9, 7, "application tick"),
     ],
 )
-def test_refuses_reused_original_identifiers_before_reading_any_features(
-    admission, reverse, event, update, reason
+def test_refuses_inconsistent_original_receipts_before_reading_any_features(
+    admission, reverse, event, update, first_tick, reason
 ):
     options, batch = admission
-    pair = (origin("A", "first", 5, batch), origin("B", event, update, batch))
+    options["at"] = 7
+    pair = (
+        origin("A", "first", 5, batch, applied_at=first_tick),
+        origin("B", event, update, batch),
+    )
     with pytest.raises(ValueError, match=reason):
         run_clm_replay_candidate(history=pair[::-1] if reverse else pair, **options)
 
@@ -108,9 +113,14 @@ def test_refuses_reused_original_identifiers_before_reading_any_features(
         assert session.updates_completed == session.replay_examples_completed == 0
 
 
-def test_accepts_sparse_reversed_receipts_at_one_tick_and_repeated_plan_indices(admission):
+@pytest.mark.parametrize("second_tick", [6, 7])
+def test_accepts_sparse_reversed_receipts_and_repeated_plan_indices(admission, second_tick):
     options, batch = admission
-    history = (origin("B", "second", 9, batch), origin("A", "first", 5, batch))
+    options["at"] = second_tick
+    history = (
+        origin("B", "second", 9, batch, applied_at=second_tick),
+        origin("A", "first", 5, batch),
+    )
     with pytest.raises(RuntimeError, match="factory sentinel"):
         run_clm_replay_candidate(history=history, **options)
 

@@ -7,6 +7,7 @@ probe conversion, final data, publication, scoring or permission grant occurs.
 
 from copy import deepcopy
 from dataclasses import asdict, dataclass, fields
+from itertools import pairwise
 import json
 from math import isclose, isfinite
 from typing import Any
@@ -105,7 +106,7 @@ def _history(history, source, policy, source_version, current_policy, at):
         raise ValueError("bounded original replay history tuple required")
     origins, keys = [], set()
     events: set[str] = set()
-    updates: set[int] = set()
+    application_ticks: dict[int, int] = {}
     for record in history:
         _exact(record, CLMReplayRecord)
         record.__post_init__()
@@ -134,10 +135,10 @@ def _history(history, source, policy, source_version, current_policy, at):
         # completed update to one receipt. The child plan may reuse that receipt.
         if label.event_id in events:
             raise ValueError("duplicate original replay event ID")
-        if receipt.update_number in updates:
+        if receipt.update_number in application_ticks:
             raise ValueError("duplicate original replay update number")
         events.add(label.event_id)
-        updates.add(receipt.update_number)
+        application_ticks[receipt.update_number] = receipt.applied_at
         batch = e.features
         rows = len(label.targets.group_codes)
         if batch.identity != source.identity or not 2 <= rows <= policy.max_rows:
@@ -153,6 +154,12 @@ def _history(history, source, policy, source_version, current_policy, at):
             deepcopy(_metadata(record)),
         )
         origins.append((batch, (rows, source.identity.embedding_dim), original))
+
+    # Order only the receipt clocks. The inbox permits ties and the plan
+    # indexes the caller's original, possibly sparse and reordered history.
+    for earlier, later in pairwise(sorted(application_ticks)):
+        if application_ticks[later] < application_ticks[earlier]:
+            raise ValueError("original replay application tick decreased in update order")
 
     # Check the entire history before the first feature scan, then recheck
     # ownership: even a tensor method can change a later record during admission.
