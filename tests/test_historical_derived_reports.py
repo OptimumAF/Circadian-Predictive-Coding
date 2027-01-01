@@ -47,7 +47,7 @@ def plan(monkeypatch: pytest.MonkeyPatch) -> Plan:
         FAILED: (12, "0" * 64, ACTIVITY, OBSERVATION),
     }
     members = {path: (family, tag) for path, (_, _, family, tag) in entries.items()}
-    monkeypatch.setattr(reports, "_MEMBERS", members)
+    monkeypatch.setattr(reports, "_MEMBERS_SHA256", reports._membership(members))
     monkeypatch.setattr(reports, "_PRIMARY", {RESULT: REPEAT, JOINED: JOINED_REPEAT})
     monkeypatch.setattr(reports, "_EXCEPTIONS", {TIMEOUT: "timeout", FAILED: "failed"})
     return entries
