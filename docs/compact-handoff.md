@@ -54,6 +54,14 @@ auditor did not run. Byte continuity, recovery, relative speed and scaling
 remain unresolved. The protocol below records the planned work. The
 allowance is spent and permits no retry.
 
+The [corrected caller](../scripts/run_compact_handoff.py) now passes
+`drives` and `initial` by name to the shared constructor. An
+[inert wiring check](../tests/test_compact_handoff_wiring.py) intercepts
+the first setup and binds five distinct objects to the public signature.
+It stops before construction. The observed failure above belongs to the
+[pinned original](https://github.com/OptimumAF/Circadian-Predictive-Coding/blob/68fa300ead97722466b44c91e387e2eee4fdf761/scripts/run_compact_handoff.py).
+The correction provides no new measurement or process evidence.
+
 The lead retained both files under `D:/Dev/_Temp/circadian-491-resume/`.
 The supervisor's worker digest matched the recorded digest.
 
