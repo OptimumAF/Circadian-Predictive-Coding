@@ -31,6 +31,7 @@ from src.app.fixed_feature_checkpoint import (
     fixed_feature_data_digest,
     validate_fixed_feature_checkpoint,
 )
+from src.app.matched_feature_timing import FeatureTiming
 from src.app.resnet50_benchmark import (
     ResNet50BenchmarkConfig,
     VISION_GUARD_SEPARATED_UNMATCHED_PROTOCOL,
@@ -903,11 +904,15 @@ def _materialize_role_features(
     loader: Any,
     device: Any,
     seed: int,
+    *,
+    timing: FeatureTiming | None = None,
 ) -> FeatureBatches:
     # torch.manual_seed also changes CUDA generators; only the CPU stream is
     # needed for torchvision transforms and DataLoader worker base seeds.
     with torch.random.fork_rng(devices=[]):
         torch.random.default_generator.manual_seed(seed)
+        if timing is not None:
+            return timing.materialize(torch, backbone, loader, device)
         return _materialize_features(torch, backbone, loader, device)
 
 
