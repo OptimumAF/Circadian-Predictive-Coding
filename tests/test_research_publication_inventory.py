@@ -271,3 +271,141 @@ def test_deduplicated_readme_rows_are_not_inferred_from_a_similar_remote_basenam
     )
     assert links[0]["delivery"] == "external"
     assert not links[1]["legacy"] and not links[1]["tracked"]
+
+
+_ROUTES_FOOTER = """
+| Family | Role | Asset paths relative to this guide |
+| --- | --- | --- |
+"""
+_REVISION = "d" * 40
+_MEMBER = "docs/registered.md"
+_DIGEST = "e" * 64
+
+
+def test_scope_then_action_keeps_first_physical_occurrence_and_exact_limits() -> None:
+    scope = "Partial [start](z.md#one), [alias](./z.md#two), [next](b.md)"
+    action = "Keep [A](a.md#one), [B](b.md#three), [again](./a.md) and [Z](z.md) limited."
+    row = f"| [demo](../README.md#there) | 7 | {scope} | {action} |"
+    legacy = "| demo | still | `figures/demo.png` |"
+    routes, assets = ledger._routes(row + _ROUTES_FOOTER + legacy)
+    assert routes == {
+        "demo": {
+            "claim": "README.md",
+            "paths": 7,
+            "stage": "Partial",
+            "guides": ["docs/z.md", "docs/b.md", "docs/a.md"],
+            "limit": action,
+        }
+    }
+    assert assets == {"docs/figures/demo.png": {"family": "demo", "role": "still"}}
+
+
+def _snapshot(monkeypatch: pytest.MonkeyPatch, target: str) -> list[list[str]]:
+    """Serve a tiny pinned commit, allowing only the register and two documentation batches."""
+    routes = (
+        f"| [demo](../README.md) | 1 | Review | See [only here]({target}). |\n"
+        "| [other](../README.md) | 0 | Gap | Leave open. |" + _ROUTES_FOOTER
+    )
+    register = dict(
+        source_head="a" * 40,
+        summary=dict(all_record_rows=1, registered_families=2),
+        publications=[
+            dict(
+                id=name,
+                title=name,
+                kind="example",
+                original_paths=[_MEMBER] if name == "demo" else [],
+                document=ledger.README,
+                document_identity={"byte_count": 1, "sha256": "1" * 64},
+                complete_original_execution_environment=False,
+                source_binding=dict(line=1, section={"heading": "Intro"}, paragraph_identity={}),
+                limits="Review retained.",
+                explicit_absent_original_paths=[],
+                missing_originals_without_known_filenames=[],
+            )
+            for name in ("demo", "other")
+        ],
+        records=[
+            dict(
+                path=_MEMBER,
+                publication_ids=["demo"],
+                identity={"byte_count": 17, "sha256": _DIGEST},
+                reviewed_role="invented",
+                original_saved_metadata=None,
+            )
+        ],
+    )
+    pages = {
+        ledger.ROUTES: routes,
+        ledger.README: "No inline links.",
+        "docs/only.md": f"{_MEMBER} 17 {_DIGEST}",
+    }
+    batches: list[list[str]] = []
+
+    def pinned(*args: str, data: bytes | None = None) -> bytes:
+        if args == ("rev-parse", "HEAD"):
+            return _REVISION.encode()
+        if args == ("rev-parse", f"{_REVISION}:{ledger.REGISTER}"):
+            return ledger.REGISTER_BLOB.encode()
+        if args == ("cat-file", "blob", ledger.REGISTER_BLOB):
+            return json.dumps(register).encode()
+        if args == ("ls-tree", "-rz", "--name-only", _REVISION):
+            return "\0".join(pages).encode()
+        assert args == ("cat-file", "--batch") and data is not None
+        requests = data.decode().splitlines()
+        batches.append(requests)
+        output = bytearray()
+        for request in requests:
+            revision, name = request.split(":", 1)
+            assert revision == _REVISION and name != _MEMBER
+            if name not in pages:
+                return bytes(output) + f"{request} missing\n".encode()
+            body = pages[name].encode()
+            output.extend(f"{'b' * 40} blob {len(body)}\n".encode() + body + b"\n")
+        return bytes(output)
+
+    monkeypatch.setattr(ledger, "_git", pinned)
+    return batches
+
+
+def test_action_only_guide_is_read_at_the_pinned_revision_before_filtering(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    batches = _snapshot(monkeypatch, "only.md#acceptance")
+    monkeypatch.setattr("sys.argv", ["inventory", "--family", "demo"])
+    ledger.main()
+    output = json.loads(capsys.readouterr().out)
+    assert output["revision"] == _REVISION
+    assert batches == [
+        [f"{_REVISION}:{ledger.ROUTES}"],
+        [f"{_REVISION}:README.md", f"{_REVISION}:docs/only.md"],
+    ]
+    assert output["summary"]["stages"] == {"Review": 1, "Gap": 1}
+    assert output["summary"]["mentions"] == {"same_line": 1}
+    demo = output["families"][0]
+    assert (demo["id"], demo["stage"], demo["paths"]) == ("demo", "Review", 1)
+    assert demo["limit"] == "See [only here](only.md#acceptance)."
+    assert demo["guides"] == ["docs/only.md"]
+    assert output["family_filter"] == "demo"
+    assert len(output["families"]) == 1
+    assert "readme_links" not in output and "unassigned" not in output
+    (member,) = output["members"]
+    assert member["family"] == "demo" and member["path"] == _MEMBER
+    assert member["digest_documents"] == member["same_line_documents"] == ["docs/only.md"]
+
+
+@pytest.mark.parametrize(
+    ("target", "error"),
+    [
+        ("missing.md#uncommitted", "missing guide"),
+        ("registered.md#record", "guide overlaps registered study record"),
+        ("../artifacts/runs/anything.md", "outside documentation scope"),
+    ],
+)
+def test_action_only_link_cannot_evade_commit_and_document_guards(
+    target: str, error: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    batches = _snapshot(monkeypatch, target)
+    with pytest.raises(ValueError, match=error):
+        ledger.current()
+    assert len(batches) == (2 if target.startswith("missing.md") else 1)
