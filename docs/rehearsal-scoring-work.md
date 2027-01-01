@@ -1,4 +1,29 @@
-# Reading held-out work after a rehearsal arm fails
+# Reading work after a rehearsal arm fails
+
+## Wake calls and completed updates
+
+For [#1123](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1123),
+a caller can pass a fresh `WakeCalls()` as `wake_calls` to
+[`run_attribution_stream`](../src/app/coupled_attribution.py). Its `attempted`
+counter advances once at [wake dispatch](../src/app/learner_step.py),
+after the budget admits the update. A refusal before dispatch spends zero.
+If the first training call raises, the failed arm records
+`wake_attempted_updates=1` and `wake_updates=0`. A stop immediately after
+the first commit leaves one of each.
+
+For incomplete [paired](../src/adapters/stream_rehearsal_pilot.py) and
+[removal](../src/adapters/stream_removal_confirmation.py) runs,
+`known_wake_attempted_updates` counts each arm's reported attempts with
+its completed updates as a minimum. An arm without an attempt count
+contributes only its completed wake updates. Add
+`replay_attempted_updates` once to get `known_native_train_calls`, a lower
+bound. The full `native_train_calls` stays null. Only committed updates
+enter `total_committed_updates`. `row_exposures_charged` uses eight rows
+per completed wake update plus the recorded replay charges. A dispatch
+alone establishes neither completion nor row exposure. Successful reports
+keep their existing fields. Earlier failures and frozen budgets stand.
+
+## Held-out predictions
 
 [Issue #998](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/998) covers the
 final checkpoint predictions in the shared [rehearsal adapter](../src/adapters/stream_rehearsal_pilot.py).
