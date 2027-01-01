@@ -38,9 +38,10 @@ A saved assertion can come from a nested input. An absent version stays
 unknown. Historical source lines refer to `original_revision`. Check
 `same_document` before navigating by line in the current claim.
 
-A family keeps its original limitations, named missing inputs, unresolved
-descriptions, route stage and next evidence check. Zero paths can be a
-documented gap. The historical 48-epoch claim has no assigned run file.
+Each family retains its original limits, named missing inputs and unresolved
+descriptions. The [routes](presentation-evidence-routes.md) supply the current
+stage and next evidence check. A family with zero paths can document a gap.
+The historical 48-epoch claim has no assigned run file.
 The chart family names a missing summary CSV and a missing JSON. Its dashboard
 repeats the same aggregate. Keep all human-deferred views and underlying
 scientific restrictions in force.
@@ -53,10 +54,13 @@ linked twice, even at different headings, appears once in `guides`. The
 search covers the whole page. It stops if a linked guide is missing from
 the commit.
 
-For example, the sleep preflight row links to the
-[guarded attempts](p63-sleep-preflight-view.md) in its action column.
-That page now contributes to the citation search. Its presence leaves the
-family in Review because the page covers a particular set of checks.
+For example, find the sleep preflight in the
+[development routes](presentation-evidence-routes.md#development-studies-and-confirmation).
+Its scope column links to the [guarded attempts](p63-sleep-preflight-view.md).
+The inventory searches that guide and takes **Later** from the same column.
+The action column separates 15 tied guard attempts from 12 controls with
+no sleep event.
+
 The categories below describe literal text in the selected commit.
 
 | Field | Criterion |
@@ -90,9 +94,10 @@ The V1 writer sorted seven production paths. V2 recorded the observed order
 of all thirteen format targets. The correction required no test rerun and
 changed no outcome. Validation used V2.
 
-This companion table sits outside the search and leaves the
-[Review status](presentation-evidence-routes.md#reports-derived-from-earlier-publications)
-in place. The paths below identify saved files by their registered metadata.
+This companion table sits outside the search. The
+[retention entry](presentation-evidence-routes.md#reports-derived-from-earlier-publications)
+remains **Partial**. The paths below identify saved files by their registered
+metadata.
 
 | Role | Registered path | Bytes | SHA-256 |
 | --- | --- | ---: | --- |

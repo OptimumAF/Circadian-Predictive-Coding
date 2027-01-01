@@ -107,4 +107,6 @@ the original format recovered the registered bytes. PDF and SVG text agreed
 on the seed labels, paired readings, event counts and worker costs. The
 full PDF page was also checked visually. These checks cover the retained
 display. They add no experiment, independent seed or new evidence about
-generalization. The family remains in Review.
+generalization. The [presentation routes](presentation-evidence-routes.md#development-studies-and-confirmation)
+list this family as **Later**. Check that the exact saved output is available
+before citing a figure.
