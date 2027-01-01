@@ -105,3 +105,17 @@ stays false in both `matrix` and `scope`. The
 [historical graphics policy](adr/ADR-0198-render-pinned-historical-results-with-optional-graphics.md)
 allows display of this saved pair. The original publication retains its own
 execution and source checks. The exporter needs no final-role access.
+
+## Verified historical export
+
+The [bounded export](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1038#issuecomment-8280830585)
+at `d8f860ff` produced 19 files totaling 2,982,770 bytes under
+`artifacts/output/pdf/p69-matrix-1038/`. The manifest SHA-256 is
+`8d0ca519e3e37cc2a7b134ba96b86f7b38af60ae912eafead79f5429a00dbfd2`.
+
+Independent readback matched the two original result identities, the
+112-entry historical source map and all 1,680 endpoint pointers. The PDF
+and SVGs matched every displayed row, including the 560 unmeasured slots
+and signed zeros. All 16 pages were inspected. Pages 8 and 15 highlight
+the undefined retention ratios at rows 265 and 503. Zoom in for the full
+precision of the stored fractions.
