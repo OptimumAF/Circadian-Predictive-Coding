@@ -60,4 +60,9 @@ including rejected replay, from shared storage and sampled process memory.
 Per-arm wall time, peak RSS and isolated guard durations remain unknown.
 This historical display retains the original scores and limits. It provides
 no new execution proof, final-role access or sample-size justification.
-The [comparison matrix](presentation-evidence-routes.md) remains in Review.
+
+The [presentation inventory](presentation-evidence-routes.md#reports-derived-from-earlier-publications)
+lists the comparison matrix as **Partial**. The [verified export](matrix-view.md#verified-historical-export)
+preserves all 560 unmeasured slots and both undefined ratios. The
+[request and audit checks](report-receipts.md#verified-report-receipts) cover
+both attempts. Five supporting records remain outside those checks.

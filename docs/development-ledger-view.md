@@ -64,8 +64,15 @@ intervals, pooled ranking or candidate selection.
 
 The fixed grid covers only part of the historical search. Earlier unsuccessful
 campaigns and the [separate synthesis failures](p612-complete-findings.md)
-remain part of the record. The family stays in Review. Human approval gates
-for reserved data and release still apply.
+remain part of the record. Human approval gates for reserved data and
+release still apply.
+
+The [presentation inventory](presentation-evidence-routes.md#reports-derived-from-earlier-publications)
+lists the development findings as **Partial**. Use the
+[verified role index](development-roles.md#verified-export) to trace all 168
+cells to the six settings and both saved role declarations. The
+[support receipts](p612-receipts.md#account-for-the-other-18-records) identify
+the failed fixture and seven type errors alongside the corrected checks.
 
 ## Verified local export
 
