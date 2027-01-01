@@ -23,7 +23,7 @@ _ADDRESSES = (
         "family": "parent",
         "seed": 359,
         "phase": "b",
-        "epoch": 1,
+        "epoch": 4,
         "outcome": "rolled_back",
     },
 )
@@ -31,10 +31,10 @@ _COUNTS = (
     {
         "proposed_splits": 1,
         "applied_splits": 1,
-        "proposed_prunes": 0,
-        "applied_prunes": 0,
+        "proposed_prunes": 1,
+        "applied_prunes": 1,
         "proposed_replay": None,
-        "applied_replay": None,
+        "applied_replay": 0,
     },
     {
         "proposed_splits": 1,
