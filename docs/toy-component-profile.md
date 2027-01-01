@@ -25,6 +25,13 @@ The comparison and historical train/test routes reject it before training.
   role and hash work. Copying the returned hashes into the report happens
   outside that interval. A generation failure leaves only the first row.
   The profile stores no examples. Earlier profiles omit this field.
+- `baseline_calls` lists each `backprop` and `predictive_coding` training
+  call in configured order, with `stage`, one-based `epoch`, `elapsed_ns` and
+  `raised`. Each interval covers one complete `train_epoch`, including the
+  learner's validation and parameter updates. Predictive coding also includes
+  latent relaxation. The runner appends the returned loss or energy afterward.
+  `baseline_counts` includes attempts that raised. `missing_baseline_intervals`
+  counts unavailable durations in this list. Earlier profiles omit these fields.
 - `calls` lists the circadian learner’s nested `wake` and attempted `sleep`
   calls in execution order. Each entry has an epoch and wall time in nanoseconds.
   Use `call_counts` for actual calls. A missed sleep interval has no call.
@@ -39,6 +46,12 @@ The comparison and historical train/test routes reject it before training.
   means the clock returned equal ticks. A caller using `run_experiment` can
   inspect `component_profile.snapshot()` after a failure to see `raised` and
   partial observations.
+
+Both clocks normally use `perf_counter_ns`. A caller injecting an experiment
+clock can supply `baseline_clock=` separately. With only the experiment clock
+injected, the profile preserves its original sequence of readings and reports
+`baseline_clock=null` with unavailable training intervals for the two ordinary
+learners. The circadian counters cover wake and sleep only.
 
 ## Read shape and precision
 

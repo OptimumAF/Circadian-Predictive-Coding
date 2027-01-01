@@ -454,14 +454,24 @@ def _train_toy_models(
                 budget_session.before_update()
             model_name = config.model_order[model_index]
             if model_name == "backprop":
-                backprop_step = backprop_model.train_epoch(
+                backprop_epoch = backprop_model.train_epoch
+                if component_profile is not None:
+                    backprop_epoch = component_profile.baseline_call(
+                        "backprop", epoch_index, backprop_epoch
+                    )
+                backprop_step = backprop_epoch(
                     input_batch=train_data.input,
                     target_batch=train_data.target,
                     learning_rate=config.backprop_learning_rate,
                 )
                 backprop_losses.append(backprop_step.loss)
             elif model_name == "predictive_coding":
-                predictive_coding_step = predictive_coding_model.train_epoch(
+                pc_epoch = predictive_coding_model.train_epoch
+                if component_profile is not None:
+                    pc_epoch = component_profile.baseline_call(
+                        "predictive_coding", epoch_index, pc_epoch
+                    )
+                predictive_coding_step = pc_epoch(
                     input_batch=train_data.input,
                     target_batch=train_data.target,
                     learning_rate=config.pc_learning_rate,

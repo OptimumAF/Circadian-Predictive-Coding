@@ -18,19 +18,24 @@ _P = ParamSpec("_P")
 _T = TypeVar("_T")
 
 
-class ToyComponentProfile:
-    """Keep the inclusive experiment and nested CPC calls outside all model state."""
+class _Clock:
+    """Reject suspect boundaries without changing the observed operation."""
 
-    def __init__(self, clock: Callable[[], int] = perf_counter_ns):
-        self._clock = clock
+    def __init__(self, clock: Callable[[], int] | None):
+        self.source = clock
         self._last_ns = 0
-        self._data_stages: list[dict[str, Any]] = []
-        self._calls: list[dict[str, Any]] = []
-        self._experiment: dict[str, Any] = {}
 
-    def _tick(self) -> int | None:
+    @property
+    def name(self) -> str | None:
+        if self.source is None:
+            return None
+        return "perf_counter_ns" if self.source is perf_counter_ns else "injected_ns"
+
+    def tick(self) -> int | None:
+        if self.source is None:
+            return None
         try:
-            value = self._clock()
+            value = self.source()
         except Exception:
             return None
         if type(value) is not int or value < self._last_ns:
@@ -39,8 +44,8 @@ class ToyComponentProfile:
         return value
 
     @contextmanager
-    def _observe(self, row: dict[str, Any]) -> Iterator[None]:
-        start = self._tick()
+    def observe(self, row: dict[str, Any]) -> Iterator[None]:
+        start = self.tick()
         try:
             yield
         except BaseException:
@@ -49,15 +54,35 @@ class ToyComponentProfile:
         else:
             row["raised"] = False
         finally:
-            end = self._tick()
+            end = self.tick()
             row["elapsed_ns"] = None if start is None or end is None else end - start
+
+
+class ToyComponentProfile:
+    """Keep the inclusive experiment and per-model observations outside model state."""
+
+    def __init__(
+        self,
+        clock: Callable[[], int] = perf_counter_ns,
+        *,
+        baseline_clock: Callable[[], int] | None = None,
+    ):
+        self._clock = _Clock(clock)
+        # Preserve the existing injected sequence, including the experiment end tick.
+        if clock is perf_counter_ns and baseline_clock is None:
+            baseline_clock = perf_counter_ns
+        self._baseline_clock = _Clock(baseline_clock)
+        self._baseline_calls: list[dict[str, Any]] = []
+        self._data_stages: list[dict[str, Any]] = []
+        self._calls: list[dict[str, Any]] = []
+        self._experiment: dict[str, Any] = {}
 
     @contextmanager
     def experiment(self) -> Iterator[None]:
         if self._experiment:
             raise ValueError("use a fresh component profile for each experiment")
         self._experiment["scope"] = "dataset through final reports"
-        with self._observe(self._experiment):
+        with self._clock.observe(self._experiment):
             yield
 
     def data_stage(
@@ -68,18 +93,40 @@ class ToyComponentProfile:
         def observed(*args: _P.args, **kwargs: _P.kwargs) -> _T:
             row: dict[str, Any] = {"stage": stage}
             self._data_stages.append(row)
-            with self._observe(row):
+            with self._clock.observe(row):
+                return operation(*args, **kwargs)
+
+        return observed
+
+    def baseline_call(
+        self,
+        stage: Literal["backprop", "predictive_coding"],
+        epoch: int,
+        operation: Callable[_P, _T],
+    ) -> Callable[_P, _T]:
+        """Observe just the ordinary learner's epoch call in the runner's chosen order."""
+
+        def observed(*args: _P.args, **kwargs: _P.kwargs) -> _T:
+            row: dict[str, Any] = {"stage": stage, "epoch": epoch}
+            self._baseline_calls.append(row)
+            with self._baseline_clock.observe(row):
                 return operation(*args, **kwargs)
 
         return observed
 
     def snapshot(self) -> dict[str, Any]:
         return {
-            "clock": "perf_counter_ns" if self._clock is perf_counter_ns else "injected_ns",
+            "clock": self._clock.name,
             "backend": "numpy_cpu_eager",
             "recompilations": None,
             "experiment": self._experiment.copy(),
             "data_stages": [row.copy() for row in self._data_stages],
+            "baseline_clock": self._baseline_clock.name,
+            "baseline_calls": [row.copy() for row in self._baseline_calls],
+            "baseline_counts": dict(Counter(row["stage"] for row in self._baseline_calls)),
+            "missing_baseline_intervals": sum(
+                row.get("elapsed_ns") is None for row in self._baseline_calls
+            ),
             "call_counts": dict(Counter(row["stage"] for row in self._calls)),
             "missing_call_intervals": sum(row.get("elapsed_ns") is None for row in self._calls),
             "calls": [row.copy() for row in self._calls],
@@ -88,7 +135,7 @@ class ToyComponentProfile:
     @contextmanager
     def observe(self, row: dict[str, Any]) -> Iterator[None]:
         self._calls.append(row)
-        with self._observe(row):
+        with self._clock.observe(row):
             yield
 
 
