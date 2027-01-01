@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from copy import deepcopy
 from time import perf_counter_ns
 from typing import Any, Literal, ParamSpec, TypeVar
 
@@ -12,6 +13,7 @@ from src.core.circadian_predictive_coding import (
     CircadianTrainResult,
     SleepEventResult,
 )
+from src.core.sleep_phase_timing import SleepPhaseTiming
 
 
 _P = ParamSpec("_P")
@@ -66,12 +68,17 @@ class ToyComponentProfile:
         clock: Callable[[], int] = perf_counter_ns,
         *,
         baseline_clock: Callable[[], int] | None = None,
+        sleep_clock: Callable[[], int] | None = None,
     ):
         self._clock = _Clock(clock)
         # Preserve the existing injected sequence, including the experiment end tick.
-        if clock is perf_counter_ns and baseline_clock is None:
-            baseline_clock = perf_counter_ns
+        if clock is perf_counter_ns:
+            if baseline_clock is None:
+                baseline_clock = perf_counter_ns
+            if sleep_clock is None:
+                sleep_clock = perf_counter_ns
         self._baseline_clock = _Clock(baseline_clock)
+        self._sleep_clock = _Clock(sleep_clock)
         self._baseline_calls: list[dict[str, Any]] = []
         self._data_stages: list[dict[str, Any]] = []
         self._calls: list[dict[str, Any]] = []
@@ -122,6 +129,7 @@ class ToyComponentProfile:
             "experiment": self._experiment.copy(),
             "data_stages": [row.copy() for row in self._data_stages],
             "baseline_clock": self._baseline_clock.name,
+            "sleep_clock": self._sleep_clock.name,
             "baseline_calls": [row.copy() for row in self._baseline_calls],
             "baseline_counts": dict(Counter(row["stage"] for row in self._baseline_calls)),
             "missing_baseline_intervals": sum(
@@ -129,7 +137,7 @@ class ToyComponentProfile:
             ),
             "call_counts": dict(Counter(row["stage"] for row in self._calls)),
             "missing_call_intervals": sum(row.get("elapsed_ns") is None for row in self._calls),
-            "calls": [row.copy() for row in self._calls],
+            "calls": deepcopy(self._calls),
         }
 
     @contextmanager
@@ -177,14 +185,30 @@ class ProfiledCircadianCalls:
         return result
 
     def sleep_event(self, **kwargs: Any) -> SleepEventResult:
+        clock = self._profile._sleep_clock.source
+        timing = None
+        if clock is not None:
+            if "phase_timing" in kwargs:
+                raise ValueError("profile owns phase_timing for observed sleep")
+            timing = SleepPhaseTiming(clock=clock)
+            kwargs["phase_timing"] = timing
         row = self._call("sleep")
-        with self._profile.observe(row):
-            result = self._model.sleep_event(**kwargs)
+        row.update(sleep_phases=[], replay_elapsed_ns=None)
+        try:
+            with self._profile.observe(row):
+                result = self._model.sleep_event(**kwargs)
+        finally:
+            # Capture the reached prefix even when the native call rolls back and raises.
+            if timing is not None:
+                phases = timing.snapshot()
+                row["sleep_phases"] = phases
+                for phase in phases:
+                    if phase["stage"] == "replay" and phase["raised"] is False:
+                        row["replay_elapsed_ns"] = phase["elapsed_ns"]
         row["width_after"] = self._model.hidden_dim
         row["performed"] = result.performed
         row["splits"] = len(result.split_indices)
         row["prunes"] = len(result.pruned_indices)
-        row["replay_elapsed_ns"] = None
         if result.telemetry is not None:
             row["replay_examples"] = result.telemetry.replay.applied_examples
             row["replay_updates"] = result.telemetry.replay.applied_updates
