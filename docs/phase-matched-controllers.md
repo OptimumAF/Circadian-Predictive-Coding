@@ -44,6 +44,9 @@ separate. This grouping differs from the old study and does not rewrite its metr
 Historical fit16updates96rows are carried; exact fit overhead is unavailable and
 all-in utility remains null. Same access/opportunities do not mean matched compute.
 
+See [operational cost coverage](phase-matched-policy-costs.md) for the packet,
+optimizer, readout and unavailable cost fields behind this comparison.
+
 Why this: a fixed source already knows v2. Cross-policy success changes cannot
 establish new learning. The existing comparison driver, deferred trial and readout
 ports provide the needed control without a new runner or learning algorithm.
