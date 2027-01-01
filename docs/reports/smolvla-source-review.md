@@ -102,10 +102,10 @@ left. Those seven pops alone cannot prove seven successful simulator steps.
 
 The [synthetic checker](../../src/core/synthetic_action_chunks.py) accepts
 up to 16 requests per trace and 16 commands per request. Splitting one
-prediction into four requests changes the call count. The simulator's
-50-step limit covers the entire episode. A future trace must distinguish
-generated, queued, issued, refused and actually executed commands, failed
-step attempts, termination and truncation. Keep the [earlier synthetic
+prediction into four requests changes the call count. The [50-command
+queue guide](../action-fifo.md) shows how to count one invented prediction,
+each pop and each step outcome. The simulator's 50-step limit covers the
+entire episode. Keep the [earlier synthetic
 failure](r6-integration-decisions.md#vision-language-action-policy) separate.
 
 ## Evidence still needed
