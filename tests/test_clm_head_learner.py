@@ -4,7 +4,6 @@ Only selected upstream function definitions are compiled as numerical references
 No upstream import/loader, checkpoint, tokenizer or released encoder is executed.
 """
 
-import ast
 from copy import deepcopy
 from dataclasses import replace
 from math import exp, log
@@ -13,14 +12,10 @@ import pytest
 
 torch = pytest.importorskip("torch", reason="declared tiny native head boundary requires Torch")
 
-from recorded_driver_paths import RUN_DRIVERS
+from scripts import clm_reference_sources as refs
 from src.adapters import clm_head_learner as adapter
 from src.core.clm_head import CLMHeadPolicy, CLMTargets, FrozenEmbeddingBatch, FrozenEncoderIdentity
 from src.core.learner_ports import TrainingUpdateFailed
-
-
-HEAD_SOURCE = RUN_DRIVERS / "native-decision-contracts-20261022/clm/src__clm__heads.py.txt"
-LOSS_SOURCE = RUN_DRIVERS / "clm-head-baseline-20261022/upstream-finetune.py.txt"
 
 
 @pytest.fixture(scope="module")
@@ -28,26 +23,16 @@ def torch_backend():
     return torch
 
 
-def compile_definition(path, name, namespace):
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    definitions = [
-        node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name
-    ]
-    assert len(definitions) == 1 and definitions[0].decorator_list == []
-    body: list[ast.stmt] = list(definitions)
-    selected = ast.Module(body=body, type_ignores=[])
-    scope = dict(namespace)
-    exec(compile(selected, str(path), "exec"), scope)
-    return scope[name]
-
-
 @pytest.fixture(scope="module")
 def reference_functions(torch_backend):
+    head_code, loss_code = refs.head_references()
     torch = torch_backend
-    namespace = {"torch": torch, "F": torch.nn.functional, "PROJ_DIM": 2, "HIDDEN": 2}
-    return compile_definition(HEAD_SOURCE, "make_head", namespace), compile_definition(
-        LOSS_SOURCE, "_clm_loss", namespace
-    )
+    # Keep each reference in its original private globals, with the tiny dimensions.
+    head_scope = {"torch": torch, "F": torch.nn.functional, "PROJ_DIM": 2, "HIDDEN": 2}
+    loss_scope = dict(head_scope)
+    exec(head_code, head_scope)
+    exec(loss_code, loss_scope)
+    return head_scope["make_head"], loss_scope["_clm_loss"]
 
 
 @pytest.fixture(scope="module")

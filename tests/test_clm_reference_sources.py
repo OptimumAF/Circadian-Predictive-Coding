@@ -171,3 +171,76 @@ def test_missing_sources_leave_failure_receipt_before_optional_work(monkeypatch,
     with pytest.raises(ValueError, match="refusing to replace"):
         runner.main()
     assert output.read_bytes() == receipt
+
+
+def test_parity_selectors_share_runner_pins_but_only_compile_requested_names(monkeypatch, tmp_path):
+    # Supply local declarations exclusively. Inspect code objects without calling exec.
+    monkeypatch.setattr(refs, "_ARCHIVE", tmp_path)
+    scores = ("softmax", "confidence", "answer_from_probs", "answer_from_logits")
+    schema = ("to_text", "state_text", *scores)
+    files = {HEAD: ("make_head",), LOSS: ("_clm_loss",), SCHEMA: schema, RECIPE: ("Recipe",)}
+    for relative, names in files.items():
+        path = tmp_path / f"{relative}.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lines = ["import never_import", "raise AssertionError()", "def extra(): pass"]
+        kind = "class" if relative == RECIPE else "def"
+        lines.extend(f"{kind} {name}(): pass" for name in names)
+        path.write_bytes("\n".join(lines).encode())
+
+    pins: dict[Path, set[str]] = {}
+    read_verified = refs._definitions
+
+    def synthetic(relative, expected, names, **settings):
+        pins.setdefault(relative, set()).add(expected)
+        data = (tmp_path / f"{relative}.txt").read_bytes()
+        return read_verified(relative, sha256(data).hexdigest(), names, **settings)
+
+    monkeypatch.setattr(refs, "_definitions", synthetic)
+    factory, loss = refs.head_references()
+    full, recipe = refs.choice_references()
+    assert factory.co_names == refs.head_factory_reference().co_names == ("make_head",)
+    assert loss.co_names == ("_clm_loss",)
+    assert recipe.co_names == refs.recipe_reference().co_names == ("Recipe",)
+    assert full.co_names == schema
+    assert refs.choice_schema_reference(include_text=False).co_names == scores
+    assert pins.keys() == files.keys()
+    assert all(len(values) == 1 for values in pins.values())
+    assert len(set.union(*pins.values())) == 4
+
+
+@pytest.mark.parametrize("relative", [HEAD, LOSS, SCHEMA, RECIPE])
+def test_parity_rejects_altered_bytes_before_parse(monkeypatch, tmp_path, relative):
+    monkeypatch.setattr(refs, "_ARCHIVE", tmp_path)
+    path = tmp_path / f"{relative}.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"raise AssertionError('synthetic altered reference')\n")
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("unverified fixture reached parsing")
+
+    with monkeypatch.context() as gate:
+        gate.setattr(refs.ast, "parse", unexpected)
+        with pytest.raises(ValueError, match="source mismatch"):
+            if relative == SCHEMA:
+                refs.choice_schema_reference(include_text=False)
+            elif relative == RECIPE:
+                refs.recipe_reference()
+            elif relative == HEAD:
+                refs.head_factory_reference()
+            else:
+                # The joint learner checks both roles before executing either one.
+                gate.setattr(
+                    refs, "head_factory_reference", lambda: compile("", "<literal>", "exec")
+                )
+                refs.head_references()
+
+
+@pytest.mark.parametrize("name", ["make_head", "_clm_loss"])
+def test_parity_rejects_decorated_learner_definitions(monkeypatch, tmp_path, name):
+    monkeypatch.setattr(refs, "_ARCHIVE", tmp_path)
+    fixture = b"@unexpected\ndef " + name.encode() + b"(): pass\n"
+    (tmp_path / "scripted.py.txt").write_bytes(fixture)
+    with pytest.raises(ValueError, match="decorated"):
+        refs._definitions(
+            Path("scripted.py"), sha256(fixture).hexdigest(), {name}, undecorated=True
+        )
