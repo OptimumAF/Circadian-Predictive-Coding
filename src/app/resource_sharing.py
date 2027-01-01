@@ -254,6 +254,8 @@ class ResourceSharedRuntime(Generic[Features, Targets, Prediction, State]):
             self._rehearsal_paid_wakes = deepcopy(runtime.applied_updates)
             self._rehearsal_paid_joint = deepcopy(runtime.applied_consolidations)
 
+        runtime._payload_lineage.bind_sharing(self, gate)
+
     def predict(self, features: Features) -> VersionedPrediction[Prediction]:
         with self._sharing.serving():
             return self._runtime.actor.predict(features)

@@ -81,7 +81,7 @@ def publish(controller, owner):
     return controller.commit(owner, ticket)
 
 
-def make_case(action_envelope=None):
+def make_case(action_envelope=None, *, bind_before_publication=True):
     source = Native([0.5, 0.8])
     actor = PromotableActor(
         source,
@@ -105,17 +105,28 @@ def make_case(action_envelope=None):
         max_consolidations=0,
     )
     gate = ServingPriorityGate(SharingLimits(1, 4, 1), resource_available=lambda: True)
-    shared = ResourceSharedRuntime(old, gate, action_envelope=action_envelope)
-    queue(old, clock, 0, 0.75)
-    first = (
-        shared.train_ready() if action_envelope is None else shared.train_action("wake").training
+    shared = (
+        ResourceSharedRuntime(old, gate, action_envelope=action_envelope)
+        if bind_before_publication
+        else None
     )
-    assert len(first.updates) == 1
+    queue(old, clock, 0, 0.75)
+    if shared is None:
+        assert len(old.train_ready()) == 1
+    else:
+        first = (
+            shared.train_ready()
+            if action_envelope is None
+            else shared.train_action("wake").training
+        )
+        assert len(first.updates) == 1
     evaluator = make_evaluator(build_learner=Native)
     controller = ServingPromotionController(
         actor, policy=policy(), evaluator=evaluator, build_learner=Native, state_digest=digest
     )
     receipt = publish(controller, old)
+    if shared is None:
+        shared = ResourceSharedRuntime(old, gate)
     gate.pause()
     return dict(
         source=source,
@@ -204,6 +215,170 @@ def test_should_keep_paid_action_counts_and_serve_until_the_second_guarded_publi
     assert publish(box["controller"], new).generation == 2
     assert shared.predict([0]).prediction == [0.95]
     assert old._inbox.capture_cursor() == old_cursor and box["source"].state == [0.5, 0.8]
+
+
+@pytest.mark.parametrize("renew", ["same_gate", "fresh_gate", "fresh_actions"])
+def test_should_refuse_alternate_wrapper_without_spending_original_start(wake_case, renew):
+    from src.app.managed_record_capture import _runtime_schema
+
+    original = wake_case["shared"]
+    _runtime_schema(wake_case["old"])
+    original.train_action("wait")
+    paid = original.train_action("wait").progress
+    gate = wake_case["gate"]
+    if renew == "fresh_gate":
+        gate = ServingPriorityGate(gate.snapshot().limits, resource_available=lambda: True)
+        gate.pause()
+    alias = ResourceSharedRuntime(
+        wake_case["old"],
+        gate,
+        action_envelope=original.adaptation_snapshot().envelope
+        if renew == "fresh_actions"
+        else None,
+    )
+    assert alias.predict([0]).prediction == [0.75]
+    before = WORK["owners"]
+    with pytest.raises(ValueError, match="original sharing wrapper"):
+        start(dict(wake_case, shared=alias))
+    assert WORK["owners"] == before and not wake_case["old"]._retired
+    assert start(wake_case) is original._runtime
+    assert original.adaptation_snapshot().progress == paid
+    with pytest.raises(ValueError, match="decision quota exhausted"):
+        original.train_action("wait")
+
+
+def test_should_keep_original_wrapper_through_later_guarded_handoffs(wake_case):
+    shared = wake_case["shared"]
+    current = start(wake_case)
+    gate = wake_case["gate"]
+    gate.resume()
+    queue(current, wake_case["clock"], 1, 0.95)
+    paid = shared.train_action("wake").progress
+    publication = publish(wake_case["controller"], current)
+    gate.pause()
+    alias = ResourceSharedRuntime(current, gate)
+    with pytest.raises(ValueError, match="original sharing wrapper"):
+        wake_case["controller"].start_candidate(alias, publication, candidate_version="c2")
+    next_owner = wake_case["controller"].start_candidate(
+        shared, publication, candidate_version="c2"
+    )
+    assert current._retired and shared._runtime is next_owner
+    assert shared.adaptation_snapshot().progress == paid
+    assert shared.predict([0]).prediction == [0.95]
+    assert gate.snapshot().admitted_updates == next_owner._budget.updates_completed == 2
+
+
+def test_should_refuse_new_wrapper_after_original_owner_expires(case):
+    import gc
+    from weakref import ref
+
+    original = ref(case.pop("shared"))
+    gc.collect()
+    assert original() is None
+    case["shared"] = ResourceSharedRuntime(case["old"], case["gate"])
+    with pytest.raises(ValueError, match="original sharing wrapper"):
+        start(case)
+    assert not case["old"]._retired
+
+
+def change_on_final_snapshot(controller, monkeypatch, effect):
+    def build(state):
+        model = Native(state)
+        snapshot = model.snapshot_state
+        reads = 0
+
+        def late_probe():
+            nonlocal reads
+            reads += 1
+            if reads == 2:
+                effect()
+            return snapshot()
+
+        monkeypatch.setattr(model, "snapshot_state", late_probe)
+        return model
+
+    controller._build = controller._evaluator._build = build
+
+
+@pytest.mark.parametrize("lost_return", [False, True])
+def test_should_keep_paid_decisions_when_final_snapshot_changes_progress(
+    wake_case, lost_return, monkeypatch
+):
+    shared, controller = wake_case["shared"], wake_case["controller"]
+    paid = shared.adaptation_snapshot().progress
+
+    def reset():
+        shared._action_progress = type(paid)()
+        if lost_return:
+            raise RuntimeError("lost snapshot")
+
+    change_on_final_snapshot(controller, monkeypatch, reset)
+    with pytest.raises(ValueError, match="changed original wake action progress"):
+        start(wake_case)
+    assert shared._runtime is wake_case["old"] and not wake_case["old"]._retired
+    assert shared.adaptation_snapshot().progress == paid
+    assert shared.predict([0]).prediction == [0.75]
+    with pytest.raises(ValueError, match="attempt already consumed"):
+        start(wake_case)
+
+
+def test_should_refuse_initial_binding_after_publication():
+    box = make_case(bind_before_publication=False)
+    count = WORK["owners"]
+    with pytest.raises(ValueError, match="original published owner"):
+        start(box)
+    assert WORK["owners"] == count and not box["old"]._retired
+
+
+def test_should_bind_receipt_to_its_actual_runtime_even_with_a_shared_actor(case):
+    owner = ActorShadowRuntime(
+        case["source"],
+        actor=case["actor"],
+        actor_version="c0",
+        candidate_version="c2",
+        clock=LogicalClock(1),
+        budget=ToyBudgetSession(ToyExecutionBudget(max_training_updates=2), lambda: 0.0),
+        max_consolidations=0,
+    )
+    # A separate runtime can share the actor while owning an independent ledger.
+    gate = ServingPriorityGate(SharingLimits(1, 2, 1), resource_available=lambda: True)
+    other = ResourceSharedRuntime(owner, gate)
+    gate.pause()
+    with pytest.raises(ValueError, match="original published owner"):
+        start(dict(case, shared=other))
+    assert not owner._retired and not case["old"]._retired
+    assert start(case) is case["shared"]._runtime
+
+
+def test_should_refuse_decision_reset_in_initial_digest_before_builder(wake_case):
+    shared = wake_case["shared"]
+    controller = wake_case["controller"]
+    paid = shared.adaptation_snapshot().progress
+    before = WORK["owners"]
+
+    def broken_digest(state):
+        shared._action_progress = replace(paid, decisions_attempted=0)
+        raise RuntimeError("lost digest")
+
+    controller._digest = broken_digest
+    with pytest.raises(ValueError, match="changed original wake action progress"):
+        start(wake_case)
+    assert WORK["owners"] == before and shared.adaptation_snapshot().progress == paid
+    assert shared._runtime is wake_case["old"] and not wake_case["old"]._retired
+
+
+def test_should_refuse_late_resource_changes_before_retiring_the_live_owner(case, monkeypatch):
+    controller, gate = case["controller"], case["gate"]
+
+    def defer():
+        with gate.training() as reservation:
+            assert reservation.reason == "paused"
+
+    change_on_final_snapshot(controller, monkeypatch, defer)
+    with pytest.raises(ValueError, match="sharing state changed"):
+        start(case)
+    assert case["shared"]._runtime is case["old"] and not case["old"]._retired
+    assert gate.snapshot().admitted_updates == case["budget"].updates_completed == 1
 
 
 def test_should_refuse_handoff_during_action_selection(wake_case):

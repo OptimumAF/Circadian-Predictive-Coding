@@ -198,6 +198,13 @@ original_gate.resume()
 # shared_runtime.train_ready(). A later publication still needs fresh guards.
 ```
 
+Keep the first successfully configured sharing wrapper and its gate live from
+initial training through publication and candidate start. The runtime tracks these
+through weak references, so an expired wrapper cannot be replaced to recover
+spent decisions. Additional wrappers can still serve independently. Handoffs
+require the original wrapper, gate and issuing runtime. A failed handoff
+preserves the paid decision counts and active candidate.
+
 The exact latest publication receipt is single-use for this preparation attempt.
 The preceding candidate must still equal those published weights, its ledger
 must be completely consumed, and history capacity must remain. Advanced private

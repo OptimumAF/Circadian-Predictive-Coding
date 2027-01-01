@@ -10,6 +10,7 @@ from contextlib import contextmanager
 from copy import deepcopy
 from threading import Lock
 from typing import Callable, ContextManager, Generic, Iterator, TypeVar
+from weakref import ref
 
 from src.app.experience_inbox import ExperienceInbox
 from src.core.native_update_origin import NativeUpdateObserver
@@ -39,6 +40,49 @@ Targets = TypeVar("Targets")
 Prediction = TypeVar("Prediction")
 State = TypeVar("State")
 Result = TypeVar("Result")
+
+
+class _RuntimeLineage:
+    """Keep the original sharing and publication identities across owner changes.
+
+    A second wrapper can have a fresh decision ledger. Keep the initial binding
+    after expiry without retaining a retired owner or its payload.
+    """
+
+    def __init__(self) -> None:
+        self._sharing: tuple[ref, ref] | None = None
+        self._publication: tuple[ref, ref, tuple[ref, ref] | None] | None = None
+        self._lock = Lock()
+
+    def bind_sharing(self, shared, gate) -> None:
+        with self._lock:
+            if self._sharing is None:
+                self._sharing = (ref(shared), ref(gate))
+
+    def require_sharing(self, shared, gate) -> None:
+        original = self._sharing
+        if original is None or original[0]() is not shared or original[1]() is not gate:
+            raise ValueError("handoff authority changed from the original sharing wrapper and gate")
+
+    def bind_publication(self, owner) -> Callable[[object], None]:
+        # Pin the original wrapper before any model callback can create an alias.
+        sharing, issuer = self._sharing, ref(owner)
+
+        def record(receipt: object) -> None:
+            self._publication = (issuer, ref(receipt), sharing)
+
+        return record
+
+    def require_publication(self, owner, receipt) -> None:
+        pin = self._publication
+        if (
+            pin is None
+            or pin[0]() is not owner
+            or pin[1]() is not receipt
+            or pin[2] is None
+            or pin[2] is not self._sharing
+        ):
+            raise ValueError("candidate start requires the original published owner and wrapper")
 
 
 class StableActor(Generic[Features, Targets, Prediction, State]):
@@ -149,7 +193,7 @@ class ActorShadowRuntime(Generic[Features, Targets, Prediction, State]):
         ):
             raise ValueError("probe runtime requires a fresh bounded independent owner")
         self._payload_ready = False
-        self._payload_lineage = object()
+        self._payload_lineage = _RuntimeLineage()
         require_identifier(actor_version, "actor_version")
         require_identifier(candidate_version, "candidate_version")
         if actor_version == candidate_version:

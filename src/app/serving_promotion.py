@@ -470,9 +470,11 @@ class ServingPromotionController(Generic[Features, Targets, Prediction, State]):
                     state_digest=self._digest,
                 )
 
+            bind_receipt = runtime._payload_lineage.bind_publication(runtime)
             receipt = runtime.with_candidate_snapshot(commit_owned)
             del self._pending[ticket]
             self._latest = (receipt, deepcopy(receipt))
+            bind_receipt(receipt)
             return receipt
 
     def _require_ticket(

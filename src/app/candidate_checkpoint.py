@@ -257,6 +257,7 @@ class CandidateCheckpointController(Generic[Features, Targets, Prediction, State
 
     def _require_shared_owner(self, owner, gate, budget) -> None:
         shared = self._shared
+        owner._payload_lineage.require_sharing(shared, gate)
         if shared._action_envelope is not None or shared._action_pin is not None:
             raise ValueError("candidate checkpoints cannot transfer adaptation action history")
         authority = shared._action_authority

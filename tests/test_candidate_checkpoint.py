@@ -116,6 +116,20 @@ def test_should_refuse_action_checkpoint_before_copy_and_preserve_remaining_deci
     assert budget.updates_completed == gate.snapshot().admitted_updates == 0
 
 
+def test_should_reject_plain_checkpoint_alias_for_paid_adaptation_owner():
+    from src.app.resource_sharing import ResourceSharedRuntime
+    from test_adaptation_action import shared as with_actions
+
+    original, owner, _, gate, _, _ = with_actions()
+    paid = original.train_action("wait").progress
+    gate.pause()
+    alias = ResourceSharedRuntime(owner, gate)
+    with pytest.raises(ValueError, match="original sharing wrapper"):
+        controller(alias).capture()
+    assert original.adaptation_snapshot().progress == paid
+    assert original._runtime is owner and not owner._retired
+
+
 @pytest.mark.parametrize("slot", [0, 1, 2])
 def test_should_refuse_stale_wrapper_authority_before_checkpoint_builder(slot):
     control, wrapper, old, _, _, _, _ = prepared()
