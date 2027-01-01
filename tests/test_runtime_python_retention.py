@@ -1,7 +1,6 @@
 """Retention behavior and full real-process proofs; no scientific admission."""
 
 import gc
-import ctypes
 import json
 import marshal
 from pathlib import Path
@@ -12,6 +11,8 @@ import weakref
 import warnings
 
 import pytest
+
+from runtime_observation_marks import requires_complete_observation
 
 from test_runtime_marshal_controls import CONSTANT_KINDS, make_constant_code
 from src.infra.runtime_python_objects import retain_python_executable_objects
@@ -118,10 +119,7 @@ def test_should_collect_native_code_without_running_user_descriptors_or_metaclas
     assert subject is not None and calls == []
 
 
-@pytest.mark.skipif(
-    sys.platform != "win32" or ctypes.sizeof(ctypes.c_void_p) != 8,
-    reason="complete native runtime observations require 64-bit Windows",
-)
+@requires_complete_observation
 def test_should_preserve_complete_actual_runtime_records_across_retained_code_use(
     tmp_path, record_property
 ):

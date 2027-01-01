@@ -180,7 +180,13 @@ def run_group(group: str) -> None:
                 design, bundle.spec, reader, owner, observer, ENTRYPOINTS
             )
 
-        if group == "positive":
+        if group == "opaque_typing":
+            for name in ("typing.io", "typing.re"):
+                assert type(sys.modules[name]).__name__ == "_DeprecatedType"
+            with expect_failure("runtime sys.modules contains opaque module typing.io"):
+                with context():
+                    raise AssertionError("opaque module admitted to runtime lease")
+        elif group == "positive":
             with context() as result:
                 assert (
                     result.runtime_process_observed and not result.runtime_source_version_attested
@@ -214,11 +220,13 @@ def run_group(group: str) -> None:
                     closed.__closure__[0].cell_contents,
                     module_path.read_bytes(),
                 )
+                entered = False
                 try:
                     with expect_failure(
                         "runtime" if case != "import" and case != "code" else "before execution"
                     ):
                         with context():
+                            entered = True
                             if case == "module":
                                 sys.modules["p67_late_alias"] = module
                             elif case == "callable":
@@ -235,6 +243,7 @@ def run_group(group: str) -> None:
                                 __import__("p67_never_import_this_runtime_fixture")
                             else:
                                 detached.__code__ = other.__code__
+                    assert entered, f"runtime denied before mutation control {case}"
                 finally:
                     sys.modules.pop("p67_late_alias", None)
                     datasets.generate_two_cluster_dataset = forbidden
