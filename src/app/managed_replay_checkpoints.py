@@ -12,6 +12,7 @@ from _thread import LockType
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass, fields
 from math import isfinite
+from sys import maxsize
 from threading import Lock
 from typing import Any, Callable, cast
 from weakref import ReferenceType, WeakMethod
@@ -918,16 +919,20 @@ def _require_collections(op, prepared=None):
     ):
         raise ValueError("checkpoint sharing deferral history requires exact string/int metadata")
     gate = op.owner._shared._sharing
-    if any(
-        type(value) is not bool
-        for value in (
-            gate._checkpointing,
-            gate._training,
-            gate._paused,
-            op.life._failed,
-            op.life._retention_fault,
+    if (
+        any(
+            type(value) is not bool
+            for value in (
+                gate._checkpointing,
+                gate._training,
+                gate._paused,
+                op.life._failed,
+                op.life._retention_fault,
+            )
         )
-    ) or any(type(value) is not int for value in (gate._serving, gate._admitted)):
+        or any(type(value) is not int for value in (gate._serving, gate._admitted, gate._probing))
+        or not 0 <= gate._probing <= maxsize
+    ):
         raise ValueError("sharing/lifecycle status requires exact primitive metadata")
     if (
         type(op.model) is not CircadianPredictiveCodingNetwork

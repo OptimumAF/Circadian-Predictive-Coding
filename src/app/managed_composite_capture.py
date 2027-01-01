@@ -8,6 +8,7 @@ method, encoding, owner construction, publication, budget refund or restore.
 from contextlib import ExitStack
 
 from src.app.managed_composite_sources import SourceReader
+from src.app.resource_sharing import _require_idle_probes
 from src.app.managed_composite_bindings import (
     require_composite_bindings,
     require_bounded_pending_payloads,
@@ -82,6 +83,7 @@ def capture_managed_composite(
     limits.__post_init__()
     with _lease_lifecycle_sources(owner, limits=limits.records) as (life, enrollments, reserve):
         sharing = life._sharing
+        _require_idle_probes(sharing)
         if sharing._training or sharing._serving or sharing._checkpointing:
             raise PayloadOwnershipBusy("complete payload capture requires quiescent sharing")
         if not sharing._paused and sharing._retention_hold is None:

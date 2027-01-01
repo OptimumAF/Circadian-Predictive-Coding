@@ -69,6 +69,23 @@ arriving just after training admission may overlap that call. Native GIL/CPU/mem
 contention can still increase serving latency; the subsequent matched live timing
 task must measure it. The admission gate alone establishes no latency improvement.
 
+Call `gate.pause()` and then `gate.observe_paused()` for a point-in-time
+observation of an explicit pause. It tries the gate once and refuses a retention
+hold, checkpoint preparation, active serving or training, or a pending resource
+probe. Ordinary `snapshot()` can show a pause during any of these conditions.
+Serving and checkpoint preparation keep their existing access rules.
+
+A single transient counter tracks probes while their callbacks run unlocked.
+Each probe retires under the lock, together with its admission recheck on a
+valid return. Exceptions and malformed results release the count without
+spending quota. A paused probe can still add a deferral, so complete managed
+capture requires zero pending probes before projecting sources. The counter
+stays local to the gate.
+
+The detached observation preserves limits, paid attempts and sorted deferrals.
+It grants no lease or restore authority. Observing multiple owners consistently
+also requires holding their original leases together.
+
 `SharingSnapshot` detaches configuration/counters/pause/active flags and finite
 per-reason deferral counts. `TrainingPoll` contains committed update receipts and
 the actual refusal reason, if one occurred. `deferred_reason=None` does not assert

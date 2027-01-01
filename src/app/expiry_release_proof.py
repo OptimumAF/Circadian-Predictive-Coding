@@ -6,6 +6,7 @@ lease token. This module acquires no locks, calls no ports and retains no raw
 payloads. Interpreter integrity and defining-module pin constants are trusted.
 """
 
+from sys import maxsize
 from threading import Lock
 from types import FunctionType, GetSetDescriptorType
 from typing import Any
@@ -122,6 +123,8 @@ def require_cleanup_release_dispatch(life: Any) -> None:
         any(type(state[name]) is not bool for name in ("_checkpointing", "_training", "_paused"))
         or type(state["_serving"]) is not int
         or state["_serving"] < 0
+        or type(state.get("_probing")) is not int
+        or not 0 <= state["_probing"] <= maxsize
     ):
         raise ValueError("expiry release requires exact sharing protocol scalars")
     entries = _fields(registry)["_holders"]

@@ -8,13 +8,14 @@ All supported shared predict/serve/train calls must pass through the wrapper.
 from contextlib import contextmanager, ExitStack
 from copy import deepcopy
 from dataclasses import replace
+from sys import maxsize
 from threading import Lock
-from typing import Any, Callable, Generic, Iterator, TypeVar, cast
+from typing import Any, Callable, Generic, Iterator, TypeVar, cast, get_args
 
 from src.app.actor_shadow import ActorShadowRuntime
 from src.app.categorical_replay_action import CategoricalReplayAction
 from src.app.serving_promotion import PromotableActor
-from src.app.payload_ownership import PayloadOwnershipBusy
+from src.app.payload_ownership import PayloadOwnershipBusy, lease_payload_lock
 from src.core.actor_ports import VersionedPrediction, ConsolidatedState, CandidateState
 from src.core.learner_ports import validate_learning_rate_multiplier, validate_gate_setting
 from src.core.adaptation_action import (
@@ -40,6 +41,14 @@ Prediction = TypeVar("Prediction")
 State = TypeVar("State")
 
 
+def _require_idle_probes(gate: "ServingPriorityGate") -> None:
+    """Call under the sharing lock. A pending callback can still change counters."""
+    if type(gate._probing) is not int or not 0 <= gate._probing <= maxsize:
+        raise ValueError("invalid sharing probe count")
+    if gate._probing:
+        raise PayloadOwnershipBusy("sharing resource probe is pending")
+
+
 class ServingPriorityGate:
     def __init__(self, limits: SharingLimits, *, resource_available: Callable[[], bool]) -> None:
         if type(limits) is not SharingLimits or not callable(resource_available):
@@ -48,6 +57,7 @@ class ServingPriorityGate:
         self._serving, self._admitted = 0, 0
         self._training, self._paused = False, False
         self._checkpointing = False
+        self._probing = 0
         self._retention_hold: object | None = None
         self._deferrals: dict[DeferReason, int] = {}
         self._gate = Lock()
@@ -61,6 +71,58 @@ class ServingPriorityGate:
                 self._paused or self._retention_hold is not None,
                 self._admitted,
                 tuple(sorted(self._deferrals.items())),
+            )
+
+    def observe_paused(self) -> SharingSnapshot:
+        """Observe one explicitly paused, idle instant without reserving future access."""
+        with lease_payload_lock(self._gate, "paused sharing observation"):
+            _require_idle_probes(self)
+            if (
+                type(self._paused) is not bool
+                or type(self._training) is not bool
+                or type(self._checkpointing) is not bool
+                or type(self._serving) is not int
+                or self._serving < 0
+            ):
+                raise ValueError("invalid sharing status")
+            if (
+                self._training
+                or self._serving
+                or self._checkpointing
+                or self._retention_hold is not None
+            ):
+                raise PayloadOwnershipBusy(
+                    "sharing observation requires idle work and no retention hold"
+                )
+            if not self._paused:
+                raise ValueError("sharing observation requires manual pause")
+            if type(self._limits) is not SharingLimits:
+                raise ValueError("invalid sharing limits")
+            limits = SharingLimits(
+                self._limits.max_serving_requests,
+                self._limits.max_admitted_updates,
+                self._limits.max_updates_per_poll,
+            )
+            if (
+                type(self._admitted) is not int
+                or not 0 <= self._admitted <= limits.max_admitted_updates
+            ):
+                raise ValueError("invalid sharing admissions")
+            reasons = get_args(DeferReason)
+            if (
+                type(self._deferrals) is not dict
+                or len(self._deferrals) > len(reasons)
+                or any(
+                    type(key) is not str
+                    or key not in reasons
+                    or type(count) is not int
+                    or count <= 0
+                    for key, count in self._deferrals.items()
+                )
+            ):
+                raise ValueError("invalid sharing deferrals")
+            return SharingSnapshot(
+                limits, 0, False, True, self._admitted, tuple(sorted(self._deferrals.items()))
             )
 
     def pause(self) -> None:
@@ -131,18 +193,30 @@ class ServingPriorityGate:
     def _admit(self, attempts: int = 1) -> TrainingAdmission:
         if type(attempts) is not int or attempts not in (1, 2):
             raise ValueError("training reservation requires one or two exact attempts")
-        with self._gate:
+        gate = self._gate
+        with gate:
             reason = self._reason()
             if reason is None and self._admitted + attempts > self._limits.max_admitted_updates:
                 reason = "work_quota"
             if reason is not None:
                 return self._deny(reason)
-        # Why: never hold the gate while an external resource probe runs. A
-        # serving arrival/pause during that probe wins the second check below.
-        available = self._resource()
-        if type(available) is not bool:
-            raise ValueError("resource probe must return an exact boolean")
-        with self._gate:
+            if type(self._probing) is not int or not 0 <= self._probing < maxsize:
+                raise ValueError("invalid or exhausted sharing probe count")
+            self._probing += 1
+        # Keep serving available while probing. Retire the probe in the same
+        # critical section as the second check so no observation sees a gap.
+        try:
+            available = self._resource()
+            if type(available) is not bool:
+                raise ValueError("resource probe must return an exact boolean")
+        except BaseException:
+            with gate:
+                self._probing -= 1
+            raise
+        with gate:
+            self._probing -= 1
+            if self._gate is not gate:
+                raise ValueError("sharing lock changed during resource probe")
             reason = self._reason()
             if reason is None and self._admitted + attempts > self._limits.max_admitted_updates:
                 reason = "work_quota"

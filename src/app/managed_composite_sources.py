@@ -12,7 +12,7 @@ from src.app.candidate_checkpoint import (
 )
 from src.app.experience_inbox import ExperienceInbox
 from src.app.promotion_guard_evaluation import PromotionGuardEvaluator
-from src.app.resource_sharing import ServingPriorityGate
+from src.app.resource_sharing import ServingPriorityGate, _require_idle_probes
 from src.app.serving_promotion import (
     PromotableActor,
     ServingPromotionController,
@@ -138,8 +138,14 @@ class SourceReader:
         if id(value) in self.memo:
             return self.memo[id(value)]
         spec = SCHEMAS.get(type(value))
-        if spec is None or vars(value).keys() != spec.keys():
+        # Check transient fields under the original lease without changing the record.
+        expected = spec.keys() if spec is not None else set()
+        if type(value) is ServingPriorityGate:
+            expected = expected | {"_probing"}
+        if spec is None or vars(value).keys() != expected:
             raise ValueError("composite source differs from complete explicit field schema")
+        if type(value) is ServingPriorityGate:
+            _require_idle_probes(value)
         if type(value) is ActorShadowRuntime:
             _runtime_schema(value)
             if (
