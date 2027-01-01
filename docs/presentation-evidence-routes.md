@@ -134,7 +134,7 @@ leaves the family in Review.
 | [p63-gating-pilot](p63-gating-pilot-results.md) | 6 | Review · gating pilot | Compare [initial learning and retention](p63-gating-pilot-companion.md). Check extra state and failed attempts in both arms. |
 | [p63-replay-factor-pilot](p63-replay-factor-pilot-results.md) | 6 | Review · replay pilot | Bind [replay exposure and optimizer work](p63-replay-pilot-companion.md) to the same release schedule. |
 | [p63-sleep-factor-preflight](p63-sleep-factor-preflight-results.md) | 6 | Review · sleep preflight | Compare [the 15 guarded attempts and 12 no-event controls](p63-sleep-preflight-view.md) before quoting worker costs. |
-| [p63-sleep-factor-development](p63-sleep-factor-development-results.md) | 6 | Review · sleep development | Trace every change, rollback and retained cost. Keep pilot and development rows separate. |
+| [p63-sleep-factor-development](p63-sleep-factor-development-results.md) | 6 | Review · sleep development | Compare [all 27 scores and nine paired differences](p63-sleep-development-view.md) with the recorded work. Keep pilot and development rows separate. |
 | [p63-schedule-factor-preflight](p63-schedule-factor-preflight-results.md) | 6 | Review · schedule preflight | Check the original planned opportunities and refusal rules before inspecting event counts. |
 | [p63-schedule-factor-development](p63-schedule-factor-development-results.md) | 6 | Review · schedule development | Preserve omitted, attempted and applied events separately, with denominators. |
 | [p63-combined-factor-preflight](p63-combined-factor-preflight-results.md) | 6 | Review · combined preflight | Identify the fixed factor combinations and original controls before joining outcomes. |
