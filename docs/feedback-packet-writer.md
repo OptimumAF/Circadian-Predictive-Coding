@@ -6,6 +6,10 @@ composition for the first [scheduled identity](long-feedback-schedule.md).
 The [recorded pair](long-feedback-measurement.md) keeps its original protocol.
 There is no runner, default clock, CLI or new execution grant here.
 
+For all three initial delays under one deadline, use the
+[three-packet cycle](feedback-packet-cycle.md). It shares one budget and
+inbox across the three scheduled identities.
+
 ## Binding and chronology
 
 A trusted owner supplies a fresh [one-update session](../src/app/toy_execution_budget.py),
