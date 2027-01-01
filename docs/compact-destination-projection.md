@@ -2,9 +2,11 @@
 
 [CompactDestinationProjection](../src/core/compact_destination_projection.py)
 is an opt-in function of one supplied vector. Use it to check the projection
-alone. The [existing partition runner](partitioned-recurrence.md) still owns
-all tick, drive, activation and checkpoint behavior. The [restart comparison](partition-restart-measurement.md)
-retains the extra full-width work in its published costs.
+alone. For synchronous ticks, the [partition runner](partitioned-recurrence.md#choose-the-projection-layout)
+accepts `backend="compact"` and owns the drive, activation and checkpoint
+boundary. The default stays `"full"`. The
+[restart comparison](partition-restart-measurement.md) retains the
+full-width work in its published costs.
 
 Instantiate `CompactDestinationProjection(width, sources, destinations, weights,
 owners=3)` and call `project(state)`. Keep inputs quiescent during the call.
