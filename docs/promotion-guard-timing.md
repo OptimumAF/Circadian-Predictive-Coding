@@ -39,3 +39,7 @@ can affect it. Adding it to the policy time would double count work.
 Reuse preserves the first observation. It stores only scalar status and duration
 after completion. The controller still checks the exact evaluator and identical
 builder. The optional observation stays outside the policy and JSON report.
+
+Use the ordinary evaluator for managed checkpoint capture. Its schema requires
+the eight original ports. An evaluator with a timing observation carries an
+extra reference, so managed capture refuses it even after the interval ends.

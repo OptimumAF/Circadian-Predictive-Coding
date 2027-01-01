@@ -74,6 +74,9 @@ def _guard_tick() -> int | None:
 
 
 class PromotionGuardEvaluator(Generic[Features, Targets, Prediction, State]):
+    # Managed captures require exactly the original eight ports when timing is off.
+    _observation: GuardEvaluationObservation | None = None
+
     def __init__(
         self,
         *,
@@ -102,7 +105,8 @@ class PromotionGuardEvaluator(Generic[Features, Targets, Prediction, State]):
         ):
             raise ValueError("guard evaluator requires callable native probes and clock")
         require_guard_observation(observation)
-        self._observation = observation
+        if observation is not None:
+            self._observation = observation
         self._build, self._utility, self._actions = build_learner, utility, actions
         self._state_valid, self._prediction_valid = state_valid, prediction_valid
         self._resource, self._digest, self._clock = resource_bytes, state_digest, clock

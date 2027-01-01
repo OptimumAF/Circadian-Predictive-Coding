@@ -40,6 +40,10 @@ def evaluate(monkeypatch, wall, *, limit=1, denied=None, fault=None, **options):
         clock=probes.policy_time,
         **options,
     )
+    if not options:
+        assert vars(evaluator).keys() == set(
+            "_build _utility _actions _state_valid _prediction_valid _resource _digest _clock".split()
+        )
     payload = "new" if denied is None else Sealed()
     role = "inner_guard" if denied is None else "train"
     report = evaluator.evaluate(
