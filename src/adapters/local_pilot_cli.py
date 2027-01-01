@@ -16,6 +16,7 @@ from src.core.local_pilot_budget import (
     PilotResources,
     validate_local_pilot_request,
 )
+from src.core.local_pilot_comparison import compare_routing_plan
 
 _RESOURCE_FLAGS = {
     "wall_seconds": float,
@@ -43,7 +44,29 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--execution-target", default="local")
     parser.add_argument("--environment-kind", default="simulation")
     parser.add_argument("--device", default="cpu")
+    parser.add_argument(
+        "--routing-comparison",
+        action="append",
+        metavar="JSON",
+        help="Compare one simulated routing plan with a declared incumbent (aggregate estimates only).",
+    )
     return parser
+
+
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate routing comparison field")
+    return result
+
+
+def _routing_plan(values: list[str]) -> object:
+    if len(values) != 1 or len(values[0]) > 2048 or not values[0].isascii():
+        raise ValueError("supply one routing comparison of at most 2048 ASCII bytes")
+    try:
+        return json.loads(values[0], object_pairs_hook=_unique_fields)
+    except (json.JSONDecodeError, RecursionError) as error:
+        raise ValueError("invalid routing comparison JSON") from error
 
 
 def run_preflight(arguments: Sequence[str] | None = None) -> int:
@@ -53,6 +76,17 @@ def run_preflight(arguments: Sequence[str] | None = None) -> int:
         request = validate_local_pilot_request(
             PilotRequest(resources, parsed.execution_target, parsed.environment_kind, parsed.device)
         )
+        result = {
+            "status": "accepted",
+            "scope": "resource_preflight_only",
+            "budget_id": LOCAL_PILOT_BUDGET_ID,
+            "request": asdict(request),
+            "limits": asdict(FIRST_LOCAL_PILOT_LIMITS),
+        }
+        if parsed.routing_comparison is not None:
+            result["routing_comparison"] = compare_routing_plan(
+                request, _routing_plan(parsed.routing_comparison)
+            )
     except ValueError as error:
         print(
             json.dumps(
@@ -60,19 +94,7 @@ def run_preflight(arguments: Sequence[str] | None = None) -> int:
             )
         )
         return 2
-    print(
-        json.dumps(
-            {
-                "status": "accepted",
-                "scope": "resource_preflight_only",
-                "budget_id": LOCAL_PILOT_BUDGET_ID,
-                "request": asdict(request),
-                "limits": asdict(FIRST_LOCAL_PILOT_LIMITS),
-            },
-            allow_nan=False,
-            sort_keys=True,
-        )
-    )
+    print(json.dumps(result, allow_nan=False, sort_keys=True))
     return 0
 
 

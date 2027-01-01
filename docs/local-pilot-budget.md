@@ -57,3 +57,72 @@ not prove wall/RSS/storage enforcement. Do not connect a learned controller unti
 the executor owns non-overridable limits and the separate promotion/safety gates.
 Keep a native ranking/contrastive/world-model/diffusion objective in its adapter;
 an explicit PC-objective experiment must carry its own protocol/version.
+
+## Compare two simulated routing plans
+
+Use `--routing-comparison` to describe the current process and one proposed
+alternative on the same simulated tickets. Supply one JSON argument of at
+most 2,048 ASCII bytes. Use synthetic aggregates only. Omit ticket content,
+identifiers, names and operational records. The four top-level fields are
+`cases`, `service_window_seconds`, `incumbent` and `candidate`. One case uses
+one simulated step, so set `--environment-steps` to the shared positive case
+count. Declare a different `method` for each arm. Choose from `manual`,
+`fixed_rules`, `no_learning`, `scheduled_rehearsal`, `retrieval`, `calibration`
+and `guarded_updates`.
+
+This example calls the same parser directly to preserve JSON quotes across
+shells. It uses synthetic values to check the arithmetic.
+
+```python
+import json
+from src.adapters.local_pilot_cli import run_preflight
+
+current = dict(
+    method="fixed_rules", label_events=10, labeled_cases=8, corrected_cases=2,
+    late_corrections=1, misroutes=3, review_seconds=90, cpu_ms=200,
+    gpu_ms=0, compute_cents=None, p95_route_ms=250, downtime_seconds=0,
+)
+candidate = dict(current, method="guarded_updates", cpu_ms=800, review_seconds=75)
+plan = dict(cases=20, service_window_seconds=3600, incumbent=current, candidate=candidate)
+run_preflight(["--environment-steps", "20", "--routing-comparison", json.dumps(plan)])
+```
+
+Read `routing_comparison.candidate_minus_incumbent` in each field's original
+units. This fixture adds 600 CPU milliseconds and removes 15 review seconds.
+Both compute charges remain unknown. Positive differences show additional work
+or incidents when the field measures a burden. The output preserves each
+direction and supplies no overall score.
+
+### Count the same work
+
+Each metric is required in both arms. Supply a nonnegative integer below
+2⁵³ or JSON `null` for unknown. Zero is an explicit estimate. Either arm's
+unknown makes the corresponding difference null. The service window is a
+positive whole number of simulated seconds shared by the two arms.
+
+| Fields | Common definition for the two estimates |
+| --- | --- |
+| `label_events`, `labeled_cases` | Count human routing labels, including revisions, then distinct tickets with at least one label. Replaying a stored label adds no new label event. |
+| `corrected_cases`, `late_corrections` | Count distinct tickets with a human correction. The late subset first receives a correction after the service window closes. Use the same follow-up horizon for both arms. |
+| `misroutes` | Cases whose first route was wrong, including cases fixed later. Include manual fallback in both arms. |
+| `review_seconds` | Total person-seconds of review, correction and fallback work. Parallel reviewers contribute separately. |
+| `cpu_ms`, `gpu_ms`, `compute_cents` | Total CPU thread time, GPU active time and separately estimated compute bill in US cents for processing the cohort, including updates. Supply the bill directly. |
+| `p95_route_ms` | Nearest-rank 95th percentile across the same cases from intake to completed routing, including queue, review, retries and fallback. Use null if any completion time is unavailable. |
+| `downtime_seconds` | Seconds in the service window when the routing service is unavailable. Count overlapping outages once, including time covered by manual fallback. |
+
+### Read the compute check
+
+The [comparison](../src/core/local_pilot_comparison.py) validates the original
+local request first. Its service window describes the simulated queue.
+The local computer still has at most 60 wall seconds and one CPU thread.
+Only the candidate is subject to that envelope. Known candidate CPU time
+must fit the requested wall seconds times the thread count. Known candidate
+GPU work must be zero. Missing CPU or GPU time yields
+`candidate_compute_time_check: unknown` even if the resource request is accepted.
+Known times within bounds provide a necessary planning check. Cost,
+memory use and task quality each require separate evidence.
+
+The comparison records caller estimates only. [The routing decision](model-card.md#which-baseline-to-beat)
+still depends on a real incumbent, consented feedback, measured misroute
+costs and a fallback the operator can use. Check the interface with
+`python -m pytest -q tests/test_local_pilot_budget.py tests/test_local_pilot_cli.py tests/test_local_pilot_comparison.py`.
