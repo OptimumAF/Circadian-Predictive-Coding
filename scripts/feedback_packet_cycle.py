@@ -129,6 +129,8 @@ class _Cycle:
         self._decisions = self._deferrals = 0
         self._entry = Lock()
         self._spent = False
+        self._reentered = False
+        self._result: tuple[AppliedExperience, ...] | None = None
 
     @property
     def work(self) -> CycleWork:
@@ -201,6 +203,7 @@ class _Cycle:
         """Request observations and labels by packet number. Never renew a failed cycle."""
         with self._entry:
             if self._spent:
+                self._reentered = True
                 raise RuntimeError("packet cycle already consumed")
             self._spent = True
 
@@ -256,7 +259,10 @@ class _Cycle:
                 raise ValueError("update source, learner, event or clock mismatch")
             if packet.guard_due:
                 self._guard(number)
-        return self._inbox.applied_updates
+        receipts = self._inbox.applied_updates
+        with self._entry:
+            self._result = receipts
+        return receipts
 
     def _guard(self, number: int) -> None:
         raise RuntimeError("guard due without a guarded cycle")
@@ -326,6 +332,11 @@ class GuardedCycle(_Cycle):
     def _guard(self, number: int) -> None:
         self._checked_guard_time()
         self._guards.evaluate(number)
+
+    def returned(self, receipts: object) -> bool:
+        """Require the original successful return and exactly one entry attempt."""
+        with self._entry:
+            return not self._reentered and self._result is not None and receipts is self._result
 
     def assessing(self, number: int) -> bool:
         """True only in the live guard callback for this committed prefix."""
