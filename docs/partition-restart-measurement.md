@@ -7,7 +7,7 @@ The [measurement harness](../scripts/run_partition_restart.py) pairs a
 work and same-process restart. There are no checkpoint files, worker
 processes or network transfers.
 
-This guide defines software, with no tier results. A separate prospective
+For any new measurement, a separate prospective
 issue must select the exact integrated source, dependency versions, CPU
 host, fresh output path, DevGuard admission, limits and one authorized
 invocation before measurement. Preserve a failed attempt. The old
@@ -106,6 +106,56 @@ advances. No second attempt is made.
   Physical I/O, restart after process loss, task learning, larger tiers
   and [R9.7](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/28)
   scaling acceptance remain separate.
+
+## Measured restart and continuity
+
+All six pairs matched bit for bit at all 101 checked states, including
+the restart at tick 53 and the 47 ticks that followed. **Partitioned ticks
+took longer in every pair.** The median paired partition-to-serial time
+ratio was 1.903 at 300 units and 1.302 at 3,000. The three repetitions at
+each width used identical trajectories. Their input, plan, generation,
+frame and trace digests agreed. These are timing repetitions on one host.
+
+| Units | Edges | Cross-owner edges | Logical / frame bytes | Serial steps/s | Partition steps/s | Save μs | Restart μs | Restore only μs |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 300 | 1,200 | 81 | 2,508 / 2,518 | 93,677 | 41,458 | 31.3 | 346.2 | 26.2 |
+| 3,000 | 12,000 | 81 | 24,108 / 24,118 | 21,139 | 16,083 | 106.2 | 2,623.9 | 58.9 |
+
+Rates and durations are medians. The median of paired ratios uses each
+pair's own tick counts and times. Each timing below is in microseconds.
+Serial covers 100 ticks. Before and after cover 53 and 47 partition ticks.
+Source and target are setup calls. Checkpoints 1 and 2 read the source at tick 53 and the target at tick zero. Save combines checkpoint 1 and capture. Restart
+combines target, checkpoint 2 and restore.
+
+| Units | Pair | Serial setup | Serial | Source | Before | Checkpoint 1 | Capture | Target | Checkpoint 2 | Restore | After |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 300 | 1 | 8351.1 | 1067.5 | 367.2 | 1035.1 | 13.4 | 17.9 | 314.4 | 8.5 | 23.3 | 870.1 |
+| 300 | 2 | 80.9 | 880.3 | 279.0 | 1001.4 | 9.6 | 12.9 | 273.8 | 7.9 | 26.2 | 1410.7 |
+| 300 | 3 | 127.6 | 1747.5 | 458.5 | 1784.8 | 20.5 | 21.8 | 426.1 | 11.4 | 30.4 | 1540.3 |
+| 3000 | 1 | 1279.9 | 8405.2 | 4003.3 | 5877.5 | 56.9 | 49.9 | 2702.9 | 43.4 | 60.0 | 2749.4 |
+| 3000 | 2 | 1110.5 | 4630.9 | 2840.5 | 3327.0 | 55.9 | 47.6 | 2519.1 | 45.9 | 58.9 | 2700.4 |
+| 3000 | 3 | 1107.9 | 4730.7 | 2703.8 | 3528.3 | 53.0 | 53.2 | 2516.6 | 44.8 | 57.6 | 2689.6 |
+
+The first serial setup took 8.3511 ms at 300 units. At 3,000 units,
+the first 100 serial ticks took 8.4052 ms versus 4.6309 and 4.7307 ms.
+No sample was dropped. Serial ran first every time. The fixed order,
+shared process and first-call variation limit timing comparisons.
+
+The [single frozen invocation](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/829#issuecomment-8276769937)
+ran on Windows with Python 3.11.0 and NumPy 2.4.6 at `f0dad741`. All
+attempted phases returned. Across 1,200 ticks, there were 600 serial
+projections and 1,800 owner projections. Timed calls totaled 82.2707 ms
+of 135.3357 ms in the harness. The remaining 53.0650 ms includes checks
+and sampling. The outer process took 364.3733 ms, including startup and
+output. Absolute sampled RSS rose from 29,884,416 bytes to a peak of
+38,895,616 bytes across 1,264 samples. Both process and wrapper exited
+zero. The 16,710-byte JSON receipt has SHA-256
+`3b80e3d6ba4daf23bf9260e97fadad1a83b5f92fd3d127fb4db0068a74031d9f`.
+
+The timing includes trace writes. It does not isolate trace overhead or
+cover physical persistence, crash recovery or parallel execution. A next
+comparison should hold a task and its inputs fixed at these two sizes
+and count learning and readout work separately from recurrence.
 
 ## Check the software
 
