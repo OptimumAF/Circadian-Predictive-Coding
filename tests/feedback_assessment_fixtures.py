@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from guarded_cycle_fixtures import make_guarded
 
+from scripts import feedback_guard_prefix
 from scripts.feedback_assessment import FeedbackAssessment
 from scripts.feedback_train_blocks import Matrix
 from src.core.actor_ports import CandidateState, VersionedState
@@ -43,6 +44,8 @@ class AssessedScenario:
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, **overrides: Any) -> None:
         self.lane = make_guarded(monkeypatch)
+        # Match the fixture's two repeats. Production accepts the full geometry only.
+        monkeypatch.setattr(feedback_guard_prefix, "FULL_ROWS", 8)
         self.actor: VersionedState[_State] = overrides.pop(
             "actor", VersionedState("pilot-base", {"step": 0})
         )

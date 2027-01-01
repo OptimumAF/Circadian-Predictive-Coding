@@ -4,7 +4,7 @@ from scripts.feedback_packet_cycle import CycleWork
 from scripts.feedback_packet_writer import _CANDIDATE, _SOURCE, _scheduled_identity, PacketTiming
 from scripts.feedback_train_blocks import BLOCK_ROWS, FULL_ROWS, PAIR_BYTES, RestorationWork
 from scripts.long_feedback_schedule import SCHEDULE, Packet
-from src.core.experience import AppliedExperience
+from src.core.experience import AppliedExperience, require_tick
 from src.core.learner_ports import TrainingDiagnostic
 
 
@@ -14,10 +14,10 @@ def _stamp(value: int | None, floor: int) -> int:
     return value
 
 
-def _poll(packet: Packet, timing: PacketTiming, prior_ns: int) -> tuple[int, int]:
+def _poll(packet: Packet, timing: PacketTiming, prior_ns: int, origin_ns: int) -> tuple[int, int]:
     """The first wake may be late. Each later delay starts at the observed return."""
     due = SCHEDULE.writer_ns(packet.observation_tick)
-    wake = _stamp(timing.observation_wake_ns, max(prior_ns, due))
+    wake = _stamp(timing.observation_wake_ns, max(prior_ns, origin_ns + due))
     observed = _stamp(timing.observation_return_ns, wake)
     label_due = SCHEDULE.writer_ns(packet.label_tick)
     label = _stamp(timing.label_wake_ns, observed + (label_due - due))
@@ -56,11 +56,10 @@ def _totals(work: CycleWork, number: int, deferred: int) -> None:
         or work.decisions != 2 * number + deferred
     ):
         raise ValueError("feedback decisions disagree with the recorded polls")
-    # The invented controls retain two repeats at the same debit boundary.
     rows, size = restoration.charged_rows, restoration.charged_bytes
     if (
         type(rows) is not int
-        or rows not in (2 * BLOCK_ROWS * number, FULL_ROWS * number)
+        or rows != FULL_ROWS * number
         or type(size) is not int
         or size * BLOCK_ROWS != rows * PAIR_BYTES
     ):
@@ -87,8 +86,11 @@ def _check_receipt(packet: Packet, tick: int, row: AppliedExperience) -> tuple[s
     return key
 
 
-def checked_prefix(number: int, work: CycleWork) -> tuple[int, frozenset[tuple[str, str]]]:
+def checked_prefix(
+    number: int, work: CycleWork, *, origin_ns: int = 0
+) -> tuple[int, frozenset[tuple[str, str]]]:
     """Return the latest committed logical tick and the original TRAIN keys."""
+    require_tick(origin_ns, "writer origin")
     packets = SCHEDULE.packets
     if (
         type(number) is not int
@@ -115,7 +117,7 @@ def checked_prefix(number: int, work: CycleWork) -> tuple[int, frozenset[tuple[s
     for packet, timing, row in zip(
         packets[:number], work.timings[:number], work.applied, strict=True
     ):
-        tick, last_ns = _poll(packet, timing, last_ns)
+        tick, last_ns = _poll(packet, timing, last_ns, origin_ns)
         deferred += int(tick == packet.deferred_tick)
         keys.add(_check_receipt(packet, tick, row))
     _totals(work, number, deferred)

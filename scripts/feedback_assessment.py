@@ -133,7 +133,7 @@ class FeedbackAssessment:
             or guards.recommendation is not None
         ):
             raise ValueError("assessment outside its current guard")
-        tick, training_ids = checked_prefix(number, owner.work)
+        tick, training_ids = checked_prefix(number, owner.work, origin_ns=owner._origin)
         if _actor_digest(self._actor) != self._original:
             raise ValueError("original actor changed")
         candidate = self._candidate(number)
