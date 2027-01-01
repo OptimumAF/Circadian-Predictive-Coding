@@ -114,3 +114,19 @@ the accepted pair.
 Check `replication` for 50 distinct source seeds. The repeat adds none.
 Check `scope.historical_only=true`. Keep raw role, sample, cost, command and
 host records private. Readback grants no fresh final access.
+
+## Verified export
+
+The first SVG attempt stopped when the renderer encountered a plain string
+for the alternate background. A four-row synthetic check exercised both
+colors through PDF and SVG before the corrected export at `44f043b3`.
+
+The January 1, 2027 readback matched the matrix and pilot links, all 626
+vectors, 6,260 observation positions, 935 negatives, two nulls and every
+primary row. It checked the identities of all eleven unavailable intervals.
+All six pages retained their labels and figures despite Symbol and ArialUnicode
+display font warnings during rasterization. Zoom in on combined and parent
+to read the original decimals. The nine files total 1,114,057 bytes.
+
+- `intervals.pdf` SHA-256 `5841809d4b29764a7b16016418e2304c0a8f0ca28befa8cd6d2173b7f08717f0`
+- `manifest.json` SHA-256 `65c3193f8e8e5ce422cd222982734cb4d7218e71b583f0bdc57a3d8556ec4730`
