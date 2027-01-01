@@ -5252,10 +5252,13 @@ one vision dataset). Counts include guarded and type-only statements.
 
 The [v12 training and v8 replay paths](docs/modules/app.md) removed three
 annotation imports. The v12, v13 and v14 scoring helpers removed another
-three. This leaves 38 direct statements across 32 app modules. Twenty refer
-only to phase role annotations and 18 supply runtime values. Core has no
-direct import of app, infra, adapters or config. These static counts do not
-establish dynamic or native isolation across the project.
+three. Moving the v13 wake stream and v14 identity check behind the
+development contract leaves 36 direct imports across 31 app modules. Of
+these, 18 supply phase role annotations and 18 supply runtime values. The
+v13 planner still constructs concrete batches. The v14 verifier has no
+remaining direct infrastructure import. Core has no direct import of app,
+infra, adapters or config. Static counts cannot establish dynamic or native
+isolation across the project.
 
 The [training contract](src/core/training_roles.py) accepts original roles
 and batches by reference. The [assessment contract](src/core/assessment_roles.py)

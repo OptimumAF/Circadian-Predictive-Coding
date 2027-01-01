@@ -438,6 +438,16 @@ actual train streams, decisions, clocks, model states, and capacity
 before releasing common final roles and reporting accuracy/BCE for all
 cells. It does not select a trigger policy or perform file IO (ADR-0115).
 
+The v13 batch planner and v14 phase comparison share
+[development identity](../../src/core/training_roles.py). They receive
+phase, seed, sample IDs and split hashes by reference. V13 also receives
+the training batch. It reads training IDs and records the three development
+hashes. V14 checks those hashes and IDs without taking row arrays. The
+metadata maps include predeclared identities. Callers must restrict lookups
+to `train`, `inner_guard` and `outer_selection`. Protocol annotations do
+not enforce that policy. The v14 owner still checks the audit, release
+state and absence of final rows before comparison.
+
 `continual_trigger_replay_schedule.py` binds the fixed v14 full-stack
 source, three arms, and budgets, then offers a prediction-independent
 FIFO selection after every arrived train-only wake epoch. It records

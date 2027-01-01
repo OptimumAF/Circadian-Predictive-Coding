@@ -30,3 +30,28 @@ class TrainingPhase(Protocol):
 
     @property
     def split_hashes(self) -> Mapping[str, str]: ...
+
+
+class DevelopmentIdentity(Protocol):
+    """Compare declared identities without requiring any feature or label arrays.
+
+    The phase owner declares IDs before release. Callers use only the train,
+    inner_guard and outer_selection entries. A mapping describes the existing
+    metadata shape. It cannot authorize or enforce access to any particular key.
+    """
+
+    @property
+    def phase(self) -> str: ...
+
+    @property
+    def seed(self) -> int: ...
+
+    @property
+    def sample_ids(self) -> Mapping[str, tuple[str, ...]]: ...
+
+    @property
+    def split_hashes(self) -> Mapping[str, str]: ...
+
+
+class IdentifiedTrainingPhase(DevelopmentIdentity, TrainingPhase, Protocol):
+    """An identified phase with the train rows needed to assemble wake batches."""

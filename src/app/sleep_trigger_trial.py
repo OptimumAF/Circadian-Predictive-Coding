@@ -7,6 +7,7 @@ The existing core owns wake updates and sleep; this app owns scheduling.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from math import isfinite
@@ -17,7 +18,7 @@ import numpy as np
 from src.app.sleep_schedule import decide_sleep_attempt
 from src.core.circadian_predictive_coding import CircadianConfig, CircadianPredictiveCodingNetwork
 from src.core.sleep_clocks import SleepEpochProgress
-from src.infra.continual_roles import PhaseDecisionRoles
+from src.core.training_roles import IdentifiedTrainingPhase
 from src.infra.datasets import LabeledData
 
 PROTOCOL_ID = "sleep_trigger_timing_v13"
@@ -179,7 +180,7 @@ def _hash_batch(phase: str, sample_ids: tuple[str, ...], batch: LabeledData) -> 
 
 
 def build_epoch_batches(
-    manifest: TriggerManifest, roles: PhaseDecisionRoles
+    manifest: TriggerManifest, roles: IdentifiedTrainingPhase
 ) -> tuple[tuple[LabeledData, ...], tuple[str, ...]]:
     """Freeze an arm-independent noisy train stream from train rows only."""
     offset = 1 if roles.phase == "a" else 2
@@ -302,7 +303,7 @@ def _record_decision(
 
 def train_trigger_trial(
     manifest: TriggerManifest,
-    roles: dict[str, PhaseDecisionRoles],
+    roles: Mapping[str, IdentifiedTrainingPhase],
     *,
     seed: int,
     condition: str,

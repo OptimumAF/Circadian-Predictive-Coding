@@ -28,8 +28,8 @@ from src.app.continual_trigger_replay_schedule import (
     _validate_manifest,
 )
 from src.app.wake_diagnostic import validate_wake_diagnostic_trials
-from src.infra.continual_roles import PhaseDecisionRoles
 from src.core.sleep_telemetry import SleepEventTelemetry
+from src.core.training_roles import DevelopmentIdentity
 
 
 TRIGGER_REPLAY_TRAINING_STUDY_PROTOCOL = "continual_trigger_replay_train_only_v14"
@@ -161,7 +161,7 @@ def _validate_trial(
     _validate_structural_lineage(manifest, trial)
 
 
-def _validate_roles(actual: PhaseDecisionRoles, expected: PhaseDecisionRoles) -> None:
+def _validate_roles(actual: DevelopmentIdentity, expected: DevelopmentIdentity) -> None:
     if (
         actual.phase != expected.phase
         or actual.seed != expected.seed
