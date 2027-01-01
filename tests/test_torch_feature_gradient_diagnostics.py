@@ -6,6 +6,7 @@ environment, teacher, baseline training, probe or final evaluation is executed.
 
 from copy import deepcopy
 from dataclasses import replace
+from importlib.util import find_spec
 import json
 import pickle
 import random
@@ -56,7 +57,7 @@ def pair():
 
 
 @pytest.fixture(scope="module")
-def originals():
+def originals(torch):
     return {
         method: InvariantTorchFeatureLearner(
             InvariantTorchFeaturePolicy(
@@ -72,9 +73,10 @@ def zero_updates(monkeypatch, record_property):
     def forbidden(*args, **kwargs):
         pytest.fail("prior diagnostic may not train or step any optimizer")
 
-    torch = require_torch()
     monkeypatch.setattr(native.TorchFeatureLearner, "train_batch", forbidden)
-    monkeypatch.setattr(torch.optim.SGD, "step", forbidden)
+    # Metadata refusals must still run in the lightweight environment.
+    if find_spec("torch") is not None:
+        monkeypatch.setattr(require_torch().optim.SGD, "step", forbidden)
     work = dict(
         pair_calls_attempted=0,
         pair_calls_completed=0,

@@ -15,15 +15,13 @@ from src.app.ticket_workflow import run_workflow_episode
 from src.core.decision_features import DecisionFeatureSpec, encode_decision
 from src.core.ticket_workflow import ACTION_IDS, CATALOG, WorkflowCapabilities, WorkflowState
 from src.core.typed_decision import DecisionCandidate, DecisionRequest
-from src.shared.torch_runtime import require_torch
 
 METHODS = ("bp", "pc", "neutral_cpc", "gated_cpc")
 SPEC = DecisionFeatureSpec(FEATURES, CATALOG)
 
 
 @pytest.fixture(scope="module", params=METHODS)
-def source(request):
-    torch = require_torch()
+def source(torch, request):
     torch.set_num_threads(2)
     global_rng = torch.get_rng_state().clone()
     numpy_rng = deepcopy(np.random.get_state())
@@ -40,8 +38,7 @@ def source(request):
     return learner, batch
 
 
-def test_raw_logits_preserve_native_probabilities_and_own_storage(source):
-    torch = require_torch()
+def test_raw_logits_preserve_native_probabilities_and_own_storage(torch, source):
     learner, batch = source
     before = learner.snapshot_state()
     values = torch.from_numpy(batch.features.astype(np.float32))
@@ -64,8 +61,7 @@ def test_raw_logits_preserve_native_probabilities_and_own_storage(source):
     )
 
 
-def test_typed_subset_uses_native_logits_and_detached_complete_state(source):
-    torch = require_torch()
+def test_typed_subset_uses_native_logits_and_detached_complete_state(torch, source):
     learner, _ = source
     state = learner.snapshot_state()
     original = deepcopy(state)
@@ -166,8 +162,7 @@ def test_complete_state_drift_is_refused_and_latched(source):
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_binary_predict_bytes_unchanged(method):
-    torch = require_torch()
+def test_binary_predict_bytes_unchanged(torch, method):
     learner = TorchFeatureLearner(TorchFeaturePolicy(method, 2, 3, 17))
     features = np.array([[0.3, -0.2], [-0.5, 0.4]])
     raw = learner.predict_logits(features)
@@ -223,8 +218,7 @@ def test_later_source_training_cannot_change_frozen_readout(source):
     predictor.assert_unchanged()
 
 
-def test_raw_logits_refuse_bad_features_and_native_returns(source, monkeypatch):
-    torch = require_torch()
+def test_raw_logits_refuse_bad_features_and_native_returns(torch, source, monkeypatch):
     learner, batch = source
     before = learner.snapshot_state()
     with pytest.raises(ValueError, match="float64"):

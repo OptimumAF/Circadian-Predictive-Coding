@@ -19,7 +19,6 @@ from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.experience import LogicalClock
 from src.core.key_door_navigation import KeyDoorNavigation
 from src.shared.process_memory import ProcessRssSampler
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree, tensors
 
 
@@ -59,9 +58,8 @@ def _engineering_counters(monkeypatch, torch):
 
 
 def test_should_continue_native_optimizer_across_train_only_phases_and_owned_resume(
-    tmp_path, monkeypatch
+    torch, tmp_path, monkeypatch
 ):
-    torch = require_torch()
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

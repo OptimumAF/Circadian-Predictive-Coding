@@ -14,12 +14,10 @@ from src.adapters.torch_activation_diagnostics import read_native_activations
 from src.adapters.torch_feature_learner import TorchFeatureLearner, TorchFeaturePolicy
 from src.adapters.torch_feature_rehearsal_pilot import _same_state
 from src.adapters.torch_recurrent_learner import TorchRecurrentLearner, TorchRecurrentPolicy
-from src.shared.torch_runtime import require_torch
 
 
 @pytest.fixture(scope="module")
-def torch_runtime():
-    torch = require_torch()
+def torch_runtime(torch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

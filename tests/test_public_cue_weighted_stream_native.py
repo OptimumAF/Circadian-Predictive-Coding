@@ -12,14 +12,14 @@ from src.app.coupled_attribution import AttributionStream, _same_value
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.demonstration_class_weights import episode_class_weights
 from src.core.demonstration_episode import episode_arrays
-from src.shared.torch_runtime import require_torch
 from test_public_cue_recurrent_learner import policy
 from test_public_cue_weighted_stream import schedule
 from test_torch_feature_learner import assert_tree, tensors
 
 
-def test_should_match_direct_native_weighted_heads_through_delayed_stream_restore_and_sessions():
-    torch = require_torch()
+def test_should_match_direct_native_weighted_heads_through_delayed_stream_restore_and_sessions(
+    torch,
+):
     rng = torch.get_rng_state().clone(), pickle.dumps(np.random.get_state())
     episodes = schedule()
     source = weighted.TorchTrainWeightedLearner(policy(), episodes)

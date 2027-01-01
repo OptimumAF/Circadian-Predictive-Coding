@@ -25,7 +25,6 @@ from src.adapters.invariant_torch_feature_learner import (
     InvariantTorchFeatureSnapshot,
 )
 from src.core.minigrid_invariant_encoding import canonicalize_public_history
-from src.shared.torch_runtime import require_torch
 from test_minigrid_constructive_fit import fake_runtime as fake_runtime
 from test_minigrid_learning_pilot import Learner
 from test_minigrid_train_fit_bounds import histories, raw_sources
@@ -62,8 +61,7 @@ def metadata_snapshot():
 
 
 @pytest.fixture
-def gradient_budget(monkeypatch, record_property):
-    torch = require_torch()
+def gradient_budget(torch, monkeypatch, record_property):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)
@@ -119,12 +117,12 @@ def numpy_selected(parameters, episode, indices):
 
 @pytest.mark.parametrize("method", METHODS)
 def test_should_match_selected_row_derivatives_finite_differences_and_preserve_state(
+    torch,
     originals,
     method,
     monkeypatch,
     gradient_budget,
 ):
-    torch = require_torch()
     snapshot, episodes = deepcopy(originals[method]), turn_pair()
     head = snapshot.native_state.head_state
     if method == "bp":
@@ -275,8 +273,7 @@ def test_should_validate_the_whole_original_episode_before_selecting_rows(monkey
         diagnostics.diagnose_prior_gradients(metadata_snapshot(), episodes, row_indices=(2,))
 
 
-def test_should_refuse_inference_mode_before_native_validation(originals, monkeypatch):
-    torch = require_torch()
+def test_should_refuse_inference_mode_before_native_validation(torch, originals, monkeypatch):
     monkeypatch.setattr(diagnostics, "copy_invariant_torch_feature_snapshot", forbidden)
     with torch.inference_mode(), pytest.raises(ValueError, match="inference_mode"):
         diagnostics.diagnose_prior_gradients(originals["bp"], turn_pair(), row_indices=(2,))
@@ -284,9 +281,8 @@ def test_should_refuse_inference_mode_before_native_validation(originals, monkey
 
 @pytest.mark.parametrize("fault", ["second_backward", "foreign_episode"])
 def test_should_keep_selected_paid_prefix_and_refuse_late_changes(
-    originals, monkeypatch, gradient_budget, fault
+    torch, originals, monkeypatch, gradient_budget, fault
 ):
-    torch = require_torch()
     snapshot, episodes = deepcopy(originals["bp"]), turn_pair()
     before = deepcopy(snapshot)
     owner, name = (

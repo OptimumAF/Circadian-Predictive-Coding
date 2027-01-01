@@ -16,7 +16,6 @@ from src.adapters.invariant_torch_feature_learner import (
 from src.adapters.torch_pc_update_diagnostics import diagnose_pc_update
 from src.core.gradient_geometry import compare_gradient_geometry
 from src.core.minigrid_invariant_encoding import canonicalize_public_history
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_gradient_diagnostics import pair
 from test_torch_feature_learner import assert_tree
 
@@ -26,9 +25,8 @@ WEIGHTS = (1.8, 1.8, 0.36, 1.8, 1.0, 1.8, 1.0)
 @pytest.mark.parametrize("method", ["pc", "neutral_cpc"])
 @pytest.mark.parametrize("steps", [2, 64])
 def test_should_match_weighted_native_candidate_without_mutating_source(
-    method, steps, record_property
+    torch, method, steps, record_property
 ):
-    torch = require_torch()
     policy = native.TorchFeaturePolicy(method, 296, 8, 17, num_classes=7)
     learner = InvariantTorchFeatureLearner(
         InvariantTorchFeaturePolicy(replace(policy, inference_steps=steps))

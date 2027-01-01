@@ -14,14 +14,14 @@ from src.adapters.invariant_torch_feature_learner import (
 from src.adapters.torch_pc_update_diagnostics import diagnose_pc_update
 from src.core.gradient_geometry import compare_gradient_geometry
 from src.core.minigrid_invariant_encoding import canonicalize_public_history
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_gradient_diagnostics import pair
 from test_torch_feature_learner import assert_tree
 
 
 @pytest.mark.parametrize("method", ["pc", "neutral_cpc"])
-def test_should_match_actual_native_assignment_without_mutating_original(method, record_property):
-    torch = require_torch()
+def test_should_match_actual_native_assignment_without_mutating_original(
+    torch, method, record_property
+):
     policy = native.TorchFeaturePolicy(method, 296, 8, 17, num_classes=7)
     learner = InvariantTorchFeatureLearner(InvariantTorchFeaturePolicy(policy))
     snapshot = learner.snapshot_state()

@@ -19,7 +19,6 @@ from src.adapters.torch_feature_learner import TorchFeatureLearner
 from src.adapters.torch_feature_rehearsal_pilot import _same_state
 from src.app import toy_execution_budget as budgets
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.shared.torch_runtime import require_torch
 from test_minigrid_distinct_probe import raw_probe_data
 from test_minigrid_invariant_learnability import episode, train_sources
 from test_minigrid_joint_catalogue_route import CLI_FLAGS, FLAGS as ORIGINAL_FLAGS
@@ -79,8 +78,7 @@ def native_work():
 
 
 @pytest.fixture
-def native_case(monkeypatch, native_work, record_property):
-    torch = require_torch()
+def native_case(torch, monkeypatch, native_work, record_property):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

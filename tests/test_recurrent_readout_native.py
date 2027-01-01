@@ -13,12 +13,10 @@ from src.adapters.minigrid_learning_pilot import _batch
 from src.adapters.torch_feature_rehearsal_pilot import _same_state
 from src.app.coupled_attribution import AttributionStream
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.shared.torch_runtime import require_torch
 from test_public_cue_recurrent_learner import data, episode
 
 
-def test_actual_stream_fit_and_prefix_sessions_preserve_source_actor_and_rng():
-    torch = require_torch()
+def test_actual_stream_fit_and_prefix_sessions_preserve_source_actor_and_rng(torch):
     torch_rng = torch.get_rng_state().clone()
     numpy_rng, python_rng = pickle.dumps(np.random.get_state()), random.getstate()
     source = readout.RecurrentReadoutLearner()

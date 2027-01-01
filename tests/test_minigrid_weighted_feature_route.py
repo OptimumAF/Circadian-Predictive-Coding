@@ -21,7 +21,6 @@ from src.adapters.torch_feature_learner import TORCH_CE_ID
 from src.adapters.torch_feature_weighted import TORCH_INVARIANT_WEIGHTED_CE_ID
 from src.adapters.torch_train_weighted_learner import TorchTrainWeightedLearner
 from src.app import toy_execution_budget as budgets
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_learnability import episode, probe_data
 from test_minigrid_learning_pilot import evaluator as evaluator
 from test_minigrid_pc_qualification import environment
@@ -287,8 +286,7 @@ def test_should_route_whole_pilot_without_replacing_existing_fit_probe_or_guards
     assert report["scientific_advantage_verified"] is False
 
 
-def test_should_execute_weighted_delayed_arm_then_an_isolated_unweighted_probe(monkeypatch):
-    torch = require_torch()
+def test_should_execute_weighted_delayed_arm_then_an_isolated_unweighted_probe(torch, monkeypatch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

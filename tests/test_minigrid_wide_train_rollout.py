@@ -23,7 +23,6 @@ from scripts import run_minigrid_linear_fit_control as cli
 from src.adapters import minigrid_constructive_fit as fit
 from src.adapters import minigrid_train_rollout as live
 from src.adapters.minigrid_policy_evaluation import MiniGridEvaluationFailed
-from src.shared.torch_runtime import require_torch
 from test_minigrid_constructive_fit import assert_raw_scores, capture_stream
 from test_minigrid_learning_pilot import Learner
 from test_minigrid_train_fit_bounds import histories, raw_sources
@@ -298,9 +297,8 @@ def test_should_mark_unobserved_live_work_when_helper_return_is_lost(monkeypatch
 
 
 def test_should_execute_public_bp128_train_fit_then_two_target_free_games(
-    monkeypatch, tmp_path, capsys
+    torch, monkeypatch, tmp_path, capsys
 ):
-    torch = require_torch()
     source_path, output_path = tmp_path / "sources.json", tmp_path / "fit.json"
     source_path.write_text(
         json.dumps(

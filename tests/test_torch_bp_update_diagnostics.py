@@ -25,7 +25,6 @@ from src.adapters.invariant_torch_feature_learner import (
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.demonstration_episode import episode_arrays
 from src.core.minigrid_invariant_encoding import canonicalize_public_history
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_learnability import train_sources
 from test_torch_feature_learner import assert_tree
 
@@ -116,8 +115,7 @@ def test_admission_should_require_the_original_fresh_exact_budget_before_torch(m
 
 
 @pytest.fixture(scope="module")
-def native_work():
-    torch = require_torch()
+def native_work(torch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

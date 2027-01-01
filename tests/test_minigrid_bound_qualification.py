@@ -17,7 +17,6 @@ from src.adapters import minigrid_learnability as pilot
 from src.adapters.invariant_torch_feature_learner import InvariantTorchFeatureLearner
 from src.adapters.torch_feature_learner import TorchFeatureLearner, TorchFeaturePolicy, _config
 from src.core.minigrid_invariant_encoding import INVARIANT_HISTORY_ENCODING_ID
-from src.shared.torch_runtime import require_torch
 from test_minigrid_learning_pilot import POINTS, evaluator as evaluator
 from test_minigrid_pc_qualification import environment
 from test_torch_feature_rehearsal_pilot import forbidden
@@ -187,9 +186,8 @@ def test_should_keep_none_selector_identical_to_every_existing_descriptor(option
 
 @pytest.mark.parametrize("method", METHODS)
 def test_should_construct_the_same_selected_native_family_at_zero_updates_without_learning(
-    monkeypatch, method
+    torch, monkeypatch, method
 ):
-    torch = require_torch()
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

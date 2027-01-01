@@ -18,7 +18,6 @@ from src.adapters.torch_feature_learner import TorchFeatureLearner
 from src.adapters.torch_feature_rehearsal_pilot import _same_state
 from src.app import toy_execution_budget as budgets
 from src.shared.process_memory import ProcessRssSampler
-from src.shared.torch_runtime import require_torch
 from test_minigrid_bp_update_route_work import FLAGS, record
 from test_minigrid_distinct_probe import raw_probe_data
 from test_minigrid_invariant_learnability import episode, train_sources
@@ -246,12 +245,12 @@ def test_should_stop_before_next_work_and_preserve_observed_child(monkeypatch, s
 
 
 def test_should_run_native_public_cli_with_owned_checkpoint128_and_exact_costs(
+    torch,
     monkeypatch,
     capsys,
     record_property,
     tmp_path,
 ):
-    torch = require_torch()
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

@@ -25,7 +25,6 @@ from src.core.minigrid_public_history import (
     PublicInitialFrameHistory,
     encode_public_history_episode,
 )
-from src.shared.torch_runtime import require_torch
 from test_fresh_task_probe import session
 from test_minigrid_probe_admission import plain, source
 
@@ -337,10 +336,11 @@ def test_should_admit_exact296_history_policies_and_preserve_original_dimensions
 
 
 @pytest.mark.parametrize("method", ["bp", "pc", "neutral_cpc", "gated_cpc"])
-def test_should_train_one_native_history_episode_on_owned_fork_and_restore_full_state(method):
+def test_should_train_one_native_history_episode_on_owned_fork_and_restore_full_state(
+    torch, method
+):
     # Frozen qualification allowance: four methods, one9-row update and one
     # fork readout each. No environment or comparative efficacy assertion.
-    torch = require_torch()
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

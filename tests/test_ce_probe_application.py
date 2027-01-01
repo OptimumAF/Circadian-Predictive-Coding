@@ -14,12 +14,10 @@ from src.app.coupled_attribution import AttributionBatch
 from src.app.fresh_task_probe import run_fresh_task_probe
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.probe_update import ProbeUpdateFailed
-from src.shared.torch_runtime import require_torch
 
 
 @pytest.fixture(scope="module")
-def actual():
-    torch = require_torch()
+def actual(torch):
     source = native.TorchFeatureLearner(native.TorchFeaturePolicy("bp", 2, 3, 17, num_classes=3))
     with torch.no_grad():
         source._head.weight_feature_hidden.copy_(torch.tensor([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]))

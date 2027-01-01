@@ -16,13 +16,12 @@ from src.app.coupled_attribution import _same_value
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.learnability_diagnostics import diagnose_activations
 from src.infra.minigrid_affine_example import example_affine_training
-from src.shared.torch_runtime import require_torch
 
 
 def test_should_match_existing_native_health_and_preserve_cold_state_rng_and_budget(
+    torch,
     record_property,
 ):
-    torch = require_torch()
     torch_rng = torch.get_rng_state().clone()
     numpy_rng = pickle.dumps(np.random.get_state())
     with example_affine_training() as path:

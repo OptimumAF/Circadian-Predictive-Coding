@@ -22,8 +22,7 @@ NAMES = ("weight_input", "weight_recurrent", "bias_hidden", "weight_output", "bi
 
 
 @pytest.fixture
-def cost(monkeypatch, record_property):
-    torch = require_torch()
+def cost(torch, monkeypatch, record_property):
     work: dict[str, Any] = dict(
         source_graphs=0,
         oracle_forks=0,
@@ -180,8 +179,7 @@ def assert_scalar_report(value):
 
 
 @pytest.mark.parametrize("kind", ["aligned", "opposed", "zero"])
-def test_should_match_hand_computable_native_geometry_without_any_update(cost, kind):
-    torch = require_torch()
+def test_should_match_hand_computable_native_geometry_without_any_update(torch, cost, kind):
     owner = source(cost, zero=True, saturated=kind == "zero")
     state, episodes = owner.snapshot_state(), pair(opposed=kind == "opposed")
     state_before, owner_before = deepcopy(state), owner.snapshot_state()
@@ -231,8 +229,7 @@ def independent_geometry(torch, first, second):
     )
 
 
-def test_should_match_original_mean_ce_backward_and_restore_no_grad_context(cost):
-    torch = require_torch()
+def test_should_match_original_mean_ce_backward_and_restore_no_grad_context(torch, cost):
     owner = source(cost, warm=True)
     state, episodes = owner.snapshot_state(), pair(opposed=True)
     before, source_before = deepcopy(state), owner.snapshot_state()
@@ -270,8 +267,7 @@ def test_should_match_original_mean_ce_backward_and_restore_no_grad_context(cost
     assert_scalar_report(report)
 
 
-def test_should_preserve_every_input_and_paid_prefix_after_second_forward_failure(cost):
-    torch = require_torch()
+def test_should_preserve_every_input_and_paid_prefix_after_second_forward_failure(torch, cost):
     owner = source(cost, warm=True)
     state, episodes = owner.snapshot_state(), pair(opposed=True)
     before, source_before = deepcopy(state), owner.snapshot_state()
@@ -317,8 +313,7 @@ def malformed_snapshot():
     )
 
 
-def test_should_refuse_foreign_snapshot_payload_before_copy_or_model_work(cost):
-    torch = require_torch()
+def test_should_refuse_foreign_snapshot_payload_before_copy_or_model_work(torch, cost):
     state, episodes = malformed_snapshot(), pair()
     identities, rng = tuple(state.parameters.values()), rng_state(torch)
     with pytest.raises(diagnostics.GradientDiagnosticFailed) as caught:
@@ -333,8 +328,7 @@ def test_should_refuse_foreign_snapshot_payload_before_copy_or_model_work(cost):
     assert cost["optimizer_steps"] == cost["source_graphs"] == 0
 
 
-def test_should_refuse_inference_mode_before_snapshot_validation_or_model_work(cost):
-    torch = require_torch()
+def test_should_refuse_inference_mode_before_snapshot_validation_or_model_work(torch, cost):
     with torch.inference_mode():
         with pytest.raises(ValueError, match="inference_mode"):
             invoke(cost, malformed_snapshot(), pair())
@@ -343,8 +337,9 @@ def test_should_refuse_inference_mode_before_snapshot_validation_or_model_work(c
     assert cost["optimizer_steps"] == cost["source_graphs"] == 0
 
 
-def test_should_refuse_late_caller_mutation_without_restoring_unknown_changes(cost, monkeypatch):
-    torch = require_torch()
+def test_should_refuse_late_caller_mutation_without_restoring_unknown_changes(
+    torch, cost, monkeypatch
+):
     owner = source(cost)
     state, source_before = owner.snapshot_state(), owner.snapshot_state()
     expected = deepcopy(state)

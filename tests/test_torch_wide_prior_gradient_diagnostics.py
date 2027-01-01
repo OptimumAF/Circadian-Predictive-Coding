@@ -20,7 +20,6 @@ from src.adapters.invariant_torch_feature_learner import (
     InvariantTorchFeaturePolicy,
 )
 from src.adapters.torch_feature_rehearsal_pilot import _same_state
-from src.shared.torch_runtime import require_torch
 from test_minigrid_pc_update_route import sources
 from test_torch_feature_learner import assert_tree, tensors
 
@@ -75,9 +74,8 @@ def _observe_native_work(monkeypatch, torch):
 
 @pytest.mark.parametrize("method", METHODS)
 def test_should_read_h32_prior_pair_without_training_or_changing_bound_state(
-    method, monkeypatch, record_property
+    torch, method, monkeypatch, record_property
 ):
-    torch = require_torch()
     state = InvariantTorchFeatureLearner(
         InvariantTorchFeaturePolicy(native.TorchFeaturePolicy(method, 296, 32, 17, num_classes=7))
     ).snapshot_state()

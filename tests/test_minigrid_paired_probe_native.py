@@ -17,15 +17,13 @@ from src.adapters import torch_paired_probe as adapter
 from src.adapters import torch_recurrent_episode_batch as native
 from src.adapters.torch_recurrent_learner import TorchRecurrentPolicy
 from src.shared.process_memory import ProcessRssSampler
-from src.shared.torch_runtime import require_torch
 from test_minigrid_learning_pilot import source_batch
 from test_minigrid_paired_probe import original_data, probe_slot
 from test_torch_feature_learner import assert_tree
 
 
 @pytest.fixture
-def physical_cost(monkeypatch, record_property):
-    torch = require_torch()
+def physical_cost(torch, monkeypatch, record_property):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

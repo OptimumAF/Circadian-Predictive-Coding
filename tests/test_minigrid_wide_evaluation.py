@@ -69,8 +69,7 @@ def declared_endpoint(source):
 
 
 @pytest.fixture
-def case(monkeypatch):
-    torch = require_torch()
+def case(torch, monkeypatch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

@@ -34,8 +34,7 @@ def batches():
 
 
 @pytest.fixture(scope="module")
-def qualified():
-    torch = require_torch()
+def qualified(torch):
     rng = _rng(torch)
     source = native.TorchFeatureLearner(native.TorchFeaturePolicy("bp", 2, 3, 17, num_classes=3))
     with torch.no_grad():

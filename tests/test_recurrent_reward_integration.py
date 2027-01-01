@@ -13,12 +13,12 @@ from src.app.actor_shadow import StableActor
 from src.app.key_door_training import collect_key_door_reward_episode
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.key_door_navigation import KeyDoorLayout
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree
 
 
-def test_should_collect_real_policy_actions_update_rewards_and_continue_owned_state(tmp_path):
-    torch = require_torch()
+def test_should_collect_real_policy_actions_update_rewards_and_continue_owned_state(
+    torch, tmp_path
+):
     torch_before = torch.get_rng_state().clone()
     numpy_before = pickle.dumps(np.random.get_state())
     source = TorchRecurrentLearner(TorchRecurrentPolicy(8, 4, 5, 17))
@@ -109,6 +109,7 @@ def test_should_collect_real_policy_actions_update_rewards_and_continue_owned_st
     )
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_source_changed_during_real_collection_before_any_reward_update():
     source = TorchRecurrentLearner(TorchRecurrentPolicy(8, 4, 5, 17))
     budget = ToyBudgetSession(ToyExecutionBudget(max_training_updates=1), lambda: 0.0)

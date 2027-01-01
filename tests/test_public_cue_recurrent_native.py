@@ -11,13 +11,11 @@ from src.adapters.minigrid_learning_pilot import _batch
 from src.adapters.torch_recurrent_learner import TorchRecurrentLearner
 from src.app.coupled_attribution import AttributionStream, _same_value
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.shared.torch_runtime import require_torch
 from test_public_cue_recurrent_learner import data, episode, policy
 from test_torch_feature_learner import assert_tree, tensors
 
 
-def test_should_match_direct_native_heads_full_continuation_and_real_episode_activation():
-    torch = require_torch()
+def test_should_match_direct_native_heads_full_continuation_and_real_episode_activation(torch):
     torch_rng = torch.get_rng_state().clone()
     numpy_rng = pickle.dumps(np.random.get_state())
     p = policy()

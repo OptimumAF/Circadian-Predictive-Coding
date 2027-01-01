@@ -14,7 +14,6 @@ import pytest
 from src.adapters import minigrid_learnability as pilot
 from src.core.categorical_probability_margins import probability_margins
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_learnability import bound, train_sources
 from test_minigrid_learning_pilot import evaluator as evaluator
 from test_minigrid_pc_qualification import environment, FLAGS
@@ -22,8 +21,7 @@ from test_torch_feature_learner import assert_tree
 
 
 @pytest.mark.parametrize("method", ["bp", "pc", "neutral_cpc", "gated_cpc"])
-def test_should_add_native_train_margins_without_more_forwards_or_state_changes(method):
-    torch = require_torch()
+def test_should_add_native_train_margins_without_more_forwards_or_state_changes(torch, method):
     source = bound(method)
     initial = source.snapshot_state()
     packets = train_sources()

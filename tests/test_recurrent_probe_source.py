@@ -55,8 +55,9 @@ def assert_detached(left, right):
             assert a.data_ptr() != b.data_ptr()
 
 
-def test_should_restore_full_trained_state_and_run_only_disposable_array_probe_updates(monkeypatch):
-    torch = require_torch()
+def test_should_restore_full_trained_state_and_run_only_disposable_array_probe_updates(
+    torch, monkeypatch
+):
     steps = []
     original_step = torch.optim.SGD.step
 
@@ -120,8 +121,7 @@ def test_should_restore_full_trained_state_and_run_only_disposable_array_probe_u
     assert _same_state(benchmark.snapshot_state(), expected)
 
 
-def test_should_keep_typed_benchmark_record_admission_closed_to_probe_roles(monkeypatch):
-    torch = require_torch()
+def test_should_keep_typed_benchmark_record_admission_closed_to_probe_roles(torch, monkeypatch):
     monkeypatch.setattr(torch.optim.SGD, "step", lambda *a, **k: pytest.fail("unexpected SGD"))
     native = TorchRecurrentLearner(policy())
     before = native.snapshot_state()
@@ -165,8 +165,7 @@ def test_should_refuse_wrong_snapshot_type_before_constructor_or_callback(monkey
         "policy",
     ],
 )
-def test_should_refuse_corrupt_snapshot_without_any_sgd(monkeypatch, fault):
-    torch = require_torch()
+def test_should_refuse_corrupt_snapshot_without_any_sgd(torch, monkeypatch, fault):
     native = TorchRecurrentLearner(policy())
     state = native.snapshot_state()
     monkeypatch.setattr(torch.optim.SGD, "step", lambda *a, **k: pytest.fail("unexpected SGD"))
@@ -192,6 +191,7 @@ def test_should_refuse_corrupt_snapshot_without_any_sgd(monkeypatch, fault):
         bridge.recurrent_probe_source(state, check_boundary=lambda: None)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_invalid_callback_before_native_construction(monkeypatch):
     state = TorchRecurrentLearner(policy()).snapshot_state()
     monkeypatch.setattr(
@@ -204,9 +204,8 @@ def test_should_refuse_invalid_callback_before_native_construction(monkeypatch):
 
 @pytest.mark.parametrize("boundary_index", [1, 2, 3, 4])
 def test_should_refuse_input_snapshot_mutation_at_each_external_boundary(
-    monkeypatch, boundary_index
+    torch, monkeypatch, boundary_index
 ):
-    torch = require_torch()
     state = TorchRecurrentLearner(policy()).snapshot_state()
     calls = []
     monkeypatch.setattr(torch.optim.SGD, "step", lambda *a, **k: pytest.fail("unexpected SGD"))
@@ -221,6 +220,7 @@ def test_should_refuse_input_snapshot_mutation_at_each_external_boundary(
     assert len(calls) == boundary_index
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_propagate_boundary_failure_without_constructing_probe_learner(monkeypatch):
     state = TorchRecurrentLearner(policy()).snapshot_state()
     error = RuntimeError("source isolation failed")
@@ -237,6 +237,7 @@ def test_should_propagate_boundary_failure_without_constructing_probe_learner(mo
 
 
 @pytest.mark.parametrize("field", ["policy", "parameters", "optimizer_state", "gradients"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_equal_valued_original_snapshot_field_replacement(field):
     state = TorchRecurrentLearner(policy()).snapshot_state()
 
@@ -247,6 +248,7 @@ def test_should_refuse_equal_valued_original_snapshot_field_replacement(field):
         bridge.recurrent_probe_source(state, check_boundary=boundary)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_corrupted_restored_readback_without_returning_a_source(monkeypatch):
     state = TorchRecurrentLearner(policy()).snapshot_state()
     original_snapshot = TorchRecurrentLearner.snapshot_state
@@ -260,6 +262,7 @@ def test_should_refuse_corrupted_restored_readback_without_returning_a_source(mo
         bridge.recurrent_probe_source(state, check_boundary=lambda: None)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_callback_mutation_of_new_learner_after_first_readback(monkeypatch):
     state = TorchRecurrentLearner(policy()).snapshot_state()
     original_constructor = bridge.TorchRecurrentLearner

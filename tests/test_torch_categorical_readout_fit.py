@@ -39,8 +39,7 @@ def forbidden(*args, **kwargs):
     raise AssertionError("unexpected work")
 
 
-def test_hidden_matches_native_logits_and_preserves_populated_optimizer(monkeypatch):
-    torch = require_torch()
+def test_hidden_matches_native_logits_and_preserves_populated_optimizer(torch, monkeypatch):
     learner = owner()
     x, y = arrays()
     learner.train_batch(x, y)
@@ -65,8 +64,7 @@ def test_hidden_matches_native_logits_and_preserves_populated_optimizer(monkeypa
     assert _same_values(before, native.TorchFeatureLearner.snapshot_state(learner))
 
 
-def test_disposable_fit_has_equal_output_capacity_and_fits_known_rows(monkeypatch):
-    torch = require_torch()
+def test_disposable_fit_has_equal_output_capacity_and_fits_known_rows(torch, monkeypatch):
     learner = owner()
     with torch.no_grad():
         learner._head.weight_feature_hidden.copy_(torch.tensor([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]))
@@ -99,8 +97,7 @@ def test_all_roles_checked_before_labels_encoding_or_model_work(monkeypatch, rol
 
 
 @pytest.mark.parametrize("corruption", ["parameters", "optimizer_binding"])
-def test_actual_corruption_refused_despite_valid_public_snapshot(monkeypatch, corruption):
-    torch = require_torch()
+def test_actual_corruption_refused_despite_valid_public_snapshot(torch, monkeypatch, corruption):
     learner = owner()
     snapshot = learner.snapshot_state()
     monkeypatch.setattr(learner, "snapshot_state", lambda: snapshot)
@@ -123,8 +120,7 @@ def test_actual_corruption_refused_despite_valid_public_snapshot(monkeypatch, co
 
 
 @pytest.mark.parametrize("change", ["source", "payload", "rng", "input"])
-def test_hidden_read_refuses_changes_without_restoring(monkeypatch, change):
-    torch = require_torch()
+def test_hidden_read_refuses_changes_without_restoring(torch, monkeypatch, change):
     learner = owner()
     x, _ = arrays()
     before, payload, rng = learner.snapshot_state(), learner._payload, _rng(torch)
@@ -157,6 +153,7 @@ def test_hidden_read_refuses_changes_without_restoring(monkeypatch, change):
 
 
 @pytest.mark.parametrize("boundary", ["solve", "readout", "cases"])
+@pytest.mark.usefixtures("torch")
 def test_diagnostic_checks_actual_owner_and_inputs_after_each_boundary(monkeypatch, boundary):
     learner = owner()
     cases, spec = inputs()
@@ -186,6 +183,7 @@ def test_diagnostic_checks_actual_owner_and_inputs_after_each_boundary(monkeypat
         assert not _same_values(before, learner.snapshot_state())
 
 
+@pytest.mark.usefixtures("torch")
 def test_failed_solve_preserves_source_and_exception(monkeypatch):
     learner = owner()
     before = learner.snapshot_state()
@@ -199,6 +197,7 @@ def test_failed_solve_preserves_source_and_exception(monkeypatch):
     assert _same_values(before, learner.snapshot_state())
 
 
+@pytest.mark.usefixtures("torch")
 def test_working_snapshot_and_actual_owner_cannot_change_together(monkeypatch):
     learner = owner()
     before = learner.snapshot_state()
@@ -216,6 +215,7 @@ def test_working_snapshot_and_actual_owner_cannot_change_together(monkeypatch):
     assert not _same_values(before, learner.snapshot_state())
 
 
+@pytest.mark.usefixtures("torch")
 def test_diagnostic_does_not_change_next_native_update():
     learner = owner()
     x, y = arrays()
@@ -227,6 +227,7 @@ def test_diagnostic_does_not_change_next_native_update():
     assert _same_values(learner.snapshot_state(), control.snapshot_state())
 
 
+@pytest.mark.usefixtures("torch")
 def test_invalid_inputs_and_schema_refused_before_hidden_work(monkeypatch):
     learner = owner()
     x, _ = arrays()

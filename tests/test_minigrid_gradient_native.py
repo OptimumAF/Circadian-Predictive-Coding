@@ -14,14 +14,12 @@ from src.adapters import minigrid_learnability as pilot
 from src.adapters import minigrid_learning_pilot as shared
 from src.adapters import torch_recurrent_learner as native
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree
 
 
 def test_should_read_three_original_train_pairs_after_four_fixed_native_updates(
-    monkeypatch, record_property
+    torch, monkeypatch, record_property
 ):
-    torch = require_torch()
     costs: dict[str, Any] = dict(
         optimizer_steps=0,
         training_calls_attempted=0,

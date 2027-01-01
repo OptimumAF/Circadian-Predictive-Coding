@@ -45,6 +45,7 @@ def forbidden(*args, **kwargs):
     raise AssertionError("unexpected work")
 
 
+@pytest.mark.usefixtures("torch")
 def test_float32_fit_learns_and_preserves_populated_source_and_continuation(monkeypatch):
     learner = planted()
     cases, spec = inputs()
@@ -78,7 +79,7 @@ def test_float32_fit_learns_and_preserves_populated_source_and_continuation(monk
 
 
 @pytest.fixture(scope="module")
-def learned():
+def learned(torch):
     learner = planted()
     fit = ce.fit_categorical_ce_readout(learner, *inputs())
     return learner, fit
@@ -115,6 +116,7 @@ def test_decoder_preserves_forbidden_mass_and_lexical_tie_without_models():
     ]
 
 
+@pytest.mark.usefixtures("torch")
 def test_original_torch_reader_retains_literal_native_normalization():
     learner = owner()
     cases, spec = inputs()
@@ -141,6 +143,7 @@ def test_roles_rejected_before_any_feature_label_or_optimizer_work(monkeypatch, 
         ce.fit_categorical_ce_readout(cast(native.TorchFeatureLearner, None), cases, spec)
 
 
+@pytest.mark.usefixtures("torch")
 def test_hard_closure_ceiling_counts_paid_work_and_never_changes_source(monkeypatch):
     learner = planted()
     before = learner.snapshot_state()
@@ -175,6 +178,7 @@ def test_foreign_role_cannot_run_comparison_callbacks_before_source_guard(monkey
         ce.fit_categorical_ce_readout(cast(native.TorchFeatureLearner, None), cases, spec)
 
 
+@pytest.mark.usefixtures("torch")
 def test_lost_optimizer_return_preserves_gradient_costs_without_source_changes(monkeypatch):
     learner = planted()
     before = learner.snapshot_state()
@@ -192,8 +196,7 @@ def test_lost_optimizer_return_preserves_gradient_costs_without_source_changes(m
 
 
 @pytest.mark.parametrize("kind", ["source", "rng", "cases", "batch"])
-def test_fit_refuses_mutation_before_backward_and_preserves_it(monkeypatch, kind):
-    torch = require_torch()
+def test_fit_refuses_mutation_before_backward_and_preserves_it(torch, monkeypatch, kind):
     learner = planted()
     cases, spec = inputs()
     before, rng = learner.snapshot_state(), _rng(torch)
@@ -236,6 +239,7 @@ def test_fit_refuses_mutation_before_backward_and_preserves_it(monkeypatch, kind
         assert captured[0].targets[0, 0] == 2
 
 
+@pytest.mark.usefixtures("torch")
 def test_boundary_mutation_refused_before_hidden_work(monkeypatch):
     learner = owner()
 
@@ -248,6 +252,7 @@ def test_boundary_mutation_refused_before_hidden_work(monkeypatch):
     assert caught.value.work["hidden_attempts"] == caught.value.work["optimizer_constructions"] == 0
 
 
+@pytest.mark.usefixtures("torch")
 def test_input_copy_mutation_refused_before_hidden_or_optimizer(monkeypatch):
     learner = owner()
     cases, spec = inputs()

@@ -24,14 +24,12 @@ from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.demonstration_episode import DemonstrationEpisode
 from src.core.minigrid_invariant_encoding import canonicalize_public_history
 from src.core.minigrid_public_history import encode_public_history_episode
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_learnability import episode, train_sources
 from test_torch_feature_learner import assert_tree
 
 
 @pytest.fixture(scope="module")
-def native_work():
-    torch = require_torch()
+def native_work(torch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

@@ -12,14 +12,14 @@ from src.app.coupled_attribution import AttributionStream, _same_value
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.demonstration_class_weights import episode_class_weights
 from src.core.demonstration_episode import episode_arrays
-from src.shared.torch_runtime import require_torch
 from test_public_cue_recurrent_learner import policy
 from test_public_cue_weighted_train import packet
 from test_torch_feature_learner import assert_tree, tensors
 
 
-def test_should_match_existing_native_weighted_updates_with_mean_ce_momentum_and_frozen_actor():
-    torch = require_torch()
+def test_should_match_existing_native_weighted_updates_with_mean_ce_momentum_and_frozen_actor(
+    torch,
+):
     rng = torch.get_rng_state().clone(), pickle.dumps(np.random.get_state())
     source = port.PublicCueRecurrentLearner(policy())
     initial = source.snapshot_state()

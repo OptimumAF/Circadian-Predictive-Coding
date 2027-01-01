@@ -20,7 +20,6 @@ from src.adapters.invariant_torch_feature_learner import (
 )
 from src.adapters.torch_feature_learner import TorchFeatureLearner, TorchFeaturePolicy
 from src.core.minigrid_invariant_encoding import INVARIANT_HISTORY_ENCODING_ID
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_encoding import frame
 from test_torch_feature_learner import assert_tree
 from test_torch_feature_rehearsal_pilot import forbidden
@@ -30,8 +29,7 @@ METHODS = ("bp", "pc", "neutral_cpc", "gated_cpc")
 
 
 @pytest.fixture(scope="module")
-def states():
-    torch = require_torch()
+def states(torch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

@@ -11,7 +11,6 @@ from scripts import recurring_ticket_workflow_example as entry
 from scripts import ticket_ce_probe as ce
 from src.adapters import torch_feature_learner as native
 from src.adapters.torch_decision import _same_values
-from src.shared.torch_runtime import require_torch
 
 
 def forbidden(*args, **kwargs):
@@ -159,8 +158,7 @@ def test_ce_forwards_private_output_scope(enabled, monkeypatch):
 
 
 @pytest.fixture(scope="module")
-def warm_pair():
-    torch = require_torch()
+def warm_pair(torch):
     rng = torch.get_rng_state().clone()
     policy = native.TorchFeaturePolicy("bp", 2, 2, 17, num_classes=3)
     source = native.TorchFeatureLearner(policy)
@@ -208,8 +206,7 @@ def test_warm_hidden_and_momentum_stay_bitwise_fixed(warm_pair):
 
 
 @pytest.mark.parametrize("momentum", [0.9, 0.0])
-def test_cold_output_update_keeps_strict_snapshot_format(momentum):
-    torch = require_torch()
+def test_cold_output_update_keeps_strict_snapshot_format(torch, momentum):
     rng = torch.get_rng_state().clone()
     learner = native.TorchFeatureLearner(
         native.TorchFeaturePolicy("bp", 2, 2, 17, num_classes=3, momentum=momentum)
@@ -231,8 +228,7 @@ def test_cold_output_update_keeps_strict_snapshot_format(momentum):
     assert torch.equal(rng, torch.get_rng_state())
 
 
-def test_post_step_failure_never_publishes_staged_parameters(warm_pair, monkeypatch):
-    torch = require_torch()
+def test_post_step_failure_never_publishes_staged_parameters(torch, warm_pair, monkeypatch):
     learner = warm_pair[0].fork()
     before = deepcopy(learner.snapshot_state())
     owner = learner._payload

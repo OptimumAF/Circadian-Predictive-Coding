@@ -15,15 +15,13 @@ from src.adapters.torch_demonstration_reward_learner import MomentumOnlyUpdate
 from src.adapters.torch_recurrent_zero_loss import TORCH_RECURRENT_ZERO_LOSS_ID
 from src.core.demonstration_episode import DemonstrationTransition
 from src.core.policy_gradient_episode import PolicyGradientEpisode
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree
 
 NAMES = ("weight_input", "weight_recurrent", "bias_hidden", "weight_output", "bias_output")
 
 
 @pytest.fixture
-def native_cost(monkeypatch, record_property):
-    torch = require_torch()
+def native_cost(torch, monkeypatch, record_property):
     cost = dict(
         optimizer_steps_attempted=0,
         committed_updates=0,
@@ -85,9 +83,8 @@ def warm_source(cost, *, momentum):
 
 @pytest.mark.parametrize("momentum", [0.0, 0.9])
 def test_should_apply_dense_zero_sgd_recurrence_without_changing_original_episode(
-    native_cost, momentum
+    torch, native_cost, momentum
 ):
-    torch = require_torch()
     source, control, episode = warm_source(native_cost, momentum=momentum)
     source_before = source.snapshot_state()
     original_episode = pickle.dumps(episode)
@@ -144,9 +141,8 @@ def test_should_apply_dense_zero_sgd_recurrence_without_changing_original_episod
 
 
 def test_should_preserve_live_native_state_when_full_staged_validation_refuses(
-    monkeypatch, native_cost
+    torch, monkeypatch, native_cost
 ):
-    torch = require_torch()
     source, control, episode = warm_source(native_cost, momentum=0.9)
     before, source_before = control.snapshot_state(), source.snapshot_state()
     payload, original_episode = control._payload, pickle.dumps(episode)

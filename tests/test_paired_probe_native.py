@@ -24,13 +24,11 @@ from src.core.demonstration_episode import (
     DemonstrationTransition,
     episode_arrays,
 )
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree
 
 
 @pytest.fixture
-def cost(monkeypatch, record_property):
-    torch = require_torch()
+def cost(torch, monkeypatch, record_property):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

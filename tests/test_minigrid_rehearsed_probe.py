@@ -17,15 +17,13 @@ from src.adapters.torch_feature_learner import TorchFeatureLearner
 from src.app.actor_shadow import StableActor
 from src.app.fresh_task_probe import run_fresh_task_probe
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.shared.torch_runtime import require_torch
 from test_minigrid_distinct_probe import raw_probe_data
 from test_minigrid_invariant_learnability import bound, train_sources
 from test_torch_feature_learner import assert_tree
 
 
 @pytest.fixture(scope="module")
-def native_work():
-    torch = require_torch()
+def native_work(torch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

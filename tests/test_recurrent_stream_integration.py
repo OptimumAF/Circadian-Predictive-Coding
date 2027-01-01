@@ -17,15 +17,13 @@ from src.app.line_policy_evaluation import EvaluationIdentity
 from src.app.stream_rehearsal import StreamRehearsal
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.demonstration_episode import EpisodeReplaySchema
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree
 
 
 @pytest.mark.parametrize("replay_enabled", [False, True])
 def test_should_rehearse_native_recurrent_episodes_then_score_and_act_without_final_feedback(
-    monkeypatch, replay_enabled
+    torch, monkeypatch, replay_enabled
 ):
-    torch = require_torch()
     known, _, _, heldout = layouts()
     training = tuple(_collect(f"rnn-train-{cue}", known, cue, "train") for cue in (1, -1))
     final = tuple(

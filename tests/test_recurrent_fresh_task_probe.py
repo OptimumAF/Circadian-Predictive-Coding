@@ -11,14 +11,13 @@ from src.app.actor_shadow import StableActor
 from src.app.fresh_task_probe import run_fresh_task_probe
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.key_door_navigation import KeyDoorLayout
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree
 
 
 def test_should_probe_complete_categorical_episodes_without_changing_source_or_serving_actor(
+    torch,
     monkeypatch,
 ):
-    torch = require_torch()
     source = TorchRecurrentLearner(TorchRecurrentPolicy(8, 4, 5, 17))
     prior = _collect("probe-component-prior", KeyDoorLayout("A"), 1, "train")
     assert prior.episode is not None

@@ -14,14 +14,12 @@ from src.adapters.invariant_torch_feature_learner import (
 from src.adapters.torch_feature_learner import TorchFeatureLearner, TorchFeaturePolicy
 from src.adapters.torch_feature_rehearsal_pilot import _same_state
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.shared.torch_runtime import require_torch
 from test_minigrid_invariant_evaluation import DiscreteEnvironment, Environment
 from test_torch_feature_rehearsal_pilot import forbidden
 
 
 @pytest.fixture
-def case(monkeypatch):
-    torch = require_torch()
+def case(torch, monkeypatch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

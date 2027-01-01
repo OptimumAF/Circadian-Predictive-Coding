@@ -23,7 +23,6 @@ from src.adapters.invariant_torch_feature_learner import (
     InvariantTorchFeatureSnapshot,
 )
 from src.adapters.torch_feature_learner import TorchFeaturePolicy
-from src.shared.torch_runtime import require_torch
 from test_minigrid_distinct_probe import raw_probe_data
 from test_minigrid_invariant_learnability import episode
 from test_minigrid_joint_catalogue_route import CLI_FLAGS, FLAGS, METHODS
@@ -178,8 +177,7 @@ def test_should_refuse_wide_cli_in_other_scenarios_or_mixed_routes(monkeypatch, 
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_should_own_complete_h32_state_and_refuse_wrong_policy_counters(method):
-    torch = require_torch()
+def test_should_own_complete_h32_state_and_refuse_wrong_policy_counters(torch, method):
     bound = f"public_invariant_{method}"
     source = pilot._history_learner(bound, wide_neural=True)
     initial = source.snapshot_state()
@@ -238,10 +236,10 @@ def test_should_own_complete_h32_state_and_refuse_wrong_policy_counters(method):
 
 
 def test_should_execute_public_h32_joint_fit_and_both_isolated_f16_a16_cohorts(
+    torch,
     monkeypatch,
     tmp_path,
 ):
-    torch = require_torch()
     raw = tuple(
         pilot._packet(episode(context, cue, "train", f"minigrid-source-{context}-{cue}"))
         for context in ("A", "B", "C_train")

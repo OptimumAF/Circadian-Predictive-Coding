@@ -18,7 +18,6 @@ from src.adapters.torch_decision import _same_values
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.decision_features import DecisionFeatureSpec
 from src.core.typed_decision import DecisionCandidate
-from src.shared.torch_runtime import require_torch
 
 
 def forbidden(*args, **kwargs):
@@ -131,8 +130,7 @@ def test_ce_handoff_forwards_only_opt_in(enabled, monkeypatch):
 
 
 @pytest.fixture(scope="module")
-def paired():
-    torch = require_torch()
+def paired(torch):
     before_rng = torch.get_rng_state().clone()
     policy = native.TorchFeaturePolicy("bp", 2, 2, 17, num_classes=3)
     observed = native.TorchFeatureLearner(policy)

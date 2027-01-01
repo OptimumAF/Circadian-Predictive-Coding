@@ -8,21 +8,19 @@ import numpy as np
 import pytest
 
 import src.adapters.torch_recurrent_learner as port
-from src.shared.torch_runtime import require_torch
 from test_torch_feature_learner import assert_tree, forbidden, tensors
 from test_torch_recurrent_learner import batch, logits, policy
 
 
 @pytest.fixture(scope="module")
-def learned():
+def learned(torch):
     owner = port.TorchRecurrentLearner(policy())
     owner.train_batch(*batch())
     return owner.snapshot_state()
 
 
 @pytest.mark.parametrize("rate,momentum", [(0.03, 0.9), (1, 0)])
-def test_should_match_installed_default_sgd_metadata_and_two_update_state(rate, momentum):
-    torch = require_torch()
+def test_should_match_installed_default_sgd_metadata_and_two_update_state(torch, rate, momentum):
     rng = torch.get_rng_state().clone(), pickle.dumps(np.random.get_state())
     config = policy(learning_rate=rate, momentum=momentum)
     owner = port.TorchRecurrentLearner(config)
@@ -107,10 +105,10 @@ def test_should_keep_exact_group_and_momentum_guards(monkeypatch, learned, fault
 
 
 def test_should_copy_full_owned_state_with_no_validation_optimizer_or_parameter_clones(
+    torch,
     monkeypatch,
     learned,
 ):
-    torch = require_torch()
     before = deepcopy(learned)
     monkeypatch.setattr(port, "_optimizer", forbidden)
     monkeypatch.setattr(torch.optim, "SGD", forbidden)
@@ -125,8 +123,7 @@ def test_should_copy_full_owned_state_with_no_validation_optimizer_or_parameter_
         assert_tree(torch, learned, before)
 
 
-def test_should_measure_only_finite_validation_component_cost(learned, record_property):
-    torch = require_torch()
+def test_should_measure_only_finite_validation_component_cost(torch, learned, record_property):
     # Legacy metadata work only:16old validations, not another learning run.
     started = time.perf_counter()
     for _ in range(16):
