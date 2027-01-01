@@ -59,8 +59,8 @@ scope of each mismatch.
 
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
-| [legacy-multiseed-charts](../README.md) | 9 | Gap · [b15 chart readback](research-presentation-index.md) | Recover the missing summary CSV and per-seed JSON. Chart totals cannot supply paired uncertainty. The dashboard repeats the same evidence. |
-| [legacy-cifar-full-48](../README.md) | 0 | Gap · [prose only](published-experiment-register.md) | Recover the exact run identity, original path and environment first. Keep the 48-epoch claim separate from subset work. |
+| [legacy-multiseed-charts](../README.md) | 9 | Gap · [b15 chart readback](research-presentation-index.md) | Check the [three candidate filenames](legacy-cifar-source-gaps.md) together. Chart totals cannot supply paired uncertainty. The dashboard repeats the same evidence. |
+| [legacy-cifar-full-48](../README.md) | 0 | Gap · [prose only](published-experiment-register.md) | Recover the [full run record](legacy-cifar-source-gaps.md), original path and environment first. Keep the 48-epoch claim separate from subset work. |
 | [legacy-master-subset](../README.md) | 1 | Later · [b16 subset text](legacy-master-subset-figures.md) | Keep differences in trainable capacity and the throughput discrepancy. The seed ID is absent. |
 | [legacy-pareto](historical-benchmark-provenance.md) | 1 | Later · [b17 discrepancy check](legacy-pareto-figures.md), [trial tables](legacy-pareto-trial-report.md) | Retain saved means, standard deviations and ordered positions. Individual seed associations and memory use remain unknown. |
 | [legacy-policy-sweep](historical-benchmark-provenance.md) | 1 | Later · [b18 policy tables](legacy-policy-sweep-figures.md), [trial positions and costs](policy-trial-table.md) | Keep the empty setup and lower-scoring cases. No per-seed uncertainty or baseline comparator is available. |
