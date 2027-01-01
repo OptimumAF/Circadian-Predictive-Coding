@@ -75,7 +75,7 @@ def test_should_claim_even_declined_pairs_before_any_trace_or_publication(monkey
     with pytest.raises(ValueError):
         lane.run(**options)
     assert initial == PairReceipt(False, (), False)
-    assert lane.receipt == PairReceipt(True, (), False)
+    assert lane.receipt == PairReceipt(True, (), False, corrected=True)
     assert lane.events == [] and lane.owner._parameters is lane.initial
     _spent(lane)
 
@@ -120,7 +120,12 @@ def test_should_release_the_borrowed_owner_and_batches_with_the_full_receipt_liv
     assert lane.pair.receipt is completed
     assert not hasattr(lane.pair, "__dict__")
     assert type(lane.pair).__slots__ == ("_receipt",)
-    assert {field.name for field in fields(completed)} == {"started", "updates", "complete"}
+    assert {field.name for field in fields(completed)} == {
+        "started",
+        "updates",
+        "complete",
+        "corrected",
+    }
     assert {field.name for field in fields(UpdateReceipt)} == {
         "trace_attempted",
         "trace_returned",
