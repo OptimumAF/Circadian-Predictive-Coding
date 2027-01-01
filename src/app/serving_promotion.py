@@ -182,10 +182,11 @@ class PromotableActor(StableActor[Features, Targets, Prediction, State]):
 
     def _read_serving_snapshot(self) -> ServingSnapshot[State, Prediction]:
         # Both public callers hold the original serving gate.
-        if self._payload_registry._lifecycle is not None:
-            self._payload_registry._lifecycle._require_access()
+        lifecycle = self._payload_registry._lifecycle
+        if lifecycle is not None:
+            lifecycle._require_access()
         slot, bundle = self._slot, self._slot.bundle
-        return ServingSnapshot(
+        result = ServingSnapshot(
             slot.generation,
             bundle.version,
             deepcopy(bundle.learner.snapshot_state()),
@@ -194,6 +195,10 @@ class PromotableActor(StableActor[Features, Targets, Prediction, State]):
             deepcopy(bundle.metadata),
             bundle.last_cache_tick,
         )
+        # Detaching the learner, cache and metadata can cross the retention deadline.
+        if lifecycle is not None:
+            lifecycle._require_access()
+        return result
 
     def serve(self, features: Features, *, now: int) -> ServingPrediction[Prediction]:
         require_tick(now, "serving cache tick")
