@@ -1,0 +1,52 @@
+# Inspect a scheduled NumPy sleep attempt
+
+Use `ScheduledSleepTiming.apply` at the shared continual runner's internal
+`_apply_scheduled_sleep` boundary. It forwards the runner's keyword arguments
+through a model adapter so the original runner makes every decision. Keeping
+the adapter in a separate file preserves historical source bindings and
+leaves ordinary training free of observer calls. Use one collector per bounded
+sequence, including its retries. Records stay in memory outside the model,
+sleep event and checkpoint formats.
+
+```python
+from src.app.scheduled_sleep_timing import ScheduledSleepTiming
+
+timing = ScheduledSleepTiming()
+try:
+    counts = timing.apply(**sleep_arguments)
+finally:
+    for record in timing.attempts:
+        print(record.global_epoch, record.attempt, record.stages)
+```
+
+Use the runner's existing arguments and guard role. A missed schedule produces
+no timing record. A retry appends another record at the same global epoch.
+The inclusive `attempt` spans the first snapshot or unguarded core call
+through the runner's return or exception, including callback costs and
+instrumentation. Its nested stages appear in call order.
+
+| Stage | Work |
+| --- | --- |
+| `snapshot` | Copy the guarded model before scoring |
+| `guard_pre` | Score the inner guard before the proposal |
+| `core` | Call the model's sleep routine, including any internal replay |
+| `guard_post` | Score the inner guard after the proposal |
+| `restore` | Restore the saved model after rejection or failure |
+
+Read each `elapsed_ns` as a wall-clock interval measured by
+`perf_counter_ns`. Keep the inclusive attempt separate from its nested
+durations. Sum the two guard scores directly when both are available.
+The remaining time also covers scheduling bookkeeping and event handling.
+Replay and topology mutation share the core interval.
+
+Each interval's `raised` flag describes the observed call. A guard returning
+a nonfinite score completes its call, then validation fails the attempt.
+A successful rollback returns normally. Read the existing event outcome for
+the guard decision and retained work. A missing stage means the call never ran.
+An ordinary clock exception, a decreasing tick within an attempt, a noninteger
+or a negative tick leaves the affected interval's duration as `None`.
+This preserves training outcomes and partial observations. Exclude incomplete
+intervals from cost comparisons and report the missing count.
+
+Run scripted checks with
+`python -m pytest -q tests/test_scheduled_sleep_timing.py tests/test_sleep_schedule.py`.
