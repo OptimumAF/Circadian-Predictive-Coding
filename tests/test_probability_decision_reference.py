@@ -479,6 +479,122 @@ def saved_smoke() -> dict[str, Any]:
     return {"definition": "open-jev-native-choice-smoke-v1", "complete": True, "requests": rows}
 
 
+def completed_smoke() -> dict[str, Any]:
+    payload = saved_smoke()
+    payload["work"] = {
+        "prediction_calls_attempted": 2,
+        "prediction_calls_returned": 2,
+        "prediction_calls_validated": 2,
+        "unreturned_call_cost_unknown": False,
+        "returned_unvalidated_cost": False,
+        "counter_boundary": "run_case_callable_return",
+    }
+    return payload
+
+
+@pytest.mark.parametrize(
+    ("field", "invalid"),
+    [
+        ("prediction_calls_attempted", 3),
+        ("prediction_calls_returned", 1),
+        ("prediction_calls_validated", 1),
+        ("prediction_calls_validated", 2.0),
+        ("unreturned_call_cost_unknown", True),
+        ("returned_unvalidated_cost", True),
+        ("returned_unvalidated_cost", 0),
+        ("counter_boundary", "model_forward"),
+    ],
+)
+def test_should_reject_conflicting_capture_work_before_saved_replay(
+    monkeypatch, tmp_path, field, invalid
+):
+    from scripts import score_open_jev_smoke as command
+
+    payload = completed_smoke()
+    payload["work"][field] = invalid
+    path = tmp_path / "contradiction.json"
+    path.write_text(json.dumps(payload))
+    monkeypatch.setattr(command, "evaluate_probability_reference", forbidden)
+    with pytest.raises(ValueError, match="work"):
+        command.score_saved_smoke(path)
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "error",
+        "unavailable",
+        "typed-zero",
+        "duplicate",
+        "duplicate-raw",
+        "missing",
+        "null",
+        "absent",
+    ],
+)
+def test_should_refuse_ambiguous_pair_before_saved_replay(monkeypatch, tmp_path, fault):
+    from scripts import score_open_jev_smoke as command
+
+    payload = completed_smoke()
+    row = payload["requests"][1]
+    if fault == "error":
+        payload["error"] = "interrupted"
+    elif fault == "unavailable":
+        row["response_unavailable"] = "ValueError"
+    elif fault == "absent":
+        row["response_json"] = "null"
+        del row["response"]
+    elif fault == "typed-zero":
+        row["response"]["usage"]["output_tokens"] = False
+    elif fault == "duplicate-raw":
+        row["response_json"] = row["response_json"].replace(
+            '"output_tokens": 0', '"output_tokens": 3, "output_tokens": 0'
+        )
+    elif fault == "missing":
+        del payload["work"]["prediction_calls_validated"]
+    elif fault == "null":
+        payload["work"] = None
+    body = json.dumps(payload)
+    if fault == "duplicate":
+        body = body.replace('"complete": true', '"complete": false, "complete": true')
+    path = tmp_path / "ambiguous.json"
+    path.write_text(body)
+    monkeypatch.setattr(command, "evaluate_probability_reference", forbidden)
+    with pytest.raises(ValueError):
+        command.score_saved_smoke(path)
+
+
+def test_should_retain_adverse_choice_and_failed_second_observation(tmp_path):
+    from scripts.score_open_jev_smoke import score_saved_smoke
+
+    payload = completed_smoke()
+    row = payload["requests"][1]
+    decision = row["response"]["answers"]["decision"]
+    decision.update(choice="billing", probabilities={"billing": 0.8, "password": 0.2})
+    row["response_json"] = json.dumps(row["response"])
+    path = tmp_path / "reversed.json"
+    path.write_text(json.dumps(payload))
+    report = score_saved_smoke(path)
+    assert report["complete"] is True
+    assert report["execution"]["callback_observations"] == 2
+    assert report["cases"][0]["order_control"]["choice_agrees"] is False
+    assert report["work"]["prediction_calls_validated"] == 2
+
+    decision["choice"] = "password"
+    row["response_json"] = json.dumps(row["response"])
+    path = tmp_path / "failed.json"
+    path.write_text(json.dumps(payload))
+    partial = score_saved_smoke(path)
+    assert partial["complete"] is False
+    assert partial["execution"]["callback_observations"] == 2
+    assert partial["execution"]["new_model_forwards"] == 0
+    assert partial["work"]["prediction_calls_attempted"] == 2
+    assert partial["work"]["prediction_calls_returned"] == 1
+    assert partial["work"]["prediction_calls_validated"] == 1
+    assert partial["work"]["reported"]["original"]["input_tokens"] == 116
+    assert partial["work"]["reported"]["reversed"]["input_tokens"] == 0
+
+
 def test_should_reprocess_one_owned_saved_pair_without_new_native_compute(tmp_path):
     from scripts.score_open_jev_smoke import score_saved_smoke
 

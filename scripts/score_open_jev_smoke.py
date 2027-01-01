@@ -19,18 +19,49 @@ from src.app.decision_reference_evaluation import (
 from src.core.typed_decision import DecisionCandidate, DecisionRequest
 
 
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("duplicate saved smoke JSON key")
+    return result
+
+
+def _check_capture_work(work: Any) -> None:
+    # The producer counts callable returns. Replay counts decoded observations
+    # separately, so neither a failed capture nor a retry is a completed pair.
+    expected = {
+        "prediction_calls_attempted": 2,
+        "prediction_calls_returned": 2,
+        "prediction_calls_validated": 2,
+        "unreturned_call_cost_unknown": False,
+        "returned_unvalidated_cost": False,
+        "counter_boundary": "run_case_callable_return",
+    }
+    if not isinstance(work, dict) or any(
+        type(work.get(key)) is not type(value) or work[key] != value
+        for key, value in expected.items()
+    ):
+        raise ValueError("saved capture work disagrees with a complete native smoke pair")
+
+
 def score_saved_smoke(path: Path) -> dict[str, Any]:
     with path.open("rb") as stream:
         body = stream.read(256 * 1024 + 1)
     if len(body) > 256 * 1024:
         raise ValueError("saved smoke exceeds256KiB")
-    source = json.loads(body)
+    source = json.loads(body, object_pairs_hook=_unique_object)
     if (
-        source.get("definition") != "open-jev-native-choice-smoke-v1"
+        not isinstance(source, dict)
+        or source.get("definition") != "open-jev-native-choice-smoke-v1"
+        or "error" in source
+        or not isinstance(source.get("requests"), list)
         or source.get("complete") is not True
-        or len(source.get("requests", [])) != 2
+        or len(source["requests"]) != 2
     ):
         raise ValueError("expected a complete fixed native smoke pair")
+    # Minimal v1 pairs may omit producer work entirely.
+    if "work" in source:
+        _check_capture_work(source["work"])
     request = DecisionRequest(
         "smoke-1",
         "I forgot my password and cannot sign in.",
@@ -44,6 +75,8 @@ def score_saved_smoke(path: Path) -> dict[str, Any]:
     )
     instructions = "Choose the customer's support intent."
     for row, value in zip(source["requests"], (request, reverse), strict=True):
+        if not isinstance(row, dict) or "response_unavailable" in row:
+            raise ValueError("expected a captured native reply")
         wire = build_open_jev_choice(value, instructions)
         if row.get("request") != wire:
             raise ValueError("saved query, candidates or instructions differ from frozen smoke")
@@ -55,7 +88,11 @@ def score_saved_smoke(path: Path) -> dict[str, Any]:
         raw = row.get("response_json")
         if type(raw) is not str or len(raw.encode()) > 65536:
             raise ValueError("saved native response JSON missing or outside bound")
-        if json.loads(raw) != row.get("response"):
+        # JSON scalar types matter here: Python considers False equal to zero.
+        reply = json.loads(raw, object_pairs_hook=_unique_object)
+        if not isinstance(reply, dict) or json.dumps(
+            reply, sort_keys=True, allow_nan=False
+        ) != json.dumps(row.get("response"), sort_keys=True, allow_nan=False):
             raise ValueError("saved native raw and owned responses disagree")
     calls = 0
 

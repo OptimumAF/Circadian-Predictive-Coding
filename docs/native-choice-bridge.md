@@ -187,6 +187,11 @@ python -m mypy --follow-imports=silent src/core/typed_decision.py src/app/decisi
 
 The CLI binds the saved query/candidates/instructions/order and raw/owned replies
 before invoking the evaluator, records the source hash and requires fresh output.
+It rejects duplicate keys, raw/owned JSON type mismatches and explicit capture
+failures. Minimal v1 pairs can omit `work`. When present, the receipt must show
+two attempts, two returns and two validations at the callable boundary, with
+both failure flags false. A decode failure during replay retains the observation
+count and the validated prefix of token claims separately from capture work.
 It scores one labeled query; the reverse is an order control, not a second sample.
 Its reported232tokens are inherited from the original paid run, not new forwards.
 One descriptive case cannot establish calibration or task quality. Extend using a
