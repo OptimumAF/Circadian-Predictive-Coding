@@ -162,6 +162,13 @@ named upstream version. Keep uncertainty at the same level of aggregation and
 retain unmeasured cases and the full comparison set. A parent report can have
 a different provenance and failure history from its inputs.
 
+For the eleven **Partial** families below, the [file inventory](derived-reports.md)
+checks all 190 paths against the register. The [result pairs](derived-report-pairs.md)
+show which nine pairs feed their views directly. The outcome figures and
+compact cost index use different inputs. The [exception table](derived-report-exceptions.md)
+records 22 failed paths and five timeout paths, including preserved copies.
+The remaining checks concern what those records establish for each view.
+
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
 | [derived-matrix](p69-confirmation-matrix.md) | 11 | Partial · [comparison matrix](matrix-view.md) | Check both request/audit pairs and five supporting records. Preserve [560 unmeasured slots](matrix-reading.md) and both undefined ratios. |
@@ -175,8 +182,8 @@ a different provenance and failure history from its inputs.
 | [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Partial · [activity](activity-view.md) | Trace omitted proposals and selector states separately from 3,650 decisions and 60 offers. Retain both failed preflights and unknown commits. |
 | [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | Use “Match the report bytes” in the [identity guide](findings-publication-links.md). The [locator](findings-locator.md) refused hard-linked files. Both fixed outputs and three receipts still need verification. |
 | [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | Use “Follow the acceptance decisions” in the [publication guide](findings-publication-links.md). Separate the first observer failure from the four accepted operations. The later [locator refusal](findings-locator.md) concerns file layout. |
-| [derived-pilot-variability](p67-pilot-variability.md) | 41 | Partial · [pilot variability](precision-view.md) | Trace three observations per vector through [the original budget](precision-reading.md). Both reports were checked. Reconcile 39 supporting paths including the failed gate. |
-| [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Partial · [precision feasibility](precision-reading.md) | Check 32 supporting records beside [both reports](precision-view.md). All 90 conditional forecasts missed and 26 remain unresolved. No precision guarantee. |
+| [derived-pilot-variability](p67-pilot-variability.md) | 41 | Partial · [pilot variability](precision-view.md) | Trace three observations per vector through [the original budget](precision-reading.md). Both reports were checked. Trace the failed gate separately through the 39 supporting paths. |
+| [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Partial · [precision feasibility](precision-reading.md) | Interpret 32 supporting records alongside [both reports](precision-view.md). All 90 conditional forecasts missed and 26 remain unresolved. No precision guarantee. |
 
 ## Vision studies and resource controls
 
