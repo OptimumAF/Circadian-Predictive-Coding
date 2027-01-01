@@ -15,7 +15,11 @@ import numpy as np
 
 from src.adapters.numpy_learners import Array, BackpropLearner, BackpropSnapshot
 from src.app.actor_shadow import ActorShadowRuntime
-from src.app.promotion_guard_evaluation import PromotionGuardEvaluator
+from src.app.promotion_guard_evaluation import (
+    GuardEvaluationObservation,
+    PromotionGuardEvaluator,
+    require_guard_observation,
+)
 from src.app.serving_promotion import PromotableActor, PromotionRejected, ServingPromotionController
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
 from src.core.experience import Experience, ExperiencePermissions, LabelArrival, LogicalClock
@@ -39,6 +43,7 @@ def _controller(
     source: BackpropLearner,
     *,
     policy_override: PromotionPolicy | None = None,
+    observation: GuardEvaluationObservation | None = None,
 ) -> ServingPromotionController[Array, Array, Array, BackpropSnapshot]:
     def build(_state: BackpropSnapshot) -> BackpropLearner:
         return source.fork()
@@ -59,6 +64,7 @@ def _controller(
         resource_bytes=lambda state: len(_serialized(state)),
         state_digest=_digest,
         clock=perf_counter,
+        observation=observation,
     )
     # Why: zero bytes is an explicit fault injection, fixed before any run. Other
     # bounds allow all valid binary probabilities; no threshold is fitted to data.
@@ -81,10 +87,13 @@ def _controller(
     )
 
 
-def run_rejection_demo(seed: int = 23) -> dict[str, object]:
-    """Expose original rejection measurements while keeping serving unchanged."""
+def run_rejection_demo(
+    seed: int = 23, *, observation: GuardEvaluationObservation | None = None
+) -> dict[str, object]:
+    """Optionally observe the guard separately from the original rejection report."""
     if type(seed) is not int or not 0 <= seed <= 2**32 - 1:
         raise ValueError("seed must be an integer between 0 and 4294967295")
+    require_guard_observation(observation)
     source = BackpropLearner(BackpropMLP(2, 4, seed=seed), learning_rate=0.03)
     actor = PromotableActor(
         source,
@@ -121,7 +130,7 @@ def run_rejection_demo(seed: int = 23) -> dict[str, object]:
     runtime.train_ready()
     served_before = actor.serve(features, now=2)
     before = actor.serving_snapshot()
-    controller = _controller(actor, source)
+    controller = _controller(actor, source, observation=observation)
     new = GuardBatch(
         "new", (("guard-new", "g0"),), 2, np.array([[0.7, -0.4]]), np.array([[1.0]]), "inner_guard"
     )

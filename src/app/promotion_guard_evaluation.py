@@ -8,6 +8,8 @@ serving mutation, promotion ticket, rollback or scientific release belongs here.
 from copy import deepcopy
 from math import isfinite
 import re
+from threading import Lock
+from time import perf_counter_ns
 from typing import Callable, Generic, TypeVar
 
 from src.core.actor_ports import CandidateState, VersionedState
@@ -28,6 +30,49 @@ Prediction = TypeVar("Prediction")
 State = TypeVar("State")
 
 
+class GuardEvaluationObservation:
+    """Read after the first observed evaluation. A refusal report is a normal return."""
+
+    __slots__ = ("_claimed", "_result")
+
+    def __init__(self) -> None:
+        self._claimed = False
+        self._result: tuple[str, int | None] = ("absent", None)
+
+    @property
+    def outcome(self) -> str:
+        return self._result[0]
+
+    @property
+    def elapsed_ns(self) -> int | None:
+        return self._result[1]
+
+    def _claim(self) -> bool:
+        # Claim before calling any probes so re-entry cannot replace the original result.
+        with _claim_lock:
+            if self._claimed:
+                return False
+            self._claimed = True
+            return True
+
+
+_claim_lock = Lock()
+
+
+def require_guard_observation(observation: GuardEvaluationObservation | None) -> None:
+    if observation is not None and type(observation) is not GuardEvaluationObservation:
+        raise ValueError("expected exact GuardEvaluationObservation")
+
+
+def _guard_tick() -> int | None:
+    # A diagnostic failure must preserve both the decision and any original exception.
+    try:
+        tick = perf_counter_ns()
+    except Exception:
+        return None
+    return tick if type(tick) is int and 0 <= tick < 2**63 else None
+
+
 class PromotionGuardEvaluator(Generic[Features, Targets, Prediction, State]):
     def __init__(
         self,
@@ -40,6 +85,7 @@ class PromotionGuardEvaluator(Generic[Features, Targets, Prediction, State]):
         resource_bytes: Callable[[State], int],
         state_digest: Callable[[State], str],
         clock: Callable[[], float],
+        observation: GuardEvaluationObservation | None = None,
     ) -> None:
         if not all(
             callable(p)
@@ -55,6 +101,8 @@ class PromotionGuardEvaluator(Generic[Features, Targets, Prediction, State]):
             )
         ):
             raise ValueError("guard evaluator requires callable native probes and clock")
+        require_guard_observation(observation)
+        self._observation = observation
         self._build, self._utility, self._actions = build_learner, utility, actions
         self._state_valid, self._prediction_valid = state_valid, prediction_valid
         self._resource, self._digest, self._clock = resource_bytes, state_digest, clock
@@ -67,6 +115,32 @@ class PromotionGuardEvaluator(Generic[Features, Targets, Prediction, State]):
         new: GuardBatch[Features, Targets],
         old: GuardBatch[Features, Targets],
         *,
+        now: int,
+        training_ids: frozenset[SampleKey],
+    ) -> PromotionGuardReport:
+        observation = self._observation
+        if observation is None or not observation._claim():
+            return self._evaluate(policy, actor, candidate, new, old, now, training_ids)
+        outcome = "raised"
+        start = _guard_tick()
+        try:
+            report = self._evaluate(policy, actor, candidate, new, old, now, training_ids)
+            outcome = "returned"
+            return report
+        finally:
+            end = _guard_tick()
+            elapsed = (
+                end - start if start is not None and end is not None and end >= start else None
+            )
+            observation._result = (outcome, elapsed)
+
+    def _evaluate(
+        self,
+        policy: PromotionPolicy,
+        actor: VersionedState[State],
+        candidate: CandidateState[State],
+        new: GuardBatch[Features, Targets],
+        old: GuardBatch[Features, Targets],
         now: int,
         training_ids: frozenset[SampleKey],
     ) -> PromotionGuardReport:
