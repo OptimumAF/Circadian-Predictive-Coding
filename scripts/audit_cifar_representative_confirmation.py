@@ -19,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts import run_cifar_representative_confirmation as runner  # noqa: E402
+from scripts.cifar_confirmation_journal import verify_fixed_journal  # noqa: E402
 from scripts.restore_cifar_representative_selection import (  # noqa: E402
     RestoredRepresentativeSelection,
 )
@@ -222,6 +223,7 @@ def audit_fixed_scope(
     fixed = _restore_fixed(_read_scope(data_dir / runner.FIXED_NAME, "fixed_data", None, restored))
     repeated._verify_fixed_data(manifest, fixed)
     _verify_fixed_work(fixed, restored)
+    verify_fixed_journal(data_dir / runner.ATTEMPTS_NAME, fixed.attempts, fixed.trials)
     return fixed
 
 
