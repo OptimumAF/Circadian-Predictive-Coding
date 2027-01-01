@@ -234,6 +234,7 @@ def build_base_config(args: argparse.Namespace) -> ResNet50BenchmarkConfig:
 
 
 def report_to_row(seed: int, report: ModelSpeedReport) -> dict[str, Any]:
+    work = report.inference_work
     return {
         "seed": seed,
         "model_name": report.model_name,
@@ -252,8 +253,16 @@ def report_to_row(seed: int, report: ModelSpeedReport) -> dict[str, Any]:
         "train_samples_per_second": float(report.train_samples_per_second),
         "mean_train_step_ms": float(report.mean_train_step_ms),
         "inference_latency_mean_ms": float(report.inference_latency_mean_ms),
+        "inference_latency_p50_ms": _optional_float(report.inference_latency_p50_ms),
         "inference_latency_p95_ms": float(report.inference_latency_p95_ms),
         "inference_samples_per_second": float(report.inference_samples_per_second),
+        "inference_seconds": _optional_float(report.inference_seconds),
+        "inference_cached_batches": work.cached_batches if work else None,
+        "inference_warmup_batches": work.warmup_batches if work else None,
+        "inference_measured_batches": work.measured_batches if work else None,
+        "inference_measured_samples": work.measured_samples if work else None,
+        "inference_batch_sizes": list(work.batch_sizes) if work else None,
+        "inference_scope": work.scope if work else None,
         "total_parameters": int(report.total_parameters),
         "trainable_parameters": int(report.trainable_parameters),
         "epochs_ran": int(report.epochs_ran),
@@ -345,7 +354,11 @@ def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
     with path.open("x", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(rows)
+        for row in rows:
+            sizes = row.get("inference_batch_sizes")
+            if sizes is not None:
+                row = {**row, "inference_batch_sizes": json.dumps(sizes)}
+            writer.writerow(row)
 
 
 def best_by_metric(summary_rows: list[dict[str, Any]], metric: str) -> str:

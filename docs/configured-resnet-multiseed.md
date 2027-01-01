@@ -42,3 +42,24 @@ Why this: the historical parser hid defaults while its result JSON
 omitted inherited model settings. A complete resolved record makes
 new local runs inspectable without upgrading them to matched evidence
 or changing any baseline to favor circadian outcomes (ADR-0127).
+
+## Measured work per seed
+
+Use the JSON `per_seed` rows or the corresponding `_per_seed.csv` file to
+audit throughput. The `runtime` section describes requested work. Each new
+row records `inference_cached_batches`, `inference_warmup_batches`,
+`inference_measured_batches`, `inference_measured_samples` and the ordered
+`inference_batch_sizes`. The sizes are a JSON array in both formats. Parse
+the CSV field as JSON after reading the row with a CSV reader.
+
+The measured sample count includes repeated visits and partial batches.
+Divide it by `inference_seconds` to recover samples per second. A controlled
+test with batch sizes `[3, 8, 3, 8]` records 22 visits in 0.020 seconds,
+or 1,100 samples per second. Multiplying the configured size by four would
+overcount by ten.
+
+The mean, p50 and p95 latencies describe synchronized batch forwards in
+milliseconds. The `inference_scope` field identifies the timing boundary.
+Loading, transfer and warmup are outside the interval. Missing observations
+remain null in JSON and empty in CSV. The new fields do not affect model
+selection or summary metrics.

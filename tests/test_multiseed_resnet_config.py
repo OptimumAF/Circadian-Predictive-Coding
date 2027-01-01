@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from dataclasses import asdict, replace
 from hashlib import sha256
 import json
@@ -12,6 +13,7 @@ import pytest
 
 from scripts import run_multiseed_resnet_benchmark as script
 from src.app.resnet50_benchmark import (
+    InferenceWork,
     ModelSpeedReport,
     ResNet50BenchmarkConfig,
     ResNet50BenchmarkResult,
@@ -82,6 +84,78 @@ def _report(model_name: str) -> ModelSpeedReport:
         trainable_parameters=100,
         final_cross_entropy=0.5,
     )
+
+
+def test_should_export_measured_work_per_seed_without_changing_summary_or_winners(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    prefix = tmp_path / "timing"
+    legacy = _report("BackpropResNet50")
+    measured = replace(
+        _report("PredictiveCodingResNet50"),
+        inference_latency_mean_ms=5.0,
+        inference_latency_p50_ms=4.0,
+        inference_latency_p95_ms=10.1,
+        inference_samples_per_second=1100.0,
+        inference_seconds=0.020,
+        inference_work=InferenceWork(2, 1, 4, 22, (3, 8, 3, 8)),
+    )
+
+    def fake_runner(config: ResNet50BenchmarkConfig) -> ResNet50BenchmarkResult:
+        return ResNet50BenchmarkResult(
+            device="cpu", config=config, reports=[legacy, measured], split_hashes={}
+        )
+
+    monkeypatch.setattr(script, "run_resnet50_benchmark", fake_runner)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "run_multiseed_resnet_benchmark",
+            "--output-prefix",
+            str(prefix),
+            "--seeds",
+            "5,11",
+            "--batch-size",
+            "8",
+            "--inference-batches",
+            "4",
+            "--warmup-batches",
+            "1",
+        ],
+    )
+    script.main()
+
+    saved = json.loads(prefix.with_suffix(".json").read_text(encoding="utf-8"))
+    with (tmp_path / "timing_per_seed.csv").open(encoding="utf-8", newline="") as stream:
+        csv_rows = list(csv.DictReader(stream))
+    expected = {
+        "inference_latency_p50_ms": 4.0,
+        "inference_seconds": 0.020,
+        "inference_cached_batches": 2,
+        "inference_warmup_batches": 1,
+        "inference_measured_batches": 4,
+        "inference_measured_samples": 22,
+        "inference_batch_sizes": [3, 8, 3, 8],
+        "inference_scope": "synchronized forward after transfer, excluding warmup",
+    }
+    assert len(csv_rows) == len(saved["per_seed"]) == 4
+    for row, csv_row in zip(saved["per_seed"], csv_rows, strict=True):
+        assert int(csv_row["seed"]) == row["seed"]
+        assert csv_row["model_name"] == row["model_name"]
+        for field, value in expected.items():
+            if row["model_name"] == legacy.model_name:
+                assert row[field] is None and csv_row[field] == ""
+            else:
+                assert row[field] == value
+                assert csv_row[field] == (value if isinstance(value, str) else json.dumps(value))
+    assert saved["winners"] == {
+        "best_accuracy_model": legacy.model_name,
+        "best_train_speed_model": legacy.model_name,
+        "best_inference_speed_model": measured.model_name,
+        "best_balanced_model": measured.model_name,
+    }
+    assert all(f"{field}_mean" not in summary for summary in saved["summary"] for field in expected)
 
 
 def test_should_save_every_actual_trial_config_and_override_after_legacy_flags(
