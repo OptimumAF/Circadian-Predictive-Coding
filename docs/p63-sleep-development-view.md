@@ -100,3 +100,18 @@ time or memory.
 [ADR-0198](adr/ADR-0198-render-pinned-historical-results-with-optional-graphics.md)
 limits this view to historical presentation. It cannot establish causation,
 authorize another study or qualify the release.
+
+## Verified local export
+
+The [historical export](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/1026#issuecomment-8280183677)
+at `30651283` produced 156,153 bytes under
+`artifacts/output/pdf/p63-sleep-development-1026/` with Python 3.12.16 and
+ReportLab 4.4.10. The manifest SHA-256 is
+`9af045f5bb6787e44107c71c6e811840263583a76da3b230f0527f0e2aefdb83`.
+
+A separate check matched all six identities to the earlier byte receipt,
+recovered the training reference and both audits, and reconciled the full
+table with the publication at six decimals. PDF and SVG text retained the
+missing ratio, ratios above one, negative differences and descriptive SDs.
+The full-page PNG in `artifacts/runs/p63-development-presentation-1026/`
+showed no clipped rows or missing labels.
