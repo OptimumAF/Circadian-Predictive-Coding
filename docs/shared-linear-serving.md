@@ -9,12 +9,18 @@ The updated checkout exposes the ordinary mode explicitly:
 python -m scripts.recurring_ticket_workflow_example --method linear_fit --context-return --train-update minimum_change --replay coverage --replay-joint joint --shared-serving --output NEW.json
 ```
 
-The command performs training and needs a separately frozen local budget.
-Ordinary lifecycle software checks use scripted source fits and guard utilities;
-a full genuine serving qualification remains unexecuted. Existing development
-wheels predate this option. `current_only` is the explicit equal-row control;
-serving and joint replay remain opt-in. Conflicting private, reserved, contextual,
-adaptive or catalog modes refuse before data.
+This checkout command trains a learner and requires a separately frozen local
+budget. The [software review](reports/shared-linear-publication-20261031.md)
+covered 59 checks per platform, including a scripted serving lifecycle. The
+[later native attempt](reports/shared-linear-published-native-20261031.md)
+observed publication and rollback, then failed while writing the public report.
+That attempt is spent. The [output repair](reports/shared-linear-output-20261031.md)
+passed model-free checks. A successful end-to-end native command and independent
+final checks of the live owner and generation remain unverified.
+
+Use `--replay-joint current_only` for the equal-row control. Serving and joint
+replay are both opt-in. The command rejects conflicting private, reserved,
+contextual, adaptive or catalog modes before reading data.
 
 With an existing declared live actor, fixed `DecisionFeatureSpec` and request:
 
@@ -78,18 +84,22 @@ work remains separately observed or unknown. The plain published learner has no
 source-check closure. Legacy actor_unchanged compares final restored model/version;
 the nested generations record temporary publication. This is cooperative local
 serving, not an arbitrary-code sandbox or release guarantee. No saved report
-becomes live authority. The [one native qualification](reports/shared-linear-published-native-20261031.md)
-captured4/4ordinary and4/4stale published successes, fourrefused revoked commits,
-and rollback to the original failing model, but its public output FAILED/SPENT:
-the report duplicated the full paid serving record and exceeded512KiB. Missing
-whole-command/live post-check evidence remains unqualified; no automatic retry.
+becomes live authority.
+
+The [partial report from #365](reports/shared-linear-published-native-20261031.md)
+records four ordinary successes and four successes after one stale revision
+each. All four revoked commits were refused. All four tasks failed after
+rollback to the original model. A duplicate serving record pushed the JSON
+over 512 KiB. The CLI left only its reserved `{}` file. The observer never
+compared the CLI bytes with the captured report or verified the final live
+owner and generation.
 
 Complete reports now keep one full `shared_serving` record when it exactly
 matches trusted preserved work. Incomplete, corrupted, changed or close-failed
 reports retain detached `shared_serving_preserved_work` as before. The existing
 512KiB limit and overwrite protection remain. All distinct episodes, receipts,
 negative outcomes and costs are retained; only an exact redundant copy is omitted.
-The [software output repair](reports/shared-linear-output-20261031.md) uses
+The [#366 output repair](reports/shared-linear-output-20261031.md) uses
 model-free checks of the actual finally block, encoder and CLI. It does not
 retrospectively turn the failed native command into a pass. The software fixtures
 grant no new model or native allowance.

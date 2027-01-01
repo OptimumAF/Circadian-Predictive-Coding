@@ -44,12 +44,16 @@ observed both candidates acquiring A/B: joint retains all four tasks, while
 current-only finishes at three. This is one known development-template case,
 with an unchanged deployed actor, not CPC or generalization evidence.
 
-The explicit [shared serving mode](docs/shared-linear-serving.md) now connects
-ordinary TRAIN/replay to guarded publication, typed serving and exact rollback.
-59scoped checks/platform qualify its scripted lifecycle and tiny direct ports;
-genuine ordinary published-task behavior remains unmeasured. The earlier candidate
-comparison did not deploy its actor. Original budgets, consent and paid evidence
-remain binding; neither serving nor joint replay becomes a default.
+The opt-in [shared serving mode](docs/shared-linear-serving.md) connects
+ordinary TRAIN and replay to guarded publication, typed serving and rollback.
+The earlier candidate comparison kept the actor fixed. A
+[later native attempt](docs/reports/shared-linear-published-native-20261031.md)
+recorded four ordinary successes after publication and four failures after
+rollback. Its report exceeded the 512 KiB limit. The command failed before
+the observer could verify the final live owner and generation. The
+[output repair](docs/reports/shared-linear-output-20261031.md) passed model-free
+checks. The original attempt remains spent. Existing budgets, consent and paid
+work still apply.
 
 The explicit [owned LS serving option](docs/context-linear-serving.md) now uses
 the existing live actor, promotion guards and rollback. Full Windows/Linux CLI

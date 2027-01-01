@@ -131,8 +131,31 @@ generalization, matched computation, a CPC advantage or release readiness.
 Validation and observed outcomes belong to the
 [local evidence](../artifacts/runs/portable-affine-adaptation-20261024/RESULTS.md)
 and [issue #120](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/120).
-The existing inspector handles the normal saved workflow schema; this separate
-private-comparison report currently uses JSON rather than that viewer.
+
+## Inspect saved games from the checkout
+
+The [offline inspector](private-affine-inspector.md) accepts the original
+[F/A comparison](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/121) and the
+16-game all-old comparison (#392). From the current checkout root, replace
+the example paths with your existing JSON and a new HTML destination. This
+reads the recorded games and costs without training or starting MiniGrid.
+
+```powershell
+python -m scripts.build_key_door_inspector --source-artifact D:/reports/matched-all-old.json --output D:/reports/matched-all-old.html
+```
+
+For the original comparison, substitute `private-adaptation.json` and a fresh
+output name. Unplayed games keep their unknown outcomes. The
+[all-old export](reports/all-old-affine-inspector-20261031.md) passed scripted
+checks. Browser checks at desktop and narrow widths remain open. The viewer
+checks internal consistency but cannot authenticate a report's origin.
+
+The [#391 wheel](reports/all-old-affine-wheel-20261031.md) predates the
+all-old viewer extension. Its installed description worked. The smoke harness
+and two saved-log checks failed, leaving the full import history, resource
+usage and source-to-installed byte comparisons unverified.
+
+## Original eight-game installed attempt
 
 The 49 distinct focused checks per platform and scoped static checks pass.
 Observed diagnostics: both private models learn F; joint rehearsal retains all
@@ -151,8 +174,8 @@ it does not measure native execution time or qualify the missing games.
 
 A later software-only accounting change passes callback-equivalence and cap
 refusal checks on both platforms. It preserves the original native failure and
-does not qualify the missing games. The next usability task is
-[private-comparison support in the existing inspector](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/121).
+does not qualify the missing games. The inspector preserves the interrupted
+phase and the original costs.
 
 Extend schedules through the existing stream and role-separated probe ports.
 Freeze a new small protocol before changing tasks, seeds, doses or metrics.
