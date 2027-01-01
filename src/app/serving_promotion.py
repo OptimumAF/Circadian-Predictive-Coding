@@ -237,6 +237,9 @@ class PromotableActor(StableActor[Features, Targets, Prediction, State]):
             updated = _Bundle(
                 bundle.learner, bundle.version, bundle.configuration, cache, bundle.metadata, now
             )
+            # Response and cache copies can cross the original retention deadline.
+            if lifecycle is not None:
+                lifecycle._require_access()
             self._slot = _Slot(updated, slot.generation, slot.previous)
             return result
 
