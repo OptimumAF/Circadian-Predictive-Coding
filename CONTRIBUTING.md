@@ -56,13 +56,14 @@ For changed Python files, also run `python -m ruff format --check` followed by
 their actual paths. Keep existing global formatting debt separate from the patch;
 do not claim a whole-repository format pass from a changed-file check.
 
-[The current workflow](.github/workflows/ci.yml) declares general Linux checks on
-Python 3.11/3.12/3.14, a CPU Torch job and a Windows-native job. Each Linux
-shard starts a fresh pytest process per module so unrelated imports cannot
+[The CI workflow](.github/workflows/ci.yml) runs on manual dispatch. It includes
+general Linux checks on Python 3.11/3.12/3.14, a CPU Torch job and a Windows-native
+job. Each Linux shard starts a fresh pytest process per module so unrelated imports cannot
 inflate absolute RSS measurements. Keep Torch-dependent tests collectable
 without Torch by guarding imports before loading adapters. Include them in
-the CPU job, which requires 23 modules across three nonempty JUnit reports
-with zero skips.
+the CPU job. Its coverage check requires 30 modules across nine nonempty JUnit
+reports with zero skips. The six recurrent modules each run in a fresh process
+and produce their own report.
 
 Native boundary changes require both mypy
 platform targets (`--platform win32` and `--platform linux`) and the appropriate

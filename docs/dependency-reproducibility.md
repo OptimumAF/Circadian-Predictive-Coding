@@ -14,9 +14,11 @@ source-pin bypass, deadline increase or scientific admission is inferred. See
 The dated snapshot and installation observations below retain their original
 source/environment/test scope. The eight-suite CPU workflow described in P9.3b1
 was the workflow at that validation. [Current CI](../.github/workflows/ci.yml)
-requires 23 CPU test modules across three JUnit reports with zero skips. These
-include the 15 earlier modules, six reference and learner modules, stream
-continuation, and a ticket suite with its own process memory budget.
+runs on manual dispatch. The CPU Torch coverage check requires 30 modules
+across nine nonempty JUnit reports with zero skips. Three reports cover the
+15 original modules, eight reference and learner modules, and one ticket suite
+with its own process memory budget. Each of the six recurrent policy and
+acquisition modules produces a separate report.
 CI also runs general Linux checks on
 Python 3.11/3.12/3.14 and Windows-native platform checks. The earlier 147-case
 install receipt covers only its original eight suites. [Contribution guidance](../CONTRIBUTING.md)
