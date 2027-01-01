@@ -112,8 +112,27 @@ def test_should_complete_only_ordinary_endpoint_with_seven_snapshots(monkeypatch
     def snapshot(*args):
         nonlocal snapshots
         snapshots += 1
-        assert snapshots <= 7
+        assert snapshots <= 6
         return native_snapshot(*args)
+
+    # The seventh observation validates the live SGD source without copying it.
+    # Count it only inside the commit guard, never in a full-owner check.
+    native_guard = NumpyContinuousBCLearner._require_head_source
+    native_fields = bp._snapshot_fields
+    guards: list[int] = []
+
+    def guard(child, witness, state, policy):
+        assert state is child._state and state is not witness
+
+        def fields(value, expected, *, copy_arrays):
+            assert value is state and copy_arrays is False
+            assert not guards and snapshots == 4
+            guards.append(snapshots)
+            return native_fields(value, expected, copy_arrays=copy_arrays)
+
+        with monkeypatch.context() as local:
+            local.setattr(bp, "_snapshot_fields", fields)
+            native_guard(child, witness, state, policy)
 
     def train(child, features, targets):
         assert not calls and child is not learner
@@ -143,12 +162,13 @@ def test_should_complete_only_ordinary_endpoint_with_seven_snapshots(monkeypatch
         return native_predict(child, features)
 
     monkeypatch.setattr(bp, "_snapshot", snapshot)
+    monkeypatch.setattr(NumpyContinuousBCLearner, "_require_head_source", guard)
     monkeypatch.setattr(NumpyContinuousBCLearner, "train_batch", train)
     monkeypatch.setattr(NumpyContinuousBCLearner, "predict", predict)
     report = readouts.run_push17_private_continuation(learner, roster, ordinary_only=True)
 
     assert report["complete"] and report["source_exact"]
-    assert calls == ["train", "score"] and snapshots == 7
+    assert calls == ["train", "score"] and snapshots == 6 and guards == [4]
     assert tuple(report["scores"]) == tuple(report["arms"]) == ("ordinary_b22",)
     assert report["arms"]["ordinary_b22"]["returned_rows"] == 7
     assert report["prediction_rows_returned"] == 22
