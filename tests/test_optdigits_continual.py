@@ -2,12 +2,14 @@
 
 import json
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
 
 from scripted_process_memory import scripted_rss_sampler
 from scripts import run_optdigits_continual as demo
+from src.app.coupled_attribution import ScoreCalls, WakeCalls
 from src.core.learner_ports import TrainingDiagnostic
 from src.infra import optdigits_stream as source
 
@@ -159,12 +161,17 @@ def _literal_command(monkeypatch, tmp_path, fault):
                 actor=actor,
             )
 
-        def run_until(self, updates):
-            super().run_until(updates)
-            stages.append(updates)
+        def run_until(self, completed_updates: int, *, wake_calls: WakeCalls | None = None) -> None:
+            super().run_until(completed_updates, wake_calls=wake_calls)
+            stages.append(completed_updates)
 
-        def finish(self, *, score_progress=None):
-            report = super().finish(score_progress=score_progress)
+        def finish(
+            self,
+            *,
+            score_progress: dict[str, Any] | None = None,
+            score_calls: ScoreCalls | None = None,
+        ) -> dict[str, Any]:
+            report = super().finish(score_progress=score_progress, score_calls=score_calls)
             if fault == "bad_receipt":
                 report["applied_updates"][4]["arrived_at"] -= 1
             stages.append("finished")

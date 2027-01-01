@@ -10,12 +10,13 @@ Explicit BP binary-gripper mode keeps endpoint labels and mixed-loss receipts;
 raw student commands and the soft serving controller remain unchanged.
 """
 
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import asdict, dataclass
 import math
 import json
 from time import monotonic
-from typing import Any, cast
+from typing import Any, TypedDict, cast
 
 import numpy as np
 
@@ -87,6 +88,10 @@ from src.core.pick_cube_action_history_corrections import (
 )
 
 CORRECTION_UPDATES = 8
+
+
+class _ReplayOptions(TypedDict, total=False):
+    native_return_observer: Callable[[], None]
 
 
 @dataclass(frozen=True)
@@ -765,7 +770,7 @@ def run_continuous_correction_update(
 
     if replay:
         assert replay_plan is not None
-        helper_options = (
+        helper_options: _ReplayOptions = (
             {"native_return_observer": observe_replay_native_return} if pc or head else {}
         )
         rehearsal = ContinuousStreamRehearsal(

@@ -867,7 +867,7 @@ def _read_probe_plan(args, warm, new):
 
 
 def main() -> None:
-    scenarios = {
+    scenarios: dict[str, Callable[[int], dict[str, object]]] = {
         "stream": run_demo,
         "promotion-rejection": run_rejection_demo,
         "promotion-rejection-soak": run_rejection_soak,

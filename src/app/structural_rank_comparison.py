@@ -32,6 +32,9 @@ from src.app.structural_rank_trial import (
 from src.core.assessment_roles import AssessmentBatch
 from src.infra.difficulty_streams import DifficultyPhaseSource
 
+# Keep the original public role type while the shared provider owns the split.
+PhaseDecisionRoles = difficulty.PhaseDecisionRoles
+
 
 @dataclass
 class UnscoredRankStudy:
