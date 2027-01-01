@@ -26,6 +26,7 @@ from src.app.toy_experiment_config import (
     resolve_toy_overrides,
 )
 from src.app.toy_execution_budget import ToyExecutionBudget
+from src.app.toy_component_profile import ToyComponentProfile
 from src.adapters.toy_budget_cli import run_budgeted_toy_cli, validate_budget_paths
 from src.config.settings import load_settings_from_env
 from src.core.circadian_predictive_coding import CircadianConfig
@@ -44,6 +45,11 @@ def build_argument_parser(preset: ToyExperimentPreset | None = None) -> argparse
         description="Compare backprop, predictive coding, and circadian predictive coding."
     )
     parser.add_argument("--preset", choices=[TOY_PRESET_ID], default=TOY_PRESET_ID)
+    parser.add_argument(
+        "--profile-components",
+        action="store_true",
+        help="Emit NumPy baseline experiment and circadian wake/sleep intervals as JSON on stderr.",
+    )
     parser.add_argument(
         "--mode",
         choices=["baseline", "indepth"],
@@ -312,6 +318,12 @@ def main() -> None:
         )
     )
     budget = None
+    if arguments.profile_components and (
+        arguments.mode != "baseline"
+        or arguments.protocol_id != TOY_VALIDATION_PROTOCOL
+        or budget_requested
+    ):
+        parser.error("--profile-components requires the ordinary unbudgeted validation baseline")
     if budget_requested:
         if arguments.mode != "baseline":
             parser.error("toy execution budget is supported only for --mode baseline")
@@ -419,7 +431,12 @@ def main() -> None:
         parser.error(str(exc))
     if arguments.mode == "baseline":
         if budget is None:
-            result = run_experiment(config=config)
+            if arguments.profile_components:
+                profile = ToyComponentProfile()
+                result = run_experiment(config=config, component_profile=profile)
+                print(json.dumps(profile.snapshot(), allow_nan=False), file=sys.stderr)
+            else:
+                result = run_experiment(config=config)
             if json_path is not None:
                 write_toy_result_json(result, json_path, resolved_record)
             if config_path is not None:

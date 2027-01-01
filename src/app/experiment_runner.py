@@ -14,6 +14,7 @@ from src.app.circadian_checkpoint import (
     restore_circadian_checkpoint,
 )
 from src.app.sleep_schedule import decide_sleep_attempt
+from src.app.toy_component_profile import ProfiledCircadianCalls, ToyComponentProfile
 from src.app.numpy_sleep_decisions import describe_unguarded_numpy_sleep_decision
 from src.app.toy_checkpoint import (
     ToyCheckpointStore,
@@ -139,6 +140,7 @@ def run_experiment(
     execution_clock: Callable[[], float] | None = None,
     execution_progress: ToyExecutionProgress | None = None,
     execution_rss_sampler: ProcessRssSampler | None = None,
+    component_profile: ToyComponentProfile | None = None,
 ) -> ExperimentResult:
     """Train all three models on the same data and return comparable reports."""
     if (
@@ -150,6 +152,14 @@ def run_experiment(
         raise ValueError("model_order must be a permutation of the three toy models")
     if resume_from_checkpoint and checkpoint_store is None:
         raise ValueError("resume_from_checkpoint requires a checkpoint store")
+    if component_profile is not None and (
+        type(component_profile) is not ToyComponentProfile
+        or config.protocol_id != TOY_VALIDATION_PROTOCOL
+        or execution_budget is not None
+        or checkpoint_store is not None
+        or adaptation_policy is not None
+    ):
+        raise ValueError("component profiling requires an ordinary validation baseline")
     if execution_budget is None:
         if any(
             value is not None
@@ -191,6 +201,9 @@ def run_experiment(
             budget_session.record_memory_snapshot()
         budget_session.complete_memory()
         return result
+    if component_profile is not None:
+        with component_profile.experiment():
+            return _run_experiment_body(config, policy, None, False, None, component_profile)
     return _run_experiment_body(
         config, policy, checkpoint_store, resume_from_checkpoint, budget_session
     )
@@ -202,6 +215,7 @@ def _run_experiment_body(
     checkpoint_store: ToyCheckpointStore | None,
     resume_from_checkpoint: bool,
     budget_session: ToyBudgetSession | None,
+    component_profile: ToyComponentProfile | None = None,
 ) -> ExperimentResult:
     """Construct data/models and score only after checked training completes."""
     dataset = generate_two_cluster_dataset(
@@ -226,7 +240,15 @@ def _run_experiment_body(
         raise ValueError(f"Unknown toy benchmark protocol: {config.protocol_id}")
 
     # Why this: leave the historical unbudgeted training call boundary exact.
-    if checkpoint_store is None:
+    if component_profile is not None:
+        trained = _train_toy_models(
+            config=config,
+            policy=policy,
+            train_data=train_data,
+            validation_data=validation_data,
+            component_profile=component_profile,
+        )
+    elif checkpoint_store is None:
         if budget_session is None:
             trained = _train_toy_models(
                 config=config,
@@ -319,6 +341,7 @@ def _train_toy_models(
     checkpoint_store: ToyCheckpointStore | None = None,
     resume_from_checkpoint: bool = False,
     budget_session: ToyBudgetSession | None = None,
+    component_profile: ToyComponentProfile | None = None,
 ) -> _ToyTrainingOutcome:
     """Train and inspect models with no reference to the final test role."""
     resolved_hidden_dims = list(config.hidden_dims) if config.hidden_dims is not None else None
@@ -340,6 +363,14 @@ def _train_toy_models(
         seed=config.random_seed + 2,
         circadian_config=config.circadian_config,
         hidden_dims=resolved_hidden_dims,
+    )
+
+    # Only wrap the two calls. All scheduling, scoring and policy decisions
+    # continue to use the original model, including its exact native type.
+    circadian_calls = (
+        ProfiledCircadianCalls(component_profile, circadian_model)
+        if component_profile is not None
+        else circadian_model
     )
 
     backprop_losses: list[float] = []
@@ -433,7 +464,7 @@ def _train_toy_models(
                 )
                 predictive_coding_energies.append(predictive_coding_step.energy)
             else:
-                circadian_step = circadian_model.train_epoch(
+                circadian_step = circadian_calls.train_epoch(
                     input_batch=train_data.input,
                     target_batch=train_data.target,
                     learning_rate=config.circadian_learning_rate,
@@ -519,7 +550,7 @@ def _train_toy_models(
                 )
                 sleep_progress = SleepEpochProgress(epoch_index, config.epoch_count)
                 if remaining_replay is None and width_limit is None:
-                    sleep_result = circadian_model.sleep_event(
+                    sleep_result = circadian_calls.sleep_event(
                         adaptation_policy=sleep_policy,
                         force_sleep=decision.force_sleep,
                         epoch_progress=sleep_progress,
