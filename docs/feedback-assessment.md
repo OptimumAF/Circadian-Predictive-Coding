@@ -1,5 +1,15 @@
 # Check a candidate every eight committed packets
+A wrapper can flip a refusal to `True` at packet 512. There is no next guard
+to detect the change. The check compares each `report.decision.accepted` with
+the corresponding `cycle.guards.verdicts` entry and the final verdict with
+`cycle.guards.recommendation`. The flipped verdict raises even with all
+512 receipts and 64 reports present. Preserve charges and never retry.
 
+Use the original objects and trusted immutable evidence in one process.
+The check reads live gate and budget accounting. It accepts no imported
+reports, makes no predictions and never serializes model state. The caller
+remains responsible for snapshot provenance and honest clocks. Agreement
+cannot authenticate the observations or establish model quality.
 Use [FeedbackAssessment](../scripts/feedback_assessment.py) as the guard of
 one [512-packet cycle](guarded-feedback-cycle.md). It keeps the evidence
 for each decision, even when a later clock check stops the writer.
@@ -74,12 +84,45 @@ serving changes.
   callback. A late callback can leave a complete report and a boolean
   without a new `checked_ns` stamp.
 
-On normal completion require 64 reports, 64 checked times and 256 attempted
-and returned predictions. Compare every `report.decision.accepted` with the corresponding
-`cycle.guards.verdicts` entry, including the last. A wrapper can substitute
-a boolean even at packet 512. Require `cycle.guards.recommendation` to match
-the final checked verdict. Treat any mismatch as a wiring failure. An exception
-ends the sequence. Never retry or reenter.
+## Check completion after a normal return
+
+Keep the exact tuple from `cycle.run` above. While the same writer still
+owns the gate and budget, call the opt-in check on its original assessment.
+
+```python
+recommended = assessment.require_completion(cycle, receipts)
+```
+
+- **`True`** means the records agree and packet 512 recommends the candidate.
+- **`False`** means the records agree and packet 512 refused. Read
+  `assessment.reports[-1].decision.reasons` for the measured limits.
+- **An exception** prevents credit. Preserve `cycle.work`, `cycle.guards`
+  and the assessment counters and reports. A mismatch raises `ValueError`.
+  An active or failed assessment can raise `RuntimeError`.
+
+A different writer or an equal tuple rebuilt from a list fails. Reentry
+invalidates the original return even if a callback catches the nested error.
+Check only after a successful return, never from a guard.
+
+The [completion check](../scripts/feedback_completion.py) reconciles all
+512 updates, their charges, 256 attempted and returned predictions and
+64 checked guards. Each stamp must fall at or after the matching poll return,
+before the deadline and no later than the next observation wake if present.
+The [report check](../scripts/feedback_report_check.py) verifies each revision,
+actor digest, ordered training keys, logical assessment tick, guard identities
+and policy. It recomputes the decision from the recorded evidence.
+
+A wrapper can flip a refusal to `True` at packet 512. There is no next guard
+to detect the change. The check compares each `report.decision.accepted` with
+the corresponding `cycle.guards.verdicts` entry and the final verdict with
+`cycle.guards.recommendation`. The flipped verdict raises even with all
+512 receipts and 64 reports present. Keep all charges and never retry.
+
+Use the original objects and trusted immutable evidence in one process.
+The check reads live gate and budget accounting. It accepts no imported
+reports, makes no predictions and never serializes model state. The caller
+remains responsible for snapshot provenance and honest clocks. Agreement
+cannot authenticate the observations or establish model quality.
 
 This check issues no ticket and performs no publication. The
 [recorded attempt](long-feedback-measurement.md) stays spent.
