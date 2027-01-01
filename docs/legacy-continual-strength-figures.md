@@ -1,5 +1,7 @@
 # Historical continual-strength saved figures
 
+[Compare both historical profiles side by side](legacy-continual-profile-report.md)
+
 
 ## P9.5b20 — original continual-strength text and saved presentation (2026-10-06)
 

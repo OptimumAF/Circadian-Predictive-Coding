@@ -1,5 +1,7 @@
 # Historical continual-hardest saved figures
 
+[Compare both historical profiles side by side](legacy-continual-profile-report.md)
+
 
 ## P9.5b21 — original continual-hardest text and saved presentation (2026-10-06)
 
