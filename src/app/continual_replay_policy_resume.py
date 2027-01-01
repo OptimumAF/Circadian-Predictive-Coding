@@ -24,7 +24,7 @@ from src.app.continual_replay_policy_checkpoint import (
 )
 from src.core.circadian_predictive_coding import replay_sample_id
 from src.core.replay_retention import ReplayExposureSnapshot, ReplayRetentionPolicy
-from src.infra.datasets import LabeledData
+from src.core.training_roles import TrainingBatch
 
 
 class _ActivePolicyStore:
@@ -67,7 +67,7 @@ class _ActivePolicyStore:
         )
 
 
-def _observed_counts(role: LabeledData, epochs: int) -> Counter[str]:
+def _observed_counts(role: TrainingBatch, epochs: int) -> Counter[str]:
     counts: Counter[str] = Counter()
     if epochs == 0:
         return counts

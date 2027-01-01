@@ -366,7 +366,11 @@ choose a policy or read files (ADR-0103). The separate
 `continual_replay_policy_checkpoint.py` defines the format-9 completed-trial
 prefix and active A/B cursor; `continual_replay_policy_resume.py` validates
 both against arrived roles, exact duplicate counts, replay updates, and
-policy model state before training remaining work. Neither module opens
+policy model state before training remaining work. Both active and completed
+cursors pass existing train batches through the
+[training contract](../../src/core/training_roles.py). The row counter
+reads inputs and targets only for observed wake work. With zero observed
+epochs it reads neither array. Neither module opens
 final tests (ADRs 0104–0105).
 
 `continual_matched_replay_schedule.py` validates a new v9 planning

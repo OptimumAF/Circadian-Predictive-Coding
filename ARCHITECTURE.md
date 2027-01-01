@@ -5250,17 +5250,19 @@ modules. All ran at module scope. Of these, 26 supplied only annotations
 continual role, five dataset, two difficulty streams, one trigger stream,
 one vision dataset). Counts include guarded and type-only statements.
 
-The [v12 training boundary](docs/modules/app.md) removes two annotation
-imports. The remaining 42 statements in 33 modules include 24 used only in
-annotations. The core has no direct import of app, infra, adapters or config.
-These static counts describe direct Python imports. They cannot establish
-dynamic or native isolation across the project.
+The [v12 training boundary and v8 replay resume](docs/modules/app.md) remove
+two role and batch imports from v12 and one batch import from v8. The remaining
+41 direct statements in 32 app modules include 23 used only in annotations
+(20 phase roles and three scoring datasets). The core has no direct import of
+app, infra, adapters or config. These static counts describe direct Python
+imports. They cannot establish dynamic or native isolation across the project.
 
-The existing comparison caller passes its concrete roles directly through
-the read-only [training contract](src/core/training_roles.py). Keeping the
-original classes in infrastructure preserves their identities and stored
-payloads. The comparison still constructs and releases roles. P9.4g remains
-open for that dependency and the other app callers.
+The [training contract](src/core/training_roles.py) accepts the original
+roles and batches by reference. The comparison caller still builds and releases
+roles. The v8 resume code still reaches infrastructure through the existing
+phase builders. Keeping concrete classes in place preserves role identities
+and stored payloads. P9.4g remains open for those dependencies, scoring
+contracts and other app callers.
 
 ## Core Domain Components
 
