@@ -112,3 +112,17 @@ branches and verify `scope.input_identities` separately from the two file
 pins. The inventory preserves the original P6.10b pending labels. The
 [later acceptance audit](p610-original-acceptance-audit.md) records the
 subsequent outcome and cost work.
+
+## Verified export
+
+The January 1, 2027 readback at `239fe29d` matched the six projected
+branches, all 60 family and seed contexts, the four process records and
+1,200 table entries in each format. The seven files total 11,090,751 bytes.
+The reader checked all four PDF pages against their SVG and JSON data.
+
+- `resources.pdf` SHA-256 `4fa7185c0f0cc0fd77fc85940e8eff3134304112c04fa6b8313264d561aa6f40`
+- `manifest.json` SHA-256 `dc2edc7b246ff1937fb5fc080f0c3a91757e08bb12feae84ba9bc74edd962853`
+
+The rasterizer reported missing Symbol and ArialUnicode display fonts.
+All four previews showed the expected labels and figures. Use the original
+PDF or SVG at higher zoom to read individual values.
