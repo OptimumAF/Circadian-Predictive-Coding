@@ -1,0 +1,93 @@
+# Read the four historical P6.7 process receipts
+
+Start with the [training record](p67-confirmation-training-results.md#local-artifacts)
+for the two sealed runs. Use the [scored record](p67-confirmation-scored-results.md#complete-local-artifacts-and-provenance)
+to see when final access occurred. Each process had a distinct request and
+audit. The results match within each stage. Keep all four costs separate.
+Gating and replay share ten seeds, so 60 family/seed rows represent 50
+distinct sources. A repeat adds no independent seeds.
+
+## Export the receipts
+
+For a separately authorized export from the checkout root, point `$runs` at
+the physical directory containing these folders and their `-repeat` siblings.
+Each holds a request, result and audit. Use an absent directory `$new`
+under an existing parent outside the runs tree. Choose stable, disjoint
+absolute local paths on Windows drive D:. Avoid links, junctions and `..`.
+
+- `p67-confirmation-train`
+- `p67-confirmation-scored`
+
+```powershell
+python -B -m scripts.export_p67_receipts --runs-dir "$runs" --output-dir "$new"
+```
+
+The exporter checks all twelve files twice against the historical
+[publication register](published-experiment-register.md). Each pass
+covers 274,042,179 bytes in chunks of at most 64 KiB. All twelve pins must
+match before it decodes the eight requests and audits. It hashes each
+result as bytes only. It checks each audit's request and result identities
+and each scored request's references to **both** training bundles.
+
+Check for exit zero and a complete `manifest.json` written last after the
+second pass. The manifest fits in 16 KiB. Verify `schema` against
+`p67-receipts-v1`, read `python` and compare `bytes` and `sha256` in `inputs`
+and `outputs` to each named file. Check `receipts.json` (128 KiB maximum)
+and `receipts.md` (16 KiB maximum). Ordinary refusals exit 2. Preserve
+partial outputs and use a fresh destination for any later authorized export.
+
+In `receipts.json`, match `schema_id` to the manifest schema. Use `stage`
+and `attempt` to select one entry in `rows`. Match its `request_sha256`,
+`result_sha256` and `audit_sha256` to that directory's manifest entries.
+The separate scoring repetition validation record falls outside these
+twelve files.
+
+For example, compare `train` / `original` with `train` / `repeat`. Expect a
+shared result digest and separate request and audit digests. Match the
+work counters before comparing elapsed times. For a scored row, follow
+the [historical reference check](p67-confirmation-scoring-readback.md) to
+understand which training declarations the scoring parent used.
+
+## Identify the release boundary
+
+**Training** used the inner guard. Outer selection and independent final
+release stayed off. **Scoring** kept outer selection off. Each scored
+process first checked both training bundles, trained again and checked
+the held states across all 560 cells before releasing final views.
+The reference check itself had no release authority.
+
+In each scored process, 120 releases supplied 120 input and 120 target reads.
+The 1,680 prediction calls covered A after A, A after B and B after B,
+with 67,200 example visits. In training rows, `final_observation: null` means
+the final phase was outside that process. [B after A](matrix-reading.md)
+remains unmeasured even in scoring. A zero initial A score explains
+the [two undefined ratios](intervals-view.md). Both scored workers reported
+zero numerical prediction errors.
+
+The historical [observer](p67-confirmation-final-observation.md) follows
+calls on the supplied inventory. It records `source_provenance_verified`
+as false. Matching saved source declarations and file hashes cannot
+establish actual isolation or authorize new role access. The exporter
+checks saved source-map identities. It neither audits the current runtime
+nor invokes the original scientific readers.
+
+## Count the work once per process
+
+Each worker recorded 15,210 executed updates under a 16,000-update cap.
+Compare `observed_updates` with `work`. Keep 13,440 wake, 1,724 applied
+replay and 46 rejected replay updates in the executed total.
+The 770 guard attempts include 1,540 evaluations on 28,320 example visits.
+The model clock can roll back while the optimizer counter keeps the charge.
+The 46,080 array bytes count retained rows before copies. Compare those
+with the [resource inventory](resources-reading.md) separately from RSS.
+
+The child limit was 600 seconds. Worker time sits inside parent time. The
+scored parent clock starts at request publication after the initial reference
+check. Subtracting the training duration from the scored duration cannot
+isolate evaluation time. The 512 MiB limit applied to observed absolute
+worker RSS. Sampling every 5 ms and at boundaries included held copies,
+validation and result serialization. It could miss
+brief peaks. Output framing and parent publication fall outside that sample.
+Per-arm runtime, peak memory and FLOPs remain unknown.
+
+## Verified process receipts
