@@ -79,6 +79,7 @@ def test_should_forward_cli_and_keep_exclusive_output(diagnostics, tmp_path, mon
     assert len(seen) == 1
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_use_current_arrived_batch_with_original_budget_and_diagnostics(monkeypatch):
     holder = {}
     original_stream = entry.AttributionStream
@@ -173,6 +174,7 @@ def make_pair():
     return report, journal, balanced, ordinary, x, y
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_preserve_default_and_all_one_continuation_in_factory():
     report, journal, balanced, ordinary, x, y = make_pair()
     for _ in range(2):
@@ -186,6 +188,7 @@ def test_should_preserve_default_and_all_one_continuation_in_factory():
 
 
 @pytest.mark.parametrize("fault", ["value", "row", "list"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_changed_or_replaced_paid_prefix_before_next_update(fault):
     report, journal, learner, _, x, y = make_pair()
     learner.train_batch(x, y)
@@ -205,9 +208,8 @@ def test_should_refuse_changed_or_replaced_paid_prefix_before_next_update(fault)
     assert not report["complete"]
 
 
-def test_should_keep_lost_return_and_unpublished_optimizer_work(monkeypatch):
+def test_should_keep_lost_return_and_unpublished_optimizer_work(torch, monkeypatch):
     report, journal, learner, _, x, y = make_pair()
-    torch = native.require_torch()
     before = learner.snapshot_state()
     original = torch.optim.SGD.step
 
@@ -227,6 +229,7 @@ def test_should_keep_lost_return_and_unpublished_optimizer_work(monkeypatch):
 
 
 @pytest.mark.parametrize("role", ["final_test", "probe_train"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_other_roles_before_weighted_update(role, monkeypatch):
     original = entry.prepare_training
 
@@ -242,6 +245,7 @@ def test_should_refuse_other_roles_before_weighted_update(role, monkeypatch):
 
 
 @pytest.mark.parametrize("effect", ["rate", "gate", "composite"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_controller_effect_before_model_update(effect):
     _, _, learner, _, x, y = make_pair()
     with pytest.raises(ValueError, match="no .*controller"):

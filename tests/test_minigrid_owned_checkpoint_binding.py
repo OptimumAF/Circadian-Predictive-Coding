@@ -21,8 +21,7 @@ from test_torch_feature_learner import assert_tree, tensors
 
 
 @pytest.fixture(autouse=True)
-def single_thread():
-    torch = require_torch()
+def single_thread(torch):
     torch.set_num_threads(1)
     if torch.get_num_interop_threads() != 1:
         torch.set_num_interop_threads(1)

@@ -478,15 +478,14 @@ def test_should_refuse_equal_native_string_substitution_that_can_change_alias_ev
 
 
 def test_should_keep_bound_bp_runtime_functional_when_pickle_is_unavailable_after_admission(
+    torch,
     monkeypatch,
 ):
     from src.adapters import torch_train_weighted_learner as adapter
     from src.core.demonstration_episode import episode_arrays
     from test_weighted_feature_stream_adapter import learner, schedule as bound_schedule
     from test_torch_feature_learner import assert_tree
-    from src.shared.torch_runtime import require_torch
 
-    torch = require_torch()
     source = learner()
     initial = source.snapshot_state()
     monkeypatch.setattr(
@@ -510,11 +509,10 @@ def test_should_keep_bound_bp_runtime_functional_when_pickle_is_unavailable_afte
 
 
 @pytest.mark.parametrize("fault", ["different_context", "equal_string"])
-def test_should_refuse_a_semantically_valid_but_different_fork_copy(monkeypatch, fault):
+def test_should_refuse_a_semantically_valid_but_different_fork_copy(torch, monkeypatch, fault):
     from src.adapters import torch_train_weighted_learner as adapter
     from test_weighted_feature_stream_adapter import learner
     from test_torch_feature_learner import assert_tree
-    from src.shared.torch_runtime import require_torch
 
     source = learner()
     saved = source.snapshot_state()
@@ -531,16 +529,14 @@ def test_should_refuse_a_semantically_valid_but_different_fork_copy(monkeypatch,
     monkeypatch.setattr(adapter, "copy_episode", changed_copy)
     with pytest.raises(ValueError, match="copied demonstration"):
         source.fork()
-    assert_tree(require_torch(), source.snapshot_state(), saved)
+    assert_tree(torch, source.snapshot_state(), saved)
 
 
 @pytest.mark.parametrize("fault", ["own", "seal", "payload", "witness", "seal_witness"])
-def test_should_refuse_bound_schedule_evidence_changes_and_preserve_the_native_donor(fault):
+def test_should_refuse_bound_schedule_evidence_changes_and_preserve_the_native_donor(torch, fault):
     from test_weighted_feature_stream_adapter import learner
     from test_torch_feature_learner import assert_tree
-    from src.shared.torch_runtime import require_torch
 
-    torch = require_torch()
     source = learner()
     donor = source._learner
     saved = donor.snapshot_state()

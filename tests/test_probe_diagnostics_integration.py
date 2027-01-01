@@ -2,12 +2,14 @@
 
 from copy import deepcopy
 from dataclasses import asdict
+from importlib.util import find_spec
 import json
 import pickle
 from time import perf_counter
 from typing import Any
 
 import numpy as np
+import pytest
 
 from src.adapters import torch_recurrent_learner as native
 from src.adapters.key_door_pilot import _collect
@@ -48,6 +50,9 @@ def _counters(monkeypatch):
     return caps, counts, charge, measured
 
 
+@pytest.mark.skipif(
+    find_spec("torch") is None, reason="requires the optional native PyTorch dependency"
+)
 def test_should_add_native_probe_reports_with_identical_scores_updates_and_frozen_source(
     tmp_path, monkeypatch
 ):

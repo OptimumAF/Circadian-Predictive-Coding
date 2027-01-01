@@ -238,8 +238,7 @@ def test_port_unchanged_delegates_public_observer_and_gate_effects_are_counted(s
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_native_unchanged_is_complete_default_equivalence_and_preserves_rng(method):
-    torch = port.require_torch()
+def test_native_unchanged_is_complete_default_equivalence_and_preserves_rng(torch, method):
     x, y = batch()
     source = port.TorchFeatureLearner(policy(method))
     normal = source.fork()
@@ -253,8 +252,9 @@ def test_native_unchanged_is_complete_default_equivalence_and_preserves_rng(meth
     )
 
 
-def test_native_active_matches_default_full_chemistry_and_neutral_matches_unit_plasticity_reference():
-    torch = port.require_torch()
+def test_native_active_matches_default_full_chemistry_and_neutral_matches_unit_plasticity_reference(
+    torch,
+):
     x, y = batch()
     source = port.TorchFeatureLearner(policy("gated_cpc"))
     normal = source.fork()
@@ -286,8 +286,7 @@ def test_native_active_matches_default_full_chemistry_and_neutral_matches_unit_p
     assert_tree(torch, neutral.snapshot_state(), copy.snapshot_state())
 
 
-def test_neutral_cpc_neutral_gate_retains_original_pc_reference():
-    torch = port.require_torch()
+def test_neutral_cpc_neutral_gate_retains_original_pc_reference(torch):
     x, y = batch()
     neutral = port.TorchFeatureLearner(policy("neutral_cpc"))
     pc = port.TorchFeatureLearner(policy("pc"))
@@ -299,8 +298,7 @@ def test_neutral_cpc_neutral_gate_retains_original_pc_reference():
         )
 
 
-def test_failed_native_gate_discards_staged_weights_chemistry_and_all_clocks(monkeypatch):
-    torch = port.require_torch()
+def test_failed_native_gate_discards_staged_weights_chemistry_and_all_clocks(torch, monkeypatch):
     x, y = batch()
     learner = port.TorchFeatureLearner(policy("gated_cpc"))
     saved = deepcopy(learner.snapshot_state())
@@ -316,6 +314,7 @@ def test_failed_native_gate_discards_staged_weights_chemistry_and_all_clocks(mon
     assert_tree(torch, learner.snapshot_state(), saved)
 
 
+@pytest.mark.usefixtures("torch")
 def test_existing_counted_native_forks_charge_gate_once_and_unchanged_once():
     from scripts.ticket_workflow_native import counted_learner
 

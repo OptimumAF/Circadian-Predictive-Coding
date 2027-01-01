@@ -326,6 +326,7 @@ def test_should_refuse_a_boundary_that_drops_repeats_or_suppresses_its_native_re
         assert suppressed
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_compose_both_wide_observer_parent_forms_around_the_native_read(monkeypatch):
     calls = []
     reads = []

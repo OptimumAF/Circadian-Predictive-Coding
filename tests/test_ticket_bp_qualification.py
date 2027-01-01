@@ -11,7 +11,7 @@ from src.adapters.torch_feature_learner import TorchFeatureLearner
 
 
 @pytest.fixture(scope="module")
-def completed():
+def completed(torch):
     original = study.AttributionStream
     holder: dict[str, Any] = {}
 
@@ -84,6 +84,7 @@ def test_should_keep_fixed_readouts_and_honest_teacher_task_work(completed):
     assert json.loads(study._encode_report(r))["complete"]
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_preserve_paid_lost_second_update_and_cli_prefix(tmp_path, monkeypatch):
     original = TorchFeatureLearner.train_batch
     calls = 0
@@ -108,6 +109,7 @@ def test_should_preserve_paid_lost_second_update_and_cli_prefix(tmp_path, monkey
     assert len(r["episodes"]) == 6 and len(r["checkpoints"]) == 1
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_charge_teacher_readout_failure_before_any_fit(monkeypatch):
     def fail(*args):
         raise RuntimeError("qualification teacher return lost")
@@ -120,6 +122,7 @@ def test_should_charge_teacher_readout_failure_before_any_fit(monkeypatch):
     assert r["training_work"]["attempted_updates"] == 0 and r["episodes"] == []
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_changed_qualification_actor_after_readout(monkeypatch):
     original_stream = study.AttributionStream
     original_predict = study.native.TorchDecisionPredictor.__call__
@@ -146,6 +149,7 @@ def test_should_refuse_changed_qualification_actor_after_readout(monkeypatch):
     assert r["episodes"][0]["episode"]["work"]["prediction_calls_validated"] == 0
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_probe_teacher_before_model_construction(monkeypatch):
     cases = diagnosis.training_cases()
     object.__setattr__(cases[0], "role", "probe_train")

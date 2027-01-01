@@ -224,6 +224,7 @@ def fake_games(monkeypatch):
 
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("point", [0, 128])
+@pytest.mark.usefixtures("torch")
 def test_should_observe_both_fixed_mixed_clock_endpoints(fake_games, method, point):
     observer = live.ProbeRollouts(point, wide_method=method)
     learner = declared_state(method, point, 16)
@@ -258,6 +259,7 @@ def test_should_refuse_noncanonical_source_label_before_work(fake_games, point):
 
 
 @pytest.mark.parametrize("fault", ["count_rows", "source_rows", "clock", "bool_rows", "weights"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_wrong_or_changed_endpoint_before_more_game_work(fake_games, fault):
     observer = live.ProbeRollouts(128, wide_method="bp")
     learner = declared_state("bp", 128, 16)
@@ -285,6 +287,7 @@ def test_should_refuse_wrong_or_changed_endpoint_before_more_game_work(fake_game
 
 
 @pytest.mark.parametrize("failure", ["partial", "lost", "budget", "clock"])
+@pytest.mark.usefixtures("torch")
 def test_should_preserve_paid_prefix_or_unknown_work_after_failed_wide_games(fake_games, failure):
     observer = live.ProbeRollouts(0, wide_method="bp")
 
@@ -326,6 +329,7 @@ def test_should_preserve_paid_prefix_or_unknown_work_after_failed_wide_games(fak
 
 
 @pytest.mark.parametrize("fault", ["replace", "value", "budget", "clock"])
+@pytest.mark.usefixtures("torch")
 def test_should_validate_preceding_paid_report_and_budget_before_next_phase(fake_games, fault):
     observer = live.ProbeRollouts(0, wide_method="bp")
     learner = declared_state("bp", 0, 16)

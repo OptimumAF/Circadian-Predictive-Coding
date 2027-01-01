@@ -26,7 +26,7 @@ def forbidden(*args, **kwargs):
 
 
 @pytest.fixture(scope="module")
-def trained():
+def trained(torch):
     catalog = tuple(DecisionCandidate(n, n) for n in ("a", "b", "c"))
     spec = DecisionFeatureSpec(("alpha", "beta"), catalog)
     cases = tuple(

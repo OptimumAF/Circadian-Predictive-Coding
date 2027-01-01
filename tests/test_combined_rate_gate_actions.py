@@ -233,9 +233,8 @@ def test_joint_effective_rate_refuses_overflow_and_underflow_before_payload(
 
 
 @pytest.fixture(scope="module")
-def native():
+def native(torch):
     """One finite native fixture per platform; all checking tests reuse it."""
-    torch = port.require_torch()
     torch.set_num_threads(1)
     x, y = batch()
     python_rng, numpy_rng, torch_rng = (

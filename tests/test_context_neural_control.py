@@ -223,6 +223,7 @@ def test_should_keep_paid_prefix_and_refuse_changed_evidence_before_more_native_
     assert report["checkpoints"][-1]["scores"][0]["actions"][0] == 0
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_admit_real_workflow_budget_and_delay_two_h32_updates_without_games(monkeypatch):
     actual_stream = control.AttributionStream
     captured: dict[str, Any] = {}
@@ -342,6 +343,7 @@ def session():
     )
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_bind_literal_neural_endpoint_to_original_known_a_loop(monkeypatch):
     owner, endpoint = literal_endpoint()
 
@@ -368,6 +370,7 @@ def test_should_bind_literal_neural_endpoint_to_original_known_a_loop(monkeypatc
 
 
 @pytest.mark.parametrize("fault", ["rows", "policy", "failed"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_nonqualified_native_geometry_before_game_loop(monkeypatch, fault):
     owner, state = literal_endpoint()
     if fault == "rows":
@@ -392,6 +395,7 @@ def test_should_refuse_nonqualified_native_geometry_before_game_loop(monkeypatch
         )
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_changed_zero_work_native_budget(monkeypatch):
     owner, state = literal_endpoint()
     budget = session()

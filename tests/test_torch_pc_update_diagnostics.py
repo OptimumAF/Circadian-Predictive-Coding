@@ -6,6 +6,7 @@ probe or final evaluation. NumPy implements the local equations independently.
 
 from copy import deepcopy
 from dataclasses import replace
+from importlib.util import find_spec
 import json
 import pickle
 import random
@@ -33,7 +34,7 @@ METHODS = ("pc", "neutral_cpc")
 
 
 @pytest.fixture(scope="module")
-def originals():
+def originals(torch):
     return {
         method: InvariantTorchFeatureLearner(
             InvariantTorchFeaturePolicy(
@@ -50,7 +51,8 @@ def prohibit_published_updates(monkeypatch, record_property):
         pytest.fail("detached readout may not call learner training or an optimizer")
 
     monkeypatch.setattr(native.TorchFeatureLearner, "train_batch", forbidden)
-    monkeypatch.setattr(require_torch().optim.SGD, "step", forbidden)
+    if find_spec("torch") is not None:
+        monkeypatch.setattr(require_torch().optim.SGD, "step", forbidden)
     yield
     record_property("native_train_calls", 0)
     record_property("optimizer_steps", 0)
@@ -144,6 +146,7 @@ def _oracle(state, episodes):
 
 @pytest.mark.parametrize("method", METHODS)
 @pytest.mark.parametrize("steps", [1, 2, 4])
+@pytest.mark.usefixtures("torch")
 def test_should_match_independent_local_equations_and_actual_delta_geometry(method, steps):
     state = InvariantTorchFeatureLearner(
         InvariantTorchFeaturePolicy(

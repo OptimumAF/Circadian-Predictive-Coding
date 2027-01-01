@@ -21,7 +21,6 @@ from src.app.actor_shadow import ActorShadowRuntime
 from src.core.experience import LogicalClock
 from src.core.minigrid_invariant_encoding import canonicalize_public_history
 from src.core.observation_standardization import ObservationStandardization
-from src.shared.torch_runtime import require_torch
 from test_minigrid_train_fit_bounds import histories
 from test_actor_shadow import PausableLearner
 
@@ -128,9 +127,8 @@ def test_should_refuse_foreign_policy_or_statistics_before_constructing_native(
 
 
 @pytest.fixture(scope="module")
-def native_result(inputs):
+def native_result(torch, inputs):
     _, features, targets = inputs
-    torch = require_torch()
     rng = torch.get_rng_state().clone(), pickle.dumps(np.random.get_state())
     policy = port.fit_policy(inputs[0])
     learner = port.StandardizedMiniGridLearner(policy)

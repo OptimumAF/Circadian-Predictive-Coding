@@ -45,6 +45,7 @@ def literal(*, update=0, momentum=0.5, dimension=2):
 
 
 @pytest.mark.parametrize("momentum", [0.0, 0.5])
+@pytest.mark.usefixtures("torch")
 def test_should_report_known_first_step_without_executing_native_work(momentum, monkeypatch):
     before, after = literal(momentum=momentum), literal(update=1, momentum=momentum)
 
@@ -65,6 +66,7 @@ def test_should_report_known_first_step_without_executing_native_work(momentum, 
     json.dumps(result, allow_nan=False)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_read_continued_momentum_and_actual_delta():
     result = diagnostics.summarize_recurrent_update(literal(update=1), literal(update=2), rows=2)
     group = result["groups"]["bias_hidden"]
@@ -74,6 +76,7 @@ def test_should_read_continued_momentum_and_actual_delta():
     assert group["sgd_max_abs_residual"] == 0
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_expose_inconsistent_sgd_delta_without_claiming_provenance():
     after = literal(update=1)
     after.parameters["bias_hidden"].fill_(5)
@@ -92,6 +95,7 @@ def test_should_reject_invalid_rows_before_snapshot_validation(rows, monkeypatch
 
 
 @pytest.mark.parametrize("change", ["policy", "updates", "rows", "nonfinite"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_incompatible_or_corrupt_snapshots(change):
     after = literal(update=1)
     if change == "policy":
@@ -106,6 +110,7 @@ def test_should_refuse_incompatible_or_corrupt_snapshots(change):
         diagnostics.summarize_recurrent_update(literal(), after, rows=2)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_leave_owned_inputs_and_return_only_detached_scalars():
     before, after = literal(), literal(update=1)
     saved = deepcopy((before, after))
@@ -130,6 +135,7 @@ def public_pair(index=0):
 
 
 @pytest.mark.parametrize("index", [0, 1])
+@pytest.mark.usefixtures("torch")
 def test_should_summarize_only_the_changed_public_head(index):
     before, after = public_pair(index)
     result = diagnostics.summarize_public_cue_update(before, after, rows=2)
@@ -140,6 +146,7 @@ def test_should_summarize_only_the_changed_public_head(index):
 
 
 @pytest.mark.parametrize("change", ["other_head", "failed_before", "failed_after", "rows"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_unobserved_public_changes_and_failed_owners(change):
     before, after = public_pair()
     if change == "other_head":
@@ -154,6 +161,7 @@ def test_should_refuse_unobserved_public_changes_and_failed_owners(change):
         diagnostics.summarize_public_cue_update(before, after, rows=2)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_measure_two_real_native_steps_without_additional_learning():
     learner = native.TorchRecurrentLearner(native.TorchRecurrentPolicy(2, 2, 2, 17))
     features = np.array([[0.0, 0.1], [0.2, 0.3], [0.4, 0.5]], dtype=np.float64)
@@ -169,6 +177,7 @@ def test_should_measure_two_real_native_steps_without_additional_learning():
         previous = current
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_observe_existing_delayed_stream_without_changing_source_or_actor():
     from time import monotonic
 

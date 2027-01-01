@@ -231,8 +231,7 @@ def test_rate_wake_interleaves_with_fixed_replay_using_observed_native_receipts(
 
 
 @pytest.mark.parametrize("method", METHODS)
-def test_native_unity_matches_complete_default_continuation_and_caller_rng(method):
-    torch = port.require_torch()
+def test_native_unity_matches_complete_default_continuation_and_caller_rng(torch, method):
     rng, nrng = torch.get_rng_state().clone(), pickle.dumps(np.random.get_state())
     left, right = port.TorchFeatureLearner(policy(method)), port.TorchFeatureLearner(policy(method))
     x, y = batch()
@@ -269,9 +268,9 @@ def reference_rate_step(head, optimizer, features, targets, base_policy, multipl
 
 @pytest.mark.parametrize("method", METHODS)
 def test_native_nonunit_step_and_next_default_match_native_reference_without_policy_mutation(
+    torch,
     method,
 ):
-    torch = port.require_torch()
     learner = port.TorchFeatureLearner(policy(method))
     x, y = batch()
     learner.train_batch(x, y)  # Nonzero real optimizer/native history before the effect.
@@ -295,9 +294,8 @@ def test_native_nonunit_step_and_next_default_match_native_reference_without_pol
 
 @pytest.mark.parametrize("method", METHODS)
 def test_native_failed_scaled_step_discards_staged_mutation_and_preserves_complete_state(
-    method, monkeypatch
+    torch, method, monkeypatch
 ):
-    torch = port.require_torch()
     learner = port.TorchFeatureLearner(policy(method))
     x, y = batch()
     learner.train_batch(x, y)

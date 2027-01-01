@@ -29,7 +29,7 @@ def forbidden(*args, **kwargs):
 
 
 @pytest.fixture(scope="module")
-def native_states():
+def native_states(torch):
     return {
         method: tuple(
             declared_state(method, origin, relative).snapshot_state()
