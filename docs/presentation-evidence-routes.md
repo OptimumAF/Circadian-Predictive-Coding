@@ -157,7 +157,7 @@ a different provenance and failure history from its inputs.
 
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
-| [derived-matrix](p69-confirmation-matrix.md) | 11 | Review · comparison matrix | Verify planned versus observed cells and preserve the reason for every missing entry. |
+| [derived-matrix](p69-confirmation-matrix.md) | 11 | Review · comparison matrix | Trace [each measured endpoint](matrix-view.md) and [the missing stage](matrix-reading.md) through the three-endpoint contract. |
 | [derived-resources](p610-resource-inventory.md) | 11 | Review · resource records | Check process, arm and shared scopes separately before using memory or timing numbers. |
 | [derived-retention-costs](p610-retention-costs.md) | 11 | Review · retention | Keep retained-array capacity separate from total process memory and transient copies. |
 | [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Preserve stored uncertainty and both null reasons. Verify companion publications separately before extending this view. |
