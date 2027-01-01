@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 from time import monotonic
 
+from scripts import minigrid_combined_probes as composite
 from scripts import minigrid_delay_probes as delays
 from scripts import minigrid_forward_probes as movement
 from scripts import minigrid_key_invariance as keys
@@ -105,6 +106,7 @@ def describe(
     forward: bool = False,
     distractors: bool = False,
     balanced: bool = False,
+    combined: bool = False,
 ) -> Row:
     options = (
         factors,
@@ -117,9 +119,12 @@ def describe(
         forward,
         distractors,
         balanced,
+        combined,
     )
     if sum(options) > 1:
         raise ValueError("choose one transfer protocol")
+    if combined:
+        return composite.protocol(describe(balanced=True))
     if balanced:
         return movement.balanced_protocol(describe(distractors=True))
     if forward or distractors:
@@ -409,6 +414,7 @@ def _probe(
     cycle_keys: bool = False,
     exit_delay: bool = False,
     forward: bool = False,
+    combined: bool = False,
 ) -> None:
     arm = f"{split}_{name}"
     known = seen(split)
@@ -428,9 +434,12 @@ def _probe(
         )
     distractors = forward and "distractor" in report["protocol"]["heads"]
     if forward:
+        trials = (
+            composite.batches() if combined else movement.batches(PROBES, distractors=distractors)
+        )
         schedule = [
             (f"{group}_{mode}", mode, "original", batch)
-            for group, batch in movement.batches(PROBES, distractors=distractors).items()
+            for group, batch in trials.items()
             for mode in report["protocol"]["modes"][name][group]
         ]
     elif exit_delay:
@@ -457,7 +466,9 @@ def _probe(
                 trace = study.play(room, cue, "recurrent", group, camera, glimpse=glimpse)
                 row = study.rows[-1]
                 routes._audit(trace, row, room, camera)
-                if exit_delay or (forward and movement.is_return(group)):
+                if combined:
+                    composite.audit(trace, row, room)
+                elif exit_delay or (forward and movement.is_return(group)):
                     delays.audit(trace, row, room)
                 elif distractors and movement.is_crossing(group):
                     movement.audit_crossing(trace, row)
@@ -510,6 +521,7 @@ def run(
     forward: bool = False,
     distractors: bool = False,
     balanced: bool = False,
+    combined: bool = False,
 ) -> Row:
     protocol = describe(
         factors=factors,
@@ -522,8 +534,9 @@ def run(
         forward=forward,
         distractors=distractors,
         balanced=balanced,
+        combined=combined,
     )
-    forward = forward or distractors or balanced
+    forward = forward or distractors or balanced or combined
     key_fits = cycle_keys or exit_delay or forward
     seconds = protocol["limits"]["seconds"]
     splits = tuple(protocol["partitions"])
@@ -602,6 +615,8 @@ def run(
             )
             if learn_gate or key_fits:
                 _verify_gates(report, cycle_keys=key_fits, forward=forward)
+            if combined:
+                composite.verify_balanced(report)
             if exit_delay:
                 delays.verify_weights(report)
             if lengths or lateral or after_turn:
@@ -624,6 +639,7 @@ def run(
                             cycle_keys=cycle_keys,
                             exit_delay=exit_delay,
                             forward=forward,
+                            combined=combined,
                         )
             guard()
         guard()
@@ -684,6 +700,9 @@ def main(argv: list[str] | None = None) -> int:
     study.add_argument("--forward", action="store_true", help="Run #672 forward acquisition")
     study.add_argument("--distractors", action="store_true", help="Run #675 early door comparison")
     study.add_argument("--balanced", action="store_true", help="Run #677 balanced training")
+    study.add_argument(
+        "--combined", action="store_true", help="Run #680 combined distractors and delayed exits"
+    )
     args = parser.parse_args(argv)
     if args.describe:
         print(
@@ -699,6 +718,7 @@ def main(argv: list[str] | None = None) -> int:
                     forward=args.forward,
                     distractors=args.distractors,
                     balanced=args.balanced,
+                    combined=args.combined,
                 ),
                 indent=2,
             )
@@ -716,6 +736,7 @@ def main(argv: list[str] | None = None) -> int:
             forward=args.forward,
             distractors=args.distractors,
             balanced=args.balanced,
+            combined=args.combined,
         )
         body = json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n"
         if len(body.encode()) > report["protocol"]["limits"]["report_bytes"]:

@@ -30,6 +30,7 @@ class _Spacing(NamedTuple):
     corner_row: int = 3
     lateral_steps: int = 0
     return_cost: int = 0
+    decoy_side: int = 0
 
 
 # Keep the native corridor and its data role tied to the same fixed declaration.
@@ -248,6 +249,31 @@ _DELAY_PROBES = MappingProxyType(
 # The seven-cell camera first sees the door after one, four or six forward moves.
 _FORWARD_PROBES = MappingProxyType(_delay_rooms(((7, 2, 0), (7, 2, 6), (10, 4, 0), (12, 2, 0))))
 
+
+def _combined_rooms() -> dict[str, _Spacing]:
+    """Cross each long return and cue delay with the same three pre-key walls."""
+    rooms: dict[str, _Spacing] = {}
+    for north in (7, 9):
+        corner = 1 + north
+        branch = corner + 2
+        for delay in (3, 4):
+            for decoy, suffix in ((0, "n"), (-1, "l"), (1, "r")):
+                name = f"switch_c{north}_d{delay}_{suffix}"
+                group = _switch_rooms(name, "probe_test", branch + delay, branch)
+                for context, room in group.items():
+                    # Place the two exits on either side of the two-step crossing's end.
+                    offset = 1 if room.exit_column == 4 else 3
+                    rooms[context] = room._replace(
+                        exit_column=7 + room.switch_side * offset,
+                        corner_row=corner,
+                        lateral_steps=2,
+                        decoy_side=decoy,
+                    )
+    return rooms
+
+
+_COMBINED_PROBES = MappingProxyType(_combined_rooms())
+
 # A context names one immutable physical orientation. Only square probe rooms rotate.
 _ORIENTED_PROBES = MappingProxyType(
     {
@@ -276,6 +302,7 @@ _SPACING = MappingProxyType(
         **_EARLY_PROBES,
         **_DELAY_PROBES,
         **_FORWARD_PROBES,
+        **_COMBINED_PROBES,
     }
 )
 
@@ -382,6 +409,12 @@ class MiniGridKeyDoorLayout:
         return spacing.switch_side if spacing is not None else 0
 
     @property
+    def decoy_side(self) -> int:
+        """Locate the locked pre-key decoy (-1 left, +1 right) or 0 for a wall."""
+        spacing = _SPACING.get(self.context)
+        return spacing.decoy_side if spacing is not None else 0
+
+    @property
     def corner_row(self) -> int:
         """Locate the first forced turn in unrotated bend and switchback rooms."""
         spacing = _SPACING.get(self.context)
@@ -392,16 +425,21 @@ class MiniGridKeyDoorLayout:
         return self.context in _LATERAL_PROBES or self.context in _EARLY_PROBES
 
     @property
+    def _uses_wide_grid(self) -> bool:
+        # Combined probes share the crossing geometry but only allow the original camera.
+        return self.is_lateral_probe or self.context in _COMBINED_PROBES
+
+    @property
     def center_column(self) -> int:
         """Locate the start column before rotation."""
-        if self.is_lateral_probe:
+        if self._uses_wide_grid:
             return 7
         return 4 if self.geometry.startswith(("bend_", "switch_")) else 3
 
     @property
     def lateral_steps(self) -> int:
         """Count forward moves between the first corner and the next turn."""
-        if self.is_lateral_probe:
+        if self._uses_wide_grid:
             return _SPACING[self.context].lateral_steps
         if self.switch_side:
             return 1
@@ -421,7 +459,7 @@ class MiniGridKeyDoorLayout:
         if self.context in _DELAY_PROBES or self.context in _FORWARD_PROBES:
             # The ordinary forward move already costs one action.
             return self.start_row + 9 + max(self.return_cost - 1, 0)
-        if self.is_lateral_probe:
+        if self._uses_wide_grid:
             original = 1 if self.switch_side else 2
             return self.start_row + 9 + self.lateral_steps - original
         return self.start_row + 9 if self.context in _LENGTH_PROBES else 16
@@ -536,6 +574,11 @@ def predefined_delay_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
 def predefined_forward_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
     """Reserve new return lanes where the exit first appears during forward travel."""
     return tuple(_spacing_layout(context) for context in _FORWARD_PROBES)
+
+
+def predefined_combined_probe_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
+    """Pair pre-key decoys with delayed exit views on the original camera."""
+    return tuple(_spacing_layout(context) for context in _COMBINED_PROBES)
 
 
 def predefined_layouts() -> tuple[MiniGridKeyDoorLayout, ...]:
