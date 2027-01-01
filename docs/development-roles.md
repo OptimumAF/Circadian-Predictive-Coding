@@ -122,4 +122,58 @@ and the 18 closed ranges in order before publication.
 An ordinary refusal exits 2. Preserve the error and any partial files.
 Leave an occupied destination intact. Each attempt needs a fresh directory.
 
+## Verified export
+
+At `d5aecbcc` both full ledgers matched their pins before projection and
+again before completion. The January 1, 2027 readback resolved all 168 cells
+in each of the two saved attempts, including the role counts, role hashes
+and exact settings. The table below covers all 18 groups. Only addresses
+and group labels are public here. Each repeat checks the same source.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `roles.csv` | 36,234 | `784f4e6db15c5cbb9ffb1d3e2854ee5c621aaf437c69e6bb480cd7244ad84214` |
+| `index.md` | 1,704 | `eb4e6039d9231223c231de55908369434bb15dc6c0acec984b50d50e025f20f4` |
+| `manifest.json` | 564 | `3c6debd66d2861a07e58ae1afa50c9188b8185c53b8d66ad822e3d245d8d56ba` |
+
 ## Verified development role index
+
+### Development role addresses
+
+Choose a family and seed, then find the arm in `roles.csv`. Cell and
+bundle positions start at zero. Each cell range includes both ends.
+Bundle positions refer to `/original_inputs/development_bundles` in the
+ledger. Follow `setting_pointer` from the ledger root to the stored
+manifest string. Read the other pointers relative to `parts.result`
+inside each bundle. For both tasks the six declarations cover
+training, the inner guard and outer selection.
+
+The fixed pilots used 15 source seeds across 18 family and seed
+combinations. Gating and replay share three seeds. A repeat checks
+agreement on the same inputs and adds no independent observations.
+
+The scores describe outer selection. Confirmation and final-test roles
+stay separate. Preserve ties and losses. Gating's retention ratio is
+absent. Sleep seed 67 has a `null` ratio for `pc_12` because its first
+A score was zero. These pointers expose no examples or role identifiers.
+
+| Family | Seed | Cells | Original bundle | Repeat bundle |
+| --- | ---: | ---: | ---: | ---: |
+| gating | 41 | 0–2 | 0 | 1 |
+| gating | 43 | 3–5 | 0 | 1 |
+| gating | 59 | 6–8 | 0 | 1 |
+| replay | 41 | 9–16 | 2 | 3 |
+| replay | 43 | 17–24 | 2 | 3 |
+| replay | 59 | 25–32 | 2 | 3 |
+| sleep | 67 | 33–41 | 4 | 5 |
+| sleep | 71 | 42–50 | 4 | 5 |
+| sleep | 73 | 51–59 | 4 | 5 |
+| schedule | 79 | 60–70 | 6 | 7 |
+| schedule | 83 | 71–81 | 6 | 7 |
+| schedule | 89 | 82–92 | 6 | 7 |
+| combined | 263 | 93–109 | 8 | 9 |
+| combined | 269 | 110–126 | 8 | 9 |
+| combined | 271 | 127–143 | 8 | 9 |
+| parent | 347 | 144–151 | 10 | 11 |
+| parent | 349 | 152–159 | 10 | 11 |
+| parent | 353 | 160–167 | 10 | 11 |
