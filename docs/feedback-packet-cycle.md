@@ -4,6 +4,8 @@ Use [PacketCycle](../scripts/feedback_packet_cycle.py) when the first three
 [scheduled packets](long-feedback-schedule.md) must share a deadline and
 work allowance. The [single-packet writer](feedback-packet-writer.md)
 still handles packet one alone.
+For all 512 packets and a guard after every eighth update, see the
+[guarded cycle](guarded-feedback-cycle.md).
 
 ## Bind once
 
