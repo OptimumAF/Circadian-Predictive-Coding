@@ -322,22 +322,48 @@ def _verify_fixed_data(
         raise AssertionError("Fixed-data confirmation used the wrong protocol.")
     if result.seeds != manifest.confirmation_seeds:
         raise AssertionError("Fixed-data confirmation changed the declared seed set.")
-    expected = {(name, seed) for name in tuning.HEAD_NAMES for seed in manifest.confirmation_seeds}
-    trial_pairs = {(row.head_name, row.seed) for row in result.trials}
-    test_pairs = {(row.head_name, row.seed) for row in result.confirmations}
-    if len(result.trials) != len(expected) or trial_pairs != expected:
+    selected = {(head.head_name, head.candidate_id) for head in manifest.selected_heads}
+    if (
+        result.base_config != manifest.base_config
+        or result.benchmark_track != matched.FROZEN_SHARED_REPRESENTATION_TRACK
+        or result.candidates_per_head != 1
+        or result.trials_per_head != len(manifest.confirmation_seeds)
+        or len(result.selections) != len(selected)
+        or {(row.head_name, row.candidate_id) for row in result.selections} != selected
+        or any(
+            row.seeds != manifest.confirmation_seeds
+            or row.trial_count != len(manifest.confirmation_seeds)
+            for row in result.selections
+        )
+    ):
+        raise AssertionError("Fixed-data selection changed the frozen candidates or budget.")
+
+    # Match by identity because each scope can return its rows in a different order.
+    expected = {
+        (head.head_name, head.candidate_id, seed): replace(head.config, seed=seed)
+        for head in manifest.selected_heads
+        for seed in manifest.confirmation_seeds
+    }
+    attempts = {(row.head_name, row.candidate_id, row.seed): row for row in result.attempts}
+    trials = {(row.head_name, row.candidate_id, row.seed): row for row in result.trials}
+    if len(result.trials) != len(expected) or trials.keys() != expected.keys():
         raise AssertionError("Fixed-data confirmation has missing or duplicate training runs.")
-    if len(result.attempts) != len(expected) or any(
-        row.status != "complete" for row in result.attempts
+    if (
+        len(result.attempts) != len(expected)
+        or attempts.keys() != expected.keys()
+        or any(row.status != "complete" or row.error is not None for row in result.attempts)
     ):
         raise AssertionError("Fixed-data confirmation has missing or failed attempts.")
-    if len(result.confirmations) != len(expected) or test_pairs != expected:
+    test_keys = {(row.head_name, row.candidate_id, row.seed) for row in result.confirmations}
+    if len(result.confirmations) != len(expected) or test_keys != expected.keys():
         raise AssertionError("Fixed-data confirmation has missing or duplicate final tests.")
-    selected_ids = {item.head_name: item.candidate_id for item in manifest.selected_heads}
-    if any(row.candidate_id != selected_ids[row.head_name] for row in result.confirmations):
-        raise AssertionError("Fixed-data confirmation changed a selected candidate.")
-    if any(row.candidate_id != selected_ids[row.head_name] for row in result.trials):
-        raise AssertionError("Fixed-data training changed a selected candidate.")
+    for key, config in expected.items():
+        if attempts[key].config != config or trials[key].config != config:
+            raise AssertionError("Fixed-data configuration changed after selection.")
+    for test in result.confirmations:
+        trial = trials[test.head_name, test.candidate_id, test.seed]
+        if not trial.trained_head_hash or test.trained_head_hash != trial.trained_head_hash:
+            raise AssertionError("Fixed-data test lost its trained head identity.")
     for seed in manifest.confirmation_seeds:
         rows = [row for row in result.trials if row.seed == seed]
         confirmed = [row for row in result.confirmations if row.seed == seed]
