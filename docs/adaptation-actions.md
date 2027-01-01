@@ -41,7 +41,7 @@ and bindings, alongside the existing runtime's supported recovery requirements.
 | Replay plus positive wake bound | One fixed-bank replay, validate success, then separately admitted causal wake poll; [partial completion contract](categorical-replay-actions.md#replay-followed-by-fresh-learning) |
 | Learning-rate multiplier | Per-update rate+wake with optional native port; [contract](learning-rate-actions.md) |
 | Neutral/active gate setting | Optional one-update native plasticity port; [contract](gate-actions.md) |
-| Sleep allowance | One fixed-width NumPy component event; [contract](component-sleep-actions.md) |
+| Sleep allowance | One [NumPy component event](component-sleep-actions.md) or [unit renewal](#one-renewable-unit-per-sleep-action) selected by the owner |
 
 A composite replay-and-wake action may set a supported rate, gate, or both for
 the wake. Replay uses its original defaults and must return a validated receipt
@@ -50,11 +50,8 @@ corresponding native port before either phase is admitted. Rate plus gate on a
 wake uses the existing combined native port.
 
 Sleep events count separately from TRAIN updates and consume original
-consolidation/shared quotas. Structural renewal and mixed replay/sleep effects
-remain unsupported.
-
-Unsupported choices never silently become wake or no-update. Full R7.1 remains
-open until its remaining executors and acceptance criteria are satisfied.
+consolidation and sharing quotas. The runtime refuses mixed replay and sleep
+actions before admission.
 
 Known catalog choices with decision quota available spend one opportunity before
 execution or refusal. Empty polls, future-label polls, resource deferrals and
@@ -78,6 +75,53 @@ TRAIN inbox. No final evaluation, probe update, promotion or controller training
 occurs here; replay requires the separate fixed-bank executor. Native prediction/serving ports
 retain their original behavior. Finish or resume work through the original owner;
 creating controller data does not restore any old runtime authority.
+
+### One renewable unit per sleep action
+
+For fixed-width renewable coupled PC or CPC, the owner can wrap an
+existing `CoupledLearner` in
+[`RenewalActionLearner`](../src/adapters/coupled_renewal_action.py)
+**before** constructing the actor/shadow runtime. Use that wrapper as
+the runtime's source. Ordinary coupled learners keep their existing
+behavior.
+
+```python
+from src.adapters.coupled_renewal_action import RenewalActionLearner
+from src.core.adaptation_action import AdaptationAction, AdaptationEnvelope
+
+source = RenewalActionLearner(renewable_learner)
+envelope = AdaptationEnvelope(
+    (AdaptationAction("wait"), AdaptationAction("wake", wake_updates=1),
+     AdaptationAction("renew", sleep_updates=1)),
+    max_decisions=8, max_wake_updates=1, max_sleep_updates=2,
+)
+```
+
+Use the existing `ResourceSharedRuntime` setup above with this envelope.
+Calling `shared.train_action("renew")` requests exactly one event. The
+owner's fixed minimum age, importance threshold and deterministic seed
+govern selection. Even if the model permits a larger replacement batch,
+the adapter allows at most one replacement per event. A disabled policy
+is refused at construction.
+
+A serving deferral spends a decision and leaves the sleep allowance
+intact. Once admitted, an event spends one sleep allowance even when no
+unit is eligible. A completed event's `sleep_receipt.diagnostic` reports
+`coupled_unit_renewal_count_v1` with value 0 or 1. Count replacements
+using that value, since an unchanged state can also have a commit receipt.
+A lost preparation spends the attempt and blocks later native actions.
+No wake or replay runs as part of this action.
+
+Preparation uses a private copy. It checks the selected IDs, per-ID
+random draw, reset weights and history, and CPC chemistry before the
+runtime commits the complete candidate. The deployed actor stays
+unchanged. The sharing gate and consolidation limit still apply. This
+path leaves the scheduled stream and all checkpoint formats unchanged.
+It does not establish a utility benefit or durable quota recovery.
+
+```powershell
+python -m pytest -q tests/test_coupled_renewal_action.py tests/test_renewal_action_runtime.py
+```
 
 ## Executed checks
 
