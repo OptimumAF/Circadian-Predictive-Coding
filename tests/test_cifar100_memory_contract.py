@@ -423,6 +423,57 @@ def test_untimed_remaining_rows_share_whole_epochs(tmp_path: Path) -> None:
             _verify(manifest, plan, changed, workers)
 
 
+@pytest.mark.parametrize(
+    ("reviewed", "samples", "batches", "predictive", "circadian", "complete"),
+    [
+        (32, 62, 2, 20, 28, False),  # Both scopes omit one row each epoch.
+        (31, 62, 2, 20, 28, True),  # Same work is complete for a smaller population.
+        (31, 64, 2, 20, 28, False),
+        (33, 66, 4, 40, 56, True),  # The last partial batch belongs to each epoch.
+        (33, 68, 4, 40, 56, False),
+        (34, 66, 4, 40, 56, False),
+    ],
+)
+def test_whole_epoch_claims_must_match_the_reviewed_remainder_even_with_equal_batches(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    reviewed: int,
+    samples: int,
+    batches: int,
+    predictive: int,
+    circadian: int,
+    complete: bool,
+) -> None:
+    _markers(tmp_path)
+    manifest = _manifest(tmp_path, dataset_train_subset_size=0, epochs=2)
+    plan = prospective.preflight_cifar100_memory(manifest, protocol_id=PROTOCOL)
+    original = _loaders
+
+    def remaining(
+        config: ResNet50BenchmarkConfig, *, include_final_test: bool
+    ) -> VisionDataLoaders:
+        # Vary only the invented role IDs. Both ledgers and the worker reviews
+        # share their hashes, independently of the samples claimed by each head.
+        assert config.dataset_train_subset_size == 0
+        layout = replace(config, dataset_train_subset_size=reviewed)
+        return original(layout, include_final_test=include_final_test)
+
+    monkeypatch.setattr(f"{__name__}._loaders", remaining)
+    fixed, rows = _evidence(
+        manifest,
+        plan,
+        samples=samples,
+        batches=batches,
+        predictive_work=predictive,
+        circadian_work=circadian,
+    )
+    if complete:
+        _verify(manifest, plan, fixed, rows)
+    else:
+        with pytest.raises(ValueError, match="untimed work"):
+            _verify(manifest, plan, fixed, rows)
+
+
 def test_untimed_changed_child_rows(tmp_path: Path) -> None:
     _markers(tmp_path)
     manifest = _manifest(tmp_path)
