@@ -1,0 +1,211 @@
+# Where to find historical research presentations
+
+Start here to locate a saved comparison, check its limits, or find out which
+original input is missing. Each family link opens the document that made the
+claim. A linked guide describes what reviewers checked. For example, the
+[Pareto trial tables](legacy-pareto-trial-report.md) preserve observations
+without assigning seed IDs, and the [continual shift tables](legacy-continual-profile-report.md)
+keep the two tuned profiles separate from later corrected repeats.
+
+## How to read the inventory
+
+The [publication register](published-experiment-register.md) identifies the
+original claims. The [dated index](research-presentation-index.md) lists their
+path counts and earlier acceptance decisions. The [coverage record](research-presentation-coverage.md)
+adds later reviews. This companion keeps those reviews separate because the
+original table can still say *Pending* for a family with a later saved view.
+For example, the Pareto JSON and its conflicting Markdown summary each have a
+row, even though one guide checks both.
+
+The 62 family rows list **589 original path entries**. An entry may identify
+a request, a report, an audit, or another copy of a saved result. The sum
+does not count independent runs. The publication register separately describes
+**708 saved records** and **724 total record rows**. Neither total can replace
+the family path counts. Zero means the register names no original file.
+
+The dated index lists 13 families with accepted scopes and 49 pending.
+This guide splits those 49 according to the documentation available here.
+The outcome and cost view has a separate P9.5a receipt. The 25 review rows
+still need a comparison against their own saved inputs. Other local evidence
+may exist. Stage numbers refer to P9.5.
+
+| Label | Families | What to do before extending the presentation |
+| --- | ---: | --- |
+| Indexed | 13 | Reuse the narrow scope already named in the dated index. Bind any additional variant separately. |
+| Later | 18 | Read the later saved checks even where the earlier index says pending. Verify the exact output is available before citing a figure. |
+| Gap | 2 | Recover the missing original evidence. Keep the existing material historical while recovery is blocked. |
+| Partial | 4 | Track which checks actually finished and preserve the outstanding or deferred steps. |
+| Review | 25 | Begin with the original claim. Reconcile the exact saved inputs and existing outputs before proposing another view. |
+
+A linked guide can document a local figure under `artifacts/runs/` that a clean
+checkout lacks. **A guide alone does not establish that the figure is available.**
+The links here lead to tracked documents. For the underlying limits use the
+registered protocol and the guide together. Keep uncertainty in its recorded
+form. An absent duration, memory reading or failure count remains unknown. A
+saved copy adds no independent observation. This inventory grants no scientific
+admission and reports no new reproduction.
+
+## Historical benchmarks and illustrations
+
+These historical vision studies used test data during tuning. Do not
+compare them as matched, held-out evaluations. Missing costs, peak memory,
+per-seed uncertainty and failure counts cannot be reconstructed from plots.
+See [historical provenance](historical-benchmark-provenance.md) for the exact
+scope of each mismatch.
+
+| Family and original claim | Paths | Scope and guide | Limit or next check |
+| --- | ---: | --- | --- |
+| [legacy-multiseed-charts](../README.md) | 9 | Gap · [b15 chart readback](research-presentation-index.md) | Recover the missing summary CSV and per-seed JSON. Chart totals cannot supply paired uncertainty. The dashboard repeats the same evidence. |
+| [legacy-cifar-full-48](../README.md) | 0 | Gap · [prose only](published-experiment-register.md) | Recover the exact run identity, original path and environment first. Keep the 48-epoch claim separate from subset work. |
+| [legacy-master-subset](../README.md) | 1 | Later · [b16 subset text](legacy-master-subset-figures.md) | Keep differences in trainable capacity and the throughput discrepancy. The seed ID is absent. |
+| [legacy-pareto](historical-benchmark-provenance.md) | 1 | Later · [b17 discrepancy check](legacy-pareto-figures.md), [trial tables](legacy-pareto-trial-report.md) | Retain saved means, standard deviations and ordered positions. Individual seed associations and memory use remain unknown. |
+| [legacy-policy-sweep](historical-benchmark-provenance.md) | 1 | Later · [b18 policy tables](legacy-policy-sweep-figures.md) | Keep the empty setup and lower-scoring cases. No per-seed uncertainty or baseline comparator is available. |
+| [legacy-tuning-hardest](historical-benchmark-provenance.md) | 1 | Later · [b19 claim audit](legacy-hardest-tuning-figures.md) | Keep both disputed speed claims, their counterexamples and unmatched capacities. Loss and energy have different meanings. |
+| [legacy-pareto-summary](historical-benchmark-provenance.md) | 1 | Later · [b17 mismatched summary](legacy-pareto-figures.md) | Isolate the 14-epoch claims. Recover their actual source before claiming a relationship to the 20-epoch records. |
+| [legacy-continual-strength](historical-benchmark-provenance.md) | 1 | Later · [b20 tuned text](legacy-continual-strength-figures.md), [two-profile report](legacy-continual-profile-report.md) | Keep the undefined spread and missing per-seed costs. Avoid interpreting rounded differences as significance. |
+| [legacy-continual-hardest](historical-benchmark-provenance.md) | 1 | Later · [b21 tuned text](legacy-continual-hardest-figures.md), [two-profile report](legacy-continual-profile-report.md) | Preserve fractional sleep fields and the mixed retention outcome. Keep this setup separate from the animation. |
+| [illustrative-circadian](../README.md) | 1 | Later · [b23 illustration](circadian-illustration-validation.md) | Keep the GIF labelled illustrative. No experimental telemetry is available. |
+| [legacy-hardest-animation](../README.md) | 2 | Later · [b22 animation](legacy-hardest-animation-validation.md) | Preserve the earlier test-informed settings and missing invocation. Do not attribute these frames to the tuned text. |
+
+### How the 12 README and documentation assets relate
+
+These names come from the legacy asset table in the coverage record. They are
+already included in the family counts above. The eight CIFAR views use the
+same underlying aggregates. Changing the delivery format cannot recover a
+missing seed or a confidence interval. The animation and illustration have
+different origins from the charts.
+
+| Family | Role | Asset paths relative to this guide |
+| --- | --- | --- |
+| legacy-multiseed-charts | Static benchmark views | `figures/benchmark_accuracy.png`, `figures/benchmark_inference_latency_p95.png`, `figures/benchmark_overview_compact.png`, `figures/benchmark_train_speed.png` |
+| legacy-multiseed-charts | Interactive counterparts | `figures/interactive_benchmark_accuracy.html`, `figures/interactive_benchmark_inference_latency_p95.html`, `figures/interactive_benchmark_overview.html`, `figures/interactive_benchmark_train_speed.html` |
+| legacy-multiseed-charts | Navigation page | `index.html` |
+| legacy-hardest-animation | Earlier profile | `figures/hardest_mode_dynamics.gif`, `figures/interactive_hardest_mode_dynamics.html` |
+| illustrative-circadian | Illustration | `figures/circadian_sleep_dynamics.gif` |
+
+## Continual learning and repeat checks
+
+Read the source role and release protocol for each family. Synthetic controls
+and repeated copies cannot establish physical execution, independence or
+production performance. Count shared work only once. Keep sleep, replay,
+training and serving work separate, including work later rolled back.
+
+| Family and original claim | Paths | Scope and guide | Limit or next check |
+| --- | ---: | --- | --- |
+| [arrived-v1](evaluation-protocols.md) | 2 | Later · [b24 confirmation fixture](arrived-confirmation-figures.md) | Keep candidate ties and both unfavorable Circadian comparisons against predictive coding. The two-seed spread is descriptive. |
+| [replay-v8](replay-retention-audit.md) | 1 | Later · [b25 synthetic fixture](replay-v8-smoke-figures.md) | Separate policy RNG from model seeds. Retain ratios above one and lower Circadian scores. |
+| [replay-v9-resume](replay-retention-audit.md) | 3 | Later · [b26 continuation](replay-v9-continuation-figures.md) | Preserve the protocol-name discrepancy. Matching saved outputs do not prove physical checkpoint equivalence. |
+| [matched-replay-v9](replay-retention-audit.md) | 9 | Later · [b27 schedules](matched-replay-schedule-figures.md), [training](matched-replay-training-figures.md), [outcomes](matched-replay-outcome-figures.md) | Join the same schedule to its training and outcome records. Retain the lower Circadian aggregate under both policies and the exceptions by seed. |
+| [side-effects-v10](replay-side-effect-audit.md) | 2 | Later · [b28 side effects](replay-side-effect-figures.md) | Preserve unchanged scores alongside altered diagnostics and equal recorded work. |
+| [difficulty-v11](difficulty-modulation-comparison.md) | 2 | Later · [b29 modulation](difficulty-modulation-figures.md) | Preserve all zero score differences, negative forgetting and label-flip failures across both backends. |
+| [structure-v12](structural-ranking-comparison.md) | 4 | Later · [b30 structural ranking](structural-ranking-figures.md) | Match training and result copies before counting cells. Keep zero and negative outcomes, including lower accuracy under importance ranking. |
+| [trigger-v13](sleep-trigger-comparison.md) | 4 | Later · [b31 sleep triggers](sleep-trigger-figures.md) | Keep declared windows, reset costs and boundary hashes. Saved agreement cannot prove physical invocation. |
+| [full-stack-v14](full-stack-trigger-comparison.md) | 8 | Later · [b32 family reconciliation](full-stack-family-reconciliation.md) | Preserve applied versus offered work, unfavorable periodic results and scaling counterexamples. Per-arm time and RSS remain unknown. |
+| [fixed-v14-repeat](reproducibility-scope.md) | 6 | Indexed · [b3 fixed repeats](fixed-v14-repeat-figures.md) | Keep the shared environment and both original seeds visible. Repeat copies add no independent seeds. |
+| [v14-schema-and-sidecars](versioned-run-manifest.md) | 110 | Partial · [b33 streams](v14-stream-validation.md), [measurements](v14-measurement-figures.md), [report checks](v14-report-figures.md) | Keep the schema checks distinct from model evidence. See the deferred presentation list below. |
+| [phase6-smoke](phase6-smoke-matrix.md) | 38 | Partial · [b34 available evidence](phase6-available-evidence-reconciliation.md) | Keep 28 saved semantic records separate from ten structural-only records. Physical and presentation criteria remain open. |
+| [corrected-profile-repeats](p62-corrected-profile-results.md) | 24 | Partial · [b35 pair closure](corrected-profile-repeat-pair-closure.md), [contrast layout](corrected-profile-score-contrast-projection.md) | Preserve the tuned policy, timing exclusions and incomplete page validation. A layout cannot qualify the remaining pages. |
+
+### Deferred presentation checks
+
+The [Phase 6 inventory](phase6-smoke-evidence-inventory.md) records the human
+deferral of v14 b33b2, c2b and d2b. For d2b, reviewers saw 32 of 47 pages.
+The [available-evidence reconciliation](phase6-available-evidence-reconciliation.md)
+keeps b34b2a deferred. Corrected-profile [source and layout](corrected-profile-score-contrast-projection.md)
+covered b35c11a. The [development log](development-log.md) records that
+b35c11b required 118 contrast pages. The full set still lacks acceptance.
+Preserve the earlier stops and deferred ownership repair. Wait for the
+required human handoff before resuming those steps.
+
+## Development studies and confirmation
+
+Keep preflights, development pilots, implementation checks, training and scored
+confirmation separate. For each review entry, recover the original request,
+manifest, version information and complete saved scope before selecting a view.
+Carry all planned seeds, controls, caps, failed attempts and negative findings.
+Current tooling and smoke environments cannot supply missing original versions.
+
+| Family and original claim | Paths | Scope and guide | Limit or next check |
+| --- | ---: | --- | --- |
+| [p63-gating-pilot](p63-gating-pilot-results.md) | 6 | Review · gating pilot | Check gate-off and gate-on runs together, including extra state and failed attempts. |
+| [p63-replay-factor-pilot](p63-replay-factor-pilot-results.md) | 6 | Review · replay pilot | Bind replay exposure and comparison work to the same release schedule. |
+| [p63-sleep-factor-preflight](p63-sleep-factor-preflight-results.md) | 6 | Review · sleep preflight | Separate configuration checks from measured interventions before quoting costs. |
+| [p63-sleep-factor-development](p63-sleep-factor-development-results.md) | 6 | Review · sleep development | Trace every change, rollback and retained cost. Keep pilot and development rows separate. |
+| [p63-schedule-factor-preflight](p63-schedule-factor-preflight-results.md) | 6 | Review · schedule preflight | Check the original planned opportunities and refusal rules before inspecting event counts. |
+| [p63-schedule-factor-development](p63-schedule-factor-development-results.md) | 6 | Review · schedule development | Preserve omitted, attempted and applied events separately, with denominators. |
+| [p63-combined-factor-preflight](p63-combined-factor-preflight-results.md) | 6 | Review · combined preflight | Identify the fixed factor combinations and original controls before joining outcomes. |
+| [p63-combined-factor-development](p63-combined-factor-development-results.md) | 6 | Review · combined development | Keep mixed effects and original comparison directions, including losses versus controls. |
+| [p63-parent-factor-preflight](p63-parent-factor-preflight-results.md) | 6 | Review · parent preflight | Bind the parent control and input identities before interpreting method differences. |
+| [p63-parent-factor-development](p63-parent-factor-development-results.md) | 6 | Review · parent development | Preserve matched exposure, differing work and unknown memory measurements per method. |
+| [p63-parent-acceptance](p63-parent-control-acceptance.md) | 9 | Review · implementation | Check the preserved source identities and refusal tests. This is a correctness claim only. |
+| [p67-confirmation-train](p67-confirmation-training-results.md) | 6 | Review · training | Verify the requested role and seed bindings before joining any scores. A request cannot prove isolation. |
+| [p67-confirmation-scored](p67-confirmation-scored-results.md) | 6 | Review · scoring | Match the original scored versions, uncertainty and failure scopes to the corresponding training records. |
+
+## Reports derived from earlier publications
+
+A derived row cannot count again as a trial. Trace each transformation to its
+named upstream version. Keep uncertainty at the same level of aggregation and
+retain unmeasured cases and the full comparison set. A parent report can have
+a different provenance and failure history from its inputs.
+
+| Family and original claim | Paths | Scope and guide | Limit or next check |
+| --- | ---: | --- | --- |
+| [derived-matrix](p69-confirmation-matrix.md) | 11 | Review · comparison matrix | Verify planned versus observed cells and preserve the reason for every missing entry. |
+| [derived-resources](p610-resource-inventory.md) | 11 | Review · resource records | Check process, arm and shared scopes separately before using memory or timing numbers. |
+| [derived-retention-costs](p610-retention-costs.md) | 11 | Review · retention | Keep retained-array capacity separate from total process memory and transient copies. |
+| [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Preserve stored uncertainty and both null reasons. Verify companion publications separately before extending this view. |
+| [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Review · joined costs | Reconcile arm keys and shared allocations before attributing costs. |
+| [derived-confirmation-report](p611-confirmation-report.md) | 10 | Review · confirmation report | Check each summary against the fixed matrix and cost join, including unresolved work. |
+| [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Review · confirmation findings | Retain negative comparisons, unobserved cases and the original claim limits. |
+| [derived-development-findings](p612-development-findings.md) | 15 | Review · development findings | Preserve the distinction between exploratory selection and later evaluation. |
+| [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Review · activity | Verify which counters are recorded. Do not estimate unseen operation durations. |
+| [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | Bind the specific published snapshot before using any changed downstream summary. |
+| [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | Compare the original release identity with its included historical variants before joining claims. |
+| [derived-pilot-variability](p67-pilot-variability.md) | 41 | Review · pilot variability | Keep measured pilot variability separate from confirmation and from forecasts. |
+| [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Review · precision feasibility | Preserve feasibility failures and original budget assumptions. Projected precision supplies no new observations. |
+
+## Vision studies and resource controls
+
+The vision families already had narrow scopes in the index. These links separate
+a feasibility request from a selection decision, a smoke fixture and an actual
+reported comparison. Even a matching dependency name cannot establish that two
+of those used the same environment. Preserve device, wall-time and memory scopes.
+
+| Family and original claim | Paths | Scope and guide | Limit or next check |
+| --- | ---: | --- | --- |
+| [vision-synthetic](../README.md) | 3 | Indexed · [b11 synthetic smoke](vision-synthetic-smoke-figures.md) | Retain the declared selection and confirmation roles. A synthetic check gives no real-image ranking. |
+| [vision-random-cifar](../README.md) | 7 | Indexed · [b12 random features](vision-random-cifar-smoke-figures.md) | Keep development, request and outcome evidence together. Do not combine the random and pretrained settings. |
+| [vision-pretrained-cpu](../README.md) | 4 | Indexed · [b13 pretrained CPU](vision-pretrained-cifar-smoke-figures.md) | Keep the original CPU method order and all recorded attempts. This smoke does not qualify a CUDA budget. |
+| [vision-pretrained-cuda](../README.md) | 5 | Indexed · [b14 pretrained CUDA](vision-pretrained-cuda-smoke-figures.md) | Retain the deferral and retry alongside the recorded result. Do not transfer its runtime to the CPU case. |
+| [vision-feature-profile](../README.md) | 2 | Indexed · [b8 development features](vision-feature-profile-figures.md) | Keep feature extraction bytes and elapsed scope separate from final-test performance. |
+| [vision-feasibility](../README.md) | 2 | Indexed · [b9 feasibility](vision-feasibility-figures.md) | Preserve the projected resource boundary. Do not transfer request versions to later confirmation. |
+| [vision-selection](../README.md) | 4 | Indexed · [b10 candidate selection](vision-selection-figures.md) | Retain all attempted candidates and failures. Keep selection within its development role. |
+| [vision-confirmation](../README.md) | 10 | Indexed · [b1 and b2 matched confirmation](research-presentation-coverage.md) | Retain the lower Circadian accuracy in both comparisons, the descriptive three-seed spread, sampled process RSS and separate CUDA measures. |
+| [vision-order-control](../README.md) | 4 | Indexed · [b4 reversed order](vision-order-control-figures.md) | Preserve zero test accuracy for each method and the nine zero score differences. Two orders of one seed add no replication. |
+| [vision-environment-smoke](../README.md) | 4 | Indexed · [b7 environment check](vision-environment-smoke-figures.md) | Keep the initial failure with its retry. Do not transfer environment evidence to another run. |
+| [vision-loader-control](../README.md) | 2 | Indexed · [b5 loader control](vision-loader-control-figures.md) | Retain same-worker repeats and worker counts. Keep loader work distinct from training and process isolation. |
+| [vision-memory-control](../README.md) | 1 | Indexed · [b6 memory control](vision-memory-control-figures.md) | Keep sampled CPU RSS distinct from the nine missing CUDA fields. Continuous peak memory is unknown. |
+
+## Next evidence check
+
+Keep the chart and full-data gaps open until the original records surface.
+For a small extension with an identified source, inspect the
+[policy sweep guide](legacy-policy-sweep-figures.md). It preserves 18 trials,
+including one empty configuration, and two top-ten lists. The cited local image
+pairs are missing from the checkout. Check whether a compact table already
+connects each saved rank with training cost and accuracy in the same row.
+Declare a separate small engineering budget and verify the complete original
+against its registered identity before parsing. Present only missing views.
+Keep the test-informed policy search, empty parameter record, copied selections,
+absent per-seed uncertainty and unknown RSS explicit. Stop on any provenance gap.
+
+For a fast documentation-only readback of the family IDs, counts, claim targets
+and guide paths, run the following from the repository root.
+
+~~~powershell
+python -B -m pytest -q -p no:cacheprovider tests/test_presentation_evidence_routes.py
+~~~
+
+This check reads the three Markdown inventories and this guide. It checks local
+filenames without opening any measurement. [P9.5b](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/33)
+still requires review of evidence, publication assets and unfinished presentations.
