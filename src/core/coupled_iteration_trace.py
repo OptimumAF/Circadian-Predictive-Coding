@@ -1,8 +1,9 @@
-"""Opt-in scalar observations of one existing binary TRAIN relaxation call."""
+"""Opt-in binary TRAIN trace with an optional prior-call latent correction."""
 
 from dataclasses import dataclass
 from math import isfinite
 
+from src.core import coupled_train_correction as correction
 from src.core.coupled_energy import (
     Array,
     CoupledEvaluation,
@@ -59,6 +60,8 @@ class TrainIterationTrace:
     def __init__(self) -> None:
         self._started = False
         self.report: TraceReport | None = None
+        self.correction_work: correction.CorrectionWork | None = None
+        self._offsets: correction.Offsets | None = None
 
     def run(
         self,
@@ -71,6 +74,8 @@ class TrainIterationTrace:
         max_steps: int,
         learning_rate: float,
         policy: CoupledInferencePolicy,
+        fit_correction: bool = False,
+        initializer_from: "TrainIterationTrace | None" = None,
     ) -> CoupledInferenceResult:
         """Use only authorized ordinary TRAIN inputs. The role grants no permission."""
         if self._started:
@@ -78,6 +83,15 @@ class TrainIterationTrace:
         self._started = True
         if type(role) is not str or role != "train":
             raise ValueError("iteration trace requires TRAIN")
+        if type(fit_correction) is not bool or (fit_correction and initializer_from is not None):
+            raise ValueError("fit and application require separate TRAIN traces")
+        offsets = None
+        if initializer_from is not None:
+            if type(initializer_from) is not TrainIterationTrace:
+                raise ValueError("expected a TRAIN trace")
+            offsets = initializer_from._offsets
+            if offsets is None:
+                raise ValueError("source trace has no fitted TRAIN correction")
         _validate_policy(policy)
         if type(max_steps) is not int or not policy.min_steps <= max_steps <= 64:
             raise ValueError("trace requires min_steps <= max_steps <= 64")
@@ -87,6 +101,9 @@ class TrainIterationTrace:
             raise ValueError("expected one precision per hidden layer")
         for precision in precisions:
             _finite_number(precision, "precision", positive=True)
+        if offsets is not None:
+            self.correction_work = correction.apply_work(initial, offsets, len(features))
+            initial = correction.apply_offsets(initial, offsets)
         work = _InferenceWork()
         samples: list[EnergyParts | None] = []
         diagnostics = None
@@ -109,7 +126,6 @@ class TrainIterationTrace:
             final, evaluation, diagnostics = _run_inference(
                 initial, observe, max_steps, rate, policy, _work=work
             )
-            return CoupledInferenceResult(final, evaluation, diagnostics)
         finally:
             # Numerical failure may leave the terminal attempt without a return,
             # or even without an energy call if the proposal itself overflowed.
@@ -146,3 +162,7 @@ class TrainIterationTrace:
                 work.energy_comparisons,
                 diagnostics,
             )
+        if fit_correction and not diagnostics.used_fallback and diagnostics.accepted_steps > 0:
+            self.correction_work = correction.fit_work(initial, final, len(features))
+            self._offsets = correction.fit_offsets(initial, final)
+        return CoupledInferenceResult(final, evaluation, diagnostics)
