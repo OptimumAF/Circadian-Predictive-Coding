@@ -24,7 +24,8 @@ def _step(policy: ReturnGRU, frame: Observation, hidden: Any) -> tuple[Any, Any]
     torch = require_torch()
     features = torch.tensor([[public_features(frame)]], dtype=torch.float32, device="cpu")
     logits, state = policy._forward(features, hidden)
-    if not torch.isfinite(logits).all() or not torch.isfinite(state).all():
+    states = state if isinstance(state, tuple) else (state,)
+    if not torch.isfinite(logits).all() or any(not torch.isfinite(t).all() for t in states):
         raise ValueError("nonfinite recurrent prediction")
     return logits[0, 0].double(), state
 
@@ -57,11 +58,19 @@ class _Episode:
 
 
 class OnPolicyGRU:
-    """Fork a plain #605 policy for fresh SGD or the paired zero-rate control."""
+    """Fork an explicitly matched #605 policy for fresh SGD or its zero-rate control."""
 
-    def __init__(self, warm: ReturnGRU, *, learn: bool) -> None:
-        if type(warm) is not ReturnGRU or warm._association is not None or type(learn) is not bool:
-            raise ValueError("expected a plain ReturnGRU and a boolean learning switch")
+    def __init__(self, warm: ReturnGRU, *, learn: bool, history: str = "plain") -> None:
+        if type(warm) is not ReturnGRU or type(learn) is not bool:
+            raise ValueError("expected a ReturnGRU and a boolean learning switch")
+        mode = "plain"
+        if warm._association is not None:
+            mode = "gru_context" if warm._gru_context else "association"
+        if type(history) is not str or history != mode:
+            raise ValueError(
+                "history must match the warm policy (plain, association or gru_context)"
+            )
+        self._history = history
         torch = require_torch()
         self._model = deepcopy(warm)
         self._parameters = self._model._parameters
@@ -83,6 +92,9 @@ class OnPolicyGRU:
         """Include the full fixed-shape weights and all state for momentum-free SGD."""
         rate = self._optimizer.param_groups[0]["lr"]
         header = pack("<dII", rate, self.updates_attempted, self.updates)
+        # The two residual architectures can share every weight byte. Preserve plain receipts.
+        if self._history != "plain":
+            header = self._history.encode("ascii") + b"\0" + header
         return header + b"".join(p.detach().numpy().tobytes() for p in self._parameters)
 
     def start_episode(self) -> _Episode:

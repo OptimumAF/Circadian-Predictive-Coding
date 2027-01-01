@@ -30,6 +30,8 @@ from src.shared.torch_runtime import require_torch
 
 SEEDS = (76, 77, 78, 79)
 COLOR_SEEDS = (80, 81, 82, 83)
+HISTORY_SEEDS = (84, 85, 86, 87)
+HISTORIES = ("gru_context", "association")
 WARMUPS = ("ordinary", "exchanged")
 ARMS = ("frozen", "reinforce")
 PER_STAGE = 16
@@ -38,7 +40,9 @@ MAX_SECONDS = 600
 Guard = Callable[[], None]
 
 
-def describe(*, color_exchange: bool = False) -> Row:
+def describe(*, color_exchange: bool = False, matched_history: bool = False) -> Row:
+    if type(matched_history) is not bool or (matched_history and color_exchange):
+        raise ValueError("expected one boolean study selection")
     if type(color_exchange) is not bool:
         raise ValueError("color_exchange must be boolean")
     info: Row = dict(
@@ -75,7 +79,20 @@ def describe(*, color_exchange: bool = False) -> Row:
             primary="B and C_train successes and returns before and after their own stage",
             exposure="Each warm fit uses 96 x 32 real positions. Exchange only during warm fit.",
         )
+    if matched_history or color_exchange:
         info["limits"].update(resets=1572, steps=25152, warm_updates=768, reward_steps=1024)
+    if matched_history:
+        info.update(
+            study="R4.2-733",
+            models=HISTORY_SEEDS,
+            histories={
+                "gru_context": "12 previous GRU units times current features",
+                "association": "12 extra running totals of earlier features times current features",
+            },
+            parameters=5655,
+            exposure="Both histories alternate original and validated exchanged A demonstrations, 48 pairs of updates.",
+            primary="Seeds solving both cues in both A and C_train after A return, per history and update arm",
+        )
     return info
 
 
@@ -174,7 +191,8 @@ def _probe(study: Study, model: OnPolicyGRU, stage: int) -> None:
 def _arm(seed: int, name: str, model: OnPolicyGRU, record: Row, guard: Guard) -> None:
     probes = Study(guard)
     initial = model.digest()
-    tag = f"{record['warmup']}-" if "warmup" in record else ""
+    condition = record.get("history", record.get("warmup"))
+    tag = f"{condition}-" if condition else ""
     train: list[Row] = []
     record.update(initial=initial, train=train, probes=probes.rows)
     try:
@@ -218,17 +236,31 @@ def _arm(seed: int, name: str, model: OnPolicyGRU, record: Row, guard: Guard) ->
         )
 
 
+def _conditions(protocol: Row) -> tuple[str | None, ...]:
+    if "histories" in protocol:
+        return HISTORIES
+    return WARMUPS if "warmups" in protocol else (None,)
+
+
 def _execute(report: Row, demos: tuple[Trace, ...], guard: Guard) -> None:
-    crossed = "warmups" in report["protocol"]
-    for seed in COLOR_SEEDS if crossed else SEEDS:
+    protocol = report["protocol"]
+    conditions = _conditions(protocol)
+    for seed in protocol["models"]:
         initial = None
-        for condition in WARMUPS if crossed else ("ordinary",):
+        for condition in conditions:
             guard()
-            warm = ReturnGRU(seed=seed)
+            if condition in HISTORIES:
+                warm = ReturnGRU(
+                    seed=seed,
+                    association=condition == "association",
+                    gru_context=condition == "gru_context",
+                )
+            else:
+                warm = ReturnGRU(seed=seed)
             if initial is not None and warm.digest() != initial:
                 raise ValueError("paired initial weights differ")
             initial = warm.digest()
-            _fit_and_evaluate(report, demos, guard, seed, warm, condition if crossed else None)
+            _fit_and_evaluate(report, demos, guard, seed, warm, condition)
 
 
 def _fit_and_evaluate(
@@ -241,12 +273,12 @@ def _fit_and_evaluate(
 ) -> None:
     record: Row = dict(seed=seed, initial=warm.digest(), arms={})
     if condition is not None:
-        record["warmup"] = condition
+        record["history" if condition in HISTORIES else "warmup"] = condition
     report["runs"].append(record)
     try:
         record["fit"] = (
             warm.fit(demos, guard, balance_colors=True)
-            if condition == "exchanged"
+            if condition == "exchanged" or condition in HISTORIES
             else warm.fit(demos, guard)
         )
     finally:
@@ -260,10 +292,16 @@ def _fit_and_evaluate(
     ):
         raise ValueError("unexpected demonstration fit")
     for name in ARMS:
-        model = OnPolicyGRU(warm, learn=name == "reinforce")
+        model = (
+            OnPolicyGRU(warm, learn=name == "reinforce", history=condition)
+            if condition in HISTORIES
+            else OnPolicyGRU(warm, learn=name == "reinforce")
+        )
         if model.digest() != record["warm"]:
             raise ValueError("reward fork changed warm weights")
-        arm: Row = {} if condition is None else {"warmup": condition}
+        arm: Row = {}
+        if condition is not None:
+            arm["history" if condition in HISTORIES else "warmup"] = condition
         record["arms"][name] = arm
         _arm(seed, name, model, arm, guard)
         if warm.digest() != record["warm"]:
@@ -294,7 +332,30 @@ def _scores(runs: list[Row]) -> Row:
     return scores
 
 
-def run(*, color_exchange: bool = False) -> Row:
+def _history_scores(runs: list[Row]) -> Row:
+    """Score only closed greedy episodes after all fitting and reward updates."""
+    scores: Row = {}
+    for history in HISTORIES:
+        paired = [r for r in runs if r["history"] == history]
+        if tuple(r["seed"] for r in paired) != HISTORY_SEEDS:
+            raise ValueError("incomplete history pairing")
+        scores[history] = _scores(paired)
+        for name in ARMS:
+            solved = []
+            for run in paired:
+                probes = run["arms"][name]["probes"]
+                final = [r for r in probes if r["stage"] == 4 and r["context"] in ("A", "C_train")]
+                if [(r["context"], r["cue"]) for r in final] != [
+                    (c, q) for c in ("A", "C_train") for q in CUES
+                ] or any(r["role"] != "probe_test" or r["closed"] is not True for r in final):
+                    raise ValueError("invalid history endpoint")
+                if all(r["total_return"] > 0 for r in final):
+                    solved.append(run["seed"])
+            scores[history][name]["joint_return_seeds"] = solved
+    return scores
+
+
+def run(*, color_exchange: bool = False, matched_history: bool = False) -> Row:
     started = monotonic()
     memory = ProcessRssSampler(interval_seconds=0.01)
 
@@ -309,7 +370,7 @@ def run(*, color_exchange: bool = False) -> Row:
 
     warm = Study(guard)
     report: Row = dict(
-        protocol=describe(color_exchange=color_exchange),
+        protocol=describe(color_exchange=color_exchange, matched_history=matched_history),
         status="incomplete",
         demos=warm.rows,
         runs=[],
@@ -331,10 +392,12 @@ def run(*, color_exchange: bool = False) -> Row:
                 and not w.policy_calls
             ):
                 raise ValueError("incomplete demonstration work")
-            if color_exchange:
+            if color_exchange or matched_history:
                 report["sources"] = validate_sources(warm.rows, demos)
             _execute(report, demos, guard)
-            if color_exchange:
+            if matched_history:
+                scores = _history_scores(report["runs"])
+            elif color_exchange:
                 scores = {
                     condition: _scores([r for r in report["runs"] if r["warmup"] == condition])
                     for condition in WARMUPS
@@ -362,17 +425,28 @@ def main(argv: list[str] | None = None) -> int:
     selected = parser.add_mutually_exclusive_group(required=True)
     selected.add_argument("--describe", action="store_true")
     selected.add_argument("--output", type=Path)
-    parser.add_argument(
+    variant = parser.add_mutually_exclusive_group()
+    variant.add_argument(
+        "--matched-history",
+        action="store_true",
+        help="Compare equal-size histories with validated TRAIN color exchange (#733)",
+    )
+    variant.add_argument(
         "--color-exchange",
         action="store_true",
         help="Cross TRAIN color exchange with reward updates (#713)",
     )
     args = parser.parse_args(argv)
     if args.describe:
-        print(json.dumps(describe(color_exchange=args.color_exchange), indent=2))
+        print(
+            json.dumps(
+                describe(color_exchange=args.color_exchange, matched_history=args.matched_history),
+                indent=2,
+            )
+        )
         return 0
     with args.output.open("xb") as stream:
-        report = run(color_exchange=args.color_exchange)
+        report = run(color_exchange=args.color_exchange, matched_history=args.matched_history)
         raw = (json.dumps(report, allow_nan=False, separators=(",", ":")) + "\n").encode()
         if len(raw) > MAX_REPORT:
             raise ValueError("report exceeds output limit")

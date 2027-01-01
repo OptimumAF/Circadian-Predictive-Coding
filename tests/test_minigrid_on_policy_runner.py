@@ -234,3 +234,90 @@ def test_interruption_in_second_fit_retains_first_control(scripted, monkeypatch)
     assert first["arms"]["reinforce"]["updates"] == 64
     assert second["warm_attempted"] == 1 and second["warm_updates"] == 0
     assert not second["arms"] and len(scripted["environments"]) == 128
+
+
+def test_matched_history_exercises_both_policies_with_the_same_validated_fit(scripted, monkeypatch):
+    fits = []
+    checked = []
+    forks = []
+
+    def validate(rows, demos):
+        checked.append(demos)
+        return {"episodes": len(demos)}
+
+    class Residual(Warm):
+        parameter_count = 5655
+
+        def __init__(self, *, seed, association, gru_context):
+            super().__init__(seed=seed)
+            assert association != gru_context
+            self.history = "association" if association else "gru_context"
+
+        def fit(self, episodes, guard, *, balance_colors=False):
+            assert len(checked) == 1 and checked[0] is episodes and balance_colors is True
+            fits.append((self.seed, self.history))
+            return super().fit(episodes, guard)
+
+    class Paired(Fork):
+        def __init__(self, warm, *, learn, history):
+            assert history == warm.history
+            forks.append((warm.seed, history, learn))
+            super().__init__(warm, learn=learn)
+
+    monkeypatch.setattr(study, "validate_sources", validate)
+    monkeypatch.setattr(study, "ReturnGRU", Residual)
+    monkeypatch.setattr(study, "OnPolicyGRU", Paired)
+    report = study.run(matched_history=True)
+    assert report["status"] == "complete", report.get("reason")
+    info = report["protocol"]
+    assert info["study"] == "R4.2-733" and info["parameters"] == 5655
+    assert tuple(info["histories"]) == ("gru_context", "association")
+    assert "warmups" not in info and info["models"] == (84, 85, 86, 87)
+    assert fits == [(s, h) for s in info["models"] for h in info["histories"]]
+    assert forks == [(s, h, l) for s, h in fits for l in (False, True)]
+    assert len(scripted["environments"]) == info["limits"]["reward_steps"] == 1024
+    assert len(json.dumps(report, allow_nan=False)) < study.MAX_REPORT
+    ids = set()
+    for control, memory in zip(report["runs"][::2], report["runs"][1::2], strict=True):
+        assert control["initial"] == memory["initial"]
+        for r in (control, memory):
+            for name, a in r["arms"].items():
+                assert a["updates"] == 64 and a["history"] == r["history"]
+                assert report["scores"][r["history"]][name]["joint_return_seeds"] == []
+                for t, ref in zip(a["train"], control["arms"]["frozen"]["train"], strict=True):
+                    assert t["uniforms"] == ref["uniforms"]
+                    ids.add(t["episode_id"])
+    assert len(ids) == 1024
+    # Prove the primary endpoint requires all four wins in a single seed and arm.
+    probes = report["runs"][0]["arms"]["reinforce"]["probes"]
+    final = [p for p in probes if p["stage"] == 4 and p["context"] in ("A", "C_train")]
+    for p in final:
+        p["total_return"] = 0.5
+    score = study._history_scores(report["runs"])
+    assert score["gru_context"]["reinforce"]["joint_return_seeds"] == [84]
+    assert score["association"]["reinforce"]["joint_return_seeds"] == []
+    final[0]["total_return"] = 0.0
+    assert (
+        study._history_scores(report["runs"])["gru_context"]["reinforce"]["joint_return_seeds"]
+        == []
+    )
+    final[0]["cue"] = final[1]["cue"]
+    with pytest.raises(ValueError, match="endpoint"):
+        study._history_scores(report["runs"])
+
+
+def test_matched_history_is_opt_in_and_audits_before_training(scripted, capsys):
+    with pytest.raises(SystemExit):
+        study.main(["--matched-history", "--color-exchange", "--describe"])
+    with pytest.raises(ValueError):
+        study.run(matched_history=True, color_exchange=True)
+    with pytest.raises(ValueError):
+        study.describe(matched_history=1)  # type: ignore[arg-type]  # nonboolean input
+    assert study.main(["--matched-history", "--describe"]) == 0
+    info = json.loads(capsys.readouterr().out)
+    assert info["limits"]["steps"] == 1572 * 16
+    assert info["limits"]["warm_updates"] == 768
+    report = study.run(matched_history=True)
+    assert report["status"] == "incomplete" and "scores" not in report
+    assert "receipt" in report["reason"] and not report["runs"]
+    assert "environments" not in scripted
