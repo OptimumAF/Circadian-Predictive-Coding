@@ -30,22 +30,36 @@ try:
     pair.run(
         model, (first_x, first_y), (second_x, second_y),
         role="train", learning_rate=parameter_rate, max_steps=cap,
-        inference_learning_rate=latent_rate, policy=policy,
+        inference_learning_rate=latent_rate, policy=policy, corrected=True,
     )
 finally:
     receipt = pair.receipt
 ```
 
+## Choose the initializer before the call
+
+The keyword-only `corrected` flag defaults to `True`. For the matched control,
+pass `corrected=False`. Both modes use the same guarded traces, candidate
+checks and publication rules. The control starts each relaxation from its
+own feedforward prediction and skips all offset fitting and application.
+
+For an authorized comparison, give each arm a fresh `TrainPair` and a
+separate learner with identical starting parameters and precisions. Match
+the ordered batches, both rates, policy and cap. Running the second arm on
+the first arm's updated learner would change its starting point.
+
 ## Follow the two publications
 
 1. A private [iteration trace](coupled-iteration-trace.md) starts with the
-   ordinary feedforward prediction. It fits the [per-unit offsets](coupled-train-correction.md)
-   from the accepted displacement before changing any parameters.
+   ordinary feedforward prediction. Only the corrected arm fits
+   [per-unit offsets](coupled-train-correction.md) from the accepted
+   displacement before changing any parameters.
 2. The learner prepares the first candidate at the accepted latents.
-   The second step requires a usable fit and successful first publication.
+   Both arms require successful first publication before the second step.
+   The corrected arm also requires a usable fit before the first publication.
 3. A fresh trace uses the updated weights for the second feedforward pass.
-   It adds the offsets once before scoring step zero. It retains the same
-   guards and cannot fit another offset.
+   Only the corrected arm adds the offsets once before scoring step zero.
+   Neither arm fits offsets on the second batch.
 
 Either step stops on fallback, missing accepted work or a failed candidate.
 Ordinary `train_epoch` can publish a returned fallback. The pair refuses it
@@ -58,15 +72,20 @@ would train the first batch again against different parameters.
 The first call spends the pair even on admission refusal. A second call
 raises `ValueError`. Original errors propagate. Inspect the read-only
 receipt on failure. `started` marks a claimed pair. `complete` requires
-two publications. Follow `updates` in order.
+two publications. `receipt.corrected` records the selected boolean before
+role validation. It stays `None` before entry or if the flag itself is
+invalid. Passing `0` instead of `False` spends the pair and raises
+`ValueError`. Follow `updates` in order.
 
 - Check `trace_attempted`, `trace_returned` and `diagnostics`. A fit can fail
   after the loop produced diagnostics. Compare `energy_evaluations` with
   `energy_returns` and retain `gradient_norm_evaluations` and
   `energy_comparisons`. Step zero counts as an energy evaluation before
   any proposal. A `None` count means the work is unknown.
-- Read `correction_work` as a reservation for fit or application. Charge
-  rows times the sum of hidden widths even if arithmetic later fails.
+- On the control, `correction_work` is always `None`. On the corrected arm,
+  check for a fit reservation on the first update and an application
+  reservation on the second. For each reservation, charge rows times the
+  sum of hidden widths even if arithmetic later fails.
   Application can fail after this charge but before any loop report.
 - Distinguish `prepare_attempted`, `prepare_returned`, `publish_attempted`
   and `published`. Check the last flag for confirmed publication.
@@ -84,6 +103,6 @@ retain batches and offsets through its traceback. Dispose of tracebacks
 inside that scope and avoid exporting frames.
 
 Any future [P7.3](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/31) comparison needs
-separate authority, a matched uncorrected control, all overhead and failures
+separate authority, both matched arms, all overhead and failures
 charged, and independent scoring. Publication alone establishes no gain in
 accuracy, generalization or speed.
