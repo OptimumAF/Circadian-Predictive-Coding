@@ -95,10 +95,8 @@ def test_should_describe_without_data_and_refuse_overwriting_existing_output(
     assert path.read_text() == "prior"
 
 
-@pytest.mark.parametrize("bad_receipt", [False, True])
-def test_should_score_only_after_live_stream_finishes_with_exact_delayed_receipts(
-    monkeypatch, tmp_path, bad_receipt
-):
+def _literal_command(monkeypatch, tmp_path, fault):
+    """Use the public runner and the real delayed stream with only invented inputs."""
     data = source._split_rows(_literal_rows())
     stages = []
 
@@ -126,6 +124,8 @@ def test_should_score_only_after_live_stream_finishes_with_exact_delayed_receipt
             original = data.training[self.updates]
             np.testing.assert_array_equal(features, original.features)
             np.testing.assert_array_equal(targets, original.targets)
+            if fault == "train" and self.updates == 3:
+                raise RuntimeError("lost fit return")
             self.updates += 1
             self.rows += len(features)
             return TrainingDiagnostic("literal", 0.0)
@@ -165,13 +165,15 @@ def test_should_score_only_after_live_stream_finishes_with_exact_delayed_receipt
 
         def finish(self, *, score_progress=None):
             report = super().finish(score_progress=score_progress)
-            if bad_receipt:
+            if fault == "bad_receipt":
                 report["applied_updates"][4]["arrived_at"] -= 1
             stages.append("finished")
             return report
 
     def predict(state, features):
-        assert stages[:4] == [12, 24, 36, "finished"] and not bad_receipt
+        assert stages[:4] == [12, 24, 36, "finished"] and fault != "bad_receipt"
+        if fault == "dev" and len(stages) == 5:
+            raise RuntimeError("lost prediction return")
         stages.append(state.completed_updates)
         return np.full((len(features), 10), 0.1, dtype=np.float64)
 
@@ -180,7 +182,95 @@ def test_should_score_only_after_live_stream_finishes_with_exact_delayed_receipt
     monkeypatch.setattr(demo, "AttributionStream", ObservedStream)
     monkeypatch.setattr(demo, "predict_perceptron", predict)
     monkeypatch.setattr(demo, "ProcessRssSampler", scripted_rss_sampler)
-    result = demo.run(tmp_path / "literal.tra")
+    if fault == "late_stop":
+        before_final = demo.ToyBudgetSession.before_final
+
+        def stop_after_charge(self):
+            before_final(self)
+            if self.updates_completed == 4:
+                raise RuntimeError("paid stop")
+
+        monkeypatch.setattr(demo.ToyBudgetSession, "before_final", stop_after_charge)
+    if fault == "rss_exit":
+        sampler = type(scripted_rss_sampler(interval_seconds=0.02))
+        exit_memory = sampler.__exit__
+
+        def failed_exit(self, *args):
+            exit_memory(self, *args)
+            raise RuntimeError("RSS failed after scoring")
+
+        monkeypatch.setattr(sampler, "__exit__", failed_exit)
+    if fault == "nonfinite":
+        monkeypatch.setattr(demo, "probability_scores", lambda *args: dict(accuracy=float("nan")))
+    path = tmp_path / "only.json"
+    code = demo.main(["--source", "invented.tra", "--output", str(path)])
+    assert code == (0 if fault == "none" else 1)
+    assert 0 < path.stat().st_size <= demo.MAX_REPORT_BYTES
+    result = json.loads(path.read_text(encoding="utf-8"), parse_constant=pytest.fail)
+    return result, stages
+
+
+@pytest.mark.parametrize(
+    ("fault", "returned", "reason"),
+    [("train", 3, "lost fit return"), ("late_stop", 4, "paid stop")],
+)
+def test_should_distinguish_attempts_returns_charges_and_stream_updates(
+    monkeypatch, tmp_path, fault, returned, reason
+):
+    result, stages = _literal_command(monkeypatch, tmp_path, fault)
+    assert reason in result["reason"]
+    assert not stages and result["stream"] is None
+    work = result["work"]
+    assert work["training_calls_attempted"] == 4
+    assert work["training_rows_attempted"] == 120
+    assert work["training_calls_completed"] == work["charged_training_updates"] == returned
+    assert work["training_rows_completed"] == returned * 30
+    assert work["stream_completed_updates"] == 3
+    assert work["development_calls_attempted"] == 0
+
+
+def test_should_keep_attempted_development_rows_on_failed_prediction(monkeypatch, tmp_path):
+    result, _ = _literal_command(monkeypatch, tmp_path, "dev")
+    assert "lost prediction return" in result["reason"]
+    work = result["work"]
+    assert work["training_rows_completed"] == 1080
+    assert work["development_calls_attempted"] == 2
+    assert work["development_rows_attempted"] == 240
+    assert work["development_calls_completed"] == 1
+    assert work["development_rows_completed"] == 120
+    assert len(result["development"]) == 1
+
+
+def test_should_refuse_success_if_final_sampler_read_fails(monkeypatch, tmp_path):
+    result, _ = _literal_command(monkeypatch, tmp_path, "rss_exit")
+    assert "RSS failed after scoring" in result["reason"]
+    assert result["work"]["development_rows_completed"] == demo.DEV_ROWS
+    assert result["status"] == "incomplete" and result["stream"] is not None
+
+
+def test_should_drop_invalid_scores_and_keep_the_work(monkeypatch, tmp_path):
+    result, _ = _literal_command(monkeypatch, tmp_path, "nonfinite")
+    assert "JSON" in result["reason"] and "ValueError" in result["output_error"]
+    assert "accuracy_deltas" not in result and "development" not in result
+    assert result["work"]["development_calls_completed"] == 8
+    assert result["work"]["training_rows_attempted"] == 1080
+    assert result["elapsed_seconds"] >= 0 and result["process_rss"]["peak_bytes"] > 0
+
+
+@pytest.mark.parametrize("bad_receipt", [False, True])
+def test_should_score_only_after_live_stream_finishes_with_exact_delayed_receipts(
+    monkeypatch, tmp_path, bad_receipt
+):
+    result, stages = _literal_command(
+        monkeypatch, tmp_path, "bad_receipt" if bad_receipt else "none"
+    )
+    assert result["work"]["training_calls_attempted"] == 36
+    assert result["work"]["training_calls_completed"] == 36
+    assert (
+        result["work"]["training_rows_attempted"]
+        == result["work"]["training_rows_completed"]
+        == 1080
+    )
     assert result["work"]["charged_training_updates"] == 36
     assert result["work"]["charged_replay_rows"] == 0
     if bad_receipt:
@@ -192,3 +282,100 @@ def test_should_score_only_after_live_stream_finishes_with_exact_delayed_receipt
         assert result["work"]["development_rows_completed"] == 960
         assert result["source_unchanged"] and result["actor_unchanged"]
         assert set(result["accuracy_deltas"].values()) == {0.0}
+
+
+def test_should_record_unavailable_rss_before_reading_the_source(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        demo,
+        "ProcessRssSampler",
+        scripted_rss_sampler,
+    )
+    original = type(scripted_rss_sampler(interval_seconds=0.02))
+    monkeypatch.setattr(original, "sample", lambda _: None)
+    monkeypatch.setattr(demo, "read_optdigits_stream", lambda _: pytest.fail("unadmitted reader"))
+    path = tmp_path / "unavailable.json"
+    assert demo.main(["--source", "invented.tra", "--output", str(path)]) == 1
+    report = json.loads(path.read_text(encoding="utf-8"))
+    assert report["status"] == "incomplete" and "RSS" in report["reason"]
+    assert report["process_rss"] is None
+    assert report["work"]["charged_training_updates"] == 0
+    assert report["work"]["training_calls_attempted"] == 0
+    assert "stream_completed_updates" not in report["work"]
+
+
+@pytest.mark.parametrize("failure", ["start", "stop"])
+def test_should_retain_sampler_failure_and_preserve_stage_evidence(tmp_path, monkeypatch, failure):
+    def broken_sampler(**kwargs):
+        if failure == "start":
+            raise RuntimeError("sampler start failed")
+        return scripted_rss_sampler(**kwargs)
+
+    def reject_source(path):
+        if failure == "start":
+            pytest.fail("unadmitted reader")
+        raise ValueError("literal source refusal")
+
+    owner = type(scripted_rss_sampler(interval_seconds=0.02))
+    original_exit = owner.__exit__
+
+    def fail_on_stop(self, *args):
+        original_exit(self, *args)
+        raise RuntimeError("sampler stop failed")
+
+    monkeypatch.setattr(demo, "read_optdigits_stream", reject_source)
+    monkeypatch.setattr(demo, "ProcessRssSampler", broken_sampler)
+    monkeypatch.setattr(owner, "__exit__", fail_on_stop)
+    path = tmp_path / "one.json"
+    assert demo.main(["--source", "invented.tra", "--output", str(path)]) == 1
+    report = json.loads(path.read_text(encoding="utf8"))
+    assert report["status"] == "incomplete"
+    assert f"sampler {failure} failed" in report["reason"]
+    assert report["work"]["training_calls_attempted"] == 0
+    assert report["work"]["development_calls_attempted"] == 0
+    if failure == "stop":
+        assert "literal source refusal" in report["reason"]
+        assert report["work"]["charged_training_updates"] == 0
+
+
+@pytest.mark.parametrize("bad_field", ["x" * 262145, object()], ids=["oversized", "unsupported"])
+def test_should_retain_prior_failure_and_costs_on_report_refusal(tmp_path, monkeypatch, bad_field):
+    previous = dict(
+        status="incomplete",
+        reason="initial failure",
+        work=dict(training_calls_attempted=1),
+        stream=bad_field,
+    )
+    monkeypatch.setattr(demo, "run", lambda *_: previous)
+    target = tmp_path / "only.json"
+    args = ["--source", "invented.tra", "--output", str(target)]
+    assert demo.main(args) == 1
+    raw = target.read_bytes()
+    assert len(raw) <= demo.MAX_REPORT_BYTES
+    report = json.loads(raw)
+    assert report["protocol"] == demo.describe()
+    assert report["work"] == previous["work"]
+    expected = "256 KiB" if isinstance(bad_field, str) else "TypeError"
+    assert expected in report["output_error"]
+    assert report["status"] == "incomplete" and "initial failure" in report["reason"]
+    assert "accuracy_deltas" not in report and "stream" not in report
+    with pytest.raises(FileExistsError):
+        demo.main(args)
+    assert target.read_bytes() == raw
+
+
+def test_should_mark_invalid_telemetry_unknown_without_erasing_paid_counts(tmp_path, monkeypatch):
+    previous = dict(
+        status="incomplete",
+        reason="observation failed",
+        work={"training_calls_attempted": 3, "charged_training_updates": object()},
+        elapsed_seconds=float("inf"),
+        process_rss={"peak_bytes": float("nan"), "sample_count": 4},
+    )
+    monkeypatch.setattr(demo, "run", lambda *_: previous)
+    path = tmp_path / "failure.json"
+    assert demo.main(["--source", "invented.tra", "--output", str(path)]) == 1
+    result = json.loads(path.read_bytes(), parse_constant=pytest.fail)
+    assert result["reason"] == "observation failed"
+    assert result["elapsed_seconds"] is None
+    assert result["work"] == {"training_calls_attempted": 3, "charged_training_updates": None}
+    assert result["process_rss"] == {"peak_bytes": None, "sample_count": 4}

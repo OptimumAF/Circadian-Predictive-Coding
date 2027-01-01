@@ -3,6 +3,7 @@
 import argparse
 from dataclasses import asdict
 import json
+from math import isfinite
 from pathlib import Path
 from time import monotonic
 from typing import Any
@@ -11,8 +12,14 @@ from src.adapters.perceptron_learner import PerceptronLearner
 from src.app.actor_shadow import StableActor
 from src.app.coupled_attribution import AttributionStream
 from src.app.toy_execution_budget import ToyBudgetSession, ToyExecutionBudget
-from src.core.categorical_perceptron import PerceptronPolicy, predict_perceptron
+from src.core.categorical_perceptron import (
+    PerceptronPolicy,
+    PerceptronSnapshot,
+    predict_perceptron,
+)
 from src.core.categorical_probability_scores import probability_scores
+from src.core.coupled_energy import Array
+from src.core.learner_ports import TrainingDiagnostic
 from src.infra.optdigits_stream import (
     BATCHES_PER_PHASE,
     CLASSES,
@@ -71,9 +78,46 @@ def describe() -> dict[str, Any]:
     }
 
 
+class _MeteredLearner:
+    """Count calls on the actual shadow fork, including any that never return."""
+
+    def __init__(self, learner: PerceptronLearner, work: dict[str, int]) -> None:
+        self.learner = learner
+        self.work = work
+
+    def fork(self) -> "_MeteredLearner":
+        child = self.learner.fork()
+        if child is self.learner:
+            raise ValueError("training fork must own distinct learner state")
+        return _MeteredLearner(child, self.work)
+
+    def snapshot_state(self) -> PerceptronSnapshot:
+        return self.learner.snapshot_state()
+
+    def restore_state(self, state: PerceptronSnapshot) -> None:
+        self.learner.restore_state(state)
+
+    def predict(self, features: Array) -> Array:
+        return self.learner.predict(features)
+
+    def train_batch(self, features: Array, targets: Array) -> TrainingDiagnostic:
+        # Why: a native failure can precede both the budget debit and delayed receipt.
+        rows = len(features)
+        self.work["training_calls_attempted"] += 1
+        self.work["training_rows_attempted"] += rows
+        result = self.learner.train_batch(features, targets)
+        self.work["training_calls_completed"] += 1
+        self.work["training_rows_completed"] += rows
+        return result
+
+
 def run(source_path: Path) -> dict[str, Any]:
     started = monotonic()
     work = dict(
+        training_calls_attempted=0,
+        training_calls_completed=0,
+        training_rows_attempted=0,
+        training_rows_completed=0,
         development_calls_attempted=0,
         development_calls_completed=0,
         development_rows_attempted=0,
@@ -88,6 +132,27 @@ def run(source_path: Path) -> dict[str, Any]:
         development=readouts,
         stream=None,
     )
+    try:
+        _run_measured(source_path, report)
+    except Exception as error:
+        # Sampler startup and shutdown can fail outside the stream's own try block.
+        reason = f"{type(error).__name__}: {error}"[:512]
+        if report["reason"]:
+            reason = f"{report['reason']} | {reason}"
+        report.update(status="incomplete", reason=reason)
+    report["elapsed_seconds"] = monotonic() - started
+    rss = report.get("process_rss")
+    if report["status"] == "complete" and (
+        rss is None or rss["peak_bytes"] > MAX_RSS or report["elapsed_seconds"] >= MAX_SECONDS
+    ):
+        report.update(status="incomplete", reason="OptDigits final resource cap exceeded")
+    return report
+
+
+def _run_measured(source_path: Path, report: dict[str, Any]) -> None:
+    work = report["work"]
+    readouts = report["development"]
+    report["process_rss"] = None
     stream = None
     with ProcessRssSampler(interval_seconds=0.02) as memory:
         budget = ToyBudgetSession(
@@ -98,8 +163,8 @@ def run(source_path: Path) -> dict[str, Any]:
             ),
             monotonic,
         )
-        budget.attach_memory(memory)
         try:
+            budget.attach_memory(memory)
             budget.before_final()
             data = read_optdigits_stream(source_path)
             report["roster"] = {
@@ -112,7 +177,7 @@ def run(source_path: Path) -> dict[str, Any]:
             actor = StableActor(learner, version="optdigits-original-v1")
             actor_before = actor.snapshot_state()
             stream = AttributionStream(
-                learner,
+                _MeteredLearner(learner, work),
                 data.training,
                 (),
                 checkpoint_updates=CHECKPOINTS,
@@ -136,6 +201,10 @@ def run(source_path: Path) -> dict[str, Any]:
                 completed["training_examples"] != TRAIN_ROWS
                 or completed["score_forward_calls"] != 0
                 or completed["evaluation_scope"] != "training_only"
+                or work["training_calls_attempted"] != CHECKPOINTS[-1]
+                or work["training_calls_completed"] != CHECKPOINTS[-1]
+                or work["training_rows_attempted"] != TRAIN_ROWS
+                or work["training_rows_completed"] != TRAIN_ROWS
                 or budget.updates_completed != CHECKPOINTS[-1]
                 or budget.replay_examples_completed
             ):
@@ -204,17 +273,44 @@ def run(source_path: Path) -> dict[str, Any]:
             work["charged_replay_rows"] = budget.replay_examples_completed
             if stream is not None:
                 work["stream_completed_updates"] = stream.completed_updates
-    report["process_rss"] = None
     if memory.peak_bytes is not None:
         report["process_rss"] = asdict(memory.snapshot())
-    report["elapsed_seconds"] = monotonic() - started
-    if report["status"] == "complete" and (
-        memory.peak_bytes is None
-        or memory.peak_bytes > MAX_RSS
-        or report["elapsed_seconds"] >= MAX_SECONDS
-    ):
-        report.update(status="incomplete", reason="OptDigits final resource cap exceeded")
-    return report
+
+
+def _encode(report: dict[str, Any]) -> bytes:
+    payload = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    if len(payload) > MAX_REPORT_BYTES:
+        raise ValueError("OptDigits report exceeds 256 KiB")
+    return payload
+
+
+def _observation(value: object) -> int | float | None:
+    # A malformed resource sample must not invalidate the failure receipt a second time.
+    if type(value) is int or (type(value) is float and isfinite(value)):
+        return value
+    return None
+
+
+def _receipt(report: dict[str, Any]) -> tuple[str, bytes]:
+    try:
+        return report["status"], _encode(report)
+    except (TypeError, ValueError, OverflowError, RecursionError) as error:
+        # Why: keep the bounded work ledger but never publish scores from an invalid report.
+        rss = report.get("process_rss")
+        failed = dict(
+            status="incomplete",
+            protocol=describe(),
+            work={
+                key: count if type(count) is int else None for key, count in report["work"].items()
+            },
+            reason=report["reason"] or "OptDigits report could not be encoded as bounded JSON",
+            elapsed_seconds=_observation(report.get("elapsed_seconds")),
+            process_rss={key: _observation(value) for key, value in rss.items()}
+            if type(rss) is dict
+            else None,
+            output_error=f"{type(error).__name__}: {error}"[:512],
+        )
+        return "incomplete", _encode(failed)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -230,14 +326,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.source is None or args.output is None or not args.output.parent.is_dir():
         parser.error("supply --source and a new --output path in an existing directory")
-    with args.output.open("x", encoding="utf8", newline="\n") as output:
-        report = run(args.source)
-        payload = json.dumps(report, indent=2, allow_nan=False) + "\n"
-        if len(payload.encode("utf-8")) > MAX_REPORT_BYTES:
-            raise ValueError("OptDigits report exceeds 256 KiB")
+    with args.output.open("xb") as output:
+        status, payload = _receipt(run(args.source))
         output.write(payload)
-    print(json.dumps({"status": report["status"], "output": str(args.output)}))
-    return 0 if report["status"] == "complete" else 1
+    print(json.dumps({"status": status, "output": str(args.output)}))
+    return 0 if status == "complete" else 1
 
 
 if __name__ == "__main__":

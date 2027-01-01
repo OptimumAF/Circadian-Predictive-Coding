@@ -5,8 +5,14 @@ python -m scripts.run_optdigits_continual --describe
 python -m scripts.run_optdigits_continual --source D:/path/to/optdigits.tra --output D:/path/to/new-report.json
 ```
 
-The runner requires the exact 563,639-byte `optdigits.tra` file. Download just
-that file from the [UCI training source](https://archive.ics.uci.edu/ml/machine-learning-databases/optdigits/optdigits.tra).
+The [original attempt](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/503)
+failed when the stream refused the replay cap before the first update.
+It consumed the one allowed run. These commands document the interface.
+Any further real-data invocation needs separate explicit authorization and
+a new output path. The stream checks use invented rows and a scripted learner.
+
+The frozen input is the exact 563,639-byte `optdigits.tra` file.
+The protocol used only the [UCI training source](https://archive.ics.uci.edu/ml/machine-learning-databases/optdigits/optdigits.tra).
 Its SHA-256 is `e1b683cc211604fe8fd8c4417e6a69f31380e0c61d4af22e93cc21e9257ffedd`.
 The original writer-disjoint test file stays outside the workflow. Data are
 from Alpaydin and Kaynak, *Optical Recognition of Handwritten Digits* (1998),
@@ -26,3 +32,27 @@ The report identifies all rosters, includes arrival and application receipts,
 and records observed work and resource limits. The two development sets come
 from the original TRAIN source. Their results carry no writer-disjoint final
 evaluation or predictive-coding comparison.
+
+## Reading an interrupted attempt
+
+The command reserves a new destination before it reads the source. Check the
+exit code and JSON `status` together. A successful command returns 0 with
+`complete`. A recorded failure returns 1 with `incomplete`. Existing files
+are never overwritten. A file-system error can prevent writing a receipt.
+
+The `work` ledger separates several boundaries.
+
+- TRAIN calls and rows count as attempted when the learner receives a batch
+  and completed when the call returns. If a call raises halfway through, the
+  report counts the entire input as attempted. Its internal work is unknown.
+- `charged_training_updates` counts budget charges. A late resource check can
+  stop the stream after charging an update, before `stream_completed_updates`
+  advances. A missing counter means that boundary was unavailable.
+- Development calls follow the same attempt and return convention. A prediction
+  can return before the scorer fails. Use only complete reports for comparisons.
+
+If the full report exceeds 256 KiB or cannot be encoded as strict JSON, the
+CLI emits a smaller incomplete receipt with the protocol, work ledger, failure
+reason and `output_error`. It omits scores and the large row and stream records.
+The fallback records unencodable counters or resource readings as `null`.
+It makes no additional learner calls.
