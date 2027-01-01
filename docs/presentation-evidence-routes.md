@@ -25,17 +25,20 @@ the family path counts. Zero means the register names no original file.
 
 The dated index lists 13 families with accepted scopes and 49 pending.
 This guide splits those 49 according to the documentation available here.
-The outcome and cost view has a separate P9.5a receipt. The 25 **Review**
-rows include verified tables and file checks. Read both guide columns to see
-what reviewers checked and what remains open. Stage numbers refer to P9.5.
+The January 1, 2027 review here updates the 25 families earlier guides
+described as **Review**. Five P6.3 presentations checked both complete
+bundles. Seventeen views cover selected results or leave supporting paths
+to reconcile. The three remaining reviews concern implementation and the
+two stages of the complete findings. The original index stays dated.
+The outcome and cost view has a separate P9.5a receipt.
 
 | Label | Families | What to do before extending the presentation |
 | --- | ---: | --- |
 | Indexed | 13 | Reuse the narrow scope already named in the dated index. Bind any additional variant separately. |
-| Later | 18 | Read the later saved checks even where the earlier index says pending. Verify the exact output is available before citing a figure. |
+| Later | 23 | Read the later saved checks even where the earlier index says pending. Verify the exact output is available before citing a figure. |
 | Gap | 2 | Recover the missing original evidence. Keep the existing material historical while recovery is blocked. |
-| Partial | 4 | Track which checks actually finished and preserve the outstanding or deferred steps. |
-| Review | 25 | Begin with the original claim. Reconcile the exact saved inputs and existing outputs before proposing another view. |
+| Partial | 21 | Track which checks actually finished and preserve the outstanding or deferred steps. |
+| Review | 3 | Begin with the original claim. Reconcile the exact saved inputs and existing outputs before proposing another view. |
 
 A linked guide can document a local figure under `artifacts/runs/` that a clean
 checkout lacks. **A guide alone does not establish that the figure is available.**
@@ -119,7 +122,7 @@ required human handoff before resuming those steps.
 
 ## Development studies and confirmation
 
-The first ten P6.3 families remain in **Review**. All [60 file identities](p63-saved-identities.md)
+For the first ten P6.3 families, all [60 file identities](p63-saved-identities.md)
 matched. [All 20 audits](p63-audit-links.md) (#1025) named their own requests
 and results. [Sleep development](p63-sleep-development-view.md) (#1026) covers 27 cells
 and nine pairs. The [six-pilot ledger](development-ledger-view.md) (#1027) covers
@@ -134,19 +137,19 @@ Current tooling and smoke environments cannot supply missing original versions.
 
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
-| [p63-gating-pilot](p63-gating-pilot-results.md) | 6 | Review · gating pilot | Compare [initial learning and retention](p63-gating-pilot-companion.md). Check extra state and failed attempts in both arms. |
-| [p63-replay-factor-pilot](p63-replay-factor-pilot-results.md) | 6 | Review · replay pilot | Bind [replay exposure and optimizer work](p63-replay-pilot-companion.md) to the same release schedule. |
-| [p63-sleep-factor-preflight](p63-sleep-factor-preflight-results.md) | 6 | Review · sleep preflight | Compare [the 15 guarded attempts and 12 no-event controls](p63-sleep-preflight-view.md) before quoting worker costs. |
-| [p63-sleep-factor-development](p63-sleep-factor-development-results.md) | 6 | Review · sleep development | Compare [all 27 scores and nine paired differences](p63-sleep-development-view.md) with the recorded work. Keep pilot and development rows separate. |
-| [p63-schedule-factor-preflight](p63-schedule-factor-preflight-results.md) | 6 | Review · schedule preflight | Trace [policy decisions and shared replay](factor-work-view.md) before comparing event counts. |
-| [p63-schedule-factor-development](p63-schedule-factor-development-results.md) | 6 | Review · schedule development | Match [all scheduled arms and differences](development-ledger-view.md) to separate attempted and applied events. |
-| [p63-combined-factor-preflight](p63-combined-factor-preflight-results.md) | 6 | Review · combined preflight | Separate [own guards from shared commits](factor-work-view.md) across all controls. |
-| [p63-combined-factor-development](p63-combined-factor-development-results.md) | 6 | Review · combined development | Retain [every comparison direction and loss](development-ledger-view.md) against the original controls. |
-| [p63-parent-factor-preflight](p63-parent-factor-preflight-results.md) | 6 | Review · parent preflight | Check [growth and temporary capacity](factor-work-view.md) before interpreting method differences. |
-| [p63-parent-factor-development](p63-parent-factor-development-results.md) | 6 | Review · parent development | Read [all 60 paired differences](development-ledger-view.md) alongside work and unknown per-method memory. |
-| [p63-parent-acceptance](p63-parent-control-acceptance.md) | 9 | Review · implementation | Check the preserved source identities and refusal tests. This is a correctness claim only. |
-| [p67-confirmation-train](p67-confirmation-training-results.md) | 6 | Review · training | Verify the requested role and seed bindings before joining any scores. A request cannot prove isolation. |
-| [p67-confirmation-scored](p67-confirmation-scored-results.md) | 6 | Review · scoring | Match the original scored versions, uncertainty and failure scopes to the corresponding training records. |
+| [p63-gating-pilot](p63-gating-pilot-results.md) | 6 | Partial · [gating pilot](p63-gating-pilot-companion.md) | Check each minimum plasticity and PC/neutral update match in both original results. Lower starting A explains the apparent gain. |
+| [p63-replay-factor-pilot](p63-replay-factor-pilot-results.md) | 6 | Partial · [replay pilot](p63-replay-pilot-companion.md) | Bind six queue releases and 12 selected rows per replay arm to the recorded extra work. Preserve the early preview and backprop loss on seed 59. |
+| [p63-sleep-factor-preflight](p63-sleep-factor-preflight-results.md) | 6 | Later · [sleep preflight](p63-sleep-preflight-view.md) | Read 15 tied guard attempts separately from the 12 no-event controls. The forced rollback was a fixture. |
+| [p63-sleep-factor-development](p63-sleep-factor-development-results.md) | 6 | Later · [sleep development](p63-sleep-development-view.md) | Compare all 27 scores and nine differences. Keep the lost B example on seed 71 and the undefined and above-one retention ratios. |
+| [p63-schedule-factor-preflight](p63-schedule-factor-preflight-results.md) | 6 | Later · [schedule preflight](factor-work-view.md) | Trace 18 accepted periodic attempts across 216 decisions. Adaptive inactivity differs from forced refusal in tests. |
+| [p63-schedule-factor-development](p63-schedule-factor-development-results.md) | 6 | Partial · [schedule development](development-ledger-view.md) | Bind original means, sample spreads and replay work for the 27 contrasts. Keep the adaptive ties with no sleep and losses to periodic. |
+| [p63-combined-factor-preflight](p63-combined-factor-preflight-results.md) | 6 | Later · [combined preflight](factor-work-view.md) | Trace 18 task-B rollbacks and 26 paid rejected updates across 648 decisions. Separate own guards from shared commits. |
+| [p63-combined-factor-development](p63-combined-factor-development-results.md) | 6 | Partial · [combined development](development-ledger-view.md) | Match the 66 paired differences to original spreads, guard work, replay and capacity. Retain the loss, gain and tie against matched PC. |
+| [p63-parent-factor-preflight](p63-parent-factor-preflight-results.md) | 6 | Later · [parent preflight](factor-work-view.md) | Separate the nine guarded zero-add events from applied splits across 24 cells and 216 decisions. |
+| [p63-parent-factor-development](p63-parent-factor-development-results.md) | 6 | Partial · [parent development](development-ledger-view.md) | Check original paired means and sample spreads for the 60 contrasts. Keep per-method memory unknown. |
+| [p63-parent-acceptance](p63-parent-control-acceptance.md) | 9 | Review · implementation | Match the five audit records, document change and three handoffs to all nine paths. This is a correctness claim only. |
+| [p67-confirmation-train](p67-confirmation-training-results.md) | 6 | Partial · [training](resources-reading.md) | Check both training triples against role, seed and source pins. The [work index](cost-index.md) cannot prove isolation or release. |
+| [p67-confirmation-scored](p67-confirmation-scored-results.md) | 6 | Partial · [scoring](matrix-view.md) | Check both scored triples against training references and release counts. Keep the two undefined ratios and the independent repetition receipt separate. |
 
 ## Reports derived from earlier publications
 
@@ -157,19 +160,19 @@ a different provenance and failure history from its inputs.
 
 | Family and original claim | Paths | Scope and guide | Limit or next check |
 | --- | ---: | --- | --- |
-| [derived-matrix](p69-confirmation-matrix.md) | 11 | Review · comparison matrix | Trace [each measured endpoint](matrix-view.md) and [the missing stage](matrix-reading.md) through the three-endpoint contract. |
-| [derived-resources](p610-resource-inventory.md) | 11 | Review · resource records | Compare [the four process observations](resources-view.md) and [the 60 shared contexts](resources-reading.md) without assigning process peaks to arms. |
-| [derived-retention-costs](p610-retention-costs.md) | 11 | Review · retention | Trace [owned arrays and shared queues](retention-view.md) across checkpoints. Keep [the four storage states](retention-reading.md) distinct from total process memory. |
+| [derived-matrix](p69-confirmation-matrix.md) | 11 | Partial · [comparison matrix](matrix-view.md) | Check both request/audit pairs and five supporting records. Preserve [560 unmeasured slots](matrix-reading.md) and both undefined ratios. |
+| [derived-resources](p610-resource-inventory.md) | 11 | Partial · [resource records](resources-view.md) | Check the nine supporting paths alongside [60 shared contexts](resources-reading.md). Preserve 1,980 unmeasured fields and four process-level peaks. |
+| [derived-retention-costs](p610-retention-costs.md) | 11 | Partial · [retention](retention-view.md) | Check the nine companion paths including the corrected command order. Keep [storage states](retention-reading.md) separate and retain 300 gaps. |
 | [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Preserve stored uncertainty and both null reasons. Verify companion publications separately before extending this view. |
-| [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Review · joined costs | Look up [paid updates and checkpoint sizes](cost-index.md) by arm and seed. Keep shared allocations separate. |
-| [derived-confirmation-report](p611-confirmation-report.md) | 10 | Review · confirmation report | Compare [paired intervals](intervals-view.md) and [eligibility](intervals-reading.md) with the matrix and cost join. Keep unresolved work visible. |
-| [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Review · confirmation findings | Read [each pair and its hypotheses](hypothesis-crosswalk.md) with the original claim limits. Retain negative and unobserved cases. |
-| [derived-development-findings](p612-development-findings.md) | 15 | Review · development findings | Inspect [the six fixed pilots](development-ledger-view.md) separately from later evaluation. |
-| [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Review · activity | Check [guard outcomes by owner](activity-view.md) before counting attempts. Keep unmeasured durations unknown. |
-| [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | [Match the two report identities](findings-publication-links.md#match-the-report-bytes) before using a later summary. |
-| [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | [Follow the publication audit](findings-publication-links.md#follow-the-acceptance-decisions) and keep the first observer failure visible. |
-| [derived-pilot-variability](p67-pilot-variability.md) | 41 | Review · pilot variability | Compare [the three pilot observations](precision-view.md) with conditional forecasts. They remain development evidence. |
-| [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Review · precision feasibility | Read [why the precision checks failed](precision-reading.md) within the original work budget. Forecasts add no observations. |
+| [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Partial · [joined costs](cost-index.md) | The compact input sits outside these five paths. Check 60 shared proof contexts and supplemental guards in the full pair. |
+| [derived-confirmation-report](p611-confirmation-report.md) | 10 | Partial · [confirmation report](intervals-view.md) | Trace the [11 unavailable bounds](intervals-reading.md) and [560 cost rows](cost-index.md). Check the requests, audits and complete shared work separately. |
+| [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Partial · [confirmation findings](hypothesis-crosswalk.md) | Match 116 primary classifications to the full appendix and acceptance records. Keep all four decisions unresolved. |
+| [derived-development-findings](p612-development-findings.md) | 15 | Partial · [development findings](development-ledger-view.md) | Map the six pilot settings and role hashes to all 168 cells. Preserve the failed fixture and seven typing errors. |
+| [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Partial · [activity](activity-view.md) | Trace omitted proposals and selector states separately from 3,650 decisions and 60 offers. Retain both failed preflights and unknown commits. |
+| [derived-fixed-findings](p612-complete-findings.md) | 5 | Review · fixed findings | Use “Match the report bytes” in the [identity guide](findings-publication-links.md). Check both fixed outputs and three receipts before regenerating. |
+| [derived-current-findings](p612-current-findings-publication.md) | 33 | Review · current findings | Use “Follow the acceptance decisions” in the [publication guide](findings-publication-links.md). Separate the first observer failure from the four accepted operations. |
+| [derived-pilot-variability](p67-pilot-variability.md) | 41 | Partial · [pilot variability](precision-view.md) | Trace three observations per vector through [the original budget](precision-reading.md). Both reports were checked. Reconcile 39 supporting paths including the failed gate. |
+| [derived-precision-feasibility](p67-precision-feasibility.md) | 34 | Partial · [precision feasibility](precision-reading.md) | Check 32 supporting records beside [both reports](precision-view.md). All 90 conditional forecasts missed and 26 remain unresolved. No precision guarantee. |
 
 ## Vision studies and resource controls
 
