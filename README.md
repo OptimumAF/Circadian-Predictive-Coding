@@ -80,10 +80,14 @@ Its 27 focused checks pass on both platforms. The frozen study stopped before
 fitting because of a cross-platform source-path error, so scientific fit/task
 outcomes remain unknown. [Failure, costs and limits](docs/reports/context-linear-reference-20261029.md).
 
-An optional [`native` installation extra](docs/native-ticket-setup.md) now declares
-Torch for the native ticket/array heads. A [fresh installed wheel check](docs/reports/native-ticket-installed-20261029.md)
-passes with an explicitly reused Linux Torch SDK; fresh SDK installation and
-broader release readiness remain unqualified.
+The optional [native extra](docs/native-ticket-setup.md) adds Torch for the ticket
+and array heads. The [original Linux wheel check](docs/reports/native-ticket-installed-20261029.md)
+reused an existing Torch installation. Later clean installs on
+[Windows](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/513#issuecomment-7389932230) and
+[Linux](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/513#issuecomment-7395637765)
+used Python 3.11 and Torch 2.15.0+cpu. Both checked one update on two rows
+and identical predictions after restoring the learner. The Windows
+receipt includes the initial installer failure and the commands that resolved it.
 
 The recurring workflow now offers [explicit current-batch class-balanced BP](docs/context-return-stream.md#current-batch-class-balanced-bp).
 Its checks pass, but the [single frozen development case](docs/reports/context-class-balanced-20261029.md)
@@ -5057,6 +5061,13 @@ run `python -m pip install .` in the checkout and then use
 `circadian-reward-replay` from any directory. The [replay guide](examples/minigrid_reward_replay/README.md)
 explains the episode order and the limits of this comparison.
 
+For a clean wheel check, follow the [PowerShell candidate instructions](docs/reward-replay-candidate.md).
+They use Python 3.11 and run the installed command outside the checkout.
+The [Windows base install](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/33#issuecomment-7386380984)
+verified the earlier memory demo after a [staging limit failure](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/33#issuecomment-7386351209).
+[Issue #721](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/721) tracks verification of the
+installed reward replay separately.
+
 The audited Windows CPU `.venv` uses Python 3.14.7, NumPy 2.4.6,
 Torch 2.14.0+cpu and torchvision 0.29.0+cpu. Original Python 3.11
 environments remain in ignored `*-py311-snapshot` folders. Python 3.11
@@ -5065,8 +5076,10 @@ is the minimum syntax and type-check target.
 [Full CI](.github/workflows/ci.yml) runs on manual dispatch.
 [Run 52938039253](https://github.com/OptimumAF/Circadian-Predictive-Coding/actions/runs/52938039253)
 passed all 18 jobs on `62a2d5cf`, including Linux 3.11, 3.12 and 3.14,
-Windows native checks and installed NumPy and Torch CPU wheels. The
-[earlier type-check failures](https://github.com/OptimumAF/Circadian-Predictive-Coding/actions/runs/37511207519)
+Windows native ownership checks and Linux wheel installs. The Linux
+NumPy job replayed 70 memory actions. The Torch CPU job checked a learner
+update and restore.
+The [earlier type-check failures](https://github.com/OptimumAF/Circadian-Predictive-Coding/actions/runs/37511207519)
 and [R0 audit](docs/r0-baseline-audit.md) remain historical evidence.
 The green run predates the six additional required recurrent test reports
 and this replay command. [Issue #596](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/596)
