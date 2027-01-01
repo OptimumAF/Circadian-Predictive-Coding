@@ -9,7 +9,7 @@ from collections.abc import Callable
 from hashlib import sha256
 
 from src.app.recovery_coordinator import RecoveryCoordinator
-from src.app.resource_sharing import ServingPriorityGate
+from src.app.resource_sharing import ServingPriorityGate, _UNPINNED_MUTEX
 from src.core.checkpoint_codec import CheckpointCodec, CodecBinding, CodecLimits
 from src.core.managed_lifecycle_validation import require_state_record
 from src.core.recovery_authority import AuthorityRecord, validate_authority_record
@@ -31,12 +31,14 @@ def prepare_paused_gate(
     resource_available: Callable[[], bool],
     policy: SharingLimits,
     codec: CheckpointCodec[SharingSnapshot],
+    expected_mutex: object = _UNPINNED_MUTEX,
 ) -> ServingPriorityGate:
     """Hand off the ended worker and stage a paid, manually paused gate once.
 
     The surviving supervisor must retain the original gate, policy, probe and
     acknowledged receipt outside worker storage. It must keep the source gate
     isolated through return and discard any unpublished result on later drift.
+    Pass the independently retained original mutex to bind both paid leases.
     """
     # None is the legacy handoff default. This opt-in always requires a receipt.
     validate_authority_record(acknowledged)
@@ -71,7 +73,7 @@ def prepare_paused_gate(
             raise ValueError("paused replacement requires the retained gate and resource probe")
         require_state_record(policy, SharingLimits)
         SharingLimits.__post_init__(policy)
-        observed = gate.observe_paused()
+        observed = gate.observe_paused(expected_mutex=expected_mutex)
         if policy is gate._limits or observed.limits != policy:
             raise ValueError("paused gate differs from the independently retained sharing limits")
 
@@ -92,7 +94,7 @@ def prepare_paused_gate(
             raise ValueError("decoded sharing history differs from the retained observation")
         # The codec runs outside the non-reentrant gate. Recheck the live
         # counters and resource identity together before creating a fresh lock.
-        return gate._copy_paused_gate(observed, resource_available)
+        return gate._copy_paused_gate(observed, resource_available, expected_mutex=expected_mutex)
 
     # Handoff already spent one attempt. Reserve both logical record copies and
     # another attempt before observing the gate, including on late refusal.

@@ -32,6 +32,20 @@ and describes the interval. It cannot supply a lost resource port, renew consent
 or recreate a coordinator. The native-only completion path still requires a
 native-only payload.
 
+For a mutex identity check, retain the original gate's `_gate` lock at trusted
+installation and pass that exact object as `expected_mutex` to
+`prepare_paused_gate`. Reading the field again during recovery cannot establish
+continuity. Omission preserves the legacy call. The paid preparation rejects
+explicit `None`, a different lock or a missing binding.
+
+Before each of the two nonblocking leases, the gate checks the retained mutex
+by identity and acquires only that lock. It checks again under the lock around
+observation and final copying, then after release. The codec runs between
+leases. Keep the source isolated through return, including codec and host
+checks. Boundary checks cannot detect a substitution restored between reads
+or prove that a particular capture used this gate and probe. The same charges
+apply on refusal after reservation.
+
 ## Preparation and costs
 
 1. The optional `expected` handoff argument checks the independent predecessor

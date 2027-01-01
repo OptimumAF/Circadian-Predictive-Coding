@@ -5,6 +5,7 @@ native call, creates background work, measures p50/p95 or claims a hard RSS cap.
 All supported shared predict/serve/train calls must pass through the wrapper.
 """
 
+from _thread import LockType
 from contextlib import contextmanager, ExitStack
 from copy import deepcopy
 from dataclasses import replace
@@ -39,6 +40,7 @@ Features = TypeVar("Features")
 Targets = TypeVar("Targets")
 Prediction = TypeVar("Prediction")
 State = TypeVar("State")
+_UNPINNED_MUTEX = object()
 
 
 def _require_idle_probes(gate: "ServingPriorityGate") -> None:
@@ -73,9 +75,32 @@ class ServingPriorityGate:
                 tuple(sorted(self._deferrals.items())),
             )
 
-    def observe_paused(self) -> SharingSnapshot:
+    @contextmanager
+    def _paused_lease(self, expected_mutex: object, name: str) -> Iterator[None]:
+        """Lease only the retained mutex when the supervisor supplied a pin."""
+        if expected_mutex is _UNPINNED_MUTEX:
+            with lease_payload_lock(self._gate, name):
+                yield
+            return
+
+        def require_original() -> None:
+            if (
+                type(expected_mutex) is not LockType
+                or getattr(self, "_gate", None) is not expected_mutex
+            ):
+                raise ValueError("paused sharing mutex differs from the retained original")
+
+        require_original()
+        # Never reread the field to select a lock after the identity check.
+        with lease_payload_lock(expected_mutex, name):
+            require_original()
+            yield
+            require_original()
+        require_original()
+
+    def observe_paused(self, *, expected_mutex: object = _UNPINNED_MUTEX) -> SharingSnapshot:
         """Observe one explicitly paused, idle instant without reserving future access."""
-        with lease_payload_lock(self._gate, "paused sharing observation"):
+        with self._paused_lease(expected_mutex, "paused sharing observation"):
             return self._observe_paused_locked()
 
     def _observe_paused_locked(self) -> SharingSnapshot:
@@ -127,10 +152,14 @@ class ServingPriorityGate:
         )
 
     def _copy_paused_gate(
-        self, expected: SharingSnapshot, resource_available: Callable[[], bool]
+        self,
+        expected: SharingSnapshot,
+        resource_available: Callable[[], bool],
+        *,
+        expected_mutex: object = _UNPINNED_MUTEX,
     ) -> "ServingPriorityGate":
         """Build an unpublished gate only if the original paid pause still matches."""
-        with lease_payload_lock(self._gate, "paused sharing replacement"):
+        with self._paused_lease(expected_mutex, "paused sharing replacement"):
             current = self._observe_paused_locked()
             if self._resource is not resource_available or current != expected:
                 raise ValueError("original resource probe or paused sharing history changed")
