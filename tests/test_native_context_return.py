@@ -10,7 +10,7 @@ from src.adapters.torch_feature_learner import TorchFeatureLearner
 
 
 @pytest.fixture(scope="module", params=native.METHODS)
-def completed(request):
+def completed(request, torch):
     result = study.run_example(context_return=True, method=request.param)
     assert result["complete"], result.get("error")
     return result
@@ -103,6 +103,7 @@ def test_should_keep_unsupported_combinations_before_data(kw, monkeypatch):
         study.run_example(**kw)
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_reject_final_context_labels_before_native_construction(monkeypatch):
     from scripts import run_ticket_workflow as teacher
 
@@ -119,6 +120,7 @@ def test_should_reject_final_context_labels_before_native_construction(monkeypat
     assert not r["complete"] and r["training_work"]["attempted_updates"] == 0
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_preserve_lost_fifth_native_return_and_original_prefix(monkeypatch):
     original = TorchFeatureLearner.train_batch
     calls = 0
@@ -141,6 +143,7 @@ def test_should_preserve_lost_fifth_native_return_and_original_prefix(monkeypatc
 
 
 @pytest.mark.parametrize("fault", ["binding", "source"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_corrupted_native_readout_or_source_before_training(fault, monkeypatch):
     holder = {}
     original_stream = study.AttributionStream
@@ -169,6 +172,7 @@ def test_should_refuse_corrupted_native_readout_or_source_before_training(fault,
     assert r["episode_work"]["prediction_calls_validated"] == 0
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_describe_seeded_initial_control_without_constructing_a_model(monkeypatch):
     def stop(**kwargs):
         raise ValueError("stop before data/model")
@@ -177,6 +181,9 @@ def test_should_describe_seeded_initial_control_without_constructing_a_model(mon
     r = study.run_example(context_return=True, method="bp")
     assert "seeded initial snapshot" in r["no_learning_control"]
     assert r["training_work"]["attempted_updates"] == 0
+
+
+def test_should_distinguish_seeded_and_zero_state_summaries():
     rows = [
         dict(
             source_updates=p,

@@ -39,7 +39,7 @@ def reuse_fixed_teacher_templates():
 
 
 @pytest.fixture(scope="module")
-def states():
+def states(torch):
     r = json.loads(Path("examples/ticket_workflow/bp.json").read_bytes())
     return tuple(bp_snapshot_from_record(c["state"]) for c in r["checkpoints"][:2])
 

@@ -11,7 +11,7 @@ from src.adapters.torch_feature_learner import TorchFeatureLearner
 
 
 @pytest.fixture(scope="module", params=native.METHODS)
-def completed(request):
+def completed(request, torch):
     holder: dict[str, Any] = {}
     original = study.AttributionStream
 
@@ -103,6 +103,7 @@ def test_native_report_roundtrips_complete_json_safe_checkpoint(completed):
     )
 
 
+@pytest.mark.usefixtures("torch")
 def test_paid_fifth_native_failure_keeps_real_prefix(monkeypatch):
     original = TorchFeatureLearner.train_batch
     calls = 0
@@ -125,6 +126,7 @@ def test_paid_fifth_native_failure_keeps_real_prefix(monkeypatch):
     assert len(r["applied_updates"]) == 4 and len(r["episodes"]) == 4
 
 
+@pytest.mark.usefixtures("torch")
 def test_paid_prediction_fault_preserves_native_readout_attempt(monkeypatch):
     def fail(self, features):
         raise RuntimeError("native prediction return lost")
@@ -138,6 +140,7 @@ def test_paid_prediction_fault_preserves_native_readout_attempt(monkeypatch):
     assert r["episode_work"]["prediction_calls_attempted"] == 1
 
 
+@pytest.mark.usefixtures("torch")
 def test_mutated_training_source_refused_after_native_readout(monkeypatch):
     original = study.AttributionStream
     holder: dict[str, Any] = {}
@@ -163,6 +166,7 @@ def test_mutated_training_source_refused_after_native_readout(monkeypatch):
     assert r["episode_work"]["prediction_calls_validated"] == 0
 
 
+@pytest.mark.usefixtures("torch")
 def test_final_train_trace_refused_before_native_initialization(monkeypatch):
     cases = study.training_cases()
     # A bypassed frozen record, so admission must revalidate rather than trust it.

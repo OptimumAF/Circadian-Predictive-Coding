@@ -24,7 +24,7 @@ SOURCE = (
 
 
 @pytest.fixture(scope="module")
-def synthetic_record():
+def synthetic_record(torch):
     # One fixed literal update supplies real tensor, gradient and momentum fields.
     # Fixture counters exercise prior-work offsets without a 96-update warmup.
     learner = native.counted_learner("bp", 7, 6, lambda _: None, lambda: None)
@@ -60,8 +60,9 @@ def synthetic_source(monkeypatch, synthetic_source_file):
     return path
 
 
-def test_exact_retained_source_has_lossless_native_readback():
+def test_exact_retained_source_has_lossless_native_readback(request):
     _, source = study._source(retained_artifact(SOURCE))
+    request.getfixturevalue("torch")
     saved = source["checkpoints"][-1]["state"]
     snapshot = bp_snapshot_from_record(saved)
     assert json.loads(json.dumps(native.snapshot_record(snapshot))) == saved

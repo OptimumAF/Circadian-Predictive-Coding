@@ -111,7 +111,7 @@ def test_should_forward_cli_and_protect_existing_output(tmp_path, monkeypatch):
 
 
 @pytest.fixture(scope="module")
-def paired():
+def paired(torch):
     plain = entry.run_example(context_return=True, method="bp")
     fitted = entry.run_example(context_return=True, method="bp", record_train_fit=True)
     assert plain["complete"], plain.get("error")
@@ -142,6 +142,7 @@ def test_should_preserve_native_training_and_tasks_with_additional_accounted_rea
     assert len(entry._encode_report(r)) <= 512 * 1024
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_support_cpc_readout_without_native_training(source):
     spec, data = source
     model = native.counted_learner(
@@ -156,6 +157,7 @@ def test_should_support_cpc_readout_without_native_training(source):
 
 
 @pytest.mark.parametrize("fault", ["lost", "teacher", "paid"])
+@pytest.mark.usefixtures("torch")
 def test_should_stop_before_training_after_diagnostic_failure(fault, monkeypatch):
     original = native.record_train_fit
     saved = []
@@ -195,6 +197,7 @@ def test_should_stop_before_training_after_diagnostic_failure(fault, monkeypatch
 
 
 @pytest.mark.parametrize("field", ["source_updates", "role", "work"])
+@pytest.mark.usefixtures("torch")
 def test_should_refuse_active_metadata_or_work_changes_before_pinning(field, monkeypatch):
     holder = {}
     original_record = native.record_train_fit
@@ -225,6 +228,7 @@ def test_should_refuse_active_metadata_or_work_changes_before_pinning(field, mon
     assert r["train_fit_readouts"][0]["work"]["native_forward_returns"] == 1
 
 
+@pytest.mark.usefixtures("torch")
 def test_should_complete_final_guarded_diagnostic_path_without_repeating_control():
     r = entry.run_example(context_return=True, method="bp", record_train_fit=True)
     assert r["complete"], r.get("error")
