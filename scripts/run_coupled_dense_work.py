@@ -225,6 +225,10 @@ def run() -> Row:
         guard()
         result["status"] = "complete"
     except Exception as exc:
+        # A late resource refusal invalidates the whole comparison, even after scoring.
+        for row in rows:
+            for checkpoint in row.get("checkpoints", ()):
+                checkpoint.pop("scores", None)
         result["reason"] = f"{type(exc).__name__}: {exc}"[:512]
     result["elapsed_seconds"] = monotonic() - clock
     if sampler.sample_count:

@@ -228,6 +228,16 @@ python -B -m scripts.run_coupled_dense_work --describe
 python -B -m pytest -q tests/test_coupled_dense_work.py tests/test_dense_work_kernels.py
 ```
 
+Read the report's top-level status before comparing arms. The dense-work
+runner removes scores from every checkpoint if scoring fails or the final
+time or memory check rejects the comparison. Even an arm that finished all
+its calls loses its scores. The report retains the failure reason, elapsed
+time, available RSS, trajectories and checkpoint work. Each arm records
+attempted and completed updates separately. A prediction that returned still
+counts in `score_returns` if its metric failed. The
+[regression tests](../tests/test_coupled_dense_work.py) use fake learners
+and alternate synthetic rows.
+
 The [recorded run](https://github.com/OptimumAF/Circadian-Predictive-Coding/issues/685#issuecomment-8273571118)
 at `1b26e35f` completed 387 updates, 3,096 row uses, 648 latent steps,
 1,422 gradient evaluations, 4,250,880 dense training MACs and 120 score

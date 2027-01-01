@@ -26,6 +26,7 @@ def test_phase_budget_counts_repeated_rows_and_the_initial_latent_pass(monkeypat
 @pytest.fixture
 def fake(monkeypatch):
     # Keep the pilot's final data out of engineering checks.
+    monkeypatch.setattr(study, "SEEDS", (2, 3, 4))
     monkeypatch.setattr(study, "TRAIN", 38011)
     monkeypatch.setattr(study, "FINAL", 38012)
     updates = []
@@ -75,9 +76,72 @@ def test_exposure_order_and_all_training_before_any_score(fake):
         ] * 3
     for row in result["runs"]:
         assert row["score_attempts"] == row["score_returns"] == 8
+        for checkpoint in row["checkpoints"]:
+            assert set(checkpoint) == set(study.work(row["arm"], 0)) | {"scores"}
+            assert set(checkpoint["scores"]) == {"A", "B"}
+            assert all(set(m) == {"bce", "accuracy"} for m in checkpoint["scores"].values())
         assert [r["dense_macs"] for r in row["checkpoints"]] == [
             n * (34560 if row["arm"] == "bp" else 109440) for n in range(4)
         ]
+
+
+@pytest.mark.parametrize(
+    ("fault", "reason", "returns"),
+    [
+        ("forward", "lost forward", 119),
+        ("metric", "lost metric", 120),
+        ("clock", "clock expired", 120),
+        ("rss", "RSS exceeded", 120),
+    ],
+)
+def test_late_failure_keeps_paid_work_but_withholds_every_checkpoint(
+    fake, monkeypatch, fault, reason, returns
+):
+    updates, calls = fake
+
+    if fault == "forward":
+        predict = study.predict_coupled
+
+        def predict_until_last(params, x):
+            if len(calls) == 119:
+                raise RuntimeError("lost forward")
+            return predict(params, x)
+
+        monkeypatch.setattr(study, "predict_coupled", predict_until_last)
+    elif fault == "metric":
+        score = study.probability_scores
+
+        def score_until_last(predictions, targets):
+            if len(calls) == 120:
+                raise ValueError("lost metric")
+            return score(predictions, targets)
+
+        monkeypatch.setattr(study, "probability_scores", score_until_last)
+    elif fault == "clock":
+        monkeypatch.setattr(study, "monotonic", lambda: 61.0 if len(calls) == 120 else 0.0)
+    else:
+        sampler = study.ProcessRssSampler()
+        sampler.read_rss_bytes = lambda: (
+            study.LIMITS.process_memory_bytes + 1 if len(calls) == 120 else 100
+        )
+        monkeypatch.setattr(study, "ProcessRssSampler", lambda: sampler)
+
+    report = study.run()
+    assert report["status"] == "incomplete" and reason in report["reason"]
+    assert report["process_rss"]["sample_count"] >= 1
+    assert report["elapsed_seconds"] >= 0
+    rows = report["runs"]
+    assert len(rows) == 15
+    assert sum(row["attempted"] for row in rows) == len(updates) == 387
+    assert sum(row["score_attempts"] for row in rows) == 120
+    assert sum(row["score_returns"] for row in rows) == len(calls) == returns
+    for row in rows:
+        assert row["completed"] == row["attempted"] == row["work"]["updates"]
+        assert row["score_attempts"] == 8
+        assert row["score_returns"] == (returns - 112 if row is rows[-1] else 8)
+        phase_updates = sum(study.schedule(row["arm"]))
+        assert row["checkpoints"] == [study.work(row["arm"], n * phase_updates) for n in range(4)]
+        assert len(row["trajectory"]) == 1 + row["completed"]
 
 
 def test_partial_work_charged_with_no_final_scores(fake, monkeypatch):
