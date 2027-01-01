@@ -162,7 +162,7 @@ a different provenance and failure history from its inputs.
 | [derived-retention-costs](p610-retention-costs.md) | 11 | Review · retention | Trace [owned arrays and shared queues](retention-view.md) across checkpoints. Keep [the four storage states](retention-reading.md) distinct from total process memory. |
 | [derived-outcome-costs](p610-outcome-cost-presentation.md) | 28 | Partial · [P9.5a saved aggregate](historical-outcome-figures.md) | Preserve stored uncertainty and both null reasons. Verify companion publications separately before extending this view. |
 | [derived-cost-join](p611-confirmation-cost-join.md) | 5 | Review · joined costs | Reconcile arm keys and shared allocations before attributing costs. |
-| [derived-confirmation-report](p611-confirmation-report.md) | 10 | Review · confirmation report | Check each summary against the fixed matrix and cost join, including unresolved work. |
+| [derived-confirmation-report](p611-confirmation-report.md) | 10 | Review · confirmation report | Compare [paired intervals](intervals-view.md) and [eligibility](intervals-reading.md) with the matrix and cost join. Keep unresolved work visible. |
 | [derived-confirmation-findings](p612-confirmation-findings.md) | 11 | Review · confirmation findings | Retain negative comparisons, unobserved cases and the original claim limits. |
 | [derived-development-findings](p612-development-findings.md) | 15 | Review · development findings | Inspect [the six fixed pilots](development-ledger-view.md) separately from later evaluation. |
 | [derived-confirmation-activity](p612-confirmation-activity.md) | 13 | Review · activity | Verify which counters are recorded. Do not estimate unseen operation durations. |
